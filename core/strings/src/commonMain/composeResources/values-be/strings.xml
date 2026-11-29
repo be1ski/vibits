@@ -150,6 +150,7 @@
     <string name="msg_no_memos_yet">Няма нататак за гэты перыяд.</string>
     <string name="msg_reset_confirm">Вы ўпэўнены, што хочаце скінуць праграму? Усе даныя будуць выдалены.</string>
     <string name="msg_reset_choose_option">Абярыце варыянт скіду:</string>
+    <string name="msg_reset_failed">Не ўдалося скінуць. Паспрабуйце зноў.</string>
     <string name="msg_select_habit">Абярыце хаця б адну звычку.</string>
     <string name="msg_mark_done_confirm">Пазначыць «%1$s» як выкананую за %2$s?</string>
     <string name="msg_mark_not_done_confirm">Зняць пазнаку з «%1$s» за %2$s?</string>

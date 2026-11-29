@@ -89,13 +89,13 @@ class MemosLoadEffectHandlerTest {
     }
 
   @Test
-  fun `when the cache read fails then nothing is emitted`() =
+  fun `when the cache read fails then CachedMemosFailed is emitted`() =
     runTest {
       val handler = createHandler(cachedMemosError = IllegalStateException("cache read failure"))
 
       val actions = handler(MemosEffect.LoadCachedMemos).toList()
 
-      assertEquals(emptyList(), actions)
+      assertEquals(listOf<MemosAction>(MemosAction.Loading.CachedMemosFailed), actions)
     }
 
   // ========== LoadRemoteMemos Tests ==========

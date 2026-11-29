@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 class SettingsReducerTest {
   @Test
   fun `when Open then opens dialog with provided values`() =
-    settingsReducer.test(SettingsState()) {
+    settingsReducer.test(SettingsState(resetFailed = true)) {
       send(
         SettingsAction.Dialog.Open(
           baseUrl = "https://api.com",
@@ -37,7 +37,8 @@ class SettingsReducerTest {
           !isValidating &&
           validationError == null &&
           !showResetConfirmation &&
-          !showLogsDialog
+          !showLogsDialog &&
+          !resetFailed
       }
       assertNoEffects()
     }
@@ -199,20 +200,20 @@ class SettingsReducerTest {
     }
 
   @Test
-  fun `when ConfirmReset then hides confirmation and emits ResetApp`() =
-    settingsReducer.test(SettingsState(showResetConfirmation = true)) {
+  fun `when ConfirmReset then hides confirmation, clears a previous failure and emits ResetApp`() =
+    settingsReducer.test(SettingsState(showResetConfirmation = true, resetFailed = true)) {
       send(SettingsAction.Reset.ConfirmReset)
 
-      assertState { !showResetConfirmation && isResetting }
+      assertState { !showResetConfirmation && isResetting && !resetFailed }
       assertCommands(SettingsEffect.Command.ResetApp)
     }
 
   @Test
-  fun `when ConfirmResetWithMemos then hides confirmation and emits ResetAppWithMemos`() =
-    settingsReducer.test(SettingsState(showResetConfirmation = true)) {
+  fun `when ConfirmResetWithMemos then hides confirmation, clears a previous failure and emits ResetAppWithMemos`() =
+    settingsReducer.test(SettingsState(showResetConfirmation = true, resetFailed = true)) {
       send(SettingsAction.Reset.ConfirmResetWithMemos)
 
-      assertState { !showResetConfirmation && isResetting }
+      assertState { !showResetConfirmation && isResetting && !resetFailed }
       assertCommands(SettingsEffect.Command.ResetAppWithMemos)
     }
 
@@ -237,6 +238,20 @@ class SettingsReducerTest {
 
       assertState { !isOpen && !isResetting }
       assertNotifications(SettingsEffect.Notification.ResetCompleted)
+    }
+
+  @Test
+  fun `when ResetFailed then keeps dialog open and shows the failure`() =
+    settingsReducer.test(
+      SettingsState(
+        isOpen = true,
+        isResetting = true,
+      ),
+    ) {
+      send(SettingsAction.Reset.ResetFailed)
+
+      assertState { isOpen && !isResetting && resetFailed }
+      assertNoEffects()
     }
 
   @Test

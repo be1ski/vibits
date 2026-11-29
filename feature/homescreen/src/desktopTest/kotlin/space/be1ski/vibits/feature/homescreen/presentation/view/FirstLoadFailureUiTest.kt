@@ -11,27 +11,47 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
+import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
+import space.be1ski.vibits.feature.auth.domain.usecase.SaveCredentialsUseCase
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.memos.di.MemosDependencies
+import space.be1ski.vibits.feature.memos.di.createMemosFeature
+import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
+import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
+import space.be1ski.vibits.feature.memos.domain.usecase.DeleteMemoUseCase
+import space.be1ski.vibits.feature.memos.domain.usecase.LoadCachedMemosUseCase
+import space.be1ski.vibits.feature.memos.domain.usecase.LoadMemosUseCase
+import space.be1ski.vibits.feature.memos.domain.usecase.UpdateMemoUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
+import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.settings.domain.usecase.LoadSyncDebounceDurationUseCase
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsTestTags
+import space.be1ski.vibits.feature.sync.domain.test.FakeSyncEngine
+import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -84,6 +104,42 @@ class FirstLoadFailureUiTest {
       onNode(hasText("server", substring = true, ignoreCase = true)).assertDoesNotExist()
       onNodeWithText(credentialsHint).assertDoesNotExist()
       onNodeWithText("Retry").assertExists()
+    }
+
+  @Test
+  fun `when the offline memos cannot be read at startup then the failure with Retry and Settings replaces the spinner`() =
+    inBothLayouts { wideLayout ->
+      val unreadable = IllegalStateException("memos.json cannot be read")
+      val repository =
+        FakeMemosRepository().apply {
+          cachedMemosError = unreadable
+          listMemosResult = Result.failure(unreadable)
+        }
+      val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+      try {
+        val memos = createMemosFeature(offlineMemosDependencies(repository), isOfflineMode = true).also { it.launchIn(scope) }
+        val features =
+          AppFeatures(
+            app = RecordingFeature(AppState(appMode = AppMode.OFFLINE, periodStartDate = LocalDate(2026, 11, 30))),
+            memos = memos,
+            habits = RecordingFeature(HabitsState()),
+            settings = RecordingFeature(SettingsState()),
+          )
+        setAppContentForTest(AppMode.OFFLINE, features, wideLayout)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(AppShellTestTags.FIRST_LOAD_FAILURE).fetchSemanticsNodes().isNotEmpty() }
+
+        onNodeWithText("Couldn't load your data").assertExists()
+        onNodeWithText("Settings").assertHasClickAction()
+        onNodeWithTag(AppShellTestTags.LOADING_SCREEN).assertDoesNotExist()
+
+        onNodeWithText("Retry").performClick()
+        waitUntil(timeoutMillis = 5_000) { repository.listMemosCalls == 1 && !memos.state.value.hasRequestInFlight }
+        waitForIdle()
+        onNodeWithText("Couldn't load your data").assertExists()
+        onNodeWithText("Retry").assertHasClickAction()
+      } finally {
+        scope.cancel()
+      }
     }
 
   @Test
@@ -234,4 +290,20 @@ class FirstLoadFailureUiTest {
   private fun AppFeatures.settingsNotification(notification: SettingsEffect.Notification) {
     (settings as RecordingFeature).sendNotification(notification)
   }
+}
+
+private fun offlineMemosDependencies(repository: FakeMemosRepository): MemosDependencies {
+  val credentialsRepository = FakeCredentialsRepository()
+  return MemosDependencies(
+    loadMemos = LoadMemosUseCase(repository),
+    loadCachedMemos = LoadCachedMemosUseCase(repository),
+    loadCredentials = LoadCredentialsUseCase(credentialsRepository),
+    saveCredentials = SaveCredentialsUseCase(credentialsRepository),
+    createMemo = CreateMemoUseCase(repository),
+    updateMemo = UpdateMemoUseCase(repository),
+    deleteMemo = DeleteMemoUseCase(repository),
+    loadSyncDebounceDuration = LoadSyncDebounceDurationUseCase(FakePreferencesRepository()),
+    syncEngine = FakeSyncEngine(),
+    syncQueueRepository = FakeSyncQueueRepository(),
+  )
 }

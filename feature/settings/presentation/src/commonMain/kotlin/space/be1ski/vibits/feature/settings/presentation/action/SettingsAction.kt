@@ -85,6 +85,8 @@ sealed interface SettingsAction : Action {
     data object CancelReset : Reset
 
     data object ResetCompleted : Reset
+
+    data object ResetFailed : Reset
   }
 
   /**

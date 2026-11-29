@@ -151,6 +151,7 @@
     <string name="msg_no_memos_yet">この期間にメモがありません。</string>
     <string name="msg_reset_confirm">アプリをリセットしますか？すべてのデータが削除されます。</string>
     <string name="msg_reset_choose_option">リセットオプションを選択：</string>
+    <string name="msg_reset_failed">リセットできませんでした。もう一度お試しください。</string>
     <string name="msg_select_habit">少なくとも1つの習慣を選択してください。</string>
     <string name="msg_mark_done_confirm">「%1$s」を%2$sに完了としてマークしますか？</string>
     <string name="msg_mark_not_done_confirm">%2$sの「%1$s」の完了を取り消しますか？</string>

@@ -13,6 +13,8 @@ import space.be1ski.vibits.feature.memos.domain.model.ExportResult
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import kotlin.time.Clock
 
+private const val TAG = "ExportService"
+
 @Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -40,7 +42,12 @@ internal class ExportServiceImpl(
 
   override fun exportMemos(): ExportResult {
     val fileName = generateFileName("memos", "json")
-    val data = offlineMemoStorage.load()
+    val data =
+      runCatching { offlineMemoStorage.load() }
+        .getOrElse { error ->
+          Log.e(TAG, "Failed to read offline memos for export", error)
+          return ExportResult.Failure
+        }
     val content = json.encodeToString(OfflineMemosFileDto.serializer(), data)
     val filePath = fileExporter.export(fileName, content)
     return if (filePath != null) {

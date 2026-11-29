@@ -157,6 +157,7 @@
     <string name="msg_data_load_failure">Couldn't load your data</string>
     <string name="msg_reset_confirm">Are you sure you want to reset the app? This will clear all data.</string>
     <string name="msg_reset_choose_option">Choose reset option:</string>
+    <string name="msg_reset_failed">Couldn't reset. Try again.</string>
     <string name="msg_select_habit">Select at least one habit.</string>
     <string name="msg_mark_done_confirm">Mark "%1$s" as completed for %2$s?</string>
     <string name="msg_mark_not_done_confirm">Remove completion for "%1$s" on %2$s?</string>

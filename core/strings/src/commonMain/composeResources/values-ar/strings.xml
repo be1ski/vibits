@@ -151,6 +151,7 @@
     <string name="msg_no_memos_yet">لا توجد مذكرات في هذه الفترة.</string>
     <string name="msg_reset_confirm">هل أنت متأكد من إعادة تعيين التطبيق؟ سيتم مسح جميع البيانات.</string>
     <string name="msg_reset_choose_option">اختر خيار إعادة التعيين:</string>
+    <string name="msg_reset_failed">تعذّرت إعادة التعيين. حاول مرة أخرى.</string>
     <string name="msg_select_habit">اختر عادة واحدة على الأقل.</string>
     <string name="msg_mark_done_confirm">وضع علامة "%1$s" كمكتمل لـ %2$s؟</string>
     <string name="msg_mark_not_done_confirm">إزالة إكمال "%1$s" في %2$s؟</string>

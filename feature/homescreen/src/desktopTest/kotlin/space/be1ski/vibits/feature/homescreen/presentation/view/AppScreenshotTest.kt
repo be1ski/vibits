@@ -662,6 +662,13 @@ class AppScreenshotTest {
       settingsState = SettingsState(isOpen = true, appMode = AppMode.DEMO, showResetConfirmation = true),
     )
 
+  @Test
+  fun `when resetting failed then captures the reset error`() =
+    captureSettingsVariants(
+      name = "app_settings_reset_failed",
+      settingsState = SettingsState(isOpen = true, appMode = AppMode.OFFLINE, resetFailed = true),
+    )
+
   // endregion
 
   // region Habit dialogs

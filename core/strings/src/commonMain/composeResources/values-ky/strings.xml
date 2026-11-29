@@ -158,6 +158,7 @@
     <string name="msg_data_load_failure">Маалыматтарды жүктөө мүмкүн болбоду</string>
     <string name="msg_reset_confirm">Колдонмону баштапкыга кайтаргыңыз келеби? Бардык маалыматтар өчүрүлөт.</string>
     <string name="msg_reset_choose_option">Калыбына келтирүү вариантын тандаңыз:</string>
+    <string name="msg_reset_failed">Баштапкыга кайтаруу мүмкүн болбоду. Кайра аракет кылыңыз.</string>
     <string name="msg_select_habit">Жок дегенде бир адатты тандаңыз.</string>
     <string name="msg_mark_done_confirm">«%1$s» %2$s үчүн аткарылды деп белгилөө керекпи?</string>
     <string name="msg_mark_not_done_confirm">%2$s күнү «%1$s» белгисин алып салуу керекпи?</string>

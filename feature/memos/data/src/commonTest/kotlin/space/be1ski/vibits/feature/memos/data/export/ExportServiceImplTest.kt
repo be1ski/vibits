@@ -6,6 +6,7 @@ import space.be1ski.vibits.feature.memos.data.platform.OfflineMemoStorage
 import space.be1ski.vibits.feature.memos.domain.model.ExportResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -58,6 +59,18 @@ class ExportServiceImplTest {
   }
 
   @Test
+  fun `when exportMemos and the stored memos cannot be read then returns Failure without exporting`() {
+    val fakeFileExporter = FakeFileExporter(exportResult = "/path/to/memos.json")
+    val fakeStorage = FakeOfflineMemoStorage(loadFailure = IllegalStateException("corrupt file"))
+    val exporter = ExportServiceImpl(fakeFileExporter, fakeStorage)
+
+    val result = exporter.exportMemos()
+
+    assertTrue(result is ExportResult.Failure)
+    assertNull(fakeFileExporter.lastFileName)
+  }
+
+  @Test
   fun `when exportLogs then generates file name with logs prefix and txt extension`() {
     val fakeFileExporter = FakeFileExporter(exportResult = "/path/to/file")
     val fakeStorage = FakeOfflineMemoStorage()
@@ -97,8 +110,13 @@ private class FakeFileExporter(
   }
 }
 
-private class FakeOfflineMemoStorage : OfflineMemoStorage {
-  override fun load(): OfflineMemosFileDto = OfflineMemosFileDto()
+private class FakeOfflineMemoStorage(
+  private val loadFailure: Throwable? = null,
+) : OfflineMemoStorage {
+  override fun load(): OfflineMemosFileDto {
+    loadFailure?.let { throw it }
+    return OfflineMemosFileDto()
+  }
 
   override fun save(data: OfflineMemosFileDto) = Unit
 }

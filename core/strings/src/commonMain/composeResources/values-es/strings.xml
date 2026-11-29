@@ -151,6 +151,7 @@
     <string name="msg_no_memos_yet">No hay notas en este período.</string>
     <string name="msg_reset_confirm">¿Está seguro de que desea restablecer la app? Se eliminarán todos los datos.</string>
     <string name="msg_reset_choose_option">Elige la opción de restablecimiento:</string>
+    <string name="msg_reset_failed">No se pudo restablecer. Intenta de nuevo.</string>
     <string name="msg_select_habit">Seleccione al menos un hábito.</string>
     <string name="msg_mark_done_confirm">¿Marcar "%1$s" como completado para %2$s?</string>
     <string name="msg_mark_not_done_confirm">¿Quitar la marca de "%1$s" para %2$s?</string>
