@@ -1,7 +1,11 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidedValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
@@ -12,14 +16,17 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -29,6 +36,8 @@ import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityDataUs
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
+import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGrid
+import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGridState
 import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGridTestTags
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
@@ -118,6 +127,45 @@ class YearTimelineUiTest {
         assertLabelsOnWeeks(rtl = false, toleranceDp = HALF_PX / FRACTIONAL_DENSITY)
       }
     }
+
+  @Test
+  fun `when the formatter changes then the year labels follow it`() =
+    withEnglishLocale {
+      runDesktopComposeUiTest(width = 360, height = 800) {
+        var formatter by mutableStateOf(monthFormatter(List(englishMonths.size) { "" }))
+        setYearGrid { formatter }
+        onNodeWithTag(ContributionGridTestTags.label(0)).assertDoesNotExist()
+
+        formatter = monthFormatter(englishMonths)
+        waitForIdle()
+
+        onNodeWithTag(ContributionGridTestTags.label(0)).assertTextEquals("Jan")
+      }
+    }
+
+  private fun ComposeUiTest.setYearGrid(formatter: () -> DateFormatter) {
+    val weekData = yearCache().second.weekData
+    setContent {
+      ContributionGrid(
+        state =
+          ContributionGridState(
+            weekData = weekData,
+            range = year,
+            selectedDay = null,
+            selectedWeekStart = null,
+            isActiveSelection = false,
+            scrollState = rememberScrollState(),
+            showTimeline = true,
+          ),
+        dateFormatter = formatter(),
+        onDaySelected = {},
+        onClearSelection = {},
+      )
+    }
+    waitForIdle()
+  }
+
+  private fun monthFormatter(names: List<String>) = DateFormatter(Month.entries.zip(names).toMap(), emptyMap())
 
   private fun ComposeUiTest.startApp(vararg locals: ProvidedValue<*>) {
     val features =

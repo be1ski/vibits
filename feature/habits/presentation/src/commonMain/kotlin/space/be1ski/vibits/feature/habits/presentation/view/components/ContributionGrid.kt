@@ -197,7 +197,7 @@ private fun ContributionGridContent(
       )
     }
   val timelineLabels =
-    remember(state.weekData.weeks, state.range) {
+    remember(state.weekData.weeks, state.range, dateFormatter) {
       if (state.showTimeline) buildTimelineLabels(state.weekData.weeks, state.range, dateFormatter) else emptyList()
     }
   val headerLabels =
