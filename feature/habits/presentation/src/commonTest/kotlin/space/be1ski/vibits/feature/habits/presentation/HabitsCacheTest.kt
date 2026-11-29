@@ -53,40 +53,6 @@ class HabitsCacheTest {
   }
 
   @Test
-  fun `TC-03 switching weeks should not clear existing cache`() {
-    // Given: week 1 cached
-    val appMode = AppMode.DEMO
-    val week1Range = ActivityRange.Week(LocalDate(2026, 1, 13))
-    val week2Range = ActivityRange.Week(LocalDate(2026, 1, 20))
-    val week1Key = ActivityCacheKey(week1Range, ActivityMode.HABITS, appMode)
-    val cachedData1 =
-      CachedActivity(
-        weekData = ActivitySummary(weeks = emptyList(), maxDaily = 0, maxWeekly = 0),
-        configTimeline = emptyList(),
-        successRate = null,
-      )
-    val initialState = HabitsState(activityDataCache = mapOf(week1Key to cachedData1))
-
-    // When: manually invalidate for week 2
-    val memos = emptyList<space.be1ski.vibits.feature.memos.domain.model.Memo>()
-    val (newState, _) =
-      reducer.invoke(
-        HabitsAction.Cache.InvalidateCache(
-          range = week2Range,
-          mode = ActivityMode.HABITS,
-          appMode = appMode,
-          memos = memos,
-        ),
-        initialState,
-      )
-
-    // Then: week 1 data should still exist
-    assertNotNull(newState.activityDataCache[week1Key], "Week 1 cache should not be cleared")
-    val week2Key = ActivityCacheKey(week2Range, ActivityMode.HABITS, appMode)
-    assertTrue(week2Key in newState.isRecalculating, "Week 2 should be marked as recalculating")
-  }
-
-  @Test
   fun `TC-06 memo operations should close editor and trigger refresh`() {
     val initialState = HabitsState(needsCacheRefresh = false, isLoading = true)
     val testMemo =

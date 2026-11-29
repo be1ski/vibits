@@ -1,11 +1,14 @@
 package space.be1ski.vibits.feature.habits.domain.usecase
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
+import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -16,11 +19,33 @@ class PrewarmActivityDataUseCaseTest {
       buildActivityDataUseCase,
     )
   private val useCase = PrewarmActivityDataUseCase(calculateActivityDataUseCase)
+  private val today = LocalDate(2024, 6, 30)
+  private val recordsFromMarch3 =
+    listOf(createMemo(content = "Regular memo", createTime = Instant.parse("2025-03-03T12:00:00Z")))
+
+  @Test
+  fun `when today is given then prewarm ranges end at that date`() =
+    runTest {
+      val beforeNextWeek = useCase(recordsFromMarch3, AppMode.OFFLINE, LocalDate(2025, 3, 12)).map { it.range }
+      val inNextWeek = useCase(recordsFromMarch3, AppMode.OFFLINE, LocalDate(2025, 3, 18)).map { it.range }
+
+      assertTrue(ActivityRange.Week(LocalDate(2025, 3, 10)) in beforeNextWeek)
+      assertFalse(ActivityRange.Week(LocalDate(2025, 3, 17)) in beforeNextWeek)
+      assertTrue(ActivityRange.Week(LocalDate(2025, 3, 17)) in inNextWeek)
+    }
+
+  @Test
+  fun `when today is before the first record then the current week is absent`() =
+    runTest {
+      val result = useCase(recordsFromMarch3, AppMode.OFFLINE, LocalDate(2025, 3, 1)).map { it.range }
+
+      assertFalse(ActivityRange.Week(LocalDate(2025, 2, 24)) in result)
+    }
 
   @Test
   fun `when memos is empty then returns empty list`() =
     runTest {
-      val result = useCase(emptyList(), AppMode.ONLINE)
+      val result = useCase(emptyList(), AppMode.ONLINE, today)
 
       assertTrue(result.isEmpty())
     }
@@ -38,7 +63,7 @@ class PrewarmActivityDataUseCaseTest {
           ),
         )
 
-      val result = useCase(memos, AppMode.ONLINE)
+      val result = useCase(memos, AppMode.ONLINE, today)
 
       assertTrue(result.isEmpty())
     }
@@ -54,7 +79,7 @@ class PrewarmActivityDataUseCaseTest {
           ),
         )
 
-      val result = useCase(memos, AppMode.ONLINE)
+      val result = useCase(memos, AppMode.ONLINE, today)
 
       val modes = result.map { it.mode }.distinct()
       assertEquals(2, modes.size)
@@ -73,7 +98,7 @@ class PrewarmActivityDataUseCaseTest {
           ),
         )
 
-      val result = useCase(memos, AppMode.DEMO)
+      val result = useCase(memos, AppMode.DEMO, today)
 
       assertTrue(result.isNotEmpty())
       assertTrue(result.all { it.appMode == AppMode.DEMO })
@@ -90,7 +115,7 @@ class PrewarmActivityDataUseCaseTest {
           ),
         )
 
-      val result = useCase(memos, AppMode.ONLINE)
+      val result = useCase(memos, AppMode.ONLINE, today)
 
       assertTrue(result.isNotEmpty())
       assertTrue(result.all { it.weekData.weeks.isNotEmpty() })
@@ -111,7 +136,7 @@ class PrewarmActivityDataUseCaseTest {
           ),
         )
 
-      val result = useCase(memos, AppMode.ONLINE)
+      val result = useCase(memos, AppMode.ONLINE, today)
 
       assertTrue(result.isNotEmpty())
       val ranges = result.map { it.range }.distinct()
@@ -133,7 +158,7 @@ class PrewarmActivityDataUseCaseTest {
           ),
         )
 
-      val result = useCase(memos, AppMode.ONLINE)
+      val result = useCase(memos, AppMode.ONLINE, today)
 
       val habitsResults = result.filter { it.mode == ActivityMode.HABITS }
       assertTrue(habitsResults.isNotEmpty())

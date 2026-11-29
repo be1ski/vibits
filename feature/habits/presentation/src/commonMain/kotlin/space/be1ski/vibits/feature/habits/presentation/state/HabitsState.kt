@@ -74,9 +74,11 @@ data class HabitsState(
   val isLoading: Boolean = false,
   // Cache state
   val activityDataCache: Map<ActivityCacheKey, CachedActivity> = emptyMap(),
-  val isRecalculating: Set<ActivityCacheKey> = emptySet(),
   val needsCacheRefresh: Boolean = false,
   val isInitialLoading: Boolean = false,
+  val lastStartedPrewarm: PrewarmInputs? = null,
+  val lastFinishedPrewarm: PrewarmOutcome? = null,
+  val lastSucceededPrewarmRevision: Int = 0,
 ) {
   val isEditorOpen: Boolean get() = editorDay != null
   val isEditing: Boolean get() = editorExisting != null
