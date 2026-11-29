@@ -29,17 +29,19 @@ class MemosSyncEffectHandler(
 
   override fun invoke(effect: MemosEffect.Sync): Flow<MemosAction> =
     when (effect) {
-      is MemosEffect.PerformSync -> handlePerformSync()
+      is MemosEffect.PerformSync -> handlePerformSync(debounce = true)
+      is MemosEffect.PerformSyncNow -> handlePerformSync(debounce = false)
       is MemosEffect.ForceLocalSync -> handleForceLocalSync()
       is MemosEffect.ForceServerSync -> handleForceServerSync()
       is MemosEffect.LoadSyncStatus -> handleLoadSyncStatus()
       is MemosEffect.ObserveSyncStatus -> handleObserveSyncStatus()
     }
 
-  private fun handlePerformSync(): Flow<MemosAction> =
+  // Every request registers its id, so a debounced request still waiting when a newer one arrives is skipped.
+  private fun handlePerformSync(debounce: Boolean): Flow<MemosAction> =
     actions {
       val requestId = registerPerformSyncRequest()
-      delay(loadSyncDebounceDuration())
+      if (debounce) delay(loadSyncDebounceDuration())
       if (!isLatestPerformSyncRequest(requestId)) {
         Log.d(TAG, "Skipping stale sync request")
         return@actions

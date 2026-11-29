@@ -21,7 +21,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
           failure == null || state.hasRequestInFlight -> Unit
           failure.retry == ServerFailure.Retry.SYNC -> {
             state { state.copy(isSyncing = true) }
-            command(MemosEffect.PerformSync)
+            command(MemosEffect.PerformSyncNow)
           }
           else -> startLoad(state)
         }

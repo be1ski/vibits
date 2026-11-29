@@ -929,7 +929,7 @@ class MemosReducerTest {
       send(MemosAction.Sync.SyncFailed(syncFailure))
       send(MemosAction.Loading.Retry)
 
-      assertCommands(MemosEffect.PerformSync)
+      assertCommands(MemosEffect.PerformSyncNow)
       assertState { isSyncing && remoteLoadsInFlight == 0 && memos == listOf(testMemo, pendingLocalMemo) }
     }
   }
@@ -968,7 +968,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.Retry)
       send(MemosAction.Loading.Retry)
 
-      assertEquals(listOf<MemosEffect>(MemosEffect.PerformSync), allEmittedCommands)
+      assertEquals(listOf<MemosEffect>(MemosEffect.PerformSyncNow), allEmittedCommands)
     }
 
   @Test
