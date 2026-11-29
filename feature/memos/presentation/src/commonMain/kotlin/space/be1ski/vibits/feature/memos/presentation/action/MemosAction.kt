@@ -130,6 +130,11 @@ sealed interface MemosAction : Action {
       val memos: List<Memo>,
     ) : Sync
 
+    /** The local cache after a sync that did not complete, so the screen matches it. */
+    data class CachedMemosReloaded(
+      val memos: List<Memo>,
+    ) : Sync
+
     data class SyncConflictDetected(
       val conflicts: List<SyncConflict>,
     ) : Sync

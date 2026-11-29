@@ -119,10 +119,9 @@ class MemosSyncEffectHandler(
       }
     }
 
-  // Emitted before the result: MemosLoaded clears errorMessage, which SyncFailed then sets.
   private suspend fun FlowCollector<MemosAction>.emitCachedMemos() {
     runSuspendCatching { loadCachedMemos() }
-      .onSuccess { memos -> emit(MemosAction.Loading.MemosLoaded(memos)) }
+      .onSuccess { memos -> emit(MemosAction.Sync.CachedMemosReloaded(memos)) }
   }
 
   private fun handleLoadSyncStatus(): Flow<MemosAction> =

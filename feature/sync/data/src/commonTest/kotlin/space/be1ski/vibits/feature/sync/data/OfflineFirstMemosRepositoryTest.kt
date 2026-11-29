@@ -388,6 +388,31 @@ class OfflineFirstMemosRepositoryTest {
       assertEquals("Real content", cache.memos.first().content)
     }
 
+  @Test
+  fun `when restoreServerMemo for a memo with a pending operation then keeps the cached memo`() =
+    runTest {
+      val (repository, cache, syncQueue) = createRepository()
+      cache.memos.add(Memo(name = "memos/1", content = "Local edit"))
+      syncQueue.operations.add(
+        SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "Local edit"),
+      )
+
+      repository.restoreServerMemo("memos/1", Memo(name = "memos/1", content = "Server"))
+
+      assertEquals(listOf("Local edit"), cache.memos.map { it.content })
+    }
+
+  @Test
+  fun `when restoreServerMemo for a memo without pending operations then caches the server version`() =
+    runTest {
+      val (repository, cache, _) = createRepository()
+      cache.memos.add(Memo(name = "memos/1", content = "Local edit"))
+
+      repository.restoreServerMemo("memos/1", Memo(name = "memos/1", content = "Server"))
+
+      assertEquals(listOf("Server"), cache.memos.map { it.content })
+    }
+
   // ========== Fake Implementations ==========
 
   private class FakeMemoCache : MemoCache {

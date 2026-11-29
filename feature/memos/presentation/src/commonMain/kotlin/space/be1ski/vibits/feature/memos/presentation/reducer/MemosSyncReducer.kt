@@ -41,6 +41,10 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
         command(MemosEffect.LoadSyncStatus)
       }
 
+      is MemosAction.Sync.CachedMemosReloaded -> {
+        state { state.copy(memos = sortedMemos(action.memos), memosRevision = state.memosRevision + 1) }
+      }
+
       is MemosAction.Sync.SyncConflictDetected -> {
         state {
           state.copy(

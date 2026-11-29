@@ -194,7 +194,7 @@ class MemosSyncEffectHandlerTest {
       val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
       assertEquals(
-        listOf(MemosAction.Loading.MemosLoaded(listOf(cachedMemo)), MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC))),
+        listOf(MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo)), MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC))),
         actions,
       )
     }
@@ -216,7 +216,7 @@ class MemosSyncEffectHandlerTest {
       val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
       assertEquals(
-        listOf(MemosAction.Loading.MemosLoaded(listOf(cachedMemo)), MemosAction.Sync.SyncConflictDetected(conflicts)),
+        listOf(MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo)), MemosAction.Sync.SyncConflictDetected(conflicts)),
         actions,
       )
     }
