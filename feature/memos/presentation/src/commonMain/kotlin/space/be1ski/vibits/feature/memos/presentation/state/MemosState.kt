@@ -47,4 +47,5 @@ data class MemosState(
   val hasSyncError: Boolean get() = serverFailure != null || syncStatus.hasFailedOperations
   val showsLastLoadedData: Boolean get() = serverFailure != null && initialDataLoaded
   val hasRequestInFlight: Boolean get() = remoteLoadsInFlight > 0 || isSyncing
+  val firstLoadFailure: ServerFailure? get() = serverFailure?.takeIf { !initialDataLoaded && !hasRequestInFlight }
 }

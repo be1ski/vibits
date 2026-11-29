@@ -16,6 +16,8 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.time.Instant
 
 class MemosReducerTest {
@@ -1016,6 +1018,53 @@ class MemosReducerTest {
 
       assertNoEffects()
       assertEquals(0, state.remoteLoadsInFlight)
+    }
+
+  @Test
+  fun `when the first load fails with an empty cache then the failure shows until Retry and an empty answer opens the account`() =
+    memosReducer.test(onlineState) {
+      send(MemosAction.Loading.CachedMemosLoaded(emptyList()))
+      assertNull(state.firstLoadFailure)
+
+      send(MemosAction.Loading.RemoteMemosFailed(loadFailure))
+      assertEquals(loadFailure, state.firstLoadFailure)
+      assertFalse(state.initialDataLoaded)
+
+      send(MemosAction.Loading.Retry)
+      assertNull(state.firstLoadFailure)
+
+      send(MemosAction.Loading.RemoteMemosLoaded(emptyList()))
+      assertState { initialDataLoaded && memos.isEmpty() && firstLoadFailure == null && serverFailure == null }
+    }
+
+  @Test
+  fun `when the retried first load fails again then the new failure shows`() =
+    memosReducer.test(onlineState) {
+      val noStatus = ServerFailure(null, ServerFailure.Retry.LOAD)
+      send(MemosAction.Loading.CachedMemosLoaded(emptyList()))
+      send(MemosAction.Loading.RemoteMemosFailed(loadFailure))
+      send(MemosAction.Loading.Retry)
+      send(MemosAction.Loading.RemoteMemosFailed(noStatus))
+
+      assertEquals(noStatus, state.firstLoadFailure)
+    }
+
+  @Test
+  fun `when the cache cannot be read online then the memos load from the server`() =
+    memosReducer.test(onlineState) {
+      send(MemosAction.Loading.CachedMemosFailed)
+
+      assertState { isLoading && remoteLoadsInFlight == 1 && !initialDataLoaded }
+      assertCommands(MemosEffect.LoadRemoteMemos)
+    }
+
+  @Test
+  fun `when the local storage cannot be read offline then it is read again instead of opening an empty account`() =
+    memosReducer.test(MemosState(isOfflineMode = true)) {
+      send(MemosAction.Loading.CachedMemosFailed)
+
+      assertState { isLoading && remoteLoadsInFlight == 1 && !initialDataLoaded }
+      assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
   @Test

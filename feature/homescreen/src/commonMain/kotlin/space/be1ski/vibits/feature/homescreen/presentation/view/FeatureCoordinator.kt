@@ -26,26 +26,9 @@ internal fun FeatureCoordinator(
   currentTheme: AppTheme,
   callbacks: AppContentCallbacks,
 ) {
-  val dispatchers =
-    FeatureDispatchers(
-      dispatchApp = features.app::send,
-      dispatchMemos = features.memos::send,
-      dispatchHabits = features.habits::send,
-    )
+  val dispatchers = features.dispatchers()
 
-  // Cross-feature coordination via Settings notifications
-  LaunchedEffect(features.settings) {
-    features.settings.notifications.collect { notification ->
-      val currentMemosState = features.memos.state.value
-      handleNotification(
-        notification,
-        currentMemosState.baseUrl,
-        currentMemosState.token,
-        dispatchers,
-        callbacks,
-      )
-    }
-  }
+  ObserveSettingsNotifications(features, callbacks)
 
   // Auto-open settings when credentials required (skip for DEMO/OFFLINE modes)
   val wideLayout = LocalWideLayout.current
@@ -82,6 +65,34 @@ internal fun FeatureCoordinator(
     }
   }
 }
+
+// Cross-feature coordination via Settings notifications
+@Composable
+internal fun ObserveSettingsNotifications(
+  features: AppFeatures,
+  callbacks: AppContentCallbacks,
+) {
+  LaunchedEffect(features.settings) {
+    val dispatchers = features.dispatchers()
+    features.settings.notifications.collect { notification ->
+      val currentMemosState = features.memos.state.value
+      handleNotification(
+        notification,
+        currentMemosState.baseUrl,
+        currentMemosState.token,
+        dispatchers,
+        callbacks,
+      )
+    }
+  }
+}
+
+private fun AppFeatures.dispatchers() =
+  FeatureDispatchers(
+    dispatchApp = app::send,
+    dispatchMemos = memos::send,
+    dispatchHabits = habits::send,
+  )
 
 private fun handleNotification(
   effect: SettingsEffect.Notification,

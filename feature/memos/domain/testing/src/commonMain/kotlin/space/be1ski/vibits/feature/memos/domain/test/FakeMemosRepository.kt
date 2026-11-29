@@ -6,6 +6,7 @@ import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 class FakeMemosRepository : MemosRepository {
   var cachedMemosResult: List<Memo> = emptyList()
   var cachedMemosError: Throwable? = null
+  var cachedMemosFailure: Throwable? = null
   var listMemosResult: Result<List<Memo>> = Result.success(emptyList())
   var updateMemoResult: Result<Memo> = Result.success(Memo())
   var createMemoResult: Result<Memo> = Result.success(Memo())
@@ -31,6 +32,7 @@ class FakeMemosRepository : MemosRepository {
   override suspend fun cachedMemos(): List<Memo> {
     cachedMemosCalls += 1
     cachedMemosError?.let { throw it }
+    cachedMemosFailure?.let { throw it }
     return cachedMemosResult
   }
 

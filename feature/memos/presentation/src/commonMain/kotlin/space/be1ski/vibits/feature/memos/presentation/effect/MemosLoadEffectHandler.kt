@@ -29,6 +29,10 @@ class MemosLoadEffectHandler(
       Log.d(TAG, "Loading cached memos")
       runSuspendCatching { loadCachedMemos() }
         .onSuccess { memos -> emit(MemosAction.Loading.CachedMemosLoaded(memos)) }
+        .onFailure { error ->
+          Log.e(TAG, "Failed to read cached memos", error)
+          emit(MemosAction.Loading.CachedMemosFailed)
+        }
     }
 
   private fun handleRefreshMemos(): Flow<MemosAction> =

@@ -421,6 +421,57 @@ class AppScreenshotTest {
     }
   }
 
+  @Test
+  fun `when the first load failed then captures the failure screen`() =
+    captureFirstLoadFailure("app_first_load_failure", SettingsState())
+
+  @Test
+  fun `when settings open over the failed first load then captures the settings dialog`() =
+    captureFirstLoadFailure(
+      "app_first_load_failure_settings",
+      SettingsState(isOpen = true, appMode = AppMode.ONLINE, editBaseUrl = "https://memos.example.com", editToken = "token"),
+    )
+
+  private fun captureFirstLoadFailure(
+    name: String,
+    settingsState: SettingsState,
+  ) {
+    val features =
+      AppFeatures(
+        app = RecordingFeature(AppState(appMode = AppMode.ONLINE, periodStartDate = today)),
+        memos = RecordingFeature(MemosState(serverFailure = ServerFailure(503, ServerFailure.Retry.LOAD))),
+        habits = RecordingFeature(HabitsState()),
+        settings = RecordingFeature(settingsState),
+      )
+    captureAllVariants(
+      name,
+      assertions = { onNodeWithTag(AppShellTestTags.FIRST_LOAD_FAILURE).assertIsDisplayed() },
+    ) {
+      AppContent(
+        appMode = AppMode.ONLINE,
+        showOnboarding = false,
+        justFinishedOnboarding = false,
+        featuresState =
+          FeaturesState(
+            modeSelection = RecordingFeature(ModeSelectionState()),
+            onboarding = RecordingFeature(OnboardingState()),
+            app = features,
+          ),
+        config =
+          AppContentConfig(
+            appTheme = AppTheme.SYSTEM,
+            appLanguage = AppLanguage.ENGLISH,
+            exportService = fakeExportService,
+            currentVersion = "dev",
+            getChangelog = fakeGetChangelog,
+            checkForUpdate = null,
+            appUpdater = null,
+          ),
+        callbacks = AppContentCallbacks(onResetApp = {}, onThemeChanged = {}, onLanguageChanged = {}),
+      )
+    }
+  }
+
   // endregion
 
   // region Habits stats

@@ -16,14 +16,22 @@ import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.strings.generated.Res
+import space.be1ski.vibits.core.strings.generated.action_retry
+import space.be1ski.vibits.core.strings.generated.msg_connection_failed_hint
 import space.be1ski.vibits.core.strings.generated.msg_state_loading
+import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.strings.generated.title_state_loading
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.StatePanel
 import space.be1ski.vibits.feature.homescreen.di.AppDependencies
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.mode.presentation.view.ModeSelectionScreen
 import space.be1ski.vibits.feature.onboarding.presentation.view.OnboardingScreen
+import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
+import space.be1ski.vibits.feature.settings.presentation.view.SettingsDialog
 
 @Composable
 internal fun SyncAppMode(
@@ -100,21 +108,73 @@ private fun AppWithLoadingScreen(
   callbacks: AppContentCallbacks,
 ) {
   val memosState by features.memos.state.collectAsState()
+  val firstLoadFailure = memosState.firstLoadFailure
 
-  if (!memosState.initialDataLoaded) {
-    LoadingScreen()
-  } else {
-    VibitsApp(
-      features = features,
-      justFinishedOnboarding = justFinishedOnboarding,
-      config = config,
-      callbacks = callbacks,
-    )
+  when {
+    memosState.initialDataLoaded ->
+      VibitsApp(
+        features = features,
+        justFinishedOnboarding = justFinishedOnboarding,
+        config = config,
+        callbacks = callbacks,
+      )
+    firstLoadFailure != null -> FirstLoadFailureScreen(firstLoadFailure, memosState, features, config, callbacks)
+    else -> LoadingScreen()
   }
 }
 
 @Composable
 private fun LoadingScreen() {
+  FullScreenState(AppShellTestTags.LOADING_SCREEN) {
+    StatePanel(
+      title = stringResource(Res.string.title_state_loading),
+      message = stringResource(Res.string.msg_state_loading),
+      icon = { CircularProgressIndicator() },
+    )
+  }
+}
+
+@Composable
+private fun FirstLoadFailureScreen(
+  serverFailure: ServerFailure,
+  memosState: MemosState,
+  features: AppFeatures,
+  config: AppContentConfig,
+  callbacks: AppContentCallbacks,
+) {
+  val appState by features.app.state.collectAsState()
+  val settingsState by features.settings.state.collectAsState()
+  ObserveSettingsNotifications(features, callbacks)
+
+  FullScreenState(AppShellTestTags.FIRST_LOAD_FAILURE) {
+    StatePanel(
+      title = serverFailureText(serverFailure),
+      message = stringResource(Res.string.msg_connection_failed_hint),
+      primaryActionLabel = stringResource(Res.string.action_retry),
+      onPrimaryAction = { features.memos.send(MemosAction.Loading.Retry) },
+      secondaryActionLabel = stringResource(Res.string.nav_settings),
+      onSecondaryAction = {
+        features.settings.send(
+          SettingsAction.Dialog.Open(
+            baseUrl = memosState.baseUrl,
+            token = memosState.token,
+            appMode = appState.appMode,
+            language = config.appLanguage,
+            theme = config.appTheme,
+            syncDebounceSeconds = settingsState.selectedSyncDebounceSeconds,
+          ),
+        )
+      },
+    )
+  }
+  SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService)
+}
+
+@Composable
+private fun FullScreenState(
+  testTag: String,
+  content: @Composable () -> Unit,
+) {
   Surface(
     modifier = Modifier.fillMaxSize(),
     color = MaterialTheme.colorScheme.background,
@@ -124,14 +184,10 @@ private fun LoadingScreen() {
         Modifier
           .fillMaxSize()
           .padding(Indent.xl)
-          .testTag(AppShellTestTags.LOADING_SCREEN),
+          .testTag(testTag),
       contentAlignment = Alignment.Center,
     ) {
-      StatePanel(
-        title = stringResource(Res.string.title_state_loading),
-        message = stringResource(Res.string.msg_state_loading),
-        icon = { CircularProgressIndicator() },
-      )
+      content()
     }
   }
 }

@@ -28,10 +28,12 @@ class MemosLoadEffectHandlerTest {
   private fun createHandler(
     cachedMemos: List<Memo> = emptyList(),
     listMemosResult: Result<List<Memo>> = Result.success(emptyList()),
+    cachedMemosFailure: Throwable? = null,
   ): MemosLoadEffectHandler {
     val repository = FakeMemosRepository()
     repository.cachedMemosResult = cachedMemos
     repository.listMemosResult = listMemosResult
+    repository.cachedMemosFailure = cachedMemosFailure
 
     return MemosLoadEffectHandler(
       loadMemos = LoadMemosUseCase(repository),
@@ -84,6 +86,26 @@ class MemosLoadEffectHandlerTest {
       assertEquals(1, actions.size)
       val action = actions[0] as MemosAction.Loading.CachedMemosLoaded
       assertEquals(3, action.memos.size)
+    }
+
+  @Test
+  fun `when the cache cannot be read then CachedMemosFailed is emitted`() =
+    runTest {
+      val handler = createHandler(cachedMemosFailure = IllegalStateException("disk I/O error"))
+
+      val actions = handler(MemosEffect.LoadCachedMemos).toList()
+
+      assertEquals(listOf<MemosAction>(MemosAction.Loading.CachedMemosFailed), actions)
+    }
+
+  @Test
+  fun `when the cache read is cancelled then CancellationException propagates`() =
+    runTest {
+      val handler = createHandler(cachedMemosFailure = CancellationException("cancelled"))
+
+      assertFailsWith<CancellationException> {
+        handler(MemosEffect.LoadCachedMemos).toList()
+      }
     }
 
   // ========== LoadRemoteMemos Tests ==========

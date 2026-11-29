@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.locale.AppLanguage
+import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
@@ -19,6 +20,8 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.memos.domain.model.ExportResult
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
+import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import java.util.Locale
@@ -73,6 +76,32 @@ fun VibitsAppForTest(
   VibitsTheme(wideLayout = wideLayout) {
     val config = remember { testConfig() }
     VibitsApp(features = features, config = config, clock = clock, today = today)
+  }
+}
+
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.setAppContentForTest(
+  appMode: AppMode,
+  features: AppFeatures,
+  wideLayout: Boolean,
+) {
+  setContent {
+    VibitsTheme(wideLayout = wideLayout) {
+      val config = remember { testConfig() }
+      AppContent(
+        appMode = appMode,
+        showOnboarding = false,
+        justFinishedOnboarding = false,
+        featuresState =
+          FeaturesState(
+            modeSelection = RecordingFeature(ModeSelectionState()),
+            onboarding = RecordingFeature(OnboardingState()),
+            app = features,
+          ),
+        config = config,
+        callbacks = AppContentCallbacks(onResetApp = {}, onThemeChanged = {}, onLanguageChanged = {}),
+      )
+    }
   }
 }
 
