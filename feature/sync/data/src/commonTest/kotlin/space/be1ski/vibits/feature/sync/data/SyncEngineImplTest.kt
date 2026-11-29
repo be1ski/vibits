@@ -23,8 +23,29 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 class SyncEngineImplTest {
+  private val localEditedMemo = Memo(name = "memos/1", content = "local content")
+  private val localNewMemo = Memo(name = "local_123_456", content = "new memo")
+  private val newerServerMemo =
+    Memo(name = "memos/1", content = "server content", updateTime = Instant.parse("2024-01-02T00:00:00Z"))
+  private val conflictingUpdate =
+    SyncOperation(
+      id = "op-conflict",
+      type = SyncOperationType.UPDATE,
+      memoName = "memos/1",
+      content = "local content",
+      createdAt = Instant.parse("2024-01-01T00:00:00Z"),
+    )
+  private val unrelatedCreate =
+    SyncOperation(
+      id = "op-create",
+      type = SyncOperationType.CREATE,
+      memoName = "local_123_456",
+      content = "new memo",
+    )
+
   private fun createEngine(
     credentials: Credentials = Credentials(baseUrl = "https://memos.example.com", token = "test-token"),
     remoteSource: FakeMemosRemoteSource = FakeMemosRemoteSource(),
@@ -183,13 +204,13 @@ class SyncEngineImplTest {
           credentials = Credentials(baseUrl = "", token = ""),
         )
 
-      val result = engine.forceServerSync()
+      val result = engine.forceServerSync(emptySet())
 
       assertIs<SyncResult.NoCredentials>(result)
     }
 
   @Test
-  fun `when forceServerSync then discards pending operations and replaces with server data`() =
+  fun `when forceServerSync with every pending operation given then discards them and replaces with server data`() =
     runTest {
       val operation =
         SyncOperation(
@@ -208,9 +229,10 @@ class SyncEngineImplTest {
           pendingOperations = listOf(operation),
         )
 
-      val result = engine.forceServerSync()
+      val result = engine.forceServerSync(setOf("op-1"))
 
       assertIs<SyncResult.Success>(result)
+      assertEquals(0, remoteSource.updateCalls)
       assertTrue(syncQueue.operations.isEmpty())
       assertEquals(1, cache.replaceCalls)
     }
@@ -222,9 +244,92 @@ class SyncEngineImplTest {
       val (engine, _, _) =
         createEngine(remoteSource = remoteSource)
 
-      val result = engine.forceServerSync()
+      val result = engine.forceServerSync(emptySet())
 
       assertIs<SyncResult.Error>(result)
+    }
+
+  @Test
+  fun `when forceServerSync then discards only given operations and sends the rest`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo))
+      val (engine, cache, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localEditedMemo, localNewMemo),
+          pendingOperations = listOf(conflictingUpdate, unrelatedCreate),
+        )
+
+      val result = engine.forceServerSync(setOf("op-conflict"))
+
+      assertIs<SyncResult.Success>(result)
+      assertEquals(0, remoteSource.updateCalls)
+      assertEquals(1, remoteSource.createCalls)
+      assertEquals(listOf("server content", "new memo"), result.syncedMemos.map { it.content })
+      assertEquals(listOf("server content", "new memo"), cache.readMemos().map { it.content })
+      assertTrue(syncQueue.operations.isEmpty())
+    }
+
+  @Test
+  fun `when forceServerSync cannot fetch server memos then keeps every pending operation`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource(shouldFail = true)
+      val (engine, _, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localEditedMemo, localNewMemo),
+          pendingOperations = listOf(conflictingUpdate, unrelatedCreate),
+        )
+
+      val result = engine.forceServerSync(setOf("op-conflict"))
+
+      assertIs<SyncResult.Error>(result)
+      assertEquals(listOf("op-conflict", "op-create"), syncQueue.operations.map { it.id })
+    }
+
+  @Test
+  fun `when forceServerSync cannot send a remaining operation then returns Error and keeps it queued`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo), failWrites = true)
+      val (engine, _, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localEditedMemo, localNewMemo),
+          pendingOperations = listOf(conflictingUpdate, unrelatedCreate),
+        )
+
+      val result = engine.forceServerSync(setOf("op-conflict"))
+
+      assertIs<SyncResult.Error>(result)
+      assertEquals(listOf("op-create"), syncQueue.operations.map { it.id })
+    }
+
+  @Test
+  fun `when forceServerSync finds a conflict outside the given operations then returns Conflict and keeps it queued`() =
+    runTest {
+      val lateConflictingDelete =
+        SyncOperation(
+          id = "op-late",
+          type = SyncOperationType.DELETE,
+          memoName = "memos/2",
+          createdAt = Instant.parse("2024-01-01T00:00:00Z"),
+        )
+      val newerServerMemo2 =
+        Memo(name = "memos/2", content = "server content 2", updateTime = Instant.parse("2024-01-02T00:00:00Z"))
+      val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo, newerServerMemo2))
+      val (engine, _, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localEditedMemo),
+          pendingOperations = listOf(conflictingUpdate, lateConflictingDelete),
+        )
+
+      val result = engine.forceServerSync(setOf("op-conflict"))
+
+      assertIs<SyncResult.Conflict>(result)
+      assertEquals(listOf("op-late"), result.conflicts.map { it.operation.id })
+      assertEquals(listOf("op-late"), syncQueue.operations.map { it.id })
+      assertEquals(0, remoteSource.deleteCalls)
     }
 
   // ========== forceLocalSync Tests ==========
@@ -402,7 +507,7 @@ class SyncEngineImplTest {
       val (engine, _, _) = createEngine(remoteSource = cancellingSource)
 
       assertFailsWith<CancellationException> {
-        engine.forceServerSync()
+        engine.forceServerSync(emptySet())
       }
     }
 
@@ -438,11 +543,13 @@ class SyncEngineImplTest {
   // ========== Fake Implementations ==========
 
   private class FakeMemosRemoteSource(
-    private val memos: List<Memo> = emptyList(),
+    memos: List<Memo> = emptyList(),
     private val pages: List<List<Memo>>? = null,
     private val shouldFail: Boolean = false,
+    private val failWrites: Boolean = false,
     private val exceptionToThrow: Exception? = null,
   ) : MemosRemoteSource {
+    private val serverMemos = memos.toMutableList()
     var createCalls = 0
       private set
     var updateCalls = 0
@@ -468,13 +575,13 @@ class SyncEngineImplTest {
         return MemosPage(memos = currentPage, nextPageToken = nextToken)
       }
 
-      return MemosPage(memos = memos, nextPageToken = null)
+      return MemosPage(memos = serverMemos.toList(), nextPageToken = null)
     }
 
     override suspend fun createMemo(content: String): Memo {
       createCalls++
-      if (shouldFail) throw RuntimeException("Remote source error")
-      return Memo(name = "memos/new-1", content = content)
+      if (shouldFail || failWrites) throw RuntimeException("Remote source error")
+      return Memo(name = "memos/new-1", content = content).also { serverMemos += it }
     }
 
     override suspend fun updateMemo(
@@ -482,13 +589,16 @@ class SyncEngineImplTest {
       content: String,
     ): Memo {
       updateCalls++
-      if (shouldFail) throw RuntimeException("Remote source error")
-      return Memo(name = name, content = content)
+      if (shouldFail || failWrites) throw RuntimeException("Remote source error")
+      return Memo(name = name, content = content).also { updated ->
+        serverMemos.replaceAll { if (it.name == name) updated else it }
+      }
     }
 
     override suspend fun deleteMemo(name: String) {
       deleteCalls++
-      if (shouldFail) throw RuntimeException("Remote source error")
+      if (shouldFail || failWrites) throw RuntimeException("Remote source error")
+      serverMemos.removeAll { it.name == name }
     }
   }
 

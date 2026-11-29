@@ -1199,7 +1199,7 @@ class MemosReducerTest {
       send(MemosAction.Sync.ResolveKeepServer)
 
       assertState { isSyncing }
-      assertCommands(MemosEffect.ForceServerSync)
+      assertCommands(MemosEffect.ForceServerSync(emptySet()))
     }
 
   @Test

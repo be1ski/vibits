@@ -167,10 +167,18 @@ class MemosSyncEffectHandlerTest {
     runTest {
       fakeSyncEngine.forceServerSyncResult = SyncResult.Success(listOf(testMemo))
 
-      val actions = handler(MemosEffect.ForceServerSync).toList()
+      val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
       assertEquals(1, actions.size)
       assertTrue(actions[0] is MemosAction.Sync.SyncCompleted)
+    }
+
+  @Test
+  fun `when ForceServerSync then passes operation ids to sync engine`() =
+    runTest {
+      handler(MemosEffect.ForceServerSync(setOf("op-1", "op-2"))).toList()
+
+      assertEquals(setOf("op-1", "op-2"), fakeSyncEngine.forceServerSyncOperationIds)
     }
 
   @Test
@@ -178,20 +186,28 @@ class MemosSyncEffectHandlerTest {
     runTest {
       fakeSyncEngine.forceServerSyncResult = SyncResult.Error("Error")
 
-      val actions = handler(MemosEffect.ForceServerSync).toList()
+      val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
       assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC))), actions)
     }
 
   @Test
-  fun `when ForceServerSync returns conflict then emits SyncFailed`() =
+  fun `when ForceServerSync returns conflict then emits SyncConflictDetected`() =
     runTest {
-      fakeSyncEngine.forceServerSyncResult = SyncResult.Conflict(emptyList())
+      val conflicts =
+        listOf(
+          SyncConflict(
+            operation = SyncOperation(id = "op-late", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "local"),
+            localMemo = testMemo,
+            serverMemo = testMemo.copy(content = "server"),
+            conflictType = ConflictType.SERVER_NEWER,
+          ),
+        )
+      fakeSyncEngine.forceServerSyncResult = SyncResult.Conflict(conflicts)
 
-      val actions = handler(MemosEffect.ForceServerSync).toList()
+      val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
-      assertEquals(1, actions.size)
-      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC))), actions)
+      assertEquals(listOf<MemosAction>(MemosAction.Sync.SyncConflictDetected(conflicts)), actions)
     }
 
   @Test
@@ -199,7 +215,7 @@ class MemosSyncEffectHandlerTest {
     runTest {
       fakeSyncEngine.forceServerSyncResult = SyncResult.NoCredentials
 
-      val actions = handler(MemosEffect.ForceServerSync).toList()
+      val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
       assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD))), actions)
     }

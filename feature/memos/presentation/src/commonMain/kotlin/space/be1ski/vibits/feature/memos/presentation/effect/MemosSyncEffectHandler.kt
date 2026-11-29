@@ -32,7 +32,7 @@ class MemosSyncEffectHandler(
       is MemosEffect.PerformSync -> handlePerformSync(debounce = true)
       is MemosEffect.PerformSyncNow -> handlePerformSync(debounce = false)
       is MemosEffect.ForceLocalSync -> handleForceLocalSync()
-      is MemosEffect.ForceServerSync -> handleForceServerSync()
+      is MemosEffect.ForceServerSync -> handleForceServerSync(effect.operationIds)
       is MemosEffect.LoadSyncStatus -> handleLoadSyncStatus()
       is MemosEffect.ObserveSyncStatus -> handleObserveSyncStatus()
     }
@@ -91,10 +91,10 @@ class MemosSyncEffectHandler(
       }
     }
 
-  private fun handleForceServerSync(): Flow<MemosAction> =
+  private fun handleForceServerSync(operationIds: Set<String>): Flow<MemosAction> =
     actions {
       Log.d(TAG, "Forcing server sync")
-      when (val result = syncEngine.forceServerSync()) {
+      when (val result = syncEngine.forceServerSync(operationIds)) {
         is SyncResult.Success -> {
           Log.i(TAG, "Force server sync completed")
           emit(MemosAction.Sync.SyncCompleted(result.syncedMemos))
@@ -104,8 +104,8 @@ class MemosSyncEffectHandler(
           emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.FORCE_SERVER_SYNC)))
         }
         is SyncResult.Conflict -> {
-          // Shouldn't happen with force sync
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC)))
+          Log.w(TAG, "Force server sync conflicts: ${result.conflicts.size}")
+          emit(MemosAction.Sync.SyncConflictDetected(result.conflicts))
         }
         is SyncResult.NoCredentials -> {
           emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))

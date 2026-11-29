@@ -42,7 +42,7 @@ internal class SyncEngineImpl(
 
   override suspend fun performSync(): SyncResult = withSyncLock { performSyncInternal() }
 
-  override suspend fun forceServerSync(): SyncResult = withSyncLock { forceServerSyncInternal() }
+  override suspend fun forceServerSync(operationIds: Set<String>): SyncResult = withSyncLock { forceServerSyncInternal(operationIds) }
 
   override suspend fun forceLocalSync(): SyncResult = withSyncLock { forceLocalSyncInternal() }
 
@@ -68,15 +68,14 @@ internal class SyncEngineImpl(
 
     return runSuspendCatching {
       Log.i(TAG, "Starting sync...")
-      executeSyncFlow()
+      executeSyncFlow(fetchServerMemos())
     }.getOrElse { e ->
       Log.e(TAG, "Sync failed", e)
       SyncResult.Error(e.message ?: "Sync failed", e)
     }
   }
 
-  private suspend fun executeSyncFlow(): SyncResult {
-    val serverMemos = fetchServerMemos()
+  private suspend fun executeSyncFlow(serverMemos: List<Memo>): SyncResult {
     Log.d(TAG, "Fetched ${serverMemos.size} memos from server")
 
     val pendingOperations = syncQueue.getPendingOperations()
@@ -130,7 +129,7 @@ internal class SyncEngineImpl(
     }
   }
 
-  private suspend fun forceServerSyncInternal(): SyncResult {
+  private suspend fun forceServerSyncInternal(operationIds: Set<String>): SyncResult {
     val credentials = credentialsRepository.load()
     if (!credentials.isFilled) {
       return SyncResult.NoCredentials
@@ -140,13 +139,11 @@ internal class SyncEngineImpl(
       Log.i(TAG, "Forcing server sync...")
       val serverMemos = fetchServerMemos()
 
-      val pendingOperations = syncQueue.getPendingOperations()
-      pendingOperations.forEach { syncQueue.removeOperation(it.id) }
-      Log.d(TAG, "Discarded ${pendingOperations.size} pending operations")
+      val discardedOperations = syncQueue.getPendingOperations().filter { it.id in operationIds }
+      discardedOperations.forEach { syncQueue.removeOperation(it.id) }
+      Log.d(TAG, "Discarded ${discardedOperations.size} conflicting operations")
 
-      offlineFirstRepository.replaceAllMemos(serverMemos)
-      Log.i(TAG, "Force server sync completed")
-      SyncResult.Success(serverMemos)
+      executeSyncFlow(serverMemos)
     }.getOrElse { e ->
       Log.e(TAG, "Force server sync failed", e)
       SyncResult.Error(e.message ?: "Force sync failed", e)
