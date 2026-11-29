@@ -135,12 +135,14 @@
     <string name="msg_edit_config_warning">この設定を編集すると、すべての過去データに影響します。新しい習慣は過去の日付で「未完了」と表示されます。</string>
     <string name="msg_edit_config_warning_detail">推奨: 新しい設定を作成してください。過去データは古い設定のまま保持され、新しいデータは新しい設定を使用します。</string>
     <string name="msg_delete_config_warning">この設定を削除してもよろしいですか？これにより、メモから設定投稿が完全に削除されます。</string>
+    <string name="msg_checkins_calc_failed">記録を集計できませんでした</string>
     <string name="msg_delete_day_confirm">習慣が選択されていません。この日のエントリは削除されます。</string>
     <string name="msg_delete_day_warning">この日のエントリーを削除してもよろしいですか？トラッキング投稿がメモから完全に削除されます。</string>
     <string name="msg_empty_state_no_habits">習慣を作成してオフライン記録を開始しましょう。</string>
     <string name="msg_fill_all_fields">すべての項目を入力してください</string>
     <string name="msg_habit_name_required">習慣名は必須です</string>
     <string name="msg_habit_setup">習慣にわかりやすい名前を付けてください。</string>
+    <string name="msg_loading_checkins">記録を読み込んでいます…</string>
     <string name="msg_no_habits_tracked">習慣の記録なし</string>
     <string name="msg_no_habits_yet">まだ習慣が設定されていません。</string>
     <string name="msg_no_logs">ログがありません</string>
@@ -152,6 +154,7 @@
     <string name="msg_mark_not_done_confirm">%2$sの「%1$s」の完了を取り消しますか？</string>
     <string name="msg_offline_onboarding_success">準備完了です。今日の最初の記録をつけましょう。</string>
     <string name="msg_offline_onboarding_welcome">デバイス上でローカルに習慣を記録します。アカウントは不要です。</string>
+    <string name="msg_refreshing">更新中…</string>
     <string name="msg_restart_required">言語変更を適用するには再起動が必要です</string>
 
     <!-- Language selection -->

@@ -132,6 +132,7 @@
     <!-- Messages -->
     <string name="msg_connection_failed">Не удалось подключиться</string>
     <string name="msg_delete_config_warning">Удалить эту конфигурацию? Запись с конфигурацией будет безвозвратно удалена из воспоминаний.</string>
+    <string name="msg_checkins_calc_failed">Не удалось посчитать отметки</string>
     <string name="msg_delete_day_confirm">Привычки не выбраны. Запись за этот день будет удалена.</string>
     <string name="msg_delete_day_warning">Удалить этот день? Запись с отметками будет безвозвратно удалена из воспоминаний.</string>
     <string name="msg_edit_config_warning">Изменение этой конфигурации повлияет на все исторические данные. Для прошлых дней новые привычки будут показаны как «не выполнено».</string>
@@ -140,6 +141,7 @@
     <string name="msg_fill_all_fields">Заполните все поля</string>
     <string name="msg_habit_name_required">Укажите название привычки</string>
     <string name="msg_habit_setup">Придумайте понятное название для привычки.</string>
+    <string name="msg_loading_checkins">Загружаем отметки…</string>
     <string name="msg_no_habits_tracked">Нет отмеченных привычек</string>
     <string name="msg_no_habits_yet">Привычек пока нет.</string>
     <string name="msg_no_logs">Логов пока нет.</string>
@@ -151,6 +153,7 @@
     <string name="msg_mark_not_done_confirm">Снять отметку «%1$s» за %2$s?</string>
     <string name="msg_offline_onboarding_success">Готово. Сделайте первую отметку сегодня.</string>
     <string name="msg_offline_onboarding_welcome">Отслеживайте привычки локально на устройстве. Аккаунт не нужен.</string>
+    <string name="msg_refreshing">Обновляем…</string>
     <string name="msg_restart_required">Перезапустите приложение, чтобы применить выбранный язык</string>
 
     <!-- Language selection -->

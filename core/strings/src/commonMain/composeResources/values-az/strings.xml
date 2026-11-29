@@ -135,12 +135,14 @@
     <string name="msg_edit_config_warning">Bu konfiqurasiyanı redaktə etmək bütün tarixi məlumatlara təsir edəcək. Yeni vərdişlər əvvəlki günlər üçün «tamamlanmayıb» kimi görünəcək.</string>
     <string name="msg_edit_config_warning_detail">Ən yaxşı təcrübə: yeni konfiqurasiya yaradın. Tarixi məlumatlar köhnə konfiqurasiyada qalar, yeni məlumatlar isə yenisini istifadə edər.</string>
     <string name="msg_delete_config_warning">Bu konfiqurasiyanı silmək istədiyinizə əminsiniz? Bu, konfiqurasiya yazısını qeydlərinizdən birdəfəlik siləcək.</string>
+    <string name="msg_checkins_calc_failed">Qeydləri hesablamaq mümkün olmadı</string>
     <string name="msg_delete_day_confirm">Vərdiş seçilməyib. Günlük qeyd silinəcək.</string>
     <string name="msg_delete_day_warning">Bu günün qeydini silmək istədiyinizdən əminsiniz? Bu, izləmə yazısını qeydlərinizdən birdəfəlik siləcək.</string>
     <string name="msg_empty_state_no_habits">Oflayn rejimdə izləməyə başlamaq üçün vərdiş yaradın.</string>
     <string name="msg_fill_all_fields">Bütün sahələri doldurun</string>
     <string name="msg_habit_name_required">Vərdiş adı tələb olunur</string>
     <string name="msg_habit_setup">Vərdişiniz üçün mənalı ad düşünün.</string>
+    <string name="msg_loading_checkins">Qeydlər yüklənir…</string>
     <string name="msg_no_habits_tracked">Heç bir vərdiş izlənməyib</string>
     <string name="msg_no_habits_yet">Vərdişlər hələ tənzimlənməyib.</string>
     <string name="msg_no_logs">Loglar hələ yoxdur</string>
@@ -152,6 +154,7 @@
     <string name="msg_mark_not_done_confirm">%2$s tarixində «%1$s» qeydini silmək istəyirsiniz?</string>
     <string name="msg_offline_onboarding_success">Hər şey hazırdır. Bu gün ilk qeydi işarələyin.</string>
     <string name="msg_offline_onboarding_welcome">Vərdişləri cihazınızda yerli olaraq izləyin. Hesab lazım deyil.</string>
+    <string name="msg_refreshing">Yenilənir…</string>
     <string name="msg_restart_required">Dil dəyişikliyini tətbiq etmək üçün yenidən başlatma tələb olunur</string>
 
     <!-- Language selection -->

@@ -14,7 +14,6 @@ class PreferencesRepositoryImplTest {
     val store =
       FakePreferencesStore(
         LocalUserPreferences(
-          habitsTimeRangeTab = "MONTHS",
           postsTimeRangeTab = "QUARTERS",
           language = "ENGLISH",
           theme = "DARK",
@@ -25,7 +24,6 @@ class PreferencesRepositoryImplTest {
 
     val result = repository.load()
 
-    assertEquals(TimeRangeTab.MONTHS, result.habitsTimeRangeTab)
     assertEquals(TimeRangeTab.QUARTERS, result.postsTimeRangeTab)
     assertEquals(AppLanguage.ENGLISH, result.language)
     assertEquals(AppTheme.DARK, result.theme)
@@ -33,29 +31,10 @@ class PreferencesRepositoryImplTest {
   }
 
   @Test
-  fun `when habitsTimeRangeTab is invalid then defaults to WEEKS`() {
-    val store =
-      FakePreferencesStore(
-        LocalUserPreferences(
-          habitsTimeRangeTab = "INVALID",
-          postsTimeRangeTab = "WEEKS",
-          language = "SYSTEM",
-          theme = "SYSTEM",
-        ),
-      )
-    val repository = PreferencesRepositoryImpl(store)
-
-    val result = repository.load()
-
-    assertEquals(TimeRangeTab.WEEKS, result.habitsTimeRangeTab)
-  }
-
-  @Test
   fun `when postsTimeRangeTab is invalid then defaults to WEEKS`() {
     val store =
       FakePreferencesStore(
         LocalUserPreferences(
-          habitsTimeRangeTab = "WEEKS",
           postsTimeRangeTab = "GARBAGE",
           language = "SYSTEM",
           theme = "SYSTEM",
@@ -73,7 +52,6 @@ class PreferencesRepositoryImplTest {
     val store =
       FakePreferencesStore(
         LocalUserPreferences(
-          habitsTimeRangeTab = "WEEKS",
           postsTimeRangeTab = "WEEKS",
           language = "UNKNOWN_LANG",
           theme = "SYSTEM",
@@ -91,7 +69,6 @@ class PreferencesRepositoryImplTest {
     val store =
       FakePreferencesStore(
         LocalUserPreferences(
-          habitsTimeRangeTab = "WEEKS",
           postsTimeRangeTab = "WEEKS",
           language = "SYSTEM",
           theme = "INVALID_THEME",
@@ -109,7 +86,6 @@ class PreferencesRepositoryImplTest {
     val store =
       FakePreferencesStore(
         LocalUserPreferences(
-          habitsTimeRangeTab = "X",
           postsTimeRangeTab = "Y",
           language = "Z",
           theme = "W",
@@ -120,11 +96,27 @@ class PreferencesRepositoryImplTest {
 
     val result = repository.load()
 
-    assertEquals(TimeRangeTab.WEEKS, result.habitsTimeRangeTab)
     assertEquals(TimeRangeTab.WEEKS, result.postsTimeRangeTab)
     assertEquals(AppLanguage.SYSTEM, result.language)
     assertEquals(AppTheme.SYSTEM, result.theme)
     assertEquals(5.seconds, result.memosAutoSyncDebounceDuration)
+  }
+
+  @Test
+  fun `when both tabs stored as MONTHS then only the posts tab is loaded`() {
+    val keyValueStore =
+      FakeKeyValueStore(
+        mapOf(
+          "ui_habits_time_range_tab" to "MONTHS",
+          "ui_posts_time_range_tab" to "MONTHS",
+          "prefs_migrated_v1" to "1",
+        ),
+      )
+    val repository = PreferencesRepositoryImpl(PreferencesStoreImpl(keyValueStore))
+
+    val result = repository.load()
+
+    assertEquals(UserPreferences(postsTimeRangeTab = TimeRangeTab.MONTHS), result)
   }
 
   @Test
@@ -133,7 +125,6 @@ class PreferencesRepositoryImplTest {
     val repository = PreferencesRepositoryImpl(store)
     val preferences =
       UserPreferences(
-        habitsTimeRangeTab = TimeRangeTab.YEARS,
         postsTimeRangeTab = TimeRangeTab.MONTHS,
         language = AppLanguage.RUSSIAN,
         theme = AppTheme.LIGHT,
@@ -142,7 +133,6 @@ class PreferencesRepositoryImplTest {
 
     repository.save(preferences)
 
-    assertEquals("YEARS", store.saved?.habitsTimeRangeTab)
     assertEquals("MONTHS", store.saved?.postsTimeRangeTab)
     assertEquals("RUSSIAN", store.saved?.language)
     assertEquals("LIGHT", store.saved?.theme)
@@ -153,7 +143,6 @@ class PreferencesRepositoryImplTest {
 private class FakePreferencesStore(
   private val initial: LocalUserPreferences =
     LocalUserPreferences(
-      habitsTimeRangeTab = "WEEKS",
       postsTimeRangeTab = "WEEKS",
       language = "SYSTEM",
       theme = "SYSTEM",

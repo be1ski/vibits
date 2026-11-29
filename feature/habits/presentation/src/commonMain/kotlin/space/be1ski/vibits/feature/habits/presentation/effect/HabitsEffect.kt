@@ -1,10 +1,8 @@
 package space.be1ski.vibits.feature.habits.presentation.effect
 
 import kotlinx.datetime.LocalDate
-import space.be1ski.vibits.core.platform.mode.AppMode
-import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
-import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 
 sealed interface HabitsEffect {
   sealed interface Memo : HabitsEffect
@@ -45,13 +43,6 @@ sealed interface HabitsEffect {
 
   data class RunPrewarmAllRanges(
     val memos: List<space.be1ski.vibits.feature.memos.domain.model.Memo>,
-    val appMode: AppMode,
-  ) : Activity
-
-  data class RecalculateActivityData(
-    val range: ActivityRange,
-    val mode: ActivityMode,
-    val appMode: AppMode,
-    val memos: List<space.be1ski.vibits.feature.memos.domain.model.Memo>,
+    val inputs: PrewarmInputs,
   ) : Activity
 }

@@ -1,16 +1,12 @@
 package space.be1ski.vibits.feature.habits.presentation.action
 
 import space.be1ski.vibits.core.elm.Action
-import space.be1ski.vibits.core.platform.mode.AppMode
-import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
-import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
-import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
-import space.be1ski.vibits.feature.habits.domain.model.SuccessRate
+import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
+import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 sealed interface HabitsAction : Action {
@@ -151,27 +147,18 @@ sealed interface HabitsAction : Action {
   sealed interface Cache : HabitsAction {
     data class RequestPrewarmAllRanges(
       val memos: List<Memo>,
-      val appMode: AppMode,
+      val inputs: PrewarmInputs,
     ) : Cache
 
-    data class UpdateActivityData(
-      val range: ActivityRange,
-      val mode: ActivityMode,
-      val appMode: AppMode,
-      val weekData: ActivitySummary,
-      val configTimeline: List<HabitsConfigEntry>,
-      val successRate: SuccessRate?,
+    data class PrewarmSucceeded(
+      val inputs: PrewarmInputs,
+      val results: List<PrewarmResult>,
     ) : Cache
 
-    data object PrewarmCompleted : Cache
+    data class PrewarmFailed(
+      val inputs: PrewarmInputs,
+    ) : Cache
 
     data object InvalidateAllCache : Cache
-
-    data class InvalidateCache(
-      val range: ActivityRange,
-      val mode: ActivityMode,
-      val appMode: AppMode,
-      val memos: List<Memo>,
-    ) : Cache
   }
 }

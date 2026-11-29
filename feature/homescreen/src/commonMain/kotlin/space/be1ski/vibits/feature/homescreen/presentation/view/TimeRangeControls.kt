@@ -20,11 +20,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import org.jetbrains.compose.resources.stringResource
-import space.be1ski.vibits.core.platform.date.currentLocalDate
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_next
 import space.be1ski.vibits.core.strings.generated.action_previous
@@ -112,7 +113,7 @@ private fun TimeRangeNavigator(
       horizontalArrangement = Arrangement.spacedBy(Indent.s),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Text(rangeLabel, style = MaterialTheme.typography.titleSmall)
+      Text(rangeLabel, style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag(AppShellTestTags.PERIOD_LABEL))
       successRate?.let { rate ->
         SuccessRateBadge(rate)
       }
@@ -131,12 +132,12 @@ private fun TimeRangeNavigator(
 internal fun formatRangeLabel(
   range: ActivityRange,
   formatter: DateFormatter,
+  today: LocalDate,
 ): String =
   when (range) {
     is ActivityRange.Week -> {
       val endDate = range.startDate.plus(DatePeriod(days = DAYS_IN_WEEK - 1))
-      val currentYear = currentLocalDate().year
-      formatter.weekRange(range.startDate, endDate, currentYear)
+      formatter.weekRange(range.startDate, endDate, today.year)
     }
     is ActivityRange.Month -> "${formatter.monthShort(range.month)} ${range.year}"
     is ActivityRange.Quarter -> stringResource(Res.string.format_quarter_label, range.index, range.year)

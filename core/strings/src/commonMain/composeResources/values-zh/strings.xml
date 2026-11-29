@@ -135,12 +135,14 @@
     <string name="msg_edit_config_warning">编辑此配置将影响所有历史数据。新习惯在过去的日期中将显示为"未完成"。</string>
     <string name="msg_edit_config_warning_detail">最佳实践：创建新配置。历史数据将保留旧配置，新数据将使用新配置。</string>
     <string name="msg_delete_config_warning">您确定要删除此配置吗？这将永久删除您备忘录中的配置帖子。</string>
+    <string name="msg_checkins_calc_failed">无法计算打卡</string>
     <string name="msg_delete_day_confirm">未选择任何习惯。该日记录将被删除。</string>
     <string name="msg_delete_day_warning">您确定要删除这一天的条目吗？这将永久删除您备忘录中的跟踪帖子。</string>
     <string name="msg_empty_state_no_habits">创建习惯以开始离线记录。</string>
     <string name="msg_fill_all_fields">请填写所有字段</string>
     <string name="msg_habit_name_required">习惯名称为必填项</string>
     <string name="msg_habit_setup">为您的习惯起一个有意义的名称。</string>
+    <string name="msg_loading_checkins">正在加载打卡…</string>
     <string name="msg_no_habits_tracked">未记录任何习惯</string>
     <string name="msg_no_habits_yet">尚未配置任何习惯。</string>
     <string name="msg_no_logs">暂无日志</string>
@@ -152,6 +154,7 @@
     <string name="msg_mark_not_done_confirm">取消"%1$s"在 %2$s 的完成标记？</string>
     <string name="msg_offline_onboarding_success">一切就绪。今天就标记第一次打卡吧。</string>
     <string name="msg_offline_onboarding_welcome">在设备上本地记录习惯。无需账户。</string>
+    <string name="msg_refreshing">正在刷新…</string>
     <string name="msg_restart_required">需要重启应用以应用语言更改</string>
 
     <!-- Language selection -->

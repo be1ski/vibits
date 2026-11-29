@@ -15,7 +15,6 @@ internal val timeRangeReducer: Reducer<AppAction.TimeRange, AppState, AppEffect,
     when (action) {
       is AppAction.TimeRange.SetHabitsTab -> {
         state { state.copy(habitsTimeRangeTab = action.tab) }
-        command(AppEffect.SaveHabitsTimeRangeTab(action.tab))
       }
 
       is AppAction.TimeRange.SetPostsTab -> {
@@ -35,7 +34,6 @@ internal val timeRangeReducer: Reducer<AppAction.TimeRange, AppState, AppEffect,
         val adjustedDate =
           AdjustDateForTabChangeUseCase(state.periodStartDate, action.oldTab, action.newTab)
         state { state.copy(habitsTimeRangeTab = action.newTab, periodStartDate = adjustedDate) }
-        command(AppEffect.SaveHabitsTimeRangeTab(action.newTab))
       }
 
       is AppAction.TimeRange.ChangePostsTab -> {

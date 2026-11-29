@@ -1,0 +1,93 @@
+package space.be1ski.vibits.feature.homescreen.presentation.view
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.core.elm.test.RecordingFeature
+import space.be1ski.vibits.core.platform.locale.AppLanguage
+import space.be1ski.vibits.core.ui.test.runCompactUiTest
+import space.be1ski.vibits.core.ui.test.runWideUiTest
+import space.be1ski.vibits.core.ui.theme.VibitsTheme
+import space.be1ski.vibits.feature.changelog.domain.test.FakeChangelogRepository
+import space.be1ski.vibits.feature.changelog.domain.test.FakeLastSeenVersionStore
+import space.be1ski.vibits.feature.changelog.domain.usecase.GetChangelogUseCase
+import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.homescreen.domain.model.AppState
+import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.memos.domain.model.ExportResult
+import space.be1ski.vibits.feature.memos.domain.repository.ExportService
+import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.settings.domain.model.AppTheme
+import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
+import java.util.Locale
+
+inline fun <T> withEnglishLocale(block: () -> T): T {
+  val previous = Locale.getDefault()
+  Locale.setDefault(Locale.ENGLISH)
+  try {
+    return block()
+  } finally {
+    Locale.setDefault(previous)
+  }
+}
+
+@OptIn(ExperimentalTestApi::class)
+fun inBothLayouts(block: ComposeUiTest.(wideLayout: Boolean) -> Unit) {
+  withEnglishLocale {
+    runWideUiTest { block(true) }
+    runCompactUiTest { block(false) }
+  }
+}
+
+fun testFeatures(
+  appState: AppState,
+  memosState: MemosState,
+  habitsState: HabitsState,
+): AppFeatures =
+  AppFeatures(
+    app = RecordingFeature(appState),
+    memos = RecordingFeature(memosState),
+    habits = RecordingFeature(habitsState),
+    settings = RecordingFeature(SettingsState()),
+  )
+
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.setVibitsAppForTest(
+  features: AppFeatures,
+  today: () -> LocalDate,
+  clock: () -> LocalDate,
+  wideLayout: Boolean,
+) {
+  setContent { VibitsAppForTest(features, today(), clock, wideLayout) }
+}
+
+@Composable
+fun VibitsAppForTest(
+  features: AppFeatures,
+  today: LocalDate,
+  clock: () -> LocalDate,
+  wideLayout: Boolean,
+) {
+  VibitsTheme(wideLayout = wideLayout) {
+    val config = remember { testConfig() }
+    VibitsApp(features = features, config = config, clock = clock, today = today)
+  }
+}
+
+private fun testConfig() =
+  AppContentConfig(
+    appTheme = AppTheme.SYSTEM,
+    appLanguage = AppLanguage.ENGLISH,
+    exportService =
+      object : ExportService {
+        override fun exportLogs() = ExportResult.Success("/fake")
+
+        override fun exportMemos() = ExportResult.Success("/fake")
+      },
+    currentVersion = "dev",
+    getChangelog = GetChangelogUseCase(FakeChangelogRepository(), FakeLastSeenVersionStore()),
+    checkForUpdate = null,
+    appUpdater = null,
+  )

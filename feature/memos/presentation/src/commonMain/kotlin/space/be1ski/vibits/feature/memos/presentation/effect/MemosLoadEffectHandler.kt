@@ -43,10 +43,10 @@ class MemosLoadEffectHandler(
     actions {
       Log.d(TAG, "Loading memos")
       runSuspendCatching { loadMemos() }
-        .onSuccess { memos -> emit(MemosAction.Loading.MemosLoaded(memos)) }
+        .onSuccess { memos -> emit(MemosAction.Loading.RemoteMemosLoaded(memos)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to load memos", error)
-          emit(MemosAction.Crud.OperationFailed(error.message ?: "Failed to load memos"))
+          emit(MemosAction.Loading.RemoteMemosFailed(error.message ?: "Failed to load memos"))
         }
     }
 }

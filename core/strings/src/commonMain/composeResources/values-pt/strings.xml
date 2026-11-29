@@ -135,12 +135,14 @@
     <string name="msg_edit_config_warning">Editar esta configuração afetará todos os dados históricos. Novos hábitos aparecerão como "não concluído" nos dias anteriores.</string>
     <string name="msg_edit_config_warning_detail">Melhor prática: crie uma nova configuração. Os dados históricos manterão a configuração antiga, e os dados novos usarão a nova.</string>
     <string name="msg_delete_config_warning">Tem certeza de que deseja excluir esta configuração? Isso removerá permanentemente a publicação de configuração de suas notas.</string>
+    <string name="msg_checkins_calc_failed">Não foi possível calcular os check-ins</string>
     <string name="msg_delete_day_confirm">Nenhum hábito selecionado. A entrada diária será excluída.</string>
     <string name="msg_delete_day_warning">Tem certeza de que deseja excluir a entrada deste dia? Isso removerá permanentemente a publicação de rastreamento das suas notas.</string>
     <string name="msg_empty_state_no_habits">Crie um para começar a rastrear offline.</string>
     <string name="msg_fill_all_fields">Por favor, preencha todos os campos</string>
     <string name="msg_habit_name_required">O nome do hábito é obrigatório</string>
     <string name="msg_habit_setup">Dê um nome significativo ao seu hábito.</string>
+    <string name="msg_loading_checkins">Carregando check-ins…</string>
     <string name="msg_no_habits_tracked">Nenhum hábito registrado</string>
     <string name="msg_no_habits_yet">Nenhum hábito configurado ainda.</string>
     <string name="msg_no_logs">Sem logs ainda</string>
@@ -152,6 +154,7 @@
     <string name="msg_mark_not_done_confirm">Remover conclusão de "%1$s" em %2$s?</string>
     <string name="msg_offline_onboarding_success">Tudo pronto. Registre seu primeiro check-in hoje.</string>
     <string name="msg_offline_onboarding_welcome">Rastreie hábitos localmente no seu dispositivo. Nenhuma conta necessária.</string>
+    <string name="msg_refreshing">Atualizando…</string>
     <string name="msg_restart_required">Reinício necessário para aplicar a mudança de idioma</string>
 
     <!-- Language selection -->

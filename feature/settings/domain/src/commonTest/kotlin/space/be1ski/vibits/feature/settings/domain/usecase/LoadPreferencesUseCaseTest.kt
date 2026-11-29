@@ -10,10 +10,7 @@ class LoadPreferencesUseCaseTest {
   @Test
   fun `when invoke then returns preferences from repository`() {
     val preferences =
-      UserPreferences(
-        habitsTimeRangeTab = TimeRangeTab.WEEKS,
-        postsTimeRangeTab = TimeRangeTab.WEEKS,
-      )
+      UserPreferences(postsTimeRangeTab = TimeRangeTab.MONTHS)
     val repository = FakePreferencesRepository(initial = preferences)
     val useCase = LoadPreferencesUseCase(repository)
 

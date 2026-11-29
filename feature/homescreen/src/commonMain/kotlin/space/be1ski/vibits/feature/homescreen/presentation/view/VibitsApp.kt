@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.platform.date.currentLocalDate
 import space.be1ski.vibits.core.ui.celebration.CelebrationAnimation
@@ -24,6 +25,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.components.rememberHabitsConfigTimeline
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsDialog
@@ -35,6 +37,8 @@ internal fun VibitsApp(
   config: AppContentConfig,
   callbacks: AppContentCallbacks = AppContentCallbacks({}, {}, {}),
   testLogs: List<LogEntry>? = null,
+  clock: () -> LocalDate = ::currentLocalDate,
+  today: LocalDate = rememberToday(clock),
 ) {
   val appState by features.app.state.collectAsState()
   val memosState by features.memos.state.collectAsState()
@@ -42,11 +46,10 @@ internal fun VibitsApp(
   val settingsState by features.settings.state.collectAsState()
 
   val timeZone = remember { TimeZone.currentSystemDefault() }
-  val today = currentLocalDate()
   val habitsTimeline = rememberHabitsConfigTimeline(memosState.memos)
   val todayHabits = rememberTodayHabits(habitsTimeline, memosState.memos, timeZone, today)
 
-  val celebrationAnimation = rememberCelebrationState(todayHabits, justFinishedOnboarding)
+  val celebrationAnimation = rememberCelebrationState(todayHabits, today, justFinishedOnboarding)
   val changelogEntries = rememberChangelogEntries(config)
   val updateState = rememberUpdateState(config)
 
@@ -71,6 +74,8 @@ internal fun VibitsApp(
     config = config,
     testLogs = testLogs,
     updateState = updateState,
+    today = today,
+    clock = clock,
   )
 
   VibitsAppDialogs(
@@ -100,6 +105,8 @@ private fun VibitsAppShell(
   config: AppContentConfig,
   testLogs: List<LogEntry>?,
   updateState: AppUpdateState,
+  today: LocalDate,
+  clock: () -> LocalDate,
 ) {
   if (wideLayout) {
     VibitsDesktopShell(
@@ -117,6 +124,8 @@ private fun VibitsAppShell(
       upgradeState = updateState.upgradeState,
       onUpgrade = updateState.onUpgrade,
       onRestart = updateState.onRestart,
+      today = today,
+      clock = clock,
     )
   } else {
     VibitsAppScaffold(
@@ -127,6 +136,8 @@ private fun VibitsAppShell(
       currentLanguage = config.appLanguage,
       currentTheme = config.appTheme,
       syncDebounceSeconds = settingsState.selectedSyncDebounceSeconds,
+      today = today,
+      clock = clock,
     )
   }
 }
@@ -134,10 +145,11 @@ private fun VibitsAppShell(
 @Composable
 private fun rememberCelebrationState(
   todayHabits: TodayHabits,
+  today: LocalDate,
   justFinishedOnboarding: Boolean,
 ): MutableState<CelebrationAnimation?> {
   val state = remember { mutableStateOf<CelebrationAnimation?>(null) }
-  val allJustCompleted = rememberAllHabitsJustCompleted(todayHabits, justFinishedOnboarding)
+  val allJustCompleted = rememberAllHabitsJustCompleted(todayHabits, today, justFinishedOnboarding)
   LaunchedEffect(allJustCompleted) {
     if (allJustCompleted) state.value = CelebrationAnimation.Confetti
   }

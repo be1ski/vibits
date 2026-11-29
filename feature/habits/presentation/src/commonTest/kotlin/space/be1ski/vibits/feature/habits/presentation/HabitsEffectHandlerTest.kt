@@ -5,6 +5,8 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
+import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
+import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
@@ -13,6 +15,7 @@ import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsMemoEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsRefreshEffectHandler
+import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import kotlin.test.Test
@@ -315,80 +318,32 @@ class HabitsEffectHandlerTest {
     }
 
   @Test
-  fun `when RecalculateActivityData effect then emits UpdateActivityData`() =
+  fun `when RunPrewarmAllRanges effect then the activity handler answers with PrewarmSucceeded`() =
     runTest {
-      val handler = createHandler()
-      val memo = Memo(name = "memos/1", content = "#habits/exercise")
-      val memos = listOf(memo)
-      val range = ActivityRange.Week(LocalDate(2026, 1, 20))
-      val mode = ActivityMode.HABITS
-      val appMode = AppMode.ONLINE
-
-      val actions =
-        handler(
-          HabitsEffect.RecalculateActivityData(
-            range = range,
-            mode = mode,
-            appMode = appMode,
-            memos = memos,
-          ),
-        ).toList()
-
-      assertEquals(1, actions.size)
-      val action = actions[0] as HabitsAction.Cache.UpdateActivityData
-      assertEquals(range, action.range)
-      assertEquals(mode, action.mode)
-      assertEquals(appMode, action.appMode)
-    }
-
-  @Test
-  fun `when RunPrewarmAllRanges effect then emits UpdateActivityData for all ranges and modes`() =
-    runTest {
-      val handler = createHandler()
-      val memo =
-        Memo(
-          name = "memos/1",
-          content = "#habits/exercise",
-          createTime = kotlin.time.Instant.parse("2026-01-20T10:00:00Z"),
+      val memos = listOf(Memo(name = "memos/1", content = "#habits/exercise"))
+      val inputs = PrewarmInputs(memosRevision = 2, appMode = AppMode.ONLINE, today = LocalDate(2026, 1, 20))
+      val result =
+        PrewarmResult(
+          range = ActivityRange.Week(LocalDate(2026, 1, 19)),
+          mode = ActivityMode.POSTS,
+          appMode = AppMode.ONLINE,
+          weekData = ActivitySummary(weeks = emptyList(), maxDaily = 1, maxWeekly = 1),
+          configTimeline = emptyList(),
+          successRate = null,
         )
-      val memos = listOf(memo)
-      val appMode = AppMode.ONLINE
+      val handler = createHandler(prewarm = { _, _, _ -> listOf(result) })
 
-      val actions =
-        handler(
-          HabitsEffect.RunPrewarmAllRanges(
-            memos = memos,
-            appMode = appMode,
-          ),
-        ).toList()
+      val actions = handler(HabitsEffect.RunPrewarmAllRanges(memos, inputs)).toList()
 
-      val updateActions = actions.filterIsInstance<HabitsAction.Cache.UpdateActivityData>()
-      val completedActions = actions.filterIsInstance<HabitsAction.Cache.PrewarmCompleted>()
-
-      assertTrue(updateActions.isNotEmpty(), "Should emit UpdateActivityData actions")
-      assertEquals(1, completedActions.size, "Should emit PrewarmCompleted once")
-      assertTrue(
-        updateActions.all { it.appMode == appMode },
-        "All actions should have correct appMode",
-      )
+      assertEquals(listOf(HabitsAction.Cache.PrewarmSucceeded(inputs, listOf(result))), actions)
     }
 
   private fun createHandler(
     repository: FakeMemosRepository = FakeMemosRepository(),
     onRefresh: () -> Unit = {},
-  ): HabitsEffectHandler {
-    val buildActivityDataUseCase =
-      space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase(
-        buildDayDataUseCase =
-          space.be1ski.vibits.feature.habits.domain.usecase
-            .BuildDayDataUseCase(),
-      )
-    val calculateActivityDataUseCase =
-      space.be1ski.vibits.feature.habits.domain.usecase
-        .CalculateActivityDataUseCase(
-          buildActivityDataUseCase = buildActivityDataUseCase,
-        )
-    return HabitsEffectHandler(
+    prewarm: suspend (List<Memo>, AppMode, LocalDate) -> List<PrewarmResult> = { _, _, _ -> emptyList() },
+  ): HabitsEffectHandler =
+    HabitsEffectHandler(
       memoHandler =
         HabitsMemoEffectHandler(
           memosRepository = repository,
@@ -399,15 +354,6 @@ class HabitsEffectHandlerTest {
         HabitsRefreshEffectHandler(
           onRefresh = onRefresh,
         ),
-      activityHandler =
-        HabitsActivityEffectHandler(
-          calculateActivityDataUseCase = calculateActivityDataUseCase,
-          prewarmActivityDataUseCase =
-            space.be1ski.vibits.feature.habits.domain.usecase
-              .PrewarmActivityDataUseCase(
-                calculateActivityDataUseCase = calculateActivityDataUseCase,
-              ),
-        ),
+      activityHandler = HabitsActivityEffectHandler(prewarm = prewarm),
     )
-  }
 }

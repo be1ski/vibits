@@ -11,7 +11,6 @@ const val DEFAULT_SYNC_DEBOUNCE_SECONDS = 5
 val DEFAULT_MEMOS_AUTO_SYNC_DEBOUNCE_DURATION: Duration = DEFAULT_SYNC_DEBOUNCE_SECONDS.seconds
 
 data class UserPreferences(
-  val habitsTimeRangeTab: TimeRangeTab,
   val postsTimeRangeTab: TimeRangeTab,
   val language: AppLanguage = AppLanguage.SYSTEM,
   val theme: AppTheme = AppTheme.SYSTEM,

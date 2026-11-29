@@ -135,12 +135,14 @@
     <string name="msg_edit_config_warning">تعديل هذا التكوين سيؤثر على جميع البيانات التاريخية. ستظهر العادات الجديدة على أنها «غير مكتملة» للأيام السابقة.</string>
     <string name="msg_edit_config_warning_detail">أفضل ممارسة: أنشئ تكوينًا جديدًا. ستبقى البيانات التاريخية على التكوين القديم، والبيانات الجديدة ستستخدم التكوين الجديد.</string>
     <string name="msg_delete_config_warning">هل أنت متأكد من حذف هذه الإعدادات؟ سيتم حذف منشور التكوين من مذكراتك نهائيًا.</string>
+    <string name="msg_checkins_calc_failed">تعذّر حساب العلامات</string>
     <string name="msg_delete_day_confirm">لم يتم اختيار عادات. سيتم حذف إدخال اليوم.</string>
     <string name="msg_delete_day_warning">هل أنت متأكد من رغبتك في حذف إدخال هذا اليوم؟ سيؤدي هذا إلى إزالة منشور التتبع من مذكراتك بشكل دائم.</string>
     <string name="msg_empty_state_no_habits">أنشئ عادة لبدء التتبع في وضع عدم الاتصال.</string>
     <string name="msg_fill_all_fields">يرجى ملء جميع الحقول</string>
     <string name="msg_habit_name_required">اسم العادة مطلوب</string>
     <string name="msg_habit_setup">اختر اسماً ذا معنى لعادتك.</string>
+    <string name="msg_loading_checkins">جارٍ تحميل العلامات…</string>
     <string name="msg_no_habits_tracked">لم يتم تتبع أي عادات</string>
     <string name="msg_no_habits_yet">لم يتم تكوين عادات بعد.</string>
     <string name="msg_no_logs">لا توجد سجلات بعد</string>
@@ -152,6 +154,7 @@
     <string name="msg_mark_not_done_confirm">إزالة إكمال "%1$s" في %2$s؟</string>
     <string name="msg_offline_onboarding_success">كل شيء جاهز. سجل أول علامة اليوم.</string>
     <string name="msg_offline_onboarding_welcome">تتبع العادات محلياً على جهازك. لا حاجة لحساب.</string>
+    <string name="msg_refreshing">جارٍ التحديث…</string>
     <string name="msg_restart_required">يلزم إعادة التشغيل لتطبيق تغيير اللغة</string>
 
     <!-- Language selection -->

@@ -53,7 +53,6 @@ class PreferencesKeyMigration(
     // Old web (wasm) keys that used different prefix
     val LEGACY_TO_NEW =
       mapOf(
-        "vibits_habits_time_range_tab" to "ui_habits_time_range_tab",
         "vibits_posts_time_range_tab" to "ui_posts_time_range_tab",
         "vibits_language" to "ui_language",
         "vibits_theme" to "ui_theme",

@@ -37,18 +37,8 @@ fun createHabitsFeature(
             onRefresh = onRefresh,
           ),
         activityHandler =
-          run {
-            val calculateActivityData =
-              CalculateActivityDataUseCase(
-                buildActivityDataUseCase = dependencies.buildActivityDataUseCase,
-              )
-            HabitsActivityEffectHandler(
-              calculateActivityDataUseCase = calculateActivityData,
-              prewarmActivityDataUseCase =
-                PrewarmActivityDataUseCase(
-                  calculateActivityDataUseCase = calculateActivityData,
-                ),
-            )
-          },
+          HabitsActivityEffectHandler(
+            prewarm = PrewarmActivityDataUseCase(CalculateActivityDataUseCase(dependencies.buildActivityDataUseCase))::invoke,
+          ),
       ),
   )

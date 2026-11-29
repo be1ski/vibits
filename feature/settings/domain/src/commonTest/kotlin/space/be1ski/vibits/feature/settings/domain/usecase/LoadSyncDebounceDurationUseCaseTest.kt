@@ -10,7 +10,7 @@ import kotlin.time.Duration.Companion.seconds
 class LoadSyncDebounceDurationUseCaseTest {
   @Test
   fun `when invoked then returns debounce duration from preferences`() {
-    val prefs = UserPreferences(TimeRangeTab.WEEKS, TimeRangeTab.WEEKS, memosAutoSyncDebounceDuration = 15.seconds)
+    val prefs = UserPreferences(TimeRangeTab.WEEKS, memosAutoSyncDebounceDuration = 15.seconds)
     val useCase = LoadSyncDebounceDurationUseCase(FakePreferencesRepository(prefs))
 
     assertEquals(15.seconds, useCase())

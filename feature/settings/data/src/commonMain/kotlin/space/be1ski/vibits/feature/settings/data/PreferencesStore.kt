@@ -20,7 +20,6 @@ class PreferencesStoreImpl(
     val defaultTheme = LocalUserPreferences.DEFAULT_THEME
     val defaultMemosAutoSyncDebounceSeconds = DEFAULT_SYNC_DEBOUNCE_SECONDS.toLong()
     return LocalUserPreferences(
-      habitsTimeRangeTab = store.getString(KEY_HABITS_TAB, defaultTab) ?: defaultTab,
       postsTimeRangeTab = store.getString(KEY_POSTS_TAB, defaultTab) ?: defaultTab,
       language = store.getString(KEY_LANGUAGE, defaultLanguage) ?: defaultLanguage,
       theme = store.getString(KEY_THEME, defaultTheme) ?: defaultTheme,
@@ -33,7 +32,6 @@ class PreferencesStoreImpl(
   }
 
   override fun save(preferences: LocalUserPreferences) {
-    store.putString(KEY_HABITS_TAB, preferences.habitsTimeRangeTab)
     store.putString(KEY_POSTS_TAB, preferences.postsTimeRangeTab)
     store.putString(KEY_LANGUAGE, preferences.language)
     store.putString(KEY_THEME, preferences.theme)
@@ -45,7 +43,6 @@ class PreferencesStoreImpl(
 
   private companion object {
     const val KEY_LEGACY_TAB = "ui_time_range_tab"
-    const val KEY_HABITS_TAB = "ui_habits_time_range_tab"
     const val KEY_POSTS_TAB = "ui_posts_time_range_tab"
     const val KEY_LANGUAGE = "ui_language"
     const val KEY_THEME = "ui_theme"

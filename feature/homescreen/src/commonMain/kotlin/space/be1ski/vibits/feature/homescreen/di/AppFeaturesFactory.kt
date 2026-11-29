@@ -15,7 +15,7 @@ import space.be1ski.vibits.feature.mode.domain.usecase.LoadAppModeUseCase
 import space.be1ski.vibits.feature.settings.di.SettingsDependencies
 import space.be1ski.vibits.feature.settings.di.createSettingsFeature
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
-import space.be1ski.vibits.feature.settings.domain.usecase.SaveTimeRangeTabUseCase
+import space.be1ski.vibits.feature.settings.domain.usecase.SavePostsTimeRangeTabUseCase
 
 /**
  * Factory for creating and launching all application TEA features.
@@ -27,7 +27,7 @@ class AppFeaturesFactory(
   private val loadPreferences: LoadPreferencesUseCase,
   private val loadAppMode: LoadAppModeUseCase,
   private val loadAppDetails: LoadAppDetailsUseCase,
-  private val saveTimeRangeTab: SaveTimeRangeTabUseCase,
+  private val savePostsTimeRangeTab: SavePostsTimeRangeTabUseCase,
   private val memosDependencies: MemosDependencies,
   private val habitsDependencies: HabitsDependencies,
   private val settingsDependencies: SettingsDependencies,
@@ -39,11 +39,10 @@ class AppFeaturesFactory(
 
     val appFeature =
       createAppFeature(
-        saveTimeRangeTab = saveTimeRangeTab,
+        savePostsTimeRangeTab = savePostsTimeRangeTab,
         initialMode = initialMode,
         currentDate = currentLocalDate(),
-        initialHabitsTab = initialPrefs.habitsTimeRangeTab,
-        initialPostsTab = initialPrefs.postsTimeRangeTab,
+        initialPrefs = initialPrefs,
       )
 
     val skipCredentials = initialMode == AppMode.OFFLINE || initialMode == AppMode.DEMO

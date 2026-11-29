@@ -19,7 +19,7 @@ class ResetAppUseCase(
 ) {
   operator fun invoke() {
     credentialsRepository.save(Credentials(baseUrl = "", token = ""))
-    preferencesRepository.save(UserPreferences(TimeRangeTab.WEEKS, TimeRangeTab.WEEKS))
+    preferencesRepository.save(UserPreferences(TimeRangeTab.WEEKS))
     appModeRepository.saveMode(AppMode.NOT_SELECTED)
     onboardingStore.reset()
   }

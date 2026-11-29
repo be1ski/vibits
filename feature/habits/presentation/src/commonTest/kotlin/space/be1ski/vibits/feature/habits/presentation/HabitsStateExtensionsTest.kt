@@ -7,8 +7,12 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
+import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
 import space.be1ski.vibits.feature.habits.presentation.state.getActivityData
-import space.be1ski.vibits.feature.habits.presentation.state.isDataLoading
+import space.be1ski.vibits.feature.habits.presentation.state.prewarmFailedFor
+import space.be1ski.vibits.feature.habits.presentation.state.prewarmSucceededFor
+import space.be1ski.vibits.feature.habits.presentation.state.shouldStartPrewarm
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,55 +21,65 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HabitsStateExtensionsTest {
-  @Test
-  fun `when key is in isRecalculating then isDataLoading returns true`() {
-    val key = ActivityCacheKey(ActivityRange.Week(LocalDate(2026, 1, 20)), ActivityMode.HABITS, AppMode.ONLINE)
-    val state = HabitsState(isRecalculating = setOf(key))
+  private val inputsA = PrewarmInputs(memosRevision = 5, appMode = AppMode.ONLINE, today = LocalDate(2026, 11, 30))
+  private val inputsB = inputsA.copy(today = LocalDate(2026, 12, 1))
 
-    assertTrue(state.isDataLoading(key))
+  @Test
+  fun `when there are no memos then no prewarm`() {
+    assertFalse(HabitsState().shouldStartPrewarm(inputsA, hasMemos = false))
   }
 
   @Test
-  fun `when isInitialLoading and key not in cache then isDataLoading returns true`() {
-    val key = ActivityCacheKey(ActivityRange.Week(LocalDate(2026, 1, 20)), ActivityMode.HABITS, AppMode.ONLINE)
-    val state = HabitsState(isInitialLoading = true, activityDataCache = emptyMap())
+  fun `when a prewarm runs then no prewarm`() {
+    val state = HabitsState(isInitialLoading = true, lastStartedPrewarm = inputsA)
 
-    assertTrue(state.isDataLoading(key))
+    assertFalse(state.shouldStartPrewarm(inputsB, hasMemos = true))
   }
 
   @Test
-  fun `when isInitialLoading but key is in cache then isDataLoading returns false`() {
-    val key = ActivityCacheKey(ActivityRange.Week(LocalDate(2026, 1, 20)), ActivityMode.HABITS, AppMode.ONLINE)
-    val data = CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null)
-    val state = HabitsState(isInitialLoading = true, activityDataCache = mapOf(key to data))
+  fun `when inputs equal the last started then no prewarm`() {
+    val state = HabitsState(lastStartedPrewarm = inputsA, lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = false))
 
-    assertFalse(state.isDataLoading(key))
+    assertFalse(state.shouldStartPrewarm(inputsA, hasMemos = true))
   }
 
   @Test
-  fun `when needsCacheRefresh and key not in cache then isDataLoading returns true`() {
-    val key = ActivityCacheKey(ActivityRange.Week(LocalDate(2026, 1, 20)), ActivityMode.HABITS, AppMode.ONLINE)
-    val state = HabitsState(needsCacheRefresh = true, activityDataCache = emptyMap())
+  fun `when the date changed then a prewarm starts`() {
+    val state = HabitsState(lastStartedPrewarm = inputsA, lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = false))
 
-    assertTrue(state.isDataLoading(key))
+    assertTrue(state.shouldStartPrewarm(inputsB, hasMemos = true))
   }
 
   @Test
-  fun `when needsCacheRefresh but key is in cache then isDataLoading returns false`() {
-    val key = ActivityCacheKey(ActivityRange.Week(LocalDate(2026, 1, 20)), ActivityMode.HABITS, AppMode.ONLINE)
-    val data = CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null)
-    val state = HabitsState(needsCacheRefresh = true, activityDataCache = mapOf(key to data))
+  fun `when the same inputs failed then no prewarm starts again`() {
+    val state = HabitsState(lastStartedPrewarm = inputsA, lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = true))
 
-    assertFalse(state.isDataLoading(key))
+    assertFalse(state.shouldStartPrewarm(inputsA, hasMemos = true))
   }
 
   @Test
-  fun `when not loading and key in cache then isDataLoading returns false`() {
-    val key = ActivityCacheKey(ActivityRange.Week(LocalDate(2026, 1, 20)), ActivityMode.HABITS, AppMode.ONLINE)
-    val data = CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null)
-    val state = HabitsState(isInitialLoading = false, activityDataCache = mapOf(key to data))
+  fun `when the cache needs refresh then a prewarm starts with the same inputs`() {
+    val state = HabitsState(lastStartedPrewarm = inputsA, needsCacheRefresh = true)
 
-    assertFalse(state.isDataLoading(key))
+    assertTrue(state.shouldStartPrewarm(inputsA, hasMemos = true))
+  }
+
+  @Test
+  fun `when the last prewarm with these inputs failed then only prewarmFailedFor them is true`() {
+    val state = HabitsState(lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = true))
+
+    assertTrue(state.prewarmFailedFor(inputsA))
+    assertFalse(state.prewarmFailedFor(inputsB))
+    assertFalse(state.prewarmSucceededFor(inputsA))
+  }
+
+  @Test
+  fun `when the last prewarm with these inputs succeeded then only prewarmSucceededFor them is true`() {
+    val state = HabitsState(lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = false))
+
+    assertTrue(state.prewarmSucceededFor(inputsA))
+    assertFalse(state.prewarmSucceededFor(inputsB))
+    assertFalse(state.prewarmFailedFor(inputsA))
   }
 
   @Test

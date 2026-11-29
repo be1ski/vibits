@@ -23,7 +23,6 @@ class SaveThemeUseCaseTest {
   fun `when save theme then preserves other preferences`() {
     val initialPrefs =
       UserPreferences(
-        habitsTimeRangeTab = TimeRangeTab.MONTHS,
         postsTimeRangeTab = TimeRangeTab.QUARTERS,
         theme = AppTheme.LIGHT,
         language = AppLanguage.ENGLISH,
@@ -34,7 +33,7 @@ class SaveThemeUseCaseTest {
     useCase(AppTheme.SYSTEM)
 
     assertEquals(AppTheme.SYSTEM, repository.stored.theme)
-    assertEquals(TimeRangeTab.MONTHS, repository.stored.habitsTimeRangeTab)
+    assertEquals(TimeRangeTab.QUARTERS, repository.stored.postsTimeRangeTab)
     assertEquals(AppLanguage.ENGLISH, repository.stored.language)
   }
 }

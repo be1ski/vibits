@@ -24,14 +24,12 @@ internal class PreferencesRepositoryImpl(
 ) : PreferencesRepository {
   override fun load(): UserPreferences {
     val local = preferencesStore.load()
-    val habitsTab = parseTimeRangeTab(local.habitsTimeRangeTab)
     val postsTab = parseTimeRangeTab(local.postsTimeRangeTab)
     val language = parseLanguage(local.language)
     val theme = parseTheme(local.theme)
     val memosAutoSyncDebounceDuration = parseMemosAutoSyncDebounceDuration(local.memosAutoSyncDebounceSeconds)
     Log.d(TAG, "Loaded: theme=$theme, lang=$language, syncDebounce=${memosAutoSyncDebounceDuration.inWholeSeconds}s")
     return UserPreferences(
-      habitsTimeRangeTab = habitsTab,
       postsTimeRangeTab = postsTab,
       language = language,
       theme = theme,
@@ -47,7 +45,6 @@ internal class PreferencesRepositoryImpl(
     )
     val local =
       LocalUserPreferences(
-        habitsTimeRangeTab = preferences.habitsTimeRangeTab.name,
         postsTimeRangeTab = preferences.postsTimeRangeTab.name,
         language = preferences.language.name,
         theme = preferences.theme.name,

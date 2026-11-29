@@ -135,12 +135,14 @@
     <string name="msg_edit_config_warning">Bu konfiguratsiyani tahrirlash barcha tarixiy ma'lumotlarga ta'sir qiladi. Yangi odatlar o'tgan kunlar uchun «bajarilmagan» deb ko'rsatiladi.</string>
     <string name="msg_edit_config_warning_detail">Eng yaxshi yechim: yangi konfiguratsiya yarating. Tarixiy ma'lumotlar eski konfiguratsiyada qoladi, yangi ma'lumotlar esa yangisini ishlatadi.</string>
     <string name="msg_delete_config_warning">Ushbu konfigni o'chirishga ishonchingiz komilmi? Bu konfiguratsiya postini eslatmalaringizdan butunlay o'chiradi.</string>
+    <string name="msg_checkins_calc_failed">Belgilarni hisoblab boʻlmadi</string>
     <string name="msg_delete_day_confirm">Odatlar tanlanmagan. Kunlik yozuv o\'chiriladi.</string>
     <string name="msg_delete_day_warning">Ushbu kunning yozuvini o\'chirishga aminmisiz? Bu kuzatuv postini eslatmalaringizdan butunlay olib tashlaydi.</string>
     <string name="msg_empty_state_no_habits">Oflayn rejimda kuzatuvni boshlash uchun odat yarating.</string>
     <string name="msg_fill_all_fields">Barcha maydonlarni to\'ldiring</string>
     <string name="msg_habit_name_required">Odat nomi majburiy</string>
     <string name="msg_habit_setup">Odatingiz uchun mazmunli nom o\'ylab toping.</string>
+    <string name="msg_loading_checkins">Belgilar yuklanmoqda…</string>
     <string name="msg_no_habits_tracked">Odatlar kuzatilmagan</string>
     <string name="msg_no_habits_yet">Odatlar hali sozlanmagan.</string>
     <string name="msg_no_logs">Loglar hali yo\'q</string>
@@ -152,6 +154,7 @@
     <string name="msg_mark_not_done_confirm">%2$s sanasida «%1$s» belgisini olib tashlash kerakmi?</string>
     <string name="msg_offline_onboarding_success">Hammasi tayyor. Bugun birinchi belgilashni qo'ying.</string>
     <string name="msg_offline_onboarding_welcome">Odatlarni qurilmangizda mahalliy kuzating. Hisob kerak emas.</string>
+    <string name="msg_refreshing">Yangilanmoqda…</string>
     <string name="msg_restart_required">Til o\'zgarishini qo\'llash uchun qayta ishga tushirish kerak</string>
 
     <!-- Language selection -->

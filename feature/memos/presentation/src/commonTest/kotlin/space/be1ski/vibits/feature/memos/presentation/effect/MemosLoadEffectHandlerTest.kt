@@ -87,56 +87,43 @@ class MemosLoadEffectHandlerTest {
   // ========== LoadRemoteMemos Tests ==========
 
   @Test
-  fun `when LoadRemoteMemos succeeds then emits MemosLoaded`() =
+  fun `when the server load succeeds then RemoteMemosLoaded is emitted`() =
     runTest {
       val handler = createHandler(listMemosResult = Result.success(listOf(testMemo)))
 
       val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(1, actions.size)
-      assertIs<MemosAction.Loading.MemosLoaded>(actions[0])
-      val action = actions[0] as MemosAction.Loading.MemosLoaded
-      assertEquals(1, action.memos.size)
-      assertEquals("memos/1", action.memos.first().name)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo))), actions)
     }
 
   @Test
-  fun `when LoadRemoteMemos returns empty list then emits MemosLoaded with empty list`() =
+  fun `when the server load returns no memos then RemoteMemosLoaded carries an empty list`() =
     runTest {
       val handler = createHandler(listMemosResult = Result.success(emptyList()))
 
       val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(1, actions.size)
-      assertIs<MemosAction.Loading.MemosLoaded>(actions[0])
-      val action = actions[0] as MemosAction.Loading.MemosLoaded
-      assertEquals(0, action.memos.size)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(emptyList())), actions)
     }
 
   @Test
-  fun `when LoadRemoteMemos fails then emits OperationFailed`() =
+  fun `when the server load fails then RemoteMemosFailed carries the message`() =
     runTest {
-      val handler = createHandler(listMemosResult = Result.failure(RuntimeException("Network error")))
+      val handler = createHandler(listMemosResult = Result.failure(IllegalStateException("boom")))
 
       val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(1, actions.size)
-      assertIs<MemosAction.Crud.OperationFailed>(actions[0])
-      val action = actions[0] as MemosAction.Crud.OperationFailed
-      assertEquals("Network error", action.error)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed("boom")), actions)
     }
 
   @Test
-  fun `when LoadRemoteMemos fails with null message then emits default error message`() =
+  fun `when the server load fails without a message then RemoteMemosFailed carries the default message`() =
     runTest {
       val handler = createHandler(listMemosResult = Result.failure(RuntimeException()))
 
       val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(1, actions.size)
-      assertIs<MemosAction.Crud.OperationFailed>(actions[0])
-      val action = actions[0] as MemosAction.Crud.OperationFailed
-      assertEquals("Failed to load memos", action.error)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed("Failed to load memos")), actions)
     }
 
   // ========== RefreshMemos Tests ==========
@@ -210,7 +197,7 @@ class MemosLoadEffectHandlerTest {
       val refreshActions = handler(MemosEffect.RefreshMemos).toList()
 
       assertIs<MemosAction.Loading.CachedMemosLoaded>(cachedActions[0])
-      assertIs<MemosAction.Loading.MemosLoaded>(remoteActions[0])
+      assertIs<MemosAction.Loading.RemoteMemosLoaded>(remoteActions[0])
       assertIs<MemosAction.Loading.MemosLoaded>(refreshActions[0])
     }
 }

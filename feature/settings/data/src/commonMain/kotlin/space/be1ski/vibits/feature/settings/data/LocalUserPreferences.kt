@@ -6,7 +6,6 @@ import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_SYNC_DEBOUNCE_S
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 
 data class LocalUserPreferences(
-  val habitsTimeRangeTab: String,
   val postsTimeRangeTab: String,
   val language: String = DEFAULT_LANGUAGE,
   val theme: String = DEFAULT_THEME,
