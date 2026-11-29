@@ -555,22 +555,26 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when ConfirmEditDialog with blank content then does nothing`() =
-    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "   ", editDialogMemo = testMemo)) {
+  fun `when ConfirmEditDialog with blank content then does nothing`() {
+    val blankDraft = MemosState(showEditDialog = true, editDialogContent = "   ", editDialogMemo = testMemo)
+    memosReducer.test(blankDraft) {
       send(MemosAction.EditDialog.ConfirmEditDialog)
 
-      assertState { showEditDialog }
+      assertState(blankDraft)
       assertNoEffects()
     }
+  }
 
   @Test
-  fun `when ConfirmEditDialog with null memo then does nothing`() =
-    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Content", editDialogMemo = null)) {
+  fun `when ConfirmEditDialog with null memo then does nothing`() {
+    val draftWithoutMemo = MemosState(showEditDialog = true, editDialogContent = "Content", editDialogMemo = null)
+    memosReducer.test(draftWithoutMemo) {
       send(MemosAction.EditDialog.ConfirmEditDialog)
 
-      assertState { showEditDialog }
+      assertState(draftWithoutMemo)
       assertNoEffects()
     }
+  }
 
   @Test
   fun `when the memo is updated then the edit dialog closes and clears its state`() =
