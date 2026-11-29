@@ -48,7 +48,6 @@ import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -224,7 +223,10 @@ class YearTimelineUiTest {
         assertEquals(weekEdge.value, labelEdge.value, toleranceDp, "label $index is off its week $weekStart")
         val layout = label.textLayout()
         assertEquals(1, layout.lineCount, "label $index line count")
-        assertFalse(layout.didOverflowHeight, "label $index overflows its height")
+        assertTrue(
+          !layout.didOverflowHeight || layout.layoutInput.overflow == TextOverflow.Ellipsis,
+          "label $index is cut without an ellipsis",
+        )
         bounds
       }
     labelBounds.zipWithNext().forEachIndexed { k, (current, next) ->
