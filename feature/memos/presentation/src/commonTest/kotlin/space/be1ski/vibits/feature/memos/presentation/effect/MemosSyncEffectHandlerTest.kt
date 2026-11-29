@@ -8,6 +8,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.core.platform.logging.LogLevel
+import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
@@ -199,6 +201,22 @@ class MemosSyncEffectHandlerTest {
           MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC)),
         ),
         actions,
+      )
+    }
+
+  @Test
+  fun `when ForceServerSync fails and the cache cannot be read then logs a warning and emits SyncFailed`() =
+    runTest {
+      fakeMemosRepository.cachedMemosError = IllegalStateException("handler-test cache read failure")
+      fakeSyncEngine.forceServerSyncResult = SyncResult.Error("Error")
+
+      val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
+
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC))), actions)
+      assertTrue(
+        Log.logs.any {
+          it.level == LogLevel.WARN && it.tag == "MemosSyncEffect" && "handler-test cache read failure" in it.message
+        },
       )
     }
 

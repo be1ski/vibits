@@ -141,6 +141,24 @@ class MemosReducerTest {
     }
 
   @Test
+  fun `when the mode switches to OFFLINE during a keep-server sync then isSyncing is reset`() =
+    memosReducer.test(MemosState(showConflictDialog = true)) {
+      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
+      send(MemosAction.Loading.ResetForModeChange(AppMode.OFFLINE))
+
+      assertState { !isSyncing }
+    }
+
+  @Test
+  fun `when the mode switches to DEMO during a keep-server sync then isSyncing is reset`() =
+    memosReducer.test(MemosState(showConflictDialog = true)) {
+      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
+      send(MemosAction.Loading.ResetForModeChange(AppMode.DEMO))
+
+      assertState { !isSyncing }
+    }
+
+  @Test
   fun `when ResetForModeChange to ONLINE then clears memos and sets isOfflineMode false`() =
     memosReducer.test(MemosState(memos = listOf(testMemo), initialDataLoaded = true, isLoading = true, isOfflineMode = true)) {
       send(MemosAction.Loading.ResetForModeChange(AppMode.ONLINE))

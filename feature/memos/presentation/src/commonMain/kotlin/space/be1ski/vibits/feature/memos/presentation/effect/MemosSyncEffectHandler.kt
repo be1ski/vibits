@@ -122,6 +122,7 @@ class MemosSyncEffectHandler(
   private suspend fun FlowCollector<MemosAction>.emitCachedMemos() {
     runSuspendCatching { loadCachedMemos() }
       .onSuccess { memos -> emit(MemosAction.Sync.CachedMemosReloaded(memos)) }
+      .onFailure { e -> Log.w(TAG, "Failed to reload cached memos: ${e::class.simpleName}: ${e.message}") }
   }
 
   private fun handleLoadSyncStatus(): Flow<MemosAction> =

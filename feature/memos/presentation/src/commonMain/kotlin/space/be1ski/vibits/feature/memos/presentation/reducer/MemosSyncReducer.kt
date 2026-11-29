@@ -51,6 +51,7 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
             isSyncing = false,
             syncConflicts = action.conflicts,
             showConflictDialog = true,
+            serverFailure = null,
           )
         }
       }

@@ -41,6 +41,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
             memosRevision = state.memosRevision + 1,
             initialDataLoaded = false,
             isLoading = false,
+            isSyncing = false,
             isOfflineMode = isOffline,
             serverFailure = null,
           )
