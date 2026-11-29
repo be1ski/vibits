@@ -144,7 +144,8 @@ internal class SyncEngineImpl(
       Log.d(TAG, "Discarded ${discardedOperations.size} conflicting operations")
 
       val serverMemosByName = serverMemos.associateBy { it.name }
-      discardedOperations.mapNotNull { it.memoName }.distinct().forEach { name ->
+      val stillPendingNames = syncQueue.getPendingOperations().mapNotNull { it.memoName }.toSet()
+      discardedOperations.mapNotNull { it.memoName }.distinct().filterNot { it in stillPendingNames }.forEach { name ->
         offlineFirstRepository.restoreServerMemo(name, serverMemosByName[name])
       }
 

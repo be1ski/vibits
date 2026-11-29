@@ -351,6 +351,32 @@ class SyncEngineImplTest {
     }
 
   @Test
+  fun `when a dropped memo still has a pending operation then forceServerSync keeps its local version`() =
+    runTest {
+      val laterUpdate =
+        SyncOperation(
+          id = "op-later",
+          type = SyncOperationType.UPDATE,
+          memoName = "memos/1",
+          content = "later local content",
+          createdAt = Instant.parse("2024-01-03T00:00:00Z"),
+        )
+      val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo), failWrites = true)
+      val (engine, cache, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(Memo(name = "memos/1", content = "later local content")),
+          pendingOperations = listOf(conflictingUpdate, laterUpdate),
+        )
+
+      val result = engine.forceServerSync(setOf("op-conflict"))
+
+      assertIs<SyncResult.Error>(result)
+      assertEquals(listOf("later local content"), cache.readMemos().map { it.content })
+      assertEquals(listOf("op-later"), syncQueue.operations.map { it.id })
+    }
+
+  @Test
   fun `when forceServerSync cannot fetch server memos then keeps every pending operation`() =
     runTest {
       val remoteSource = FakeMemosRemoteSource(shouldFail = true)
