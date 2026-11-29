@@ -26,6 +26,7 @@ data class ContributionGridState(
   val showWeekStartHeaders: Boolean = false,
   val showDayNumbers: Boolean = false,
   val calendarLayout: Boolean = false,
+  val fitColumnsToPixels: Boolean = false,
   val weekendDays: Set<kotlinx.datetime.DayOfWeek> = DEFAULT_WEEKEND_DAYS,
   val today: LocalDate? = null,
   val habitColor: HabitColor? = null,

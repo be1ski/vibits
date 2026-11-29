@@ -113,6 +113,7 @@
     <string name="label_selected">Sélectionné</string>
     <string name="label_storage">Stockage</string>
     <string name="label_success_rate">Taux de réussite</string>
+    <string name="label_summary">Résumé</string>
     <string name="label_sync_debounce">Délai de synchronisation</string>
     <string name="label_theme">Thème</string>
     <string name="label_time_day">Jour</string>

@@ -113,6 +113,7 @@
     <string name="label_selected">არჩეული</string>
     <string name="label_storage">საცავი</string>
     <string name="label_success_rate">წარმატების მაჩვენებელი</string>
+    <string name="label_summary">შეჯამება</string>
     <string name="label_sync_debounce">ავტო-სინქრონიზაციის შეყოვნება</string>
     <string name="label_theme">თემა</string>
     <string name="label_time_day">დღე</string>

@@ -115,6 +115,7 @@
     <string name="label_selected">Selected</string>
     <string name="label_storage">Storage</string>
     <string name="label_success_rate">Success rate</string>
+    <string name="label_summary">Summary</string>
     <string name="label_sync_debounce">Auto-sync delay</string>
     <string name="label_time_day">Day</string>
     <string name="label_time_evening">Evening</string>

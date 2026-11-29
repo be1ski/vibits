@@ -113,6 +113,7 @@
     <string name="label_selected">Тандалган</string>
     <string name="label_storage">Сактагыч</string>
     <string name="label_success_rate">Ийгилик деңгээли</string>
+    <string name="label_summary">Жыйынтык</string>
     <string name="label_sync_debounce">Авто-синхрондоштуруу кечигүүсү</string>
     <string name="label_theme">Тема</string>
     <string name="label_time_day">Күн</string>
