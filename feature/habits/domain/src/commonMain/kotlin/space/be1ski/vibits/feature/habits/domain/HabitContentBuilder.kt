@@ -5,6 +5,7 @@ import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
+import space.be1ski.vibits.feature.memos.domain.model.MemoHeader
 import space.be1ski.vibits.feature.memos.domain.model.PostTags
 
 /**
@@ -24,6 +25,12 @@ fun buildDailyContent(
       }
     }
   }
+
+/**
+ * Date for the tracking card summary: only a `#habits/daily` header has one; a `#daily` memo shows its text.
+ */
+fun extractDateFromTrackingContent(content: String): LocalDate? =
+  (MemoHeader.parse(content) as? MemoHeader.Daily)?.takeIf { it.marker == PostTags.HABITS_DAILY }?.date
 
 /**
  * Builds the content for a habits config memo from a list of HabitConfig entries.

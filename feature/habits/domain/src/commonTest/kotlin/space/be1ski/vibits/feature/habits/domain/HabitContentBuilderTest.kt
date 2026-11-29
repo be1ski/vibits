@@ -157,4 +157,28 @@ class HabitContentBuilderTest {
 
     assertEquals("#habits/config\n\n", result)
   }
+
+  // extractDateFromTrackingContent tests
+
+  @Test
+  fun `when habits daily header has a date then card date is read`() {
+    assertEquals(LocalDate(2026, 11, 29), extractDateFromTrackingContent("#habits/daily 2026-11-29\n\n#habits/gym"))
+  }
+
+  @Test
+  fun `when habits daily header is upper case then card date is read`() {
+    assertEquals(LocalDate(2026, 11, 29), extractDateFromTrackingContent("#HABITS/DAILY 2026-11-29\n\n#habits/gym"))
+  }
+
+  @Test
+  fun `when legacy daily header has checkbox habits then card date is null`() {
+    val content = "#daily 2026-01-12\n\n- [x] #habit/gym\n- [ ] #habit/reading"
+
+    assertEquals(null, extractDateFromTrackingContent(content))
+  }
+
+  @Test
+  fun `when date is glued to habits daily marker then card date is null`() {
+    assertEquals(null, extractDateFromTrackingContent("#habits/daily2026-11-28\n#daily 2026-11-29"))
+  }
 }

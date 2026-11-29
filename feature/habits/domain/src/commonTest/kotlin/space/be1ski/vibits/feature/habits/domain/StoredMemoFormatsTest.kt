@@ -17,34 +17,39 @@ class StoredMemoFormatsTest {
   private val habits = setOf("#habits/gym", "#habits/reading")
 
   @Test
-  fun `when legacy daily memo has checkboxes with singular habit tags then date is read and tags stay unmatched`() {
+  fun `when legacy daily memo has checkboxes with singular habit tags then tags stay unmatched and card shows text`() {
     val content = "#daily 2026-01-12\n\n- [x] #habit/gym\n- [ ] #habit/reading\n"
 
-    assertDaily(content, LocalDate(2026, 1, 12), emptySet())
+    assertDaily(content, LocalDate(2026, 1, 12), emptySet(), TrackingCard.TEXT)
   }
 
   @Test
   fun `when daily memo has checked checkboxes then checked habits are done`() {
     val content = "#habits/daily 2026-01-13\n\n- [x] #habits/gym\n- [x] #habits/reading\n"
 
-    assertDaily(content, LocalDate(2026, 1, 13), setOf("#habits/gym", "#habits/reading"))
+    assertDaily(content, LocalDate(2026, 1, 13), setOf("#habits/gym", "#habits/reading"), TrackingCard.SUMMARY)
   }
 
   @Test
   fun `when daily memo has plain tags then known habits are done`() {
     val content = "#habits/daily 2026-11-29\n\n#habits/gym\n#habits/unknown\n"
 
-    assertDaily(content, LocalDate(2026, 11, 29), setOf("#habits/gym"))
+    assertDaily(content, LocalDate(2026, 11, 29), setOf("#habits/gym"), TrackingCard.SUMMARY)
   }
 
   @Test
   fun `when daily memo has no tags then nothing is done`() {
-    assertDaily("#habits/daily 2026-11-29\n\n", LocalDate(2026, 11, 29), emptySet())
+    assertDaily("#habits/daily 2026-11-29\n\n", LocalDate(2026, 11, 29), emptySet(), TrackingCard.SUMMARY)
   }
 
   @Test
   fun `when demo daily memo has no trailing newline then its habits are done`() {
-    assertDaily("#habits/daily 2026-11-29\n\n#habits/gym\n#habits/reading", LocalDate(2026, 11, 29), habits)
+    assertDaily(
+      "#habits/daily 2026-11-29\n\n#habits/gym\n#habits/reading",
+      LocalDate(2026, 11, 29),
+      habits,
+      TrackingCard.SUMMARY,
+    )
   }
 
   @Test
@@ -86,11 +91,15 @@ class StoredMemoFormatsTest {
     content: String,
     date: LocalDate,
     done: Set<String>,
+    card: TrackingCard,
   ) {
     assertEquals(PostFilter.HABIT_TRACKING, ClassifyPostTypeUseCase(Memo(name = "memos/daily", content = content)))
     assertEquals(date, parseDailyDateFromContent(content))
     assertEquals(done, extractCompletedHabits(content, habits))
+    assertEquals(if (card == TrackingCard.SUMMARY) date else null, extractDateFromTrackingContent(content))
   }
+
+  private enum class TrackingCard { SUMMARY, TEXT }
 
   private fun assertConfig(
     content: String,

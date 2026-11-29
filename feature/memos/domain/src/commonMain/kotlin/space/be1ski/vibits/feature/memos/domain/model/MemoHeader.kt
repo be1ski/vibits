@@ -15,8 +15,9 @@ sealed interface MemoHeader {
   /** Content after the header: the habit tags of a daily memo, the habit lines of a config memo. */
   val body: String
 
-  /** `#habits/daily` or `#daily`, then the date if one follows the marker on its line. */
+  /** [marker] is the matched `#habits/daily` or `#daily` as spelled in [PostTags]; [date] is set if one follows it. */
   data class Daily(
+    val marker: String,
     val date: LocalDate?,
     override val body: String,
   ) : MemoHeader
@@ -32,10 +33,15 @@ sealed interface MemoHeader {
       if (start < 0) return null
       val end = (start until content.length).firstOrNull { content[it].isWhitespace() } ?: content.length
       val marker = content.substring(start, end)
+      val dailyMarker = DAILY_MARKERS.firstOrNull { it.equals(marker, ignoreCase = true) }
       return when {
-        DAILY_MARKERS.any { it.equals(marker, ignoreCase = true) } -> {
+        dailyMarker != null -> {
           val afterMarker = content.substring(end)
-          Daily(date = parseHeaderDate(afterMarker.substring(0, afterMarker.lineEnd())), body = afterMarker)
+          Daily(
+            marker = dailyMarker,
+            date = parseHeaderDate(afterMarker.substring(0, afterMarker.lineEnd())),
+            body = afterMarker,
+          )
         }
         CONFIG_MARKERS.any { it.equals(marker, ignoreCase = true) } ->
           Config(body = content.substring(end).let { it.substring(it.lineEnd()) })
