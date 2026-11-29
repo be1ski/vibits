@@ -79,22 +79,6 @@ class MemosSyncReducerTest {
     }
 
   @Test
-  fun `when SyncConflictDetected after a server failure then the failure is cleared`() =
-    memosReducer.test(MemosState(isSyncing = true, serverFailure = ServerFailure(503, ServerFailure.Retry.SYNC))) {
-      send(MemosAction.Sync.SyncConflictDetected(listOf(testConflict)))
-
-      assertState { serverFailure == null && showConflictDialog }
-    }
-
-  @Test
-  fun `when SyncConflictDetected after a load failure then the failure stays`() =
-    memosReducer.test(MemosState(isSyncing = true, serverFailure = ServerFailure(503, ServerFailure.Retry.LOAD))) {
-      send(MemosAction.Sync.SyncConflictDetected(listOf(testConflict)))
-
-      assertState { serverFailure == ServerFailure(503, ServerFailure.Retry.LOAD) && showConflictDialog }
-    }
-
-  @Test
   fun `when SyncConflictDetected then shows conflict dialog`() =
     memosReducer.test(MemosState(isSyncing = true)) {
       send(MemosAction.Sync.SyncConflictDetected(listOf(testConflict)))

@@ -5,7 +5,6 @@ import space.be1ski.vibits.core.elm.reducer
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 
 /**
  * Reducer for sync-related actions.
@@ -52,7 +51,6 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
             isSyncing = false,
             syncConflicts = action.conflicts,
             showConflictDialog = true,
-            serverFailure = state.serverFailure?.takeIf { it.retry != ServerFailure.Retry.SYNC },
           )
         }
       }
