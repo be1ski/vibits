@@ -10,11 +10,11 @@ internal val inputReducer: Reducer<SettingsAction.Input, SettingsState, Settings
   reducer { action, state ->
     when (action) {
       is SettingsAction.Input.UpdateBaseUrl -> {
-        state { state.copy(editBaseUrl = action.value, validationError = null) }
+        state { state.copy(editBaseUrl = action.value, validationError = null, isValidating = false) }
       }
 
       is SettingsAction.Input.UpdateToken -> {
-        state { state.copy(editToken = action.value, validationError = null) }
+        state { state.copy(editToken = action.value, validationError = null, isValidating = false) }
       }
 
       is SettingsAction.Input.SelectMode -> {

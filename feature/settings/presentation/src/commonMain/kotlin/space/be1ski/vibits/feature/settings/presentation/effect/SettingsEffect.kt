@@ -19,6 +19,7 @@ sealed interface SettingsEffect {
       val baseUrl: String,
       val token: String,
       val targetMode: AppMode,
+      val validationId: Int,
     ) : Credentials
 
     data class SaveCredentials(
