@@ -136,6 +136,7 @@
     <string name="msg_edit_config_warning_detail">Iň gowy usul: täze konfigurasiýa dörediň. Taryhy maglumatlar köne konfigurasiýada galar, täze maglumatlar bolsa täzesini ulanar.</string>
     <string name="msg_delete_config_warning">Bu konfigurasiýany öçürmek isleýärsiňizmi? Bu ýazgy postyny ýazgylardan hemişelik aýyrar.</string>
     <string name="msg_checkins_calc_failed">Bellikleri hasaplap bolmady</string>
+    <string name="msg_memo_save_failed">Belligi saklap bolmady. Gaýtadan synanyşyň.</string>
     <string name="msg_delete_day_confirm">Endik saýlanmady. Gündelik ýazgy öçüriler.</string>
     <string name="msg_delete_day_warning">Bu günüň ýazgysyny öçürmek isleýärsiňizmi? Bu yzarlamak ýazgysyny belliklerňizden hemişelik aýyrar.</string>
     <string name="msg_fill_all_fields">Ähli meýdanlary dolduryň</string>

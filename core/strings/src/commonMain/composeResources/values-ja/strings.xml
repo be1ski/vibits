@@ -136,6 +136,7 @@
     <string name="msg_edit_config_warning_detail">推奨: 新しい設定を作成してください。過去データは古い設定のまま保持され、新しいデータは新しい設定を使用します。</string>
     <string name="msg_delete_config_warning">この設定を削除してもよろしいですか？これにより、メモから設定投稿が完全に削除されます。</string>
     <string name="msg_checkins_calc_failed">記録を集計できませんでした</string>
+    <string name="msg_memo_save_failed">メモを保存できませんでした。もう一度お試しください。</string>
     <string name="msg_delete_day_confirm">習慣が選択されていません。この日のエントリは削除されます。</string>
     <string name="msg_delete_day_warning">この日のエントリーを削除してもよろしいですか？トラッキング投稿がメモから完全に削除されます。</string>
     <string name="msg_empty_state_no_habits">習慣を作成してオフライン記録を開始しましょう。</string>

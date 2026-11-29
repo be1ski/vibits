@@ -136,6 +136,7 @@
     <string name="msg_edit_config_warning_detail">Амали беҳтарин: конфигуратсияи нав эҷод кунед. Маълумоти таърихӣ бо конфигуратсияи кӯҳна мемонад, маълумоти нав бошад конфигуратсияи навро истифода мебарад.</string>
     <string name="msg_delete_config_warning">Шумо мутмаин ҳастед, ки мехоҳед ин конфигро нест кунед? Ин постро аз хотиротҳои шумо назди ҳамеша нест мекунад.</string>
     <string name="msg_checkins_calc_failed">Ҳисоб кардани қайдҳо муяссар нашуд</string>
+    <string name="msg_memo_save_failed">Ёддоштро захира кардан муяссар нашуд. Дубора кӯшиш кунед.</string>
     <string name="msg_delete_day_confirm">Одат интихоб нашудааст. Сабти рӯзона нест мешавад.</string>
     <string name="msg_delete_day_warning">Оё шумо мутмаин ҳастед, ки мехоҳед сабти ин рӯзро нест кунед? Ин постро аз ёддоштҳои шумо ҳамешагӣ нест мекунад.</string>
     <string name="msg_fill_all_fields">Ҳамаи майдонҳоро пур кунед</string>

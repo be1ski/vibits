@@ -20,19 +20,32 @@ internal val editDialogReducer: Reducer<MemosAction.EditDialog, MemosState, Memo
       }
 
       is MemosAction.EditDialog.UpdateEditContent -> {
-        state { state.copy(editDialogContent = action.content) }
+        if (!state.editDialogSaving) {
+          state { state.copy(editDialogContent = action.content) }
+        }
       }
 
       is MemosAction.EditDialog.DismissEditDialog -> {
-        state { state.copy(showEditDialog = false, editDialogContent = "", editDialogMemo = null) }
+        state {
+          state.copy(
+            showEditDialog = false,
+            editDialogContent = "",
+            editDialogMemo = null,
+            editDialogAttemptId = null,
+            editDialogFailed = false,
+          )
+        }
       }
 
       is MemosAction.EditDialog.ConfirmEditDialog -> {
         val memo = state.editDialogMemo
         val content = state.editDialogContent.trim()
-        if (memo != null && content.isNotBlank()) {
-          state { state.copy(showEditDialog = false, editDialogContent = "", editDialogMemo = null, isLoading = true) }
-          command(MemosEffect.UpdateMemo(memo.name, content))
+        if (memo != null && content.isNotBlank() && !state.editDialogSaving) {
+          val attemptId = state.lastWriteAttemptId + 1
+          state {
+            state.copy(lastWriteAttemptId = attemptId, editDialogAttemptId = attemptId, editDialogFailed = false, isLoading = true)
+          }
+          command(MemosEffect.UpdateMemo(memo.name, content, attemptId))
         }
       }
     }

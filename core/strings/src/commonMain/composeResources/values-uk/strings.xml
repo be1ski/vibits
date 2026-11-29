@@ -135,6 +135,7 @@
     <string name="msg_edit_config_warning_detail">Найкраща практика: створіть нову конфігурацію. Історичні дані збережуть стару конфігурацію, а нові дані використовуватимуть нову.</string>
     <string name="msg_delete_config_warning">Ви впевнені, що хочете видалити цей конфіг? Пост з конфігурацією буде видалено з ваших нотаток назавжди.</string>
     <string name="msg_checkins_calc_failed">Не вдалося порахувати відмітки</string>
+    <string name="msg_memo_save_failed">Не вдалося зберегти нотатку. Спробуйте знову.</string>
     <string name="msg_delete_day_confirm">Звички не обрано. Запис за цей день буде видалено.</string>
     <string name="msg_delete_day_warning">Ви впевнені, що хочете видалити запис за цей день? Пост з відмітками буде видалено з ваших нотаток назавжди.</string>
     <string name="msg_empty_state_no_habits">Створіть звичку, щоб почати відстеження в офлайн-режимі.</string>

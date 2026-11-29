@@ -18,13 +18,18 @@ data class MemosState(
   val isOfflineMode: Boolean = false,
   val activePostFilter: PostFilter = PostFilter.ALL,
   val initialDataLoaded: Boolean = false,
+  val lastWriteAttemptId: Int = 0,
   // Create dialog
   val showCreateDialog: Boolean = false,
   val createDialogContent: String = "",
+  val createDialogAttemptId: Int? = null,
+  val createDialogFailed: Boolean = false,
   // Edit dialog
   val showEditDialog: Boolean = false,
   val editDialogContent: String = "",
   val editDialogMemo: Memo? = null,
+  val editDialogAttemptId: Int? = null,
+  val editDialogFailed: Boolean = false,
   // Sync state
   val syncStatus: SyncStatus = SyncStatus(),
   val isSyncing: Boolean = false,
@@ -36,4 +41,6 @@ data class MemosState(
   val needsCredentials: Boolean get() = !isOfflineMode && !hasCredentials
   val hasPendingSync: Boolean get() = syncStatus.hasPendingOperations
   val hasSyncConflicts: Boolean get() = syncConflicts.isNotEmpty()
+  val createDialogSaving: Boolean get() = createDialogAttemptId != null
+  val editDialogSaving: Boolean get() = editDialogAttemptId != null
 }

@@ -135,6 +135,7 @@
     <string name="msg_edit_config_warning_detail">Лепшая практыка: стварыце новую канфігурацыю. Гістарычныя даныя захаваюць старую канфігурацыю, а новыя даныя будуць выкарыстоўваць новую.</string>
     <string name="msg_delete_config_warning">Вы ўпэўненыя, што хочаце выдаліць гэты канфіг? Допіс з канфігурацыяй будзе выдалены з вашых нататак назаўжды.</string>
     <string name="msg_checkins_calc_failed">Не ўдалося падлічыць адзнакі</string>
+    <string name="msg_memo_save_failed">Не ўдалося захаваць нататку. Паспрабуйце зноў.</string>
     <string name="msg_delete_day_confirm">Звычкі не абраны. Запіс за гэты дзень будзе выдалены.</string>
     <string name="msg_delete_day_warning">Вы ўпэўнены, што жадаеце выдаліць запіс за гэты дзень? Допіс з адзнакамі будзе выдалены з вашых нататак назаўсёды.</string>
     <string name="msg_empty_state_no_habits">Стварыце звычку, каб пачаць адсочванне ў афлайн-рэжыме.</string>

@@ -14,18 +14,23 @@ internal val createDialogReducer: Reducer<MemosAction.CreateDialog, MemosState, 
       }
 
       is MemosAction.CreateDialog.UpdateCreateContent -> {
-        state { state.copy(createDialogContent = action.content) }
+        if (!state.createDialogSaving) {
+          state { state.copy(createDialogContent = action.content) }
+        }
       }
 
       is MemosAction.CreateDialog.DismissCreateDialog -> {
-        state { state.copy(showCreateDialog = false, createDialogContent = "") }
+        state { state.copy(showCreateDialog = false, createDialogContent = "", createDialogAttemptId = null, createDialogFailed = false) }
       }
 
       is MemosAction.CreateDialog.ConfirmCreateDialog -> {
         val content = state.createDialogContent.trim()
-        if (content.isNotBlank()) {
-          state { state.copy(showCreateDialog = false, createDialogContent = "", isLoading = true) }
-          command(MemosEffect.CreateMemo(content))
+        if (content.isNotBlank() && !state.createDialogSaving) {
+          val attemptId = state.lastWriteAttemptId + 1
+          state {
+            state.copy(lastWriteAttemptId = attemptId, createDialogAttemptId = attemptId, createDialogFailed = false, isLoading = true)
+          }
+          command(MemosEffect.CreateMemo(content, attemptId))
         }
       }
     }

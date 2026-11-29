@@ -136,6 +136,7 @@
     <string name="msg_edit_config_warning_detail">Эң туурасы: жаңы конфигурация түзүңүз. Тарыхый маалыматтар эски конфигурацияда калат, ал жаңы маалыматтар жаңысын колдонот.</string>
     <string name="msg_delete_config_warning">Бул конфигди өчүргүңүз келгеніне ишенесизби? Бул конфигурация постун жазууларыңыздан биротоло өчүрөт.</string>
     <string name="msg_checkins_calc_failed">Белгилерди эсептөө мүмкүн болбоду</string>
+    <string name="msg_memo_save_failed">Жазууну сактоо мүмкүн болбоду. Кайра аракет кылыңыз.</string>
     <string name="msg_delete_day_confirm">Адаттар тандалган эмес. Күндүк жазуу өчүрүлөт.</string>
     <string name="msg_delete_day_warning">Бул күндүн жазуусун өчүргүңүз келгенине ишенесизби? Бул көзөмөл постун эстеликтериңизден биротоло өчүрөт.</string>
     <string name="msg_empty_state_no_habits">Офлайн режимде көзөмөлдөөнү баштоо үчүн адат түзүңүз.</string>

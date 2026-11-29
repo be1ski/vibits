@@ -136,6 +136,7 @@
     <string name="msg_edit_config_warning_detail">საუკეთესო პრაქტიკა: შექმენით ახალი კონფიგურაცია. ისტორიული მონაცემები დარჩება ძველ კონფიგურაციაზე, ხოლო ახალი მონაცემები გამოიყენებს ახალს.</string>
     <string name="msg_delete_config_warning">დარწმუნებული ხართ, რომ გსურთ ამ კონფიგურაციის წაშლა? ეს სამუდამოდ წაშლის კონფიგურაციის ჩანაწერს თქვენი შენიშვნებიდან.</string>
     <string name="msg_checkins_calc_failed">ჩანაწერების დათვლა ვერ მოხერხდა</string>
+    <string name="msg_memo_save_failed">ჩანაწერის შენახვა ვერ მოხერხდა. სცადეთ ხელახლა.</string>
     <string name="msg_delete_day_confirm">ჩვევები არ არის არჩეული. დღიური ჩანაწერი წაიშლება.</string>
     <string name="msg_delete_day_warning">დარწმუნებული ხართ, რომ გსურთ ამ დღის ჩანაწერის წაშლა? ეს სამუდამოდ წაშლის თვალთვალის ჩანაწერს თქვენი შენიშვნებიდან.</string>
     <string name="msg_empty_state_no_habits">შექმენით ჩვევა ოფლაინ რეჟიმში თვალთვალის დასაწყებად.</string>

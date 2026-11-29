@@ -25,11 +25,13 @@ sealed interface MemosEffect {
 
   data class CreateMemo(
     val content: String,
+    val attemptId: Int?,
   ) : Write
 
   data class UpdateMemo(
     val name: String,
     val content: String,
+    val attemptId: Int?,
   ) : Write
 
   data class DeleteMemo(
