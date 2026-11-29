@@ -660,7 +660,6 @@ private fun TimelineRow(state: TimelineRowState) {
       modifier =
         Modifier
           .width(state.contentWidth)
-          .testTag(ContributionGridTestTags.TIMELINE)
           .then(if (state.useScroll) Modifier.horizontalScroll(state.scrollState) else Modifier),
       horizontalArrangement = Arrangement.spacedBy(state.spacing),
       verticalAlignment = Alignment.CenterVertically,
@@ -668,7 +667,7 @@ private fun TimelineRow(state: TimelineRowState) {
       if (state.spanLabels) {
         TimelineSpans(state)
       } else {
-        state.labels.forEachIndexed { index, label ->
+        state.labels.forEach { label ->
           Box(
             modifier =
               Modifier
@@ -679,7 +678,6 @@ private fun TimelineRow(state: TimelineRowState) {
             if (label.isNotBlank()) {
               Text(
                 label,
-                modifier = Modifier.testTag(ContributionGridTestTags.label(index)),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
