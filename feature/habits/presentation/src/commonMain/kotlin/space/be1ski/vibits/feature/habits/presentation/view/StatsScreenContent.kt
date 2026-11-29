@@ -39,9 +39,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -60,6 +65,7 @@ import space.be1ski.vibits.core.strings.generated.label_time_day
 import space.be1ski.vibits.core.strings.generated.label_time_evening
 import space.be1ski.vibits.core.strings.generated.label_time_morning
 import space.be1ski.vibits.core.strings.generated.label_time_night
+import space.be1ski.vibits.core.strings.generated.label_today
 import space.be1ski.vibits.core.strings.generated.msg_no_habits_yet
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
@@ -538,6 +544,7 @@ private fun StatsMainChartMatrix(
     compactHeight = derived.useCompactHeight,
     demoMode = derived.state.demoMode,
     formatter = derived.dateFormatter,
+    today = derived.today,
     onHabitClick = onSingleHabitToggle,
   )
 }
@@ -903,12 +910,13 @@ private fun LastSevenDaysMatrix(
   compactHeight: Boolean,
   demoMode: Boolean,
   formatter: DateFormatter,
+  today: LocalDate,
   onHabitClick: (day: ContributionDay, habitTag: String, habitLabel: String) -> Unit = { _, _, _ -> },
 ) {
   if (days.isEmpty() || habits.isEmpty()) {
     return
   }
-  BoxWithConstraints {
+  BoxWithConstraints(modifier = Modifier.testTag(StatsTestTags.WEEK_MATRIX)) {
     val labelWidth = HABIT_LABEL_WIDTH
     val spacing = ChartDimens.spacing(compactHeight)
     val availableWidth = (maxWidth - labelWidth - spacing).coerceAtLeast(0.dp)
@@ -921,6 +929,7 @@ private fun LastSevenDaysMatrix(
       )
     val cellWidth = layout.columnSize
     val cellHeight = cellWidth.coerceAtMost(MAX_MATRIX_CELL_HEIGHT_DP.dp)
+    val todayLabel = stringResource(Res.string.label_today)
     Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
       Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
         Spacer(modifier = Modifier.width(labelWidth))
@@ -929,10 +938,20 @@ private fun LastSevenDaysMatrix(
             modifier = Modifier.size(width = cellWidth, height = cellHeight),
             contentAlignment = Alignment.Center,
           ) {
-            Text(
-              formatter.dayOfWeekShort(day.date.dayOfWeek),
-              style = MaterialTheme.typography.labelSmall,
-            )
+            if (day.date == today) {
+              Text(
+                formatter.dayOfWeekShort(day.date.dayOfWeek),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { stateDescription = todayLabel },
+              )
+            } else {
+              Text(
+                formatter.dayOfWeekShort(day.date.dayOfWeek),
+                style = MaterialTheme.typography.labelSmall,
+              )
+            }
           }
         }
       }
