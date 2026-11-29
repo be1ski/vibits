@@ -62,6 +62,7 @@ import space.be1ski.vibits.core.strings.generated.format_memos_count
 import space.be1ski.vibits.core.strings.generated.format_memos_today
 import space.be1ski.vibits.core.strings.generated.hint_add_habits_config
 import space.be1ski.vibits.core.strings.generated.label_habits_config
+import space.be1ski.vibits.core.strings.generated.label_summary
 import space.be1ski.vibits.core.strings.generated.label_time_day
 import space.be1ski.vibits.core.strings.generated.label_time_evening
 import space.be1ski.vibits.core.strings.generated.label_time_morning
@@ -86,6 +87,7 @@ import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.view.components.ChartDimens
 import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGrid
 import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGridState
+import space.be1ski.vibits.feature.habits.presentation.view.components.HabitColorDot
 import space.be1ski.vibits.feature.habits.presentation.view.components.WeeklyBarChart
 import space.be1ski.vibits.feature.habits.presentation.view.components.WeeklyBarChartState
 import space.be1ski.vibits.feature.habits.presentation.view.components.calculateLayout
@@ -467,6 +469,11 @@ private const val MATRIX_CELL_FILL_MS = 220
 private const val MAX_MATRIX_CELL_HEIGHT_DP = 36
 
 @Composable
+internal fun StatsSummaryTitle() {
+  Text(stringResource(Res.string.label_summary), style = MaterialTheme.typography.titleSmall)
+}
+
+@Composable
 internal fun StatsMainChart(
   derived: StatsScreenDerivedState,
   dispatch: (HabitsAction) -> Unit,
@@ -572,6 +579,7 @@ private fun StatsMainChartGrid(
         compactHeight = derived.useCompactHeight,
         showTimeline = showTimeline,
         calendarLayout = useCalendarLayout,
+        fitColumnsToPixels = derived.fitYearGridsToPixels,
         today = derived.today,
         demoMode = state.demoMode,
       ),
@@ -580,6 +588,7 @@ private fun StatsMainChartGrid(
     onClearSelection = onClearSelection,
     onEditRequested = onEditRequested,
     onCreateRequested = onEditRequested,
+    modifier = Modifier.testTag(StatsTestTags.SUMMARY_MAP),
   )
 }
 
@@ -646,6 +655,7 @@ internal fun StatsHabitSections(
           isActiveSelection = habitsState.activeSelectionId == selectionId,
           showWeekdayLegend = derived.showWeekdayLegend,
           compactHeight = derived.useCompactHeight,
+          fitColumnsToPixels = derived.fitYearGridsToPixels,
           range = derived.state.range,
           demoMode = derived.state.demoMode,
           today = derived.today,
@@ -675,8 +685,15 @@ private fun HabitActivitySection(
     }
   val chartScrollState = rememberScrollState()
 
-  Column(verticalArrangement = Arrangement.spacedBy(Indent.xs), modifier = Modifier.padding(top = Indent.s)) {
-    Text(state.habit.localizedLabel(state.demoMode), style = MaterialTheme.typography.titleSmall)
+  Column(
+    verticalArrangement = Arrangement.spacedBy(Indent.xs),
+    modifier = Modifier.padding(top = Indent.s).testTag(StatsTestTags.habitMap(state.habit.tag)),
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      HabitColorDot(state.habit.color, Modifier.testTag(StatsTestTags.habitDot(state.habit.tag)))
+      Spacer(Modifier.width(Indent.xs))
+      Text(state.habit.localizedLabel(state.demoMode), style = MaterialTheme.typography.titleSmall)
+    }
     val showTimeline = state.range is ActivityRange.Quarter || state.range is ActivityRange.Year
     val useCalendarLayout = state.range is ActivityRange.Month
     ContributionGrid(
@@ -693,6 +710,7 @@ private fun HabitActivitySection(
           compactHeight = state.compactHeight,
           showTimeline = showTimeline,
           calendarLayout = useCalendarLayout,
+          fitColumnsToPixels = state.fitColumnsToPixels,
           today = state.today,
           habitColor = state.habitColor,
           demoMode = state.demoMode,
@@ -719,25 +737,27 @@ internal fun StatsSelectedHabitChart(
     }
   val onClearSelection = remember(dispatch) { { dispatch(HabitsAction.Selection.ClearSelection) } }
 
-  if (derived.showLast7DaysMatrix) {
-    val onSingleHabitToggle =
-      remember(dispatch, derived.currentHabitsConfig) {
-        { day: ContributionDay, habitTag: String, habitLabel: String ->
-          dispatch(
-            HabitsAction.SingleToggle.RequestSingleHabitToggle(day, habitTag, habitLabel, derived.currentHabitsConfig),
-          )
+  Box(Modifier.testTag(StatsTestTags.SELECTED_HABIT_CHART)) {
+    if (derived.showLast7DaysMatrix) {
+      val onSingleHabitToggle =
+        remember(dispatch, derived.currentHabitsConfig) {
+          { day: ContributionDay, habitTag: String, habitLabel: String ->
+            dispatch(
+              HabitsAction.SingleToggle.RequestSingleHabitToggle(day, habitTag, habitLabel, derived.currentHabitsConfig),
+            )
+          }
         }
-      }
-    SingleHabitWeekStrip(
-      days = derived.weekData.lastSevenDays(),
-      habit = habit,
-      compactHeight = derived.useCompactHeight,
-      demoMode = derived.state.demoMode,
-      formatter = derived.dateFormatter,
-      onHabitClick = onSingleHabitToggle,
-    )
-  } else {
-    SelectedHabitGrid(derived, habit, selectionId, onDaySelected, onClearSelection)
+      SingleHabitWeekStrip(
+        days = derived.weekData.lastSevenDays(),
+        habit = habit,
+        compactHeight = derived.useCompactHeight,
+        demoMode = derived.state.demoMode,
+        formatter = derived.dateFormatter,
+        onHabitClick = onSingleHabitToggle,
+      )
+    } else {
+      SelectedHabitGrid(derived, habit, selectionId, onDaySelected, onClearSelection)
+    }
   }
 }
 

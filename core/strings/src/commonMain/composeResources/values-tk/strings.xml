@@ -113,6 +113,7 @@
     <string name="label_selected">Saýlanan</string>
     <string name="label_storage">Ammar</string>
     <string name="label_success_rate">Üstünlik derejesi</string>
+    <string name="label_summary">Jemleme</string>
     <string name="label_sync_debounce">Awtomatik sinhronlaşdyrma gijikdirmesi</string>
     <string name="label_theme">Tema</string>
     <string name="label_time_day">Gündiz</string>

@@ -113,6 +113,7 @@
     <string name="label_selected">Интихобшуда</string>
     <string name="label_storage">Анбор</string>
     <string name="label_success_rate">Дараҷаи муваффақият</string>
+    <string name="label_summary">Хулоса</string>
     <string name="label_sync_debounce">Таъхири ҳамоҳангсозии худкор</string>
     <string name="label_theme">Мавзуъ</string>
     <string name="label_time_day">Рӯз</string>

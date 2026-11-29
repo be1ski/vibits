@@ -113,6 +113,7 @@
     <string name="label_selected">Таңдалған</string>
     <string name="label_storage">Сақтау орны</string>
     <string name="label_success_rate">Сәттілік деңгейі</string>
+    <string name="label_summary">Жиынтық</string>
     <string name="label_sync_debounce">Автосинхрондау кешігуі</string>
     <string name="label_time_day">Күн</string>
     <string name="label_time_evening">Кеш</string>

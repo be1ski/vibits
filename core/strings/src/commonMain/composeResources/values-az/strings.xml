@@ -113,6 +113,7 @@
     <string name="label_selected">Seçilmiş</string>
     <string name="label_storage">Yaddaş</string>
     <string name="label_success_rate">Uğur dərəcəsi</string>
+    <string name="label_summary">Xülasə</string>
     <string name="label_sync_debounce">Avtomatik sinxronizasiya gecikmәsi</string>
     <string name="label_theme">Tema</string>
     <string name="label_time_day">Gündüz</string>
