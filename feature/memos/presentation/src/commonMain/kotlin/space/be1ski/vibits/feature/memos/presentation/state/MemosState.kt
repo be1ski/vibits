@@ -10,6 +10,7 @@ data class MemosState(
   val memosRevision: Int = 0,
   val isLoading: Boolean = false,
   val remoteLoadsInFlight: Int = 0,
+  val loadGeneration: Int = 0,
   val lastRemoteRevision: Int = 0,
   val errorMessage: String? = null,
   val serverFailure: ServerFailure? = null,

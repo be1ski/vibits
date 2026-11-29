@@ -8,11 +8,14 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.locale.AppLanguage
@@ -145,6 +148,16 @@ class FirstLoadFailureUiTest {
       startApp(failedFirstLoad, settingsState = SettingsState(isOpen = true, appMode = AppMode.ONLINE), wideLayout = wideLayout)
 
       onNodeWithTag(SettingsTestTags.SETTINGS_DIALOG).assertIsDisplayed()
+    }
+
+  @Test
+  fun `when the settings dialog is open in a short wide window then the token field can be scrolled to`() =
+    withEnglishLocale {
+      runDesktopComposeUiTest(width = 960, height = 480) {
+        startApp(failedFirstLoad, settingsState = SettingsState(isOpen = true, appMode = AppMode.ONLINE), wideLayout = true)
+
+        onNode(hasSetTextAction() and hasText("Access token")).performScrollTo().assertIsDisplayed()
+      }
     }
 
   @Test
