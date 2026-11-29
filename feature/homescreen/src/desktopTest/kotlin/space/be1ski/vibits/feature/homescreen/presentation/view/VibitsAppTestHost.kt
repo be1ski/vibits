@@ -1,5 +1,7 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import kotlinx.datetime.LocalDate
@@ -48,24 +50,34 @@ fun ComposeUiTest.setVibitsAppForTest(
   clock: () -> LocalDate,
   wideLayout: Boolean,
 ) {
-  val config =
-    AppContentConfig(
-      appTheme = AppTheme.SYSTEM,
-      appLanguage = AppLanguage.ENGLISH,
-      exportService =
-        object : ExportService {
-          override fun exportLogs() = ExportResult.Success("/fake")
+  setContent { VibitsAppForTest(features, today(), clock, wideLayout) }
+}
 
-          override fun exportMemos() = ExportResult.Success("/fake")
-        },
-      currentVersion = "dev",
-      getChangelog = GetChangelogUseCase(FakeChangelogRepository(), FakeLastSeenVersionStore()),
-      checkForUpdate = null,
-      appUpdater = null,
-    )
-  setContent {
-    VibitsTheme(wideLayout = wideLayout) {
-      VibitsApp(features = features, config = config, clock = clock, today = today())
-    }
+@Composable
+fun VibitsAppForTest(
+  features: AppFeatures,
+  today: LocalDate,
+  clock: () -> LocalDate,
+  wideLayout: Boolean,
+) {
+  VibitsTheme(wideLayout = wideLayout) {
+    val config = remember { testConfig() }
+    VibitsApp(features = features, config = config, clock = clock, today = today)
   }
 }
+
+private fun testConfig() =
+  AppContentConfig(
+    appTheme = AppTheme.SYSTEM,
+    appLanguage = AppLanguage.ENGLISH,
+    exportService =
+      object : ExportService {
+        override fun exportLogs() = ExportResult.Success("/fake")
+
+        override fun exportMemos() = ExportResult.Success("/fake")
+      },
+    currentVersion = "dev",
+    getChangelog = GetChangelogUseCase(FakeChangelogRepository(), FakeLastSeenVersionStore()),
+    checkForUpdate = null,
+    appUpdater = null,
+  )

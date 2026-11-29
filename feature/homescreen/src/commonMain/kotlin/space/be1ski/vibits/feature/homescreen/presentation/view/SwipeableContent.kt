@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -141,11 +141,8 @@ private fun SwipeablePagerContent(
     val pageCount = maxDelta - minDelta + 1
     val initialPage = (currentDelta - minDelta).coerceIn(0, pageCount - 1)
 
-    val pagerState =
-      rememberPagerState(
-        initialPage = initialPage,
-        pageCount = { pageCount },
-      )
+    // Not saveable: a restored page would map through the new opening's binding.
+    val pagerState = remember { PagerState(currentPage = initialPage, pageCount = { pageCount }) }
 
     LaunchedEffect(currentDelta, minDelta) {
       val targetPage = (currentDelta - minDelta).coerceIn(0, pageCount - 1)

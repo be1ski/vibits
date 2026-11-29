@@ -1,7 +1,10 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -113,6 +116,33 @@ class DateChangeUiTest {
       waitForIdle()
 
       assertEquals(ActivityRange.Week(LocalDate(2026, 11, 16)), features.rangeChanges().single().range)
+    }
+
+  @Test
+  fun `when the app is reopened on a past week then the current week is shown without a range change`() =
+    inBothLayouts { wideLayout ->
+      val memosState = MemosState(memos = records(LocalDate(2026, 11, 2)), initialDataLoaded = true)
+      var features by mutableStateOf(testFeatures(appState(LocalDate(2026, 11, 9)), memosState, HabitsState()))
+      var registry by mutableStateOf(SaveableStateRegistry(restoredValues = null, canBeSaved = { true }))
+      var opened by mutableStateOf(true)
+      setContent {
+        CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
+          if (opened) VibitsAppForTest(features, sunday, { sunday }, wideLayout)
+        }
+      }
+      onNodeWithTag(AppShellTestTags.periodPageTag(ActivityRange.Week(LocalDate(2026, 11, 9)))).assertIsDisplayed()
+
+      val savedState = runOnIdle { registry.performSave() }
+      opened = false
+      waitForIdle()
+      val reopenedFeatures = testFeatures(appState(sunday), memosState, HabitsState())
+      features = reopenedFeatures
+      registry = SaveableStateRegistry(restoredValues = savedState, canBeSaved = { true })
+      opened = true
+      waitForIdle()
+
+      assertEquals(emptyList(), reopenedFeatures.rangeChanges())
+      onNodeWithTag(AppShellTestTags.periodPageTag(ActivityRange.Week(LocalDate(2026, 11, 23)))).assertIsDisplayed()
     }
 
   private fun assertPeriodStays(
