@@ -156,6 +156,9 @@
     <string name="msg_offline_onboarding_success">Hammasi tayyor. Bugun birinchi belgilashni qo'ying.</string>
     <string name="msg_offline_onboarding_welcome">Odatlarni qurilmangizda mahalliy kuzating. Hisob kerak emas.</string>
     <string name="msg_refreshing">Yangilanmoqda…</string>
+    <string name="msg_server_failure">Serverdan ma'lumotlarni yangilab bo'lmadi</string>
+    <string name="format_server_failure_http">Serverdan ma'lumotlarni yangilab bo'lmadi (HTTP %1$d)</string>
+    <string name="msg_showing_last_loaded_data">Oxirgi yuklangan ma'lumotlar ko'rsatilmoqda</string>
     <string name="msg_restart_required">Til o\'zgarishini qo\'llash uchun qayta ishga tushirish kerak</string>
 
     <!-- Language selection -->

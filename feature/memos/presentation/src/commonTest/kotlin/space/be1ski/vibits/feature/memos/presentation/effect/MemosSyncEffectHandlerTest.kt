@@ -7,7 +7,9 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_MEMOS_AUTO_SYNC_DEBOUNCE_DURATION
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
@@ -92,10 +94,17 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.PerformSync).toList()
 
-      assertEquals(2, actions.size)
-      assertTrue(actions[0] is MemosAction.Sync.SyncStarted)
-      val action = actions[1] as MemosAction.Sync.SyncFailed
-      assertEquals("Network error", action.error)
+      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(null))), actions)
+    }
+
+  @Test
+  fun `when PerformSync gets an http error then SyncFailed carries the status`() =
+    runTest {
+      fakeSyncEngine.performSyncResult = SyncResult.Error("HTTP 503", MemosHttpException(503))
+
+      val actions = handler(MemosEffect.PerformSync).toList()
+
+      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(503))), actions)
     }
 
   @Test
@@ -140,8 +149,7 @@ class MemosSyncEffectHandlerTest {
       val actions = handler(MemosEffect.ForceLocalSync).toList()
 
       assertEquals(1, actions.size)
-      val action = actions[0] as MemosAction.Sync.SyncFailed
-      assertEquals("Unexpected conflict during force sync", action.error)
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null))), actions)
     }
 
   @Test
@@ -185,8 +193,7 @@ class MemosSyncEffectHandlerTest {
       val actions = handler(MemosEffect.ForceServerSync).toList()
 
       assertEquals(1, actions.size)
-      val action = actions[0] as MemosAction.Sync.SyncFailed
-      assertEquals("Unexpected conflict during force sync", action.error)
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null))), actions)
     }
 
   @Test

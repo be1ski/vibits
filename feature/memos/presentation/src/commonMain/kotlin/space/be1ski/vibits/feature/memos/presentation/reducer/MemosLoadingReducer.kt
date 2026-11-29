@@ -47,6 +47,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
             initialDataLoaded = false,
             isLoading = false,
             isOfflineMode = isOffline,
+            serverFailure = null,
           )
         }
       }
@@ -90,6 +91,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
           loaded.copy(
             remoteLoadsInFlight = state.remoteLoadsInFlight - 1,
             lastRemoteRevision = loaded.memosRevision,
+            serverFailure = null,
           )
         }
       }
@@ -98,7 +100,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
         state {
           state.copy(
             isLoading = false,
-            errorMessage = action.error,
+            serverFailure = action.failure,
             remoteLoadsInFlight = state.remoteLoadsInFlight - 1,
           )
         }

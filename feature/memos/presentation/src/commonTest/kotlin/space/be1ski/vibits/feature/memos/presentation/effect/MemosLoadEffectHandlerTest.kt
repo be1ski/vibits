@@ -4,10 +4,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.memos.domain.usecase.LoadCachedMemosUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.LoadMemosUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -107,23 +109,23 @@ class MemosLoadEffectHandlerTest {
     }
 
   @Test
-  fun `when the server load fails then RemoteMemosFailed carries the message`() =
+  fun `when the server answers with an http error then RemoteMemosFailed carries the status`() =
+    runTest {
+      val handler = createHandler(listMemosResult = Result.failure(MemosHttpException(503)))
+
+      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
+
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(503))), actions)
+    }
+
+  @Test
+  fun `when the connection drops then RemoteMemosFailed carries no status`() =
     runTest {
       val handler = createHandler(listMemosResult = Result.failure(IllegalStateException("boom")))
 
       val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed("boom")), actions)
-    }
-
-  @Test
-  fun `when the server load fails without a message then RemoteMemosFailed carries the default message`() =
-    runTest {
-      val handler = createHandler(listMemosResult = Result.failure(RuntimeException()))
-
-      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
-
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed("Failed to load memos")), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null))), actions)
     }
 
   // ========== RefreshMemos Tests ==========

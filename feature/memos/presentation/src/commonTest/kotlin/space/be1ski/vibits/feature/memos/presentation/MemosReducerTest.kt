@@ -8,6 +8,7 @@ import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.sync.domain.model.ConflictType
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
@@ -812,7 +813,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo)))
       assertEquals(1, state.remoteLoadsInFlight)
 
-      send(MemosAction.Loading.RemoteMemosFailed("x"))
+      send(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null)))
       assertEquals(0, state.remoteLoadsInFlight)
     }
 
@@ -860,19 +861,44 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when a server load fails then the data stays and the error shows`() =
+  fun `when a server load fails then the data stays and the typed failure is set`() =
     memosReducer.test(
       onlineState.copy(memos = listOf(testMemo), memosRevision = 7, lastRemoteRevision = 4, remoteLoadsInFlight = 1, isLoading = true),
     ) {
-      send(MemosAction.Loading.RemoteMemosFailed("boom"))
+      send(MemosAction.Loading.RemoteMemosFailed(ServerFailure(503)))
 
       assertEquals(listOf(testMemo), state.memos)
       assertEquals(7, state.memosRevision)
       assertEquals(4, state.lastRemoteRevision)
-      assertEquals("boom", state.errorMessage)
-      assertState { !isLoading }
+      assertEquals(ServerFailure(503), state.serverFailure)
+      assertState { !isLoading && hasSyncError && showsLastLoadedData }
       assertEquals(0, state.remoteLoadsInFlight)
       assertNoEffects()
+    }
+
+  @Test
+  fun `when a retry starts after a failed load then the failure stays until the result`() =
+    memosReducer.test(onlineState.copy(memos = listOf(testMemo), serverFailure = ServerFailure(503))) {
+      send(MemosAction.Loading.LoadMemos)
+
+      assertEquals(ServerFailure(503), state.serverFailure)
+    }
+
+  @Test
+  fun `when a server load succeeds after a failure then the failure clears`() =
+    memosReducer.test(onlineState.copy(memos = listOf(testMemo), serverFailure = ServerFailure(503), remoteLoadsInFlight = 1)) {
+      send(MemosAction.Loading.RemoteMemosLoaded(emptyList()))
+
+      assertEquals(null, state.serverFailure)
+      assertState { memos.isEmpty() && !hasSyncError && !showsLastLoadedData }
+    }
+
+  @Test
+  fun `when the mode resets after a failed load then the failure clears`() =
+    memosReducer.test(onlineState.copy(serverFailure = ServerFailure(503))) {
+      send(MemosAction.Loading.ResetForModeChange(AppMode.OFFLINE))
+
+      assertEquals(null, state.serverFailure)
     }
 
   @Test
@@ -1003,20 +1029,30 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when SyncFailed in online mode then sets error and stops syncing`() =
-    memosReducer.test(MemosState(isOfflineMode = false, isSyncing = true)) {
-      send(MemosAction.Sync.SyncFailed("Network error"))
+  fun `when SyncFailed in online mode then sets the typed failure and stops syncing`() =
+    memosReducer.test(MemosState(isOfflineMode = false, isSyncing = true, memos = listOf(testMemo))) {
+      send(MemosAction.Sync.SyncFailed(ServerFailure(503)))
 
-      assertState { !isSyncing && errorMessage == "Network error" }
+      assertEquals(ServerFailure(503), state.serverFailure)
+      assertState { !isSyncing && memos == listOf(testMemo) && hasSyncError }
       assertCommands(MemosEffect.LoadSyncStatus)
+    }
+
+  @Test
+  fun `when sync completes after a failure then the failure clears`() =
+    memosReducer.test(MemosState(isOfflineMode = false, isSyncing = true, serverFailure = ServerFailure(null))) {
+      send(MemosAction.Sync.SyncCompleted(listOf(testMemo)))
+
+      assertEquals(null, state.serverFailure)
+      assertState { !hasSyncError }
     }
 
   @Test
   fun `when SyncFailed in offline mode then does nothing`() =
     memosReducer.test(MemosState(isOfflineMode = true, isSyncing = true)) {
-      send(MemosAction.Sync.SyncFailed("Network error"))
+      send(MemosAction.Sync.SyncFailed(ServerFailure(null)))
 
-      assertState { isSyncing && errorMessage == null }
+      assertState { isSyncing && serverFailure == null }
       assertNoEffects()
     }
 

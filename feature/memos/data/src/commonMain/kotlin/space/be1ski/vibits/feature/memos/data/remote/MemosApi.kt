@@ -12,11 +12,16 @@ import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import space.be1ski.vibits.core.platform.di.AppScope
 import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
@@ -24,13 +29,20 @@ import space.be1ski.vibits.feature.memos.data.remote.dto.CreateMemoRequestDto
 import space.be1ski.vibits.feature.memos.data.remote.dto.ListMemosResponseDto
 import space.be1ski.vibits.feature.memos.data.remote.dto.MemoDto
 import space.be1ski.vibits.feature.memos.data.remote.dto.UpdateMemoRequestDto
+import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 
 private const val TAG = "MemosApi"
+private const val GRPC_NOT_FOUND = 5
 
 private fun String.normalizeBaseUrl(): String = trim().trimEnd('/')
 
-// The body is left out of the error: a server may echo the token back in it.
-private fun HttpResponse.requireSuccess(): HttpResponse = apply { if (!status.isSuccess()) throw MemosHttpException(status) }
+private fun HttpResponse.requireSuccess(): HttpResponse = apply { if (!status.isSuccess()) throw MemosHttpException(status.value) }
+
+// Memos answers a missing memo with 404 and the gRPC NOT_FOUND code; a 404 without it is a proxy page or a wrong route.
+// The body is read only for that code and never logged.
+private suspend fun HttpResponse.isMemoNotFound(): Boolean =
+  status == HttpStatusCode.NotFound &&
+    runSuspendCatching { Json.parseToJsonElement(bodyAsText()).jsonObject["code"]?.jsonPrimitive?.intOrNull }.getOrNull() == GRPC_NOT_FOUND
 
 @Inject
 @SingleIn(AppScope::class)
@@ -123,17 +135,18 @@ class MemosApi(
     val fullUrl = "${baseUrl.normalizeBaseUrl()}/api/$name"
     Log.i(TAG, "DELETE $fullUrl")
     runSuspendCatching {
-      httpClient
-        .delete(fullUrl) {
+      val response =
+        httpClient.delete(fullUrl) {
           header(HttpHeaders.Authorization, "Bearer $token")
-        }.requireSuccess()
-      Log.i(TAG, "DELETE $fullUrl -> OK")
+        }
+      if (response.isMemoNotFound()) {
+        Log.i(TAG, "DELETE $fullUrl -> already deleted")
+      } else {
+        response.requireSuccess()
+        Log.i(TAG, "DELETE $fullUrl -> OK")
+      }
     }.onFailure { e ->
       Log.e(TAG, "DELETE $fullUrl -> FAILED", e)
     }.getOrThrow()
   }
 }
-
-internal class MemosHttpException(
-  val status: HttpStatusCode,
-) : Exception("HTTP $status")

@@ -41,7 +41,9 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -192,6 +194,27 @@ class PeriodStatusUiTest {
       onNodeWithText("Server down").assertExists()
       onNodeWithTag(AppShellTestTags.STATUS_CALC_FAILED).assertExists()
       onNodeWithTag(AppShellTestTags.STATUS_REFRESHING).assertExists()
+    }
+
+  @Test
+  fun `when a server load failed over earlier data then the localized failure, the last-data mark and Retry show`() =
+    inBothLayouts { wideLayout ->
+      val features =
+        startApp(habitsApp(AppMode.ONLINE), memos().copy(serverFailure = ServerFailure(503)), cachedHabits(AppMode.ONLINE), wideLayout)
+
+      onNodeWithText("Couldn't refresh data from the server (HTTP 503)").assertExists()
+      onNodeWithText("Showing the last loaded data").assertExists()
+      onNodeWithText("Retry").performClick()
+      assertTrue(MemosAction.Loading.LoadMemos in (features.memos as RecordingFeature).actions)
+    }
+
+  @Test
+  fun `when a server load failed without a status then the generic failure shows`() =
+    inBothLayouts { wideLayout ->
+      startApp(habitsApp(AppMode.ONLINE), memos().copy(serverFailure = ServerFailure(null)), cachedHabits(AppMode.ONLINE), wideLayout)
+
+      onNodeWithText("Couldn't refresh data from the server").assertExists()
+      onNode(hasText("HTTP", substring = true)).assertDoesNotExist()
     }
 
   @Test

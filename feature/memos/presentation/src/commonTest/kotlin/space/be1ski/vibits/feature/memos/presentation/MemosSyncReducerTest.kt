@@ -6,6 +6,7 @@ import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.sync.domain.model.ConflictType
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
@@ -91,11 +92,11 @@ class MemosSyncReducerTest {
     }
 
   @Test
-  fun `when SyncFailed then sets error message`() =
+  fun `when SyncFailed then sets the typed failure`() =
     memosReducer.test(MemosState(isSyncing = true)) {
-      send(MemosAction.Sync.SyncFailed("Network error"))
+      send(MemosAction.Sync.SyncFailed(ServerFailure(503)))
 
-      assertState { !isSyncing && errorMessage == "Network error" }
+      assertState { !isSyncing && serverFailure == ServerFailure(503) }
       assertCommands(MemosEffect.LoadSyncStatus)
     }
 
@@ -169,9 +170,9 @@ class MemosSyncReducerTest {
   @Test
   fun `when SyncFailed in offline mode then does nothing`() =
     memosReducer.test(MemosState(isOfflineMode = true)) {
-      send(MemosAction.Sync.SyncFailed("Network error"))
+      send(MemosAction.Sync.SyncFailed(ServerFailure(null)))
 
-      assertState { errorMessage == null }
+      assertState { serverFailure == null }
       assertNoEffects()
     }
 

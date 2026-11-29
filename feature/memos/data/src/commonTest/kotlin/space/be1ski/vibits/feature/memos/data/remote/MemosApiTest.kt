@@ -15,6 +15,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -210,7 +211,7 @@ class MemosApiTest {
 
       val error = assertFailsWith<MemosHttpException> { api.listMemos("https://example.com", "token", 20, null) }
 
-      assertEquals(HttpStatusCode.ServiceUnavailable, error.status)
+      assertEquals(503, error.statusCode)
     }
 
   @Test
@@ -229,7 +230,7 @@ class MemosApiTest {
 
       val error = assertFailsWith<MemosHttpException> { api.listMemos("https://example.com", "token", 20, null) }
 
-      assertEquals(HttpStatusCode.ServiceUnavailable, error.status)
+      assertEquals(503, error.statusCode)
     }
 
   @Test
@@ -257,7 +258,7 @@ class MemosApiTest {
 
       val error = assertFailsWith<MemosHttpException> { api.createMemo("https://example.com", "token", "Content") }
 
-      assertEquals(HttpStatusCode.ServiceUnavailable, error.status)
+      assertEquals(503, error.statusCode)
     }
 
   @Test
@@ -267,7 +268,7 @@ class MemosApiTest {
 
       val error = assertFailsWith<MemosHttpException> { api.updateMemo("https://example.com", "token", "memos/1", "Updated") }
 
-      assertEquals(HttpStatusCode.ServiceUnavailable, error.status)
+      assertEquals(503, error.statusCode)
     }
 
   @Test
@@ -277,7 +278,81 @@ class MemosApiTest {
 
       val error = assertFailsWith<MemosHttpException> { api.deleteMemo("https://example.com", "token", "memos/1") }
 
-      assertEquals(HttpStatusCode.ServiceUnavailable, error.status)
+      assertEquals(503, error.statusCode)
+    }
+
+  @Test
+  fun `when deleteMemo gets 404 with the memos not found code then completes`() =
+    runTest {
+      val api =
+        MemosApi(
+          clientWithHandler {
+            respond(
+              content = """{"code":5,"message":"memo not found","details":[]}""",
+              status = HttpStatusCode.NotFound,
+              headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+          },
+        )
+
+      api.deleteMemo("https://example.com", "token", "memos/1")
+    }
+
+  @Test
+  fun `when deleteMemo gets 404 with a non-json body then throws with the status`() =
+    runTest {
+      val api =
+        MemosApi(
+          clientWithHandler {
+            respond(
+              content = "<html><body>404 Not Found</body></html>",
+              status = HttpStatusCode.NotFound,
+              headers = headersOf(HttpHeaders.ContentType, ContentType.Text.Html.toString()),
+            )
+          },
+        )
+
+      val error = assertFailsWith<MemosHttpException> { api.deleteMemo("https://example.com", "token", "memos/1") }
+
+      assertEquals(404, error.statusCode)
+    }
+
+  @Test
+  fun `when deleteMemo gets 404 with json without the not found code then throws with the status`() =
+    runTest {
+      val api =
+        MemosApi(
+          clientWithHandler {
+            respond(
+              content = """{"error":"route not found"}""",
+              status = HttpStatusCode.NotFound,
+              headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+          },
+        )
+
+      val error = assertFailsWith<MemosHttpException> { api.deleteMemo("https://example.com", "token", "memos/1") }
+
+      assertEquals(404, error.statusCode)
+    }
+
+  @Test
+  fun `when updateMemo gets 404 with the memos not found code then throws with the status`() =
+    runTest {
+      val api =
+        MemosApi(
+          clientWithHandler {
+            respond(
+              content = """{"code":5,"message":"memo not found","details":[]}""",
+              status = HttpStatusCode.NotFound,
+              headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+          },
+        )
+
+      val error = assertFailsWith<MemosHttpException> { api.updateMemo("https://example.com", "token", "memos/1", "Updated") }
+
+      assertEquals(404, error.statusCode)
     }
 
   @Test
@@ -298,6 +373,24 @@ class MemosApiTest {
 
       assertFalse(error.message.orEmpty().contains("secret-token"))
       assertTrue(error.message.orEmpty().contains("401"))
+    }
+
+  @Test
+  fun `when the reason phrase echoes the token then the exception message is only the status code`() =
+    runTest {
+      val api =
+        MemosApi(
+          clientWithHandler {
+            respond(
+              content = "",
+              status = HttpStatusCode(401, "invalid token secret-token"),
+            )
+          },
+        )
+
+      val error = assertFailsWith<MemosHttpException> { api.listMemos("https://example.com", "secret-token", 20, null) }
+
+      assertEquals("HTTP 401", error.message)
     }
 
   private fun apiWithFailingClient(): MemosApi {

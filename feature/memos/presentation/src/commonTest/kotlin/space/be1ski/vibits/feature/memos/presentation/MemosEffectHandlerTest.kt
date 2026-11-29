@@ -14,6 +14,7 @@ import space.be1ski.vibits.feature.memos.domain.usecase.LoadCachedMemosUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.LoadMemosUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.UpdateMemoUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosCredentialsEffectHandler
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffectHandler
@@ -91,7 +92,7 @@ class MemosEffectHandlerTest {
     }
 
   @Test
-  fun `when the server load fails then RemoteMemosFailed carries the message`() =
+  fun `when the server load fails then RemoteMemosFailed carries no status`() =
     runTest {
       val memosRepo =
         FakeMemosRepository().apply {
@@ -101,7 +102,7 @@ class MemosEffectHandlerTest {
 
       val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed("boom")), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null))), actions)
     }
 
   @Test

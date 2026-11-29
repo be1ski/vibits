@@ -17,9 +17,9 @@ import kotlinx.serialization.json.Json
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.memos.data.remote.MemosApi
-import space.be1ski.vibits.feature.memos.data.remote.MemosHttpException
 import space.be1ski.vibits.feature.memos.data.test.FakeMemoCache
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

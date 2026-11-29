@@ -35,6 +35,7 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
             syncConflicts = emptyList(),
             showConflictDialog = false,
             errorMessage = null,
+            serverFailure = null,
           )
         }
         command(MemosEffect.LoadSyncStatus)
@@ -51,7 +52,7 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
       }
 
       is MemosAction.Sync.SyncFailed -> {
-        state { state.copy(isSyncing = false, errorMessage = action.error) }
+        state { state.copy(isSyncing = false, serverFailure = action.failure) }
         command(MemosEffect.LoadSyncStatus)
       }
 
