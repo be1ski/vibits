@@ -4,6 +4,9 @@ import space.be1ski.vibits.core.elm.Reducer
 import space.be1ski.vibits.core.elm.reducer
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
+import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.auth.domain.model.isFilled
+import space.be1ski.vibits.feature.auth.domain.model.trimmed
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
@@ -21,14 +24,15 @@ internal val saveAndLogsReducer: Reducer<SettingsAction.SaveAndLogs, SettingsSta
 
       is SettingsAction.SaveAndLogs.Save -> {
         if (state.appMode == AppMode.ONLINE) {
-          val baseUrl = state.editBaseUrl.trim()
-          val token = state.editToken.trim()
-          if (baseUrl.isBlank() || token.isBlank()) {
-            state { state.copy(validationError = CredentialValidationError.FILL_ALL_FIELDS) }
+          val credentials = Credentials(state.editBaseUrl, state.editToken).trimmed()
+          if (!credentials.isFilled) {
+            state { state.copy(isValidating = false, validationError = CredentialValidationError.FILL_ALL_FIELDS) }
           } else {
             val validationId = state.validationId + 1
-            state { state.copy(isValidating = true, validationError = null, pendingSave = true, validationId = validationId) }
-            command(SettingsEffect.Command.ValidateCredentials(baseUrl, token, AppMode.ONLINE, validationId))
+            state {
+              state.copy(isValidating = true, validationError = null, validationId = validationId, checkedCredentials = credentials)
+            }
+            command(SettingsEffect.Command.ValidateCredentials(credentials.baseUrl, credentials.token, AppMode.ONLINE, validationId))
           }
         } else {
           state { state.copy(isOpen = false) }

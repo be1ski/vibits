@@ -4,6 +4,7 @@ import space.be1ski.vibits.core.platform.app.AppDetails
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
+import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_SYNC_DEBOUNCE_SECONDS
 
@@ -22,6 +23,6 @@ data class SettingsState(
   val isResetting: Boolean = false,
   val showLogsDialog: Boolean = false,
   val appDetails: AppDetails? = null,
-  val pendingSave: Boolean = false,
   val validationId: Int = 0,
+  val checkedCredentials: Credentials = Credentials(baseUrl = "", token = ""),
 )

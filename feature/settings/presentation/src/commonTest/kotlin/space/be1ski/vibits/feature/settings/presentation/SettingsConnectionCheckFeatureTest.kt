@@ -135,6 +135,55 @@ class SettingsConnectionCheckFeatureTest {
     }
 
   @Test
+  fun `when the address changes during a check then its success saves nothing`() =
+    runTest {
+      val feature = launchFeature()
+      feature.startCheck("https://checked.example")
+      feature.send(SettingsAction.Input.UpdateBaseUrl("https://unchecked.example"))
+      runCurrent()
+
+      pendingChecks.single().complete(Result.success(Unit))
+      runCurrent()
+
+      assertEquals(0, credentialsRepository.saveCount)
+      assertEquals(0, appModeRepository.saveCalls)
+      assertEquals(AppMode.DEMO, appModeRepository.storedMode)
+      assertTrue(feature.state.value.isOpen)
+      assertFalse(feature.state.value.isValidating)
+      assertTrue(notifications.none { it is SettingsEffect.Notification.CredentialsSaved })
+    }
+
+  @Test
+  fun `when Save is pressed again during a check then only the newer check saves the connection`() =
+    runTest {
+      val feature = launchFeature()
+      feature.startCheck("https://test.example")
+      runCurrent()
+      val firstValidationId = feature.state.value.validationId
+      feature.send(SettingsAction.SaveAndLogs.Save)
+      runCurrent()
+
+      assertEquals(firstValidationId + 1, feature.state.value.validationId)
+      assertEquals(listOf("https://test.example", "https://test.example"), checkedBaseUrls)
+
+      pendingChecks.first().complete(Result.success(Unit))
+      runCurrent()
+
+      assertEquals(0, credentialsRepository.saveCount)
+      assertEquals(0, appModeRepository.saveCalls)
+      assertTrue(feature.state.value.isOpen)
+      assertTrue(feature.state.value.isValidating)
+
+      pendingChecks.last().complete(Result.success(Unit))
+      runCurrent()
+
+      assertEquals(Credentials(baseUrl = "https://test.example", token = "token"), credentialsRepository.stored)
+      assertEquals(1, credentialsRepository.saveCount)
+      assertEquals(AppMode.ONLINE, appModeRepository.storedMode)
+      assertFalse(feature.state.value.isOpen)
+    }
+
+  @Test
   fun `when a check succeeds without Cancel then connection is saved and mode switches to Online`() =
     runTest {
       val feature = launchFeature()
@@ -162,9 +211,7 @@ class SettingsConnectionCheckFeatureTest {
     return feature
   }
 
-  private fun FeatureImpl<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>.startCheck(
-    baseUrl: String,
-  ) {
+  private fun FeatureImpl<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>.startCheck(baseUrl: String) {
     send(
       SettingsAction.Dialog.Open(
         baseUrl = "",
