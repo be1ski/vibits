@@ -1,10 +1,13 @@
 package space.be1ski.vibits.feature.habits.presentation.view.components
 
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
-import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.plus
 import space.be1ski.vibits.core.ui.date.DateFormatter
+import space.be1ski.vibits.core.utils.date.DAYS_IN_WEEK
+import space.be1ski.vibits.core.utils.date.startOfWeek
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
@@ -184,11 +187,9 @@ class ContributionGridTimelineTest {
   private fun yearWeeks(year: Int): List<ActivityWeek> {
     val firstDay = LocalDate(year, 1, 1)
     val lastDay = LocalDate(year, 12, 31)
-    val firstWeekStart = firstDay.toEpochDays() - (firstDay.dayOfWeek.isoDayNumber - 1)
     val weekStarts =
-      generateSequence(firstWeekStart) { it + 7 }
-        .takeWhile { it <= lastDay.toEpochDays() }
-        .map { LocalDate.fromEpochDays(it) }
+      generateSequence(startOfWeek(firstDay)) { it.plus(DAYS_IN_WEEK, DateTimeUnit.DAY) }
+        .takeWhile { it <= lastDay }
         .toList()
     return weekStarts.mapIndexed { index, start ->
       week(

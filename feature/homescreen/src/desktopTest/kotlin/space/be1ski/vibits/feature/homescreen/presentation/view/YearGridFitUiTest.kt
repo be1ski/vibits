@@ -39,7 +39,6 @@ import kotlin.test.assertTrue
 class YearGridFitUiTest {
   private val today = LocalDate(2026, 11, 29)
   private val timeZone = TimeZone.currentSystemDefault()
-  private val habitTags = (1..6).map { "#habits/h$it" }
   private val memos =
     listOf(
       noonMemo(
@@ -58,7 +57,7 @@ class YearGridFitUiTest {
         timeZone,
       ),
     )
-  private val habitMapTags = habitTags.map { StatsTestTags.habitMap(it) }
+  private val habitMapTags = (1..6).map { StatsTestTags.habitMap("#habits/h$it") }
 
   @Test
   fun `when wide year 2026 then every week is whole and unclipped`() =
@@ -138,7 +137,7 @@ class YearGridFitUiTest {
         memosState = MemosState(memos = memos, initialDataLoaded = true),
         habitsState = HabitsState(activityDataCache = mapOf(yearCache(range))),
       )
-    setContent { VibitsAppForTest(features, today = today, clock = { today }, wideLayout = true) }
+    setVibitsAppForTest(features, today = { today }, clock = { today }, wideLayout = true)
     waitForIdle()
   }
 

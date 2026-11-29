@@ -692,8 +692,8 @@ private fun TimelineRow(state: TimelineRowState) {
 }
 
 /**
- * Each label spans from its column to the next label. The width is summed from rounded px,
- * the way the weeks row places its cells and gaps, so every label starts exactly on its week.
+ * Span widths are summed from rounded px, the way the weeks row places its cells and gaps,
+ * so every label starts exactly on its week.
  */
 @Composable
 private fun TimelineSpans(state: TimelineRowState) {

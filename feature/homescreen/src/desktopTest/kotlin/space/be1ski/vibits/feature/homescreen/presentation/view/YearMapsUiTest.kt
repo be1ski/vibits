@@ -28,6 +28,7 @@ import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
+import space.be1ski.vibits.core.utils.date.DAYS_IN_WEEK
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -485,7 +486,6 @@ class YearMapsUiTest {
   private companion object {
     const val EXERCISE = "#habits/exercise"
     const val WATER = "#habits/water"
-    const val DAYS_IN_WEEK = 7
     const val WEDNESDAY = 2
     const val THURSDAY = 3
   }
