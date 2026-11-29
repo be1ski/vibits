@@ -14,14 +14,16 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
+import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.habits.presentation.state.PeriodContent
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
-import space.be1ski.vibits.feature.habits.presentation.state.getActivityData
 import space.be1ski.vibits.feature.habits.presentation.state.shouldStartPrewarm
 import space.be1ski.vibits.feature.habits.presentation.view.components.rememberHabitsConfigTimeline
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.homescreen.presentation.resolvePeriodContent
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 
 @Suppress("LongParameterList")
@@ -105,20 +107,14 @@ internal fun rememberSuccessRateIfNeeded(
   appState: AppState,
   habitsTimeline: List<HabitsConfigEntry>,
   activityRange: ActivityRange,
+  memosState: MemosState,
   habitsState: HabitsState,
+  prewarmInputs: PrewarmInputs,
 ): Float? {
   val isHabitsScreen = appState.selectedScreen == Screen.HABITS
   val hasHabits = remember(habitsTimeline) { habitsTimeline.lastOrNull()?.habits?.isNotEmpty() == true }
-  val shouldCalculate = isHabitsScreen && hasHabits
-  return if (shouldCalculate) {
-    val cachedData =
-      habitsState.getActivityData(
-        activityRange,
-        ActivityMode.HABITS,
-        appState.appMode,
-      )
-    cachedData?.successRate?.rate
-  } else {
-    null
-  }
+  val key = ActivityCacheKey(activityRange, ActivityMode.HABITS, appState.appMode)
+  val shouldCalculate =
+    isHabitsScreen && hasHabits && resolvePeriodContent(key, memosState, habitsState, prewarmInputs) == PeriodContent.DATA
+  return if (shouldCalculate) habitsState.activityDataCache[key]?.successRate?.rate else null
 }

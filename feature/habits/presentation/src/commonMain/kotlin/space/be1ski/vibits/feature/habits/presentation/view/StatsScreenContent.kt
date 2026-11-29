@@ -138,12 +138,7 @@ internal fun StatsHabitsEmptyState(
   dispatch: (HabitsAction) -> Unit,
 ) {
   val state = derived.state
-  if (state.activityMode != ActivityMode.HABITS ||
-    derived.currentHabitsConfig.isNotEmpty() ||
-    derived.isLoadingWeekData
-  ) {
-    return
-  }
+  if (state.activityMode != ActivityMode.HABITS || derived.currentHabitsConfig.isNotEmpty()) return
   OutlinedCard(modifier = Modifier.fillMaxWidth()) {
     Column(
       modifier = Modifier.padding(Indent.s),

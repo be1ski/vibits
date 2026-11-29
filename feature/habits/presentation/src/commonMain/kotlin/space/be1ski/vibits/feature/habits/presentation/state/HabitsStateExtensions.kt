@@ -5,11 +5,6 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 
-/**
- * Checks if data for the given key is currently being loaded.
- */
-fun HabitsState.isDataLoading(key: ActivityCacheKey): Boolean = (isInitialLoading || needsCacheRefresh) && key !in activityDataCache
-
 fun HabitsState.shouldStartPrewarm(
   inputs: PrewarmInputs,
   hasMemos: Boolean,

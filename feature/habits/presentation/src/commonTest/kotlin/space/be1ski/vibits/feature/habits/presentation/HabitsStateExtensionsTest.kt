@@ -10,7 +10,6 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
 import space.be1ski.vibits.feature.habits.presentation.state.getActivityData
-import space.be1ski.vibits.feature.habits.presentation.state.isDataLoading
 import space.be1ski.vibits.feature.habits.presentation.state.prewarmFailedFor
 import space.be1ski.vibits.feature.habits.presentation.state.prewarmSucceededFor
 import space.be1ski.vibits.feature.habits.presentation.state.shouldStartPrewarm
@@ -81,49 +80,6 @@ class HabitsStateExtensionsTest {
     assertTrue(state.prewarmSucceededFor(inputsA))
     assertFalse(state.prewarmSucceededFor(inputsB))
     assertFalse(state.prewarmFailedFor(inputsA))
-  }
-
-  @Test
-  fun `when isInitialLoading and key not in cache then isDataLoading returns true`() {
-    val key = ActivityCacheKey(ActivityRange.Week(LocalDate(2026, 1, 20)), ActivityMode.HABITS, AppMode.ONLINE)
-    val state = HabitsState(isInitialLoading = true, activityDataCache = emptyMap())
-
-    assertTrue(state.isDataLoading(key))
-  }
-
-  @Test
-  fun `when isInitialLoading but key is in cache then isDataLoading returns false`() {
-    val key = ActivityCacheKey(ActivityRange.Week(LocalDate(2026, 1, 20)), ActivityMode.HABITS, AppMode.ONLINE)
-    val data = CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null)
-    val state = HabitsState(isInitialLoading = true, activityDataCache = mapOf(key to data))
-
-    assertFalse(state.isDataLoading(key))
-  }
-
-  @Test
-  fun `when needsCacheRefresh and key not in cache then isDataLoading returns true`() {
-    val key = ActivityCacheKey(ActivityRange.Week(LocalDate(2026, 1, 20)), ActivityMode.HABITS, AppMode.ONLINE)
-    val state = HabitsState(needsCacheRefresh = true, activityDataCache = emptyMap())
-
-    assertTrue(state.isDataLoading(key))
-  }
-
-  @Test
-  fun `when needsCacheRefresh but key is in cache then isDataLoading returns false`() {
-    val key = ActivityCacheKey(ActivityRange.Week(LocalDate(2026, 1, 20)), ActivityMode.HABITS, AppMode.ONLINE)
-    val data = CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null)
-    val state = HabitsState(needsCacheRefresh = true, activityDataCache = mapOf(key to data))
-
-    assertFalse(state.isDataLoading(key))
-  }
-
-  @Test
-  fun `when not loading and key in cache then isDataLoading returns false`() {
-    val key = ActivityCacheKey(ActivityRange.Week(LocalDate(2026, 1, 20)), ActivityMode.HABITS, AppMode.ONLINE)
-    val data = CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null)
-    val state = HabitsState(isInitialLoading = false, activityDataCache = mapOf(key to data))
-
-    assertFalse(state.isDataLoading(key))
   }
 
   @Test

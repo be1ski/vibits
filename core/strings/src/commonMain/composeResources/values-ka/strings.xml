@@ -135,12 +135,14 @@
     <string name="msg_edit_config_warning">ამ კონფიგურაციის რედაქტირება ყველა ისტორიულ მონაცემზე იმოქმედებს. ახალი ჩვევები წარსულ დღეებში «შეუსრულებლად» გამოჩნდება.</string>
     <string name="msg_edit_config_warning_detail">საუკეთესო პრაქტიკა: შექმენით ახალი კონფიგურაცია. ისტორიული მონაცემები დარჩება ძველ კონფიგურაციაზე, ხოლო ახალი მონაცემები გამოიყენებს ახალს.</string>
     <string name="msg_delete_config_warning">დარწმუნებული ხართ, რომ გსურთ ამ კონფიგურაციის წაშლა? ეს სამუდამოდ წაშლის კონფიგურაციის ჩანაწერს თქვენი შენიშვნებიდან.</string>
+    <string name="msg_checkins_calc_failed">ჩანაწერების დათვლა ვერ მოხერხდა</string>
     <string name="msg_delete_day_confirm">ჩვევები არ არის არჩეული. დღიური ჩანაწერი წაიშლება.</string>
     <string name="msg_delete_day_warning">დარწმუნებული ხართ, რომ გსურთ ამ დღის ჩანაწერის წაშლა? ეს სამუდამოდ წაშლის თვალთვალის ჩანაწერს თქვენი შენიშვნებიდან.</string>
     <string name="msg_empty_state_no_habits">შექმენით ჩვევა ოფლაინ რეჟიმში თვალთვალის დასაწყებად.</string>
     <string name="msg_fill_all_fields">შეავსეთ ყველა ველი</string>
     <string name="msg_habit_name_required">ჩვევის სახელი აუცილებელია</string>
     <string name="msg_habit_setup">გამოიგონეთ მნიშვნელოვანი სახელი თქვენი ჩვევისთვის.</string>
+    <string name="msg_loading_checkins">ჩანაწერები იტვირთება…</string>
     <string name="msg_no_habits_tracked">ჩვევები არ არის აღრიცხული</string>
     <string name="msg_no_habits_yet">ჩვევები ჯერ არ არის კონფიგურირებული.</string>
     <string name="msg_no_logs">ლოგები ჯერ არ არის</string>
@@ -152,6 +154,7 @@
     <string name="msg_mark_not_done_confirm">მოხსნათ მონიშვნა «%1$s»-ს %2$s-ისთვის?</string>
     <string name="msg_offline_onboarding_success">ყველაფერი მზადაა. დაამატეთ პირველი ჩანაწერი დღეს.</string>
     <string name="msg_offline_onboarding_welcome">თვალყური ადევნეთ ჩვევებს ლოკალურად თქვენს მოწყობილობაზე. ანგარიში არ არის საჭირო.</string>
+    <string name="msg_refreshing">ახლდება…</string>
     <string name="msg_restart_required">ენის ცვლილებისთვის საჭიროა გადატვირთვა</string>
 
     <!-- Language selection -->

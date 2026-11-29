@@ -29,12 +29,15 @@ import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseC
 import space.be1ski.vibits.feature.habits.domain.usecase.IsActivityRangeBeforeUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.NavigateActivityRangeUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
+import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.view.StatsScreen
 import space.be1ski.vibits.feature.habits.presentation.view.StatsScreenState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.homescreen.presentation.resolvePeriodContent
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.memos.domain.usecase.ClassifyPostTypeUseCase
@@ -60,6 +63,7 @@ internal fun SwipeableTabContent(
   dispatchMemos: (MemosAction) -> Unit = {},
   feedListState: LazyListState,
   today: LocalDate,
+  prewarmInputs: PrewarmInputs,
   onTrackToday: () -> Unit,
 ) {
   val wideLayout = LocalWideLayout.current
@@ -111,6 +115,7 @@ internal fun SwipeableTabContent(
       onAppAction = onAppAction,
       dateFormatter = dateFormatter,
       today = today,
+      prewarmInputs = prewarmInputs,
       onTrackToday = onTrackToday,
     )
   }
@@ -128,6 +133,7 @@ private fun SwipeablePagerContent(
   onAppAction: (AppAction) -> Unit,
   dateFormatter: DateFormatter,
   today: LocalDate,
+  prewarmInputs: PrewarmInputs,
   onTrackToday: () -> Unit,
 ) {
   val currentActivityRange by rememberUpdatedState(activityRange)
@@ -184,6 +190,7 @@ private fun SwipeablePagerContent(
           onAppAction = onAppAction,
           dateFormatter = dateFormatter,
           today = today,
+          prewarmInputs = prewarmInputs,
           onTrackToday = onTrackToday,
         )
       }
@@ -201,10 +208,15 @@ private fun MemosTabContent(
   onAppAction: (AppAction) -> Unit,
   dateFormatter: DateFormatter,
   today: LocalDate,
+  prewarmInputs: PrewarmInputs,
   onTrackToday: () -> Unit,
 ) {
   val wideLayout = LocalWideLayout.current
   val memos = memosState.memos
+
+  fun periodContent(mode: ActivityMode) =
+    resolvePeriodContent(ActivityCacheKey(activityRange, mode, appState.appMode), memosState, habitsState, prewarmInputs)
+
   when (appState.selectedScreen) {
     Screen.HABITS ->
       StatsScreen(
@@ -221,6 +233,7 @@ private fun MemosTabContent(
             today = today,
           ),
         appMode = appState.appMode,
+        periodContent = periodContent(ActivityMode.HABITS),
         dateFormatter = dateFormatter,
         habitsState = habitsState,
         onHabitsAction = onHabitsAction,
@@ -242,6 +255,7 @@ private fun MemosTabContent(
             today = today,
           ),
         appMode = appState.appMode,
+        periodContent = periodContent(ActivityMode.POSTS),
         dateFormatter = dateFormatter,
         habitsState = habitsState,
         onHabitsAction = onHabitsAction,

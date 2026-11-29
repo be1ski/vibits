@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +30,7 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
@@ -227,10 +226,11 @@ private fun DesktopContent(
     val errorText =
       memosState.errorMessage
         ?: if (memosState.credentialsMode && memosState.needsCredentials) stringResource(Res.string.msg_fill_all_fields) else null
-    errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    StatusLines(errorText, resolveStatusLine(memosState, habitsState, shell.prewarmInputs))
 
     if (appState.selectedScreen != Screen.FEED) {
-      val successRate = rememberSuccessRateIfNeeded(appState, shell.habitsTimeline, shell.activityRange, habitsState)
+      val successRate =
+        rememberSuccessRateIfNeeded(appState, shell.habitsTimeline, shell.activityRange, memosState, habitsState, shell.prewarmInputs)
       TimeRangeControls(
         selectedTab = selectedTab,
         rangeLabel = formatRangeLabel(shell.activityRange, shell.dateFormatter),
@@ -256,6 +256,7 @@ private fun DesktopContent(
       dispatchMemos = features.memos::send,
       feedListState = shell.feedListState,
       today = shell.today,
+      prewarmInputs = shell.prewarmInputs,
       onTrackToday = shell.callbacks.onOpenTodayEditor,
     )
   }
