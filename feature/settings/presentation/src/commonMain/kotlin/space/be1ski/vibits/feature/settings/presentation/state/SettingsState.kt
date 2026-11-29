@@ -21,6 +21,7 @@ data class SettingsState(
   val validationError: CredentialValidationError? = null,
   val showResetConfirmation: Boolean = false,
   val isResetting: Boolean = false,
+  val resetFailed: Boolean = false,
   val showLogsDialog: Boolean = false,
   val appDetails: AppDetails? = null,
   val validationId: Int = 0,

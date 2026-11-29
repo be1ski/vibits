@@ -151,6 +151,7 @@
     <string name="msg_no_memos_yet">该时期暂无备忘。</string>
     <string name="msg_reset_confirm">确定要重置应用吗？所有数据将被清除。</string>
     <string name="msg_reset_choose_option">选择重置选项：</string>
+    <string name="msg_reset_failed">无法重置。请重试。</string>
     <string name="msg_select_habit">请至少选择一个习惯。</string>
     <string name="msg_mark_done_confirm">将"%1$s"标记为 %2$s 完成？</string>
     <string name="msg_mark_not_done_confirm">取消"%1$s"在 %2$s 的完成标记？</string>

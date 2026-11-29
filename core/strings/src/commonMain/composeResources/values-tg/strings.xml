@@ -158,6 +158,7 @@
     <string name="msg_data_load_failure">Маълумотро бор кардан нашуд</string>
     <string name="msg_reset_confirm">Шумо мутмаин ҳастед, ки мехоҳед барномаро барқарор кунед? Ҳамаи маълумот нест мешавад.</string>
     <string name="msg_reset_choose_option">Вариантҳои барқарорсозиро интихоб кунед:</string>
+    <string name="msg_reset_failed">Барқарор кардан муяссар нашуд. Дубора кӯшиш кунед.</string>
     <string name="msg_select_habit">Ҳадди ақал як одатро интихоб кунед.</string>
     <string name="msg_mark_done_confirm">«%1$s»-ро барои %2$s ҳамчун иҷрошуда қайд кунем?</string>
     <string name="msg_mark_not_done_confirm">Қайдро аз «%1$s» барои %2$s бардорем?</string>

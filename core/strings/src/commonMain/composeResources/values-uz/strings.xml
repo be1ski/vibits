@@ -151,6 +151,7 @@
     <string name="msg_no_memos_yet">Bu davrda eslatmalar yo\'q.</string>
     <string name="msg_reset_confirm">Ilovani tiklamoqchimisiz? Barcha ma\'lumotlar o\'chiriladi.</string>
     <string name="msg_reset_choose_option">Tiklash variantini tanlang:</string>
+    <string name="msg_reset_failed">Tiklab boʻlmadi. Qaytadan urinib koʻring.</string>
     <string name="msg_select_habit">Kamida bitta odatni tanlang.</string>
     <string name="msg_mark_done_confirm">«%1$s» ni %2$s uchun bajarilgan deb belgilash kerakmi?</string>
     <string name="msg_mark_not_done_confirm">%2$s sanasida «%1$s» belgisini olib tashlash kerakmi?</string>

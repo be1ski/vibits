@@ -3,6 +3,8 @@ package space.be1ski.vibits.feature.memos.presentation.effect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.core.platform.logging.LogLevel
+import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
@@ -14,6 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 
 class MemosLoadEffectHandlerTest {
@@ -89,13 +92,13 @@ class MemosLoadEffectHandlerTest {
     }
 
   @Test
-  fun `when the cache read fails then nothing is emitted`() =
+  fun `when the cache read fails then CachedMemosFailed is emitted`() =
     runTest {
       val handler = createHandler(cachedMemosError = IllegalStateException("cache read failure"))
 
       val actions = handler(MemosEffect.LoadCachedMemos).toList()
 
-      assertEquals(emptyList(), actions)
+      assertEquals(listOf<MemosAction>(MemosAction.Loading.CachedMemosFailed), actions)
     }
 
   // ========== LoadRemoteMemos Tests ==========
@@ -184,6 +187,21 @@ class MemosLoadEffectHandlerTest {
       assertEquals(1, actions.size)
       val action = actions[0] as MemosAction.Loading.MemosLoaded
       assertEquals(2, action.memos.size)
+    }
+
+  @Test
+  fun `when RefreshMemos cannot read the cache then it logs an error and emits nothing`() =
+    runTest {
+      val handler = createHandler(cachedMemosError = IllegalStateException("refresh-test cache read failure"))
+
+      val actions = handler(MemosEffect.RefreshMemos).toList()
+
+      assertEquals(emptyList(), actions)
+      assertTrue(
+        Log.logs.any {
+          it.level == LogLevel.ERROR && it.tag == "MemosLoadEffect" && "refresh-test cache read failure" in it.message
+        },
+      )
     }
 
   // ========== Cancellation Tests ==========

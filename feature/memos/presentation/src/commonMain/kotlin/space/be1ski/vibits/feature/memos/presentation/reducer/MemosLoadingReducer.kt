@@ -77,6 +77,12 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
         }
       }
 
+      is MemosAction.Loading.CachedMemosFailed -> {
+        if (state.isOfflineMode && !state.initialDataLoaded) {
+          state { state.copy(isLoading = false, serverFailure = ServerFailure(null, ServerFailure.Retry.LOAD)) }
+        }
+      }
+
       is MemosAction.Loading.MemosLoaded -> {
         state { state.withLoadedMemos(action.memos) }
       }

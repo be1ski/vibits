@@ -150,6 +150,7 @@
     <string name="msg_no_memos_yet">Бұл кезеңде жазбалар жоқ.</string>
     <string name="msg_reset_confirm">Қолданбаны қалпына келтіргіңіз келе ме? Барлық деректер жойылады.</string>
     <string name="msg_reset_choose_option">Қалпына келтіру нұсқасын таңдаңыз:</string>
+    <string name="msg_reset_failed">Қалпына келтіру мүмкін болмады. Қайталап көріңіз.</string>
     <string name="msg_select_habit">Кем дегенде бір әдетті таңдаңыз.</string>
     <string name="msg_mark_done_confirm">«%1$s» %2$s үшін орындалды деп белгілеу керек пе?</string>
     <string name="msg_mark_not_done_confirm">%2$s күні «%1$s» белгісін алып тастау керек пе?</string>

@@ -10,6 +10,7 @@ import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -293,5 +294,30 @@ class ResetAppWithMemosUseCaseTest {
     useCase()
 
     assertEquals(1, memoStorageManager.clearAllCalls)
+  }
+
+  @Test
+  fun `when clearing memos fails then the failure propagates and the app is not reset`() {
+    val appModeRepository = FakeAppModeRepository(initial = AppMode.OFFLINE)
+    val credentialsRepository = FakeCredentialsRepository()
+    val preferencesRepository = FakePreferencesRepository()
+    val onboardingStore = FakeOnboardingStore(completed = true)
+    val memoStorageManager = FakeMemoStorageManager().apply { clearAllFailure = IllegalStateException("disk full") }
+    val (useCase, _) =
+      createUseCase(
+        appModeRepository = appModeRepository,
+        credentialsRepository = credentialsRepository,
+        preferencesRepository = preferencesRepository,
+        onboardingStore = onboardingStore,
+        memoStorageManager = memoStorageManager,
+      )
+
+    val error = assertFailsWith<IllegalStateException> { useCase() }
+
+    assertEquals("disk full", error.message)
+    assertEquals(AppMode.OFFLINE, appModeRepository.storedMode)
+    assertEquals(0, credentialsRepository.saveCount)
+    assertEquals(0, preferencesRepository.saveCalls)
+    assertEquals(0, onboardingStore.resetCalls)
   }
 }
