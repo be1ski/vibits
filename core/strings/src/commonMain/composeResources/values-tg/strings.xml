@@ -155,6 +155,7 @@
     <string name="msg_server_failure">Маълумотро аз сервер навсозӣ кардан нашуд</string>
     <string name="format_server_failure_http">Маълумотро аз сервер навсозӣ кардан нашуд (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Маълумоти охирин боршуда нишон дода шудааст</string>
+    <string name="msg_data_load_failure">Маълумотро бор кардан нашуд</string>
     <string name="msg_reset_confirm">Шумо мутмаин ҳастед, ки мехоҳед барномаро барқарор кунед? Ҳамаи маълумот нест мешавад.</string>
     <string name="msg_reset_choose_option">Вариантҳои барқарорсозиро интихоб кунед:</string>
     <string name="msg_select_habit">Ҳадди ақал як одатро интихоб кунед.</string>

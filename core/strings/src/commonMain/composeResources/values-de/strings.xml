@@ -160,6 +160,7 @@
     <string name="msg_server_failure">Daten konnten nicht vom Server aktualisiert werden</string>
     <string name="format_server_failure_http">Daten konnten nicht vom Server aktualisiert werden (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Zuletzt geladene Daten werden angezeigt</string>
+    <string name="msg_data_load_failure">Ihre Daten konnten nicht geladen werden</string>
     <string name="msg_restart_required">Neustart erforderlich, um die Sprachänderung anzuwenden</string>
 
     <!-- Language selection -->

@@ -86,9 +86,9 @@ class MemosEffectHandlerTest {
         }
       val handler = createHandler(memosRepository = memosRepo)
 
-      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
+      val actions = handler(MemosEffect.LoadRemoteMemos(3)).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(expectedMemos)), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(expectedMemos, 3)), actions)
     }
 
   @Test
@@ -100,9 +100,9 @@ class MemosEffectHandlerTest {
         }
       val handler = createHandler(memosRepository = memosRepo)
 
-      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
+      val actions = handler(MemosEffect.LoadRemoteMemos(3)).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD))), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD), 3)), actions)
     }
 
   @Test

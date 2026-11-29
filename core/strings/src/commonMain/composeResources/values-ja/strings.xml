@@ -160,6 +160,7 @@
     <string name="msg_server_failure">サーバーからデータを更新できませんでした</string>
     <string name="format_server_failure_http">サーバーからデータを更新できませんでした（HTTP %1$d）</string>
     <string name="msg_showing_last_loaded_data">最後に読み込んだデータを表示しています</string>
+    <string name="msg_data_load_failure">データを読み込めませんでした</string>
     <string name="msg_restart_required">言語変更を適用するには再起動が必要です</string>
 
     <!-- Language selection -->

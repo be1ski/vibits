@@ -74,11 +74,7 @@ private fun ServerFailureLine(
 ) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(modifier = Modifier.weight(1f)) {
-      Text(
-        serverFailure.httpStatus?.let { stringResource(Res.string.format_server_failure_http, it) }
-          ?: stringResource(Res.string.msg_server_failure),
-        color = MaterialTheme.colorScheme.error,
-      )
+      Text(serverFailureText(serverFailure), color = MaterialTheme.colorScheme.error)
       if (showsLastLoadedData) {
         Text(
           stringResource(Res.string.msg_showing_last_loaded_data),
@@ -90,3 +86,8 @@ private fun ServerFailureLine(
     TextButton(onClick = onRetry, enabled = retryEnabled) { Text(stringResource(Res.string.action_retry)) }
   }
 }
+
+@Composable
+internal fun serverFailureText(serverFailure: ServerFailure): String =
+  serverFailure.httpStatus?.let { stringResource(Res.string.format_server_failure_http, it) }
+    ?: stringResource(Res.string.msg_server_failure)

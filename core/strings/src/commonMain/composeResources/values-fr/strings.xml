@@ -160,6 +160,7 @@
     <string name="msg_server_failure">Impossible d\'actualiser les données du serveur</string>
     <string name="format_server_failure_http">Impossible d\'actualiser les données du serveur (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Dernières données chargées affichées</string>
+    <string name="msg_data_load_failure">Impossible de charger vos données</string>
     <string name="msg_restart_required">Redémarrage nécessaire pour appliquer le changement de langue</string>
 
     <!-- Language selection -->

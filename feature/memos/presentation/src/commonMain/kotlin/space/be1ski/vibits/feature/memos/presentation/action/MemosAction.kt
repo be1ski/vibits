@@ -54,10 +54,12 @@ sealed interface MemosAction : Action {
 
     data class RemoteMemosLoaded(
       val memos: List<Memo>,
+      val generation: Int,
     ) : Loading
 
     data class RemoteMemosFailed(
       val failure: ServerFailure,
+      val generation: Int,
     ) : Loading
   }
 

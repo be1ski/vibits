@@ -5,7 +5,9 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MemosStateTest {
@@ -112,5 +114,30 @@ class MemosStateTest {
   @Test
   fun `when no load or sync runs then no request is in flight`() {
     assertFalse(MemosState().hasRequestInFlight)
+  }
+
+  @Test
+  fun `when the first load failed and nothing runs then the first-load failure is shown`() {
+    assertEquals(loadFailure, MemosState(serverFailure = loadFailure).firstLoadFailure)
+  }
+
+  @Test
+  fun `when the first load has not failed then no first-load failure is shown`() {
+    assertNull(MemosState().firstLoadFailure)
+  }
+
+  @Test
+  fun `when the retried first load runs then the first-load failure stays`() {
+    assertEquals(loadFailure, MemosState(serverFailure = loadFailure, remoteLoadsInFlight = 1).firstLoadFailure)
+  }
+
+  @Test
+  fun `when the retried first-load sync runs then the first-load failure stays`() {
+    assertEquals(loadFailure, MemosState(serverFailure = loadFailure, isSyncing = true).firstLoadFailure)
+  }
+
+  @Test
+  fun `when a load failed after data was loaded then no first-load failure is shown`() {
+    assertNull(MemosState(initialDataLoaded = true, serverFailure = loadFailure).firstLoadFailure)
   }
 }

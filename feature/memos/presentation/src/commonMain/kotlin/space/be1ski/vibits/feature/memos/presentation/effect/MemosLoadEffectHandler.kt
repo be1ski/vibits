@@ -20,7 +20,7 @@ class MemosLoadEffectHandler(
   override fun invoke(effect: MemosEffect.Load): Flow<MemosAction> =
     when (effect) {
       MemosEffect.LoadCachedMemos -> handleLoadCachedMemos()
-      MemosEffect.LoadRemoteMemos -> handleLoadRemoteMemos()
+      is MemosEffect.LoadRemoteMemos -> handleLoadRemoteMemos(effect.generation)
       MemosEffect.RefreshMemos -> handleRefreshMemos()
     }
 
@@ -29,6 +29,7 @@ class MemosLoadEffectHandler(
       Log.d(TAG, "Loading cached memos")
       runSuspendCatching { loadCachedMemos() }
         .onSuccess { memos -> emit(MemosAction.Loading.CachedMemosLoaded(memos)) }
+        .onFailure { error -> Log.e(TAG, "Failed to read cached memos", error) }
     }
 
   private fun handleRefreshMemos(): Flow<MemosAction> =
@@ -41,14 +42,14 @@ class MemosLoadEffectHandler(
         }
     }
 
-  private fun handleLoadRemoteMemos(): Flow<MemosAction> =
+  private fun handleLoadRemoteMemos(generation: Int): Flow<MemosAction> =
     actions {
       Log.d(TAG, "Loading memos")
       runSuspendCatching { loadMemos() }
-        .onSuccess { memos -> emit(MemosAction.Loading.RemoteMemosLoaded(memos)) }
+        .onSuccess { memos -> emit(MemosAction.Loading.RemoteMemosLoaded(memos, generation)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to load memos", error)
-          emit(MemosAction.Loading.RemoteMemosFailed(error.toServerFailure(ServerFailure.Retry.LOAD)))
+          emit(MemosAction.Loading.RemoteMemosFailed(error.toServerFailure(ServerFailure.Retry.LOAD), generation))
         }
     }
 }

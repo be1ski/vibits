@@ -160,6 +160,7 @@
     <string name="msg_server_failure">सर्वर से डेटा रीफ़्रेश नहीं हो सका</string>
     <string name="format_server_failure_http">सर्वर से डेटा रीफ़्रेश नहीं हो सका (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">आख़िरी बार लोड किया गया डेटा दिखाया जा रहा है</string>
+    <string name="msg_data_load_failure">आपका डेटा लोड नहीं हो सका</string>
     <string name="msg_restart_required">भाषा परिवर्तन लागू करने के लिए पुनः आरंभ आवश्यक</string>
 
     <!-- Language selection -->

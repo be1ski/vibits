@@ -159,6 +159,7 @@
     <string name="msg_server_failure">Не удалось обновить данные с сервера</string>
     <string name="format_server_failure_http">Не удалось обновить данные с сервера (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Показаны последние загруженные данные</string>
+    <string name="msg_data_load_failure">Не удалось загрузить данные</string>
     <string name="msg_restart_required">Перезапустите приложение, чтобы применить выбранный язык</string>
 
     <!-- Language selection -->
