@@ -4,6 +4,7 @@ import android.os.Environment
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import space.be1ski.vibits.core.platform.app.AndroidContextHolder
+import space.be1ski.vibits.feature.memos.data.internal.decodeOfflineMemos
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosFileDto
 import java.io.File
 import java.nio.file.Files
@@ -29,7 +30,7 @@ private class AndroidOfflineMemoStorage : OfflineMemoStorage {
     if (Files.notExists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) {
       return OfflineMemosFileDto()
     }
-    return json.decodeFromString<OfflineMemosFileDto>(Files.newBufferedReader(file.toPath(), Charsets.UTF_8).use { it.readText() })
+    return json.decodeOfflineMemos(Files.newBufferedReader(file.toPath(), Charsets.UTF_8).use { it.readText() })
   }
 
   override fun save(data: OfflineMemosFileDto) {

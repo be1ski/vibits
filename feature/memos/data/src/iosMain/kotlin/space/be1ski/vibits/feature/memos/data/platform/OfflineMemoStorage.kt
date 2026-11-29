@@ -25,6 +25,7 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.stringWithContentsOfFile
 import platform.Foundation.writeToFile
+import space.be1ski.vibits.feature.memos.data.internal.decodeOfflineMemos
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosFileDto
 
 actual fun createOfflineMemoStorage(): OfflineMemoStorage = IosOfflineMemoStorage()
@@ -46,7 +47,7 @@ private class IosOfflineMemoStorage : OfflineMemoStorage {
       val path = requireFilePath()
       val readError = alloc<ObjCObjectVar<NSError?>>()
       val content = NSString.stringWithContentsOfFile(path, NSUTF8StringEncoding, readError.ptr)
-      if (content != null) return json.decodeFromString<OfflineMemosFileDto>(content)
+      if (content != null) return json.decodeOfflineMemos(content)
       val nsError = readError.value
       if (nsError?.domain == NSCocoaErrorDomain && nsError?.code == NSFileReadNoSuchFileError) return OfflineMemosFileDto()
       error("Cannot read offline memos from $path: ${nsError.describe()}")
