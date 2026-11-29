@@ -156,6 +156,9 @@
     <string name="msg_offline_onboarding_success">Todo listo. Registra tu primer check-in hoy.</string>
     <string name="msg_offline_onboarding_welcome">Rastrea hábitos localmente en tu dispositivo. No se necesita cuenta.</string>
     <string name="msg_refreshing">Actualizando…</string>
+    <string name="msg_server_failure">No se pudieron actualizar los datos del servidor</string>
+    <string name="format_server_failure_http">No se pudieron actualizar los datos del servidor (HTTP %1$d)</string>
+    <string name="msg_showing_last_loaded_data">Se muestran los últimos datos cargados</string>
     <string name="msg_restart_required">Se requiere reiniciar para aplicar el cambio de idioma</string>
 
     <!-- Language selection -->

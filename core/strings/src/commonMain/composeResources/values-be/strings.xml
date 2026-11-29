@@ -155,6 +155,9 @@
     <string name="msg_offline_onboarding_success">Усё гатова. Адзначце першы запіс сёння.</string>
     <string name="msg_offline_onboarding_welcome">Адсочвайце звычкі лакальна на вашай прыладзе. Уліковы запіс не патрабуецца.</string>
     <string name="msg_refreshing">Абнаўляем…</string>
+    <string name="msg_server_failure">Не ўдалося абнавіць даныя з сервера</string>
+    <string name="format_server_failure_http">Не ўдалося абнавіць даныя з сервера (HTTP %1$d)</string>
+    <string name="msg_showing_last_loaded_data">Паказаны апошнія загружаныя даныя</string>
     <string name="msg_restart_required">Для прымянення патрабуецца перазапуск</string>
 
     <!-- Language selection -->

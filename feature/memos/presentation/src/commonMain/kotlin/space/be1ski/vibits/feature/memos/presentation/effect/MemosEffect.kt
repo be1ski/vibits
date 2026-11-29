@@ -40,6 +40,9 @@ sealed interface MemosEffect {
 
   data object PerformSync : Sync
 
+  /** Sync without the debounce delay, for an explicit Retry. */
+  data object PerformSyncNow : Sync
+
   /** Force sync with local changes overwriting server. */
   data object ForceLocalSync : Sync
 

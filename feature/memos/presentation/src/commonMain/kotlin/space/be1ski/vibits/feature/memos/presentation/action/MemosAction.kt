@@ -4,6 +4,7 @@ import space.be1ski.vibits.core.elm.Action
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.PostFilter
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 
@@ -33,6 +34,8 @@ sealed interface MemosAction : Action {
     /** Refresh memos from cache, always updating state (used after local changes). */
     data object RefreshMemos : Loading
 
+    data object Retry : Loading
+
     data class ResetForModeChange(
       val newMode: AppMode,
     ) : Loading
@@ -54,7 +57,7 @@ sealed interface MemosAction : Action {
     ) : Loading
 
     data class RemoteMemosFailed(
-      val error: String,
+      val failure: ServerFailure,
     ) : Loading
   }
 
@@ -132,7 +135,7 @@ sealed interface MemosAction : Action {
     ) : Sync
 
     data class SyncFailed(
-      val error: String,
+      val failure: ServerFailure,
     ) : Sync
 
     data class SyncStatusUpdated(

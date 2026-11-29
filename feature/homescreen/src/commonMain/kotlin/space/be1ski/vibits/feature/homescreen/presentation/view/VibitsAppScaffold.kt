@@ -22,7 +22,6 @@ import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_create_memo
 import space.be1ski.vibits.core.strings.generated.action_track_today
-import space.be1ski.vibits.core.strings.generated.msg_fill_all_fields
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
@@ -140,10 +139,7 @@ private fun ScaffoldContent(
       currentTheme,
       syncDebounceSeconds,
     )
-    val errorText =
-      memosState.errorMessage
-        ?: if (memosState.credentialsMode && memosState.needsCredentials) stringResource(Res.string.msg_fill_all_fields) else null
-    StatusLines(errorText, resolveStatusLine(memosState, habitsState, prewarmInputs))
+    StatusLines(memosState, resolveStatusLine(memosState, habitsState, prewarmInputs), features.memos::send)
 
     if (appState.selectedScreen != Screen.FEED) {
       val successRate = rememberSuccessRateIfNeeded(appState, activityRange, memosState, habitsState, prewarmInputs)

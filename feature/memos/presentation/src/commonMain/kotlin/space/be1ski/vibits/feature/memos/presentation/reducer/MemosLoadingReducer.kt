@@ -1,32 +1,28 @@
 package space.be1ski.vibits.feature.memos.presentation.reducer
 
 import space.be1ski.vibits.core.elm.Reducer
+import space.be1ski.vibits.core.elm.ReducerContext
 import space.be1ski.vibits.core.elm.reducer
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 
 internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffect, Nothing> =
   reducer { action, state ->
     when (action) {
-      is MemosAction.Loading.LoadMemos -> {
-        if (state.needsCredentials) {
-          state { state.copy(credentialsMode = true, errorMessage = null) }
-        } else {
-          state {
-            state.copy(
-              isLoading = true,
-              errorMessage = null,
-              credentialsMode = false,
-              remoteLoadsInFlight = state.remoteLoadsInFlight + 1,
-            )
-          }
-          if (!state.isOfflineMode) {
-            command(MemosEffect.SaveCredentials(state.baseUrl, state.token))
-          }
-          command(MemosEffect.LoadRemoteMemos)
+      is MemosAction.Loading.LoadMemos -> startLoad(state)
+
+      is MemosAction.Loading.Retry -> {
+        val failure = state.serverFailure
+        if (failure == null || state.hasRequestInFlight) return@reducer
+        when (failure.retry) {
+          ServerFailure.Retry.LOAD -> startLoad(state)
+          ServerFailure.Retry.SYNC -> startSync(state, MemosEffect.PerformSyncNow)
+          ServerFailure.Retry.FORCE_SERVER_SYNC -> startSync(state, MemosEffect.ForceServerSync)
+          ServerFailure.Retry.FORCE_LOCAL_SYNC -> startSync(state, MemosEffect.ForceLocalSync)
         }
       }
 
@@ -47,6 +43,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
             initialDataLoaded = false,
             isLoading = false,
             isOfflineMode = isOffline,
+            serverFailure = null,
           )
         }
       }
@@ -90,6 +87,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
           loaded.copy(
             remoteLoadsInFlight = state.remoteLoadsInFlight - 1,
             lastRemoteRevision = loaded.memosRevision,
+            serverFailure = null,
           )
         }
       }
@@ -98,13 +96,40 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
         state {
           state.copy(
             isLoading = false,
-            errorMessage = action.error,
+            serverFailure = action.failure,
             remoteLoadsInFlight = state.remoteLoadsInFlight - 1,
           )
         }
       }
     }
   }
+
+private fun ReducerContext<MemosState, MemosEffect, Nothing>.startLoad(state: MemosState) {
+  if (state.needsCredentials) {
+    state { state.copy(credentialsMode = true, errorMessage = null) }
+    return
+  }
+  state {
+    state.copy(
+      isLoading = true,
+      errorMessage = null,
+      credentialsMode = false,
+      remoteLoadsInFlight = state.remoteLoadsInFlight + 1,
+    )
+  }
+  if (!state.isOfflineMode) {
+    command(MemosEffect.SaveCredentials(state.baseUrl, state.token))
+  }
+  command(MemosEffect.LoadRemoteMemos)
+}
+
+private fun ReducerContext<MemosState, MemosEffect, Nothing>.startSync(
+  state: MemosState,
+  effect: MemosEffect.Sync,
+) {
+  state { state.copy(isSyncing = true) }
+  command(effect)
+}
 
 private fun MemosState.withLoadedMemos(memos: List<Memo>): MemosState =
   copy(

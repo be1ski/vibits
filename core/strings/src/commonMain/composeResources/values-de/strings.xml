@@ -156,6 +156,9 @@
     <string name="msg_offline_onboarding_success">Alles bereit. Erfassen Sie heute Ihren ersten Check-in.</string>
     <string name="msg_offline_onboarding_welcome">Verfolgen Sie Gewohnheiten lokal auf Ihrem Gerät. Kein Account erforderlich.</string>
     <string name="msg_refreshing">Wird aktualisiert…</string>
+    <string name="msg_server_failure">Daten konnten nicht vom Server aktualisiert werden</string>
+    <string name="format_server_failure_http">Daten konnten nicht vom Server aktualisiert werden (HTTP %1$d)</string>
+    <string name="msg_showing_last_loaded_data">Zuletzt geladene Daten werden angezeigt</string>
     <string name="msg_restart_required">Neustart erforderlich, um die Sprachänderung anzuwenden</string>
 
     <!-- Language selection -->

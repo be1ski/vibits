@@ -155,6 +155,9 @@
     <string name="msg_offline_onboarding_success">Бәрі дайын. Бүгін бірінші белгіні қойыңыз.</string>
     <string name="msg_offline_onboarding_welcome">Әдеттерді құрылғыңызда жергілікті бақылаңыз. Тіркелгі қажет емес.</string>
     <string name="msg_refreshing">Жаңартылуда…</string>
+    <string name="msg_server_failure">Серверден деректерді жаңарту мүмкін болмады</string>
+    <string name="format_server_failure_http">Серверден деректерді жаңарту мүмкін болмады (HTTP %1$d)</string>
+    <string name="msg_showing_last_loaded_data">Соңғы жүктелген деректер көрсетілген</string>
     <string name="msg_restart_required">Тіл өзгерісін қолдану үшін қайта іске қосу қажет</string>
 
     <!-- Language selection -->

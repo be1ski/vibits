@@ -5,9 +5,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_MEMOS_AUTO_SYNC_DEBOUNCE_DURATION
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
@@ -25,6 +29,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 class MemosSyncEffectHandlerTest {
@@ -92,10 +97,17 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.PerformSync).toList()
 
-      assertEquals(2, actions.size)
-      assertTrue(actions[0] is MemosAction.Sync.SyncStarted)
-      val action = actions[1] as MemosAction.Sync.SyncFailed
-      assertEquals("Network error", action.error)
+      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC))), actions)
+    }
+
+  @Test
+  fun `when PerformSync gets an http error then SyncFailed carries the status`() =
+    runTest {
+      fakeSyncEngine.performSyncResult = SyncResult.Error("HTTP 503", MemosHttpException(503))
+
+      val actions = handler(MemosEffect.PerformSync).toList()
+
+      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(503, ServerFailure.Retry.SYNC))), actions)
     }
 
   @Test
@@ -105,9 +117,7 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.PerformSync).toList()
 
-      assertEquals(2, actions.size)
-      assertTrue(actions[0] is MemosAction.Sync.SyncStarted)
-      assertTrue(actions[1] is MemosAction.Sync.SyncFailed)
+      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD))), actions)
     }
 
   @Test
@@ -128,8 +138,7 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.ForceLocalSync).toList()
 
-      assertEquals(1, actions.size)
-      assertTrue(actions[0] is MemosAction.Sync.SyncFailed)
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_LOCAL_SYNC))), actions)
     }
 
   @Test
@@ -140,8 +149,7 @@ class MemosSyncEffectHandlerTest {
       val actions = handler(MemosEffect.ForceLocalSync).toList()
 
       assertEquals(1, actions.size)
-      val action = actions[0] as MemosAction.Sync.SyncFailed
-      assertEquals("Unexpected conflict during force sync", action.error)
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_LOCAL_SYNC))), actions)
     }
 
   @Test
@@ -151,8 +159,7 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.ForceLocalSync).toList()
 
-      assertEquals(1, actions.size)
-      assertTrue(actions[0] is MemosAction.Sync.SyncFailed)
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD))), actions)
     }
 
   @Test
@@ -173,8 +180,7 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.ForceServerSync).toList()
 
-      assertEquals(1, actions.size)
-      assertTrue(actions[0] is MemosAction.Sync.SyncFailed)
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC))), actions)
     }
 
   @Test
@@ -185,8 +191,7 @@ class MemosSyncEffectHandlerTest {
       val actions = handler(MemosEffect.ForceServerSync).toList()
 
       assertEquals(1, actions.size)
-      val action = actions[0] as MemosAction.Sync.SyncFailed
-      assertEquals("Unexpected conflict during force sync", action.error)
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC))), actions)
     }
 
   @Test
@@ -196,8 +201,7 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.ForceServerSync).toList()
 
-      assertEquals(1, actions.size)
-      assertTrue(actions[0] is MemosAction.Sync.SyncFailed)
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD))), actions)
     }
 
   @Test
@@ -255,4 +259,46 @@ class MemosSyncEffectHandlerTest {
       assertTrue(secondActions[1] is MemosAction.Sync.SyncCompleted)
       assertEquals(1, fakeSyncEngine.performSyncCallCount)
     }
+
+  @Test
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun `when a retry sync is requested then it runs without waiting for the debounce`() =
+    runTest {
+      val retryHandler = handlerWithDebounce(30.seconds)
+      fakeSyncEngine.performSyncResult = SyncResult.Success(listOf(testMemo))
+
+      val retry = async { retryHandler(MemosEffect.PerformSyncNow).toList() }
+      runCurrent()
+
+      assertEquals(1, fakeSyncEngine.performSyncCallCount)
+      assertEquals(0, currentTime)
+      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncCompleted(listOf(testMemo))), retry.await())
+    }
+
+  @Test
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun `when a retry sync runs while a debounced request waits then the debounced request is skipped`() =
+    runTest {
+      val retryHandler = handlerWithDebounce(30.seconds)
+      fakeSyncEngine.performSyncResult = SyncResult.Success(listOf(testMemo))
+
+      val debounced = async { retryHandler(MemosEffect.PerformSync).toList() }
+      advanceTimeBy(10_000)
+      val retry = async { retryHandler(MemosEffect.PerformSyncNow).toList() }
+      advanceUntilIdle()
+
+      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncCompleted(listOf(testMemo))), retry.await())
+      assertTrue(debounced.await().isEmpty())
+      assertEquals(1, fakeSyncEngine.performSyncCallCount)
+    }
+
+  private fun handlerWithDebounce(debounce: Duration) =
+    MemosSyncEffectHandler(
+      syncEngine = fakeSyncEngine,
+      syncQueueRepository = fakeSyncQueue,
+      loadSyncDebounceDuration =
+        LoadSyncDebounceDurationUseCase(
+          FakePreferencesRepository(UserPreferences(TimeRangeTab.WEEKS, memosAutoSyncDebounceDuration = debounce)),
+        ),
+    )
 }
