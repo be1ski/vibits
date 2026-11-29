@@ -113,6 +113,7 @@
     <string name="label_selected">選択済み</string>
     <string name="label_storage">ストレージ</string>
     <string name="label_success_rate">成功率</string>
+    <string name="label_summary">概要</string>
     <string name="label_sync_debounce">自動同期遅延</string>
     <string name="label_theme">テーマ</string>
     <string name="label_time_day">昼</string>

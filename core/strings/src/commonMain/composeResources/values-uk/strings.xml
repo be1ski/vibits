@@ -113,6 +113,7 @@
     <string name="label_selected">Обрано</string>
     <string name="label_storage">Сховище</string>
     <string name="label_success_rate">Успішність</string>
+    <string name="label_summary">Зведення</string>
     <string name="label_sync_debounce">Затримка автосинхронізації</string>
     <string name="label_time_day">День</string>
     <string name="label_time_evening">Вечір</string>

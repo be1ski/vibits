@@ -221,6 +221,9 @@ private fun StatsScreenContent(
         StatsMainChart(derived, dispatch)
       }
     } else {
+      if (derived.showHabitSections) {
+        StatsSummaryTitle()
+      }
       StatsMainChart(derived, dispatch)
       StatsWeeklyChart(derived, dispatch)
       StatsCollapsiblePosts(derived, state.postsListExpanded, onPostsListExpandedChange)

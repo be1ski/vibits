@@ -113,6 +113,7 @@
     <string name="label_selected">Выбрана</string>
     <string name="label_storage">Сховішча</string>
     <string name="label_success_rate">Паспяховасць</string>
+    <string name="label_summary">Зводка</string>
     <string name="label_sync_debounce">Затрымка аўтасінхранізацыі</string>
     <string name="label_time_day">Дзень</string>
     <string name="label_time_evening">Вечар</string>

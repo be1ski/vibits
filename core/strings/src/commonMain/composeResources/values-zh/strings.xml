@@ -113,6 +113,7 @@
     <string name="label_selected">已选择</string>
     <string name="label_storage">存储</string>
     <string name="label_success_rate">成功率</string>
+    <string name="label_summary">汇总</string>
     <string name="label_sync_debounce">自动同步延迟</string>
     <string name="label_theme">主题</string>
     <string name="label_time_day">白天</string>

@@ -113,6 +113,7 @@
     <string name="label_selected">Selectat</string>
     <string name="label_storage">Stocare</string>
     <string name="label_success_rate">Rată de succes</string>
+    <string name="label_summary">Rezumat</string>
     <string name="label_sync_debounce">Întârziere sincronizare automată</string>
     <string name="label_theme">Temă</string>
     <string name="label_time_day">Zi</string>

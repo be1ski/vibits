@@ -115,6 +115,7 @@
     <string name="label_selected">Выбрано</string>
     <string name="label_storage">Хранилище</string>
     <string name="label_success_rate">Процент выполнения</string>
+    <string name="label_summary">Сводка</string>
     <string name="label_sync_debounce">Интервал автосинхронизации</string>
     <string name="label_time_day">День</string>
     <string name="label_time_evening">Вечер</string>

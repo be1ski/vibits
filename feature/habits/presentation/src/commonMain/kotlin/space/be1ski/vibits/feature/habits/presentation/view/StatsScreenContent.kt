@@ -62,6 +62,7 @@ import space.be1ski.vibits.core.strings.generated.format_memos_count
 import space.be1ski.vibits.core.strings.generated.format_memos_today
 import space.be1ski.vibits.core.strings.generated.hint_add_habits_config
 import space.be1ski.vibits.core.strings.generated.label_habits_config
+import space.be1ski.vibits.core.strings.generated.label_summary
 import space.be1ski.vibits.core.strings.generated.label_time_day
 import space.be1ski.vibits.core.strings.generated.label_time_evening
 import space.be1ski.vibits.core.strings.generated.label_time_morning
@@ -86,6 +87,7 @@ import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.view.components.ChartDimens
 import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGrid
 import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGridState
+import space.be1ski.vibits.feature.habits.presentation.view.components.HabitColorDot
 import space.be1ski.vibits.feature.habits.presentation.view.components.WeeklyBarChart
 import space.be1ski.vibits.feature.habits.presentation.view.components.WeeklyBarChartState
 import space.be1ski.vibits.feature.habits.presentation.view.components.calculateLayout
@@ -467,6 +469,11 @@ private const val MATRIX_CELL_FILL_MS = 220
 private const val MAX_MATRIX_CELL_HEIGHT_DP = 36
 
 @Composable
+internal fun StatsSummaryTitle() {
+  Text(stringResource(Res.string.label_summary), style = MaterialTheme.typography.titleSmall)
+}
+
+@Composable
 internal fun StatsMainChart(
   derived: StatsScreenDerivedState,
   dispatch: (HabitsAction) -> Unit,
@@ -678,8 +685,15 @@ private fun HabitActivitySection(
     }
   val chartScrollState = rememberScrollState()
 
-  Column(verticalArrangement = Arrangement.spacedBy(Indent.xs), modifier = Modifier.padding(top = Indent.s)) {
-    Text(state.habit.localizedLabel(state.demoMode), style = MaterialTheme.typography.titleSmall)
+  Column(
+    verticalArrangement = Arrangement.spacedBy(Indent.xs),
+    modifier = Modifier.padding(top = Indent.s).testTag(StatsTestTags.habitMap(state.habit.tag)),
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      HabitColorDot(state.habit.color, Modifier.testTag(StatsTestTags.habitDot(state.habit.tag)))
+      Spacer(Modifier.width(Indent.xs))
+      Text(state.habit.localizedLabel(state.demoMode), style = MaterialTheme.typography.titleSmall)
+    }
     val showTimeline = state.range is ActivityRange.Quarter || state.range is ActivityRange.Year
     val useCalendarLayout = state.range is ActivityRange.Month
     ContributionGrid(

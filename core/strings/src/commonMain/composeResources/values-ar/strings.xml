@@ -113,6 +113,7 @@
     <string name="label_selected">محدد</string>
     <string name="label_storage">التخزين</string>
     <string name="label_success_rate">معدل النجاح</string>
+    <string name="label_summary">ملخص</string>
     <string name="label_sync_debounce">تأخير المزامنة التلقائية</string>
     <string name="label_theme">السمة</string>
     <string name="label_time_day">نهار</string>

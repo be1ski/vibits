@@ -16,13 +16,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.label_all_habits
 import space.be1ski.vibits.core.ui.Indent
+import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
 
 private val COLOR_DOT_SIZE = 8.dp
 
@@ -36,7 +39,7 @@ internal fun HabitPicker(
 ) {
   CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
     FlowRow(
-      modifier = Modifier.padding(bottom = Indent.xs),
+      modifier = Modifier.padding(bottom = Indent.xs).testTag(StatsTestTags.HABIT_PICKER),
       horizontalArrangement = Arrangement.spacedBy(Indent.xs),
       verticalArrangement = Arrangement.spacedBy(Indent.x3s),
     ) {
@@ -52,18 +55,19 @@ internal fun HabitPicker(
           selected = selectedHabitTag == habit.tag,
           onClick = { onSelect(habit.tag) },
           label = { Text(habit.localizedLabel(demoMode)) },
-          leadingIcon = {
-            Box(
-              modifier =
-                Modifier
-                  .size(COLOR_DOT_SIZE)
-                  .background(Color(habit.color.argb), CircleShape),
-            )
-          },
+          leadingIcon = { HabitColorDot(habit.color, Modifier) },
           border = null,
           elevation = null,
         )
       }
     }
   }
+}
+
+@Composable
+internal fun HabitColorDot(
+  color: HabitColor,
+  modifier: Modifier,
+) {
+  Box(modifier = modifier.size(COLOR_DOT_SIZE).background(Color(color.argb), CircleShape))
 }

@@ -113,6 +113,7 @@
     <string name="label_selected">Ausgewählt</string>
     <string name="label_storage">Speicher</string>
     <string name="label_success_rate">Erfolgsrate</string>
+    <string name="label_summary">Übersicht</string>
     <string name="label_sync_debounce">Auto-Sync-Verzögerung</string>
     <string name="label_theme">Design</string>
     <string name="label_time_day">Tag</string>

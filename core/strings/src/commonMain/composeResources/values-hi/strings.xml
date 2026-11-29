@@ -113,6 +113,7 @@
     <string name="label_selected">चयनित</string>
     <string name="label_storage">स्टोरेज</string>
     <string name="label_success_rate">सफलता दर</string>
+    <string name="label_summary">सारांश</string>
     <string name="label_sync_debounce">स्वतः-सिंक विलंब</string>
     <string name="label_theme">थीम</string>
     <string name="label_time_day">दिन</string>

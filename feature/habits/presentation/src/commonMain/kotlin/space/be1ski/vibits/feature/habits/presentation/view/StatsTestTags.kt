@@ -9,4 +9,9 @@ object StatsTestTags {
   const val WEEK_MATRIX = "habits_week_matrix"
   const val PERIOD_LOADING = "period_loading"
   const val SUMMARY_MAP = "stats_summary_map"
+  const val HABIT_PICKER = "stats_habit_picker"
+
+  fun habitMap(tag: String) = "stats_habit_map_$tag"
+
+  fun habitDot(tag: String) = "stats_habit_dot_$tag"
 }
