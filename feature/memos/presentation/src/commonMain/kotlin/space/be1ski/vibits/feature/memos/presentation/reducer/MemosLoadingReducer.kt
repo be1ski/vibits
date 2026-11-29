@@ -21,7 +21,6 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
         when (failure.retry) {
           ServerFailure.Retry.LOAD -> startLoad(state)
           ServerFailure.Retry.SYNC -> startSync(state, MemosEffect.PerformSyncNow)
-          ServerFailure.Retry.FORCE_SERVER_SYNC -> startSync(state, MemosEffect.ForceServerSync)
           ServerFailure.Retry.FORCE_LOCAL_SYNC -> startSync(state, MemosEffect.ForceLocalSync)
         }
       }

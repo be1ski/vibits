@@ -187,14 +187,17 @@ class MemosSyncEffectHandlerTest {
     }
 
   @Test
-  fun `when ForceServerSync fails then emits cached memos and SyncFailed`() =
+  fun `when ForceServerSync fails then emits cached memos and SyncFailed retried as a regular sync`() =
     runTest {
       fakeSyncEngine.forceServerSyncResult = SyncResult.Error("Error")
 
       val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
       assertEquals(
-        listOf(MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo)), MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC))),
+        listOf(
+          MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo)),
+          MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC)),
+        ),
         actions,
       )
     }
@@ -328,5 +331,6 @@ class MemosSyncEffectHandlerTest {
         LoadSyncDebounceDurationUseCase(
           FakePreferencesRepository(UserPreferences(TimeRangeTab.WEEKS, memosAutoSyncDebounceDuration = debounce)),
         ),
+      loadCachedMemos = LoadCachedMemosUseCase(fakeMemosRepository),
     )
 }

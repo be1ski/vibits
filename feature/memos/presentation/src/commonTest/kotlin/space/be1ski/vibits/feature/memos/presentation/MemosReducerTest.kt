@@ -935,11 +935,13 @@ class MemosReducerTest {
   }
 
   @Test
-  fun `when Retry follows a failed keep-server sync then the keep-server sync repeats`() =
-    memosReducer.test(onlineState.copy(serverFailure = ServerFailure(503, ServerFailure.Retry.FORCE_SERVER_SYNC))) {
+  fun `when Retry follows a failed keep-server sync then a regular sync runs`() =
+    memosReducer.test(onlineState.copy(showConflictDialog = true)) {
+      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
+      send(MemosAction.Sync.SyncFailed(ServerFailure(503, ServerFailure.Retry.SYNC)))
       send(MemosAction.Loading.Retry)
 
-      assertCommands(MemosEffect.ForceServerSync)
+      assertCommands(MemosEffect.PerformSyncNow)
       assertState { isSyncing }
     }
 
