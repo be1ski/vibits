@@ -105,6 +105,17 @@ class DateChangeUiTest {
 
       assertEquals(emptyList(), features.rangeChanges())
       onNodeWithTag(AppShellTestTags.PERIOD_LABEL).assertExists()
+      onNodeWithTag(AppShellTestTags.periodPageTag(ActivityRange.Week(LocalDate(2026, 11, 16)))).assertIsDisplayed()
+    }
+
+  @Test
+  fun `when today is in another year than the system clock then the week label follows today`() =
+    inBothLayouts { wideLayout ->
+      val today = LocalDate(2099, 6, 17)
+      startApp(emptyList(), periodStartDate = today, { today }, wideLayout)
+
+      val label = periodLabel()
+      assertTrue("2099" !in label, label)
     }
 
   @Test

@@ -8,6 +8,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
+import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
+import space.be1ski.vibits.feature.homescreen.presentation.buildTodayHabits
+import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

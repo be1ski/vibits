@@ -22,6 +22,7 @@ internal fun rememberToday(clock: () -> LocalDate): LocalDate {
       val windowFocused =
         merge(
           snapshotFlow { windowInfo.isWindowFocused },
+          // Compose Web 1.12.2 never updates isWindowFocused; RESUMED (window focus on Web) is what re-reads the date there.
           lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) },
         )
       ObserveTodayUseCase(clock, windowFocused, 1.minutes)

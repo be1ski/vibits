@@ -449,15 +449,23 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when a local refresh or a crud failure arrives during a load then the count stays`() =
-    memosReducer.test(onlineState) {
+  fun `when a local refresh or a crud result arrives during a load then the count and the server revision stay`() =
+    memosReducer.test(onlineState.copy(memosRevision = 3, lastRemoteRevision = 2)) {
       send(MemosAction.Loading.LoadMemos)
 
       send(MemosAction.Loading.MemosLoaded(listOf(testMemo)))
       assertEquals(1, state.remoteLoadsInFlight)
 
-      send(MemosAction.Crud.OperationFailed("x"))
-      assertEquals(1, state.remoteLoadsInFlight)
+      listOf(
+        MemosAction.Crud.MemoCreated(testMemo.copy(name = "memos/2")),
+        MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content")),
+        MemosAction.Crud.MemoDeleted("memos/2"),
+        MemosAction.Crud.OperationFailed("x"),
+      ).forEach { action ->
+        send(action)
+        assertEquals(1, state.remoteLoadsInFlight, "after $action")
+        assertEquals(2, state.lastRemoteRevision, "after $action")
+      }
     }
 
   @Test
@@ -485,10 +493,14 @@ class MemosReducerTest {
 
   @Test
   fun `when a server load fails then the data stays and the error shows`() =
-    memosReducer.test(onlineState.copy(memos = listOf(testMemo), remoteLoadsInFlight = 1, isLoading = true)) {
+    memosReducer.test(
+      onlineState.copy(memos = listOf(testMemo), memosRevision = 7, lastRemoteRevision = 4, remoteLoadsInFlight = 1, isLoading = true),
+    ) {
       send(MemosAction.Loading.RemoteMemosFailed("boom"))
 
       assertEquals(listOf(testMemo), state.memos)
+      assertEquals(7, state.memosRevision)
+      assertEquals(4, state.lastRemoteRevision)
       assertEquals("boom", state.errorMessage)
       assertState { !isLoading }
       assertEquals(0, state.remoteLoadsInFlight)

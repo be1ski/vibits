@@ -84,12 +84,16 @@ class HabitsActivityEffectHandlerTest {
   @Test
   fun `when the prewarm throws then PrewarmFailed is emitted`() =
     runTest {
-      val handler = HabitsActivityEffectHandler(prewarm = { _, _, _ -> throw IllegalStateException("boom") })
+      val handler = HabitsActivityEffectHandler(prewarm = { _, _, _ -> throw IllegalStateException("handler-test prewarm failure") })
 
       val actions = handler(HabitsEffect.RunPrewarmAllRanges(emptyList(), onlineInputs)).toList()
 
       assertEquals(listOf(HabitsAction.Cache.PrewarmFailed(onlineInputs)), actions)
-      assertTrue(Log.logs.any { it.level == LogLevel.ERROR && "boom" in it.message })
+      assertTrue(
+        Log.logs.any {
+          it.level == LogLevel.ERROR && it.tag == "HabitsActivityEffect" && "handler-test prewarm failure" in it.message
+        },
+      )
     }
 
   @Test

@@ -863,6 +863,8 @@ class AppScreenshotTest {
                 checkForUpdate = null,
                 appUpdater = null,
               ),
+            clock = { today },
+            today = today,
           )
           CelebrationOverlay(
             animation = CelebrationAnimation.Confetti,

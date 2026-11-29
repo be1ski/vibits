@@ -30,6 +30,8 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.homescreen.presentation.currentRangeForTab
+import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
@@ -229,11 +231,10 @@ private fun DesktopContent(
     StatusLines(errorText, resolveStatusLine(memosState, habitsState, shell.prewarmInputs))
 
     if (appState.selectedScreen != Screen.FEED) {
-      val successRate =
-        rememberSuccessRateIfNeeded(appState, shell.habitsTimeline, shell.activityRange, memosState, habitsState, shell.prewarmInputs)
+      val successRate = rememberSuccessRateIfNeeded(appState, shell.activityRange, memosState, habitsState, shell.prewarmInputs)
       TimeRangeControls(
         selectedTab = selectedTab,
-        rangeLabel = formatRangeLabel(shell.activityRange, shell.dateFormatter),
+        rangeLabel = formatRangeLabel(shell.activityRange, shell.dateFormatter, shell.today),
         successRate = successRate,
         canGoBack = canGoBack,
         canGoForward = canGoForward,

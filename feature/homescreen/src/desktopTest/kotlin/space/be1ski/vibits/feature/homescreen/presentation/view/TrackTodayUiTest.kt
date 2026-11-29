@@ -25,6 +25,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.homescreen.presentation.ClickDateFixture
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
@@ -35,6 +36,8 @@ class TrackTodayUiTest {
   private val sunday = LocalDate(2026, 11, 29)
   private val monday = LocalDate(2026, 11, 30)
   private val week = ActivityRange.Week(LocalDate(2026, 11, 23))
+  private val timeZone = TimeZone.currentSystemDefault()
+  private val fixture = ClickDateFixture(timeZone)
 
   @Test
   fun `when the FAB is tapped after midnight then the editor opens on the new date`() =
@@ -82,7 +85,7 @@ class TrackTodayUiTest {
             habitsTimeRangeTab = TimeRangeTab.WEEKS,
             periodStartDate = week.startDate,
           ),
-        memosState = MemosState(memos = ClickDateFixture.memos, initialDataLoaded = true),
+        memosState = MemosState(memos = fixture.memos, initialDataLoaded = true),
         habitsState = HabitsState(activityDataCache = mapOf(weekCache())),
       )
     setVibitsAppForTest(features, today = { sunday }, clock = { monday }, wideLayout = wideLayout)
@@ -91,13 +94,13 @@ class TrackTodayUiTest {
   }
 
   private fun weekCache(): Pair<ActivityCacheKey, CachedActivity> {
-    val memos = ClickDateFixture.memos
-    val configTimeline = ClickDateFixture.timeline
+    val memos = fixture.memos
+    val configTimeline = fixture.timeline
     val weekData =
       BuildActivityDataUseCase(BuildDayDataUseCase()).buildWeekData(
         configTimeline = configTimeline,
-        dailyMemos = ExtractDailyMemosUseCase(memos, TimeZone.UTC),
-        timeZone = TimeZone.UTC,
+        dailyMemos = ExtractDailyMemosUseCase(memos, timeZone),
+        timeZone = timeZone,
         memos = memos,
         range = week,
         mode = ActivityMode.HABITS,

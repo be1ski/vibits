@@ -1,7 +1,10 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -37,6 +40,7 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
@@ -65,6 +69,7 @@ class PeriodStatusUiTest {
         noonUtcMemo("memos/p3", "Evening reading", LocalDate(2026, 12, 2)),
       )
   private val inPeriod = hasAnyAncestor(hasTestTag(StatsTestTags.STATS_SCREEN))
+  private val spinner = SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
 
   // region Habits
 
@@ -75,10 +80,10 @@ class PeriodStatusUiTest {
 
       onNodeWithTag(AppShellTestTags.PERIOD_LABEL).assertExists()
       onNodeWithText("Weeks").assertExists()
-      onNodeWithTag(StatsTestTags.PERIOD_LOADING).assertExists()
+      assertSpinnerIn(StatsTestTags.PERIOD_LOADING)
       onNodeWithText("Loading check-ins…").assertExists()
       onNode(hasTestTag(StatsTestTags.WEEK_MATRIX) and inPeriod).assertDoesNotExist()
-      onNode(hasText("1 of 2 habits done") and inPeriod).assertDoesNotExist()
+      onNode(hasText("habits done", substring = true) and inPeriod).assertDoesNotExist()
       onNode(hasText("No habits configured yet.") and inPeriod).assertDoesNotExist()
       onNode(hasText("%", substring = true)).assertDoesNotExist()
       if (wideLayout) {
@@ -113,8 +118,8 @@ class PeriodStatusUiTest {
     inBothLayouts { wideLayout ->
       startApp(habitsApp(AppMode.ONLINE), memos(remoteLoadsInFlight = 1), loadingHabits(AppMode.ONLINE), wideLayout)
 
-      onNodeWithTag(StatsTestTags.PERIOD_LOADING).assertExists()
-      onNodeWithTag(AppShellTestTags.STATUS_REFRESHING).assertExists()
+      assertSpinnerIn(StatsTestTags.PERIOD_LOADING)
+      assertSpinnerIn(AppShellTestTags.STATUS_REFRESHING)
       onNodeWithTag(StatsTestTags.WEEK_MATRIX).assertDoesNotExist()
     }
 
@@ -166,11 +171,13 @@ class PeriodStatusUiTest {
       startApp(habitsApp(AppMode.DEMO), memos(), failedHabits(AppMode.DEMO), wideLayout)
 
       onNodeWithTag(AppShellTestTags.STATUS_CALC_FAILED).assertExists()
-      onNode(hasTestTag(StatsTestTags.PERIOD_LOADING) and inPeriod).assertDoesNotExist()
-      onNode(hasTestTag(StatsTestTags.WEEK_MATRIX) and inPeriod).assertDoesNotExist()
-      onNode(hasText("No habits configured yet.") and inPeriod).assertDoesNotExist()
-      onNode(hasText("0 of", substring = true) and inPeriod).assertDoesNotExist()
-      onNode(hasText("%", substring = true) and inPeriod).assertDoesNotExist()
+      onNodeWithTag(StatsTestTags.PERIOD_LOADING).assertDoesNotExist()
+      onNodeWithTag(StatsTestTags.WEEK_MATRIX).assertDoesNotExist()
+      onNodeWithText("No habits configured yet.").assertDoesNotExist()
+      if (!wideLayout) {
+        onNode(hasText("habits done", substring = true)).assertDoesNotExist()
+      }
+      onNode(hasText("%", substring = true)).assertDoesNotExist()
     }
 
   @Test
@@ -205,6 +212,15 @@ class PeriodStatusUiTest {
       onNodeWithTag(StatsTestTags.WEEK_MATRIX).assertDoesNotExist()
       onNode(hasText("%", substring = true)).assertDoesNotExist()
       onNodeWithText("No habits configured yet.").assertExists()
+    }
+
+  @Test
+  fun `when fresh memos lost the habits config while the cached grid shows then the badge stays`() =
+    inBothLayouts { wideLayout ->
+      startApp(habitsApp(AppMode.DEMO), memos(habitMemos.filterNot { it.name == "memos/c1" }), cachedHabits(AppMode.DEMO), wideLayout)
+
+      onNodeWithTag(StatsTestTags.WEEK_MATRIX).assertExists()
+      onNodeWithText("50%").assertExists()
     }
 
   // endregion
@@ -253,6 +269,10 @@ class PeriodStatusUiTest {
       runWideUiTest { block(true) }
       runCompactUiTest { block(false) }
     }
+  }
+
+  private fun ComposeUiTest.assertSpinnerIn(tag: String) {
+    onNode(spinner and hasAnyAncestor(hasTestTag(tag))).assertExists()
   }
 
   private fun ComposeUiTest.startApp(

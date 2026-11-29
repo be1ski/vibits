@@ -19,14 +19,11 @@ import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.theme.LocalWideLayout
-import space.be1ski.vibits.core.utils.date.quarterIndex
-import space.be1ski.vibits.core.utils.date.startOfWeek
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityRangeDeltaUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.IsActivityRangeBeforeUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.NavigateActivityRangeUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
@@ -37,6 +34,7 @@ import space.be1ski.vibits.feature.habits.presentation.view.StatsScreenState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.homescreen.presentation.pagerMinDelta
 import space.be1ski.vibits.feature.homescreen.presentation.resolvePeriodContent
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.PostFilter
@@ -45,9 +43,6 @@ import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.view.FeedCallbacks
 import space.be1ski.vibits.feature.memos.presentation.view.FeedScreen
-import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
-
-private const val PAGER_CENTER_PAGE = 500
 
 @Composable
 internal fun SwipeableTabContent(
@@ -264,59 +259,6 @@ private fun MemosTabContent(
       )
     Screen.FEED -> Unit
     Screen.SETTINGS -> Unit
-  }
-}
-
-internal fun activityRangeForAppState(
-  appState: AppState,
-  today: LocalDate,
-): ActivityRange {
-  val date = appState.periodStartDate
-  val selected =
-    when (appState.currentTimeRangeTab) {
-      TimeRangeTab.WEEKS -> ActivityRange.Week(startOfWeek(date))
-      TimeRangeTab.MONTHS -> ActivityRange.Month(date.year, date.month)
-      TimeRangeTab.QUARTERS -> ActivityRange.Quarter(date.year, quarterIndex(date))
-      TimeRangeTab.YEARS -> ActivityRange.Year(date.year)
-    }
-  val current = currentRangeForTab(appState.currentTimeRangeTab, today)
-  return if (IsActivityRangeBeforeUseCase(current, selected)) current else selected
-}
-
-internal fun pagerMinDelta(
-  minRange: ActivityRange?,
-  currentRange: ActivityRange,
-  selectedRange: ActivityRange,
-): Int =
-  minOf(
-    minRange?.let { CalculateActivityRangeDeltaUseCase(currentRange, it) } ?: -PAGER_CENTER_PAGE,
-    CalculateActivityRangeDeltaUseCase(currentRange, selectedRange),
-    0,
-  )
-
-internal fun currentRangeForTab(
-  tab: TimeRangeTab,
-  today: LocalDate,
-): ActivityRange =
-  when (tab) {
-    TimeRangeTab.WEEKS -> ActivityRange.Week(startOfWeek(today))
-    TimeRangeTab.MONTHS -> ActivityRange.Month(today.year, today.month)
-    TimeRangeTab.QUARTERS -> ActivityRange.Quarter(today.year, quarterIndex(today))
-    TimeRangeTab.YEARS -> ActivityRange.Year(today.year)
-  }
-
-internal fun minRangeForTab(
-  tab: TimeRangeTab,
-  earliestDate: LocalDate?,
-): ActivityRange? {
-  if (earliestDate == null) {
-    return null
-  }
-  return when (tab) {
-    TimeRangeTab.WEEKS -> ActivityRange.Week(startOfWeek(earliestDate))
-    TimeRangeTab.MONTHS -> ActivityRange.Month(earliestDate.year, earliestDate.month)
-    TimeRangeTab.QUARTERS -> ActivityRange.Quarter(earliestDate.year, quarterIndex(earliestDate))
-    TimeRangeTab.YEARS -> ActivityRange.Year(earliestDate.year)
   }
 }
 

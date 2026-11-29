@@ -35,11 +35,11 @@ class PrewarmActivityDataUseCaseTest {
     }
 
   @Test
-  fun `when today is before the first record then the current week is absent`() =
+  fun `when today is before the first record then no week is prewarmed`() =
     runTest {
       val result = useCase(recordsFromMarch3, AppMode.OFFLINE, LocalDate(2025, 3, 1)).map { it.range }
 
-      assertFalse(ActivityRange.Week(LocalDate(2025, 2, 24)) in result)
+      assertTrue(result.none { it is ActivityRange.Week }, result.toString())
     }
 
   @Test

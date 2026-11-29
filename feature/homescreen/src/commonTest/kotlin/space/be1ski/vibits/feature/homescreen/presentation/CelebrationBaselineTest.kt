@@ -1,11 +1,11 @@
-package space.be1ski.vibits.feature.homescreen.presentation.view
+package space.be1ski.vibits.feature.homescreen.presentation
 
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class AllHabitsCompletedEffectTest {
+class CelebrationBaselineTest {
   private val sunday = LocalDate(2026, 11, 29)
   private val monday = LocalDate(2026, 11, 30)
 

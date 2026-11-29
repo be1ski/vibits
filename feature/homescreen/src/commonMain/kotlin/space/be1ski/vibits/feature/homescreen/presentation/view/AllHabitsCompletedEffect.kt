@@ -6,12 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.datetime.LocalDate
-
-internal fun shouldTriggerCelebration(
-  previous: CelebrationBaseline?,
-  today: LocalDate,
-  allDone: Boolean,
-): Boolean = previous != null && previous.date == today && !previous.allDone && allDone
+import space.be1ski.vibits.feature.homescreen.presentation.CelebrationBaseline
+import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
+import space.be1ski.vibits.feature.homescreen.presentation.shouldTriggerCelebration
 
 @Composable
 internal fun rememberAllHabitsJustCompleted(
@@ -28,8 +25,3 @@ internal fun rememberAllHabitsJustCompleted(
 
   return justCompleted
 }
-
-internal data class CelebrationBaseline(
-  val date: LocalDate,
-  val allDone: Boolean,
-)

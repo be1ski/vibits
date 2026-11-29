@@ -26,7 +26,6 @@ import space.be1ski.vibits.core.strings.generated.msg_fill_all_fields
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
-import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.domain.usecase.EarliestMemoDateUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.IsActivityRangeBeforeUseCase
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
@@ -34,6 +33,9 @@ import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
+import space.be1ski.vibits.feature.homescreen.presentation.currentRangeForTab
+import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
@@ -64,7 +66,6 @@ internal fun VibitsAppScaffold(
       appState = appState,
       memosState = memosState,
       habitsState = habitsState,
-      habitsTimeline = shell.habitsTimeline,
       activityRange = shell.activityRange,
       timeZone = shell.timeZone,
       today = shell.today,
@@ -108,7 +109,6 @@ private fun ScaffoldContent(
   appState: AppState,
   memosState: MemosState,
   habitsState: HabitsState,
-  habitsTimeline: List<HabitsConfigEntry>,
   activityRange: ActivityRange,
   timeZone: TimeZone,
   today: LocalDate,
@@ -146,10 +146,10 @@ private fun ScaffoldContent(
     StatusLines(errorText, resolveStatusLine(memosState, habitsState, prewarmInputs))
 
     if (appState.selectedScreen != Screen.FEED) {
-      val successRate = rememberSuccessRateIfNeeded(appState, habitsTimeline, activityRange, memosState, habitsState, prewarmInputs)
+      val successRate = rememberSuccessRateIfNeeded(appState, activityRange, memosState, habitsState, prewarmInputs)
       TimeRangeControls(
         selectedTab = selectedTab,
-        rangeLabel = formatRangeLabel(activityRange, dateFormatter),
+        rangeLabel = formatRangeLabel(activityRange, dateFormatter, today),
         successRate = successRate,
         canGoBack = canGoBack,
         canGoForward = canGoForward,

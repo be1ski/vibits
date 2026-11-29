@@ -1,9 +1,7 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.lifecycle.Lifecycle
@@ -26,42 +24,54 @@ class RememberTodayTest {
     runCompactUiTest {
       var now = december1
       val owner = TestLifecycleOwner()
-      val recorded = recordToday(owner) { now }
-      assertEquals(december1, recorded())
+      val recording = recordToday(owner) { now }
+      assertEquals(listOf(december1), recording.applied)
 
       moveTo(owner, Lifecycle.State.STARTED)
       now = december2
       moveTo(owner, Lifecycle.State.RESUMED)
 
-      assertEquals(december2, recorded())
+      assertEquals(listOf(december1, december2), recording.applied)
       assertTrue(mainClock.currentTime < 10_000, "virtual time ${mainClock.currentTime} ms")
     }
 
   @Test
-  fun `when the lifecycle resumes with the same date then the value stays`() =
+  fun `when the lifecycle resumes with the same date then the clock is read and nothing new is published`() =
     runCompactUiTest {
       val owner = TestLifecycleOwner()
-      val recorded = recordToday(owner) { december1 }
+      val recording = recordToday(owner) { december1 }
+      val readsBeforeResume = recording.clockReads
 
       moveTo(owner, Lifecycle.State.STARTED)
       moveTo(owner, Lifecycle.State.RESUMED)
 
-      assertEquals(december1, recorded())
+      assertTrue(recording.clockReads > readsBeforeResume, "clock reads ${recording.clockReads}, before resume $readsBeforeResume")
+      assertEquals(listOf(december1), recording.applied)
     }
+
+  private class Recording {
+    var clockReads = 0
+    val applied = mutableListOf<LocalDate>()
+  }
 
   private fun ComposeUiTest.recordToday(
     owner: LifecycleOwner,
     clock: () -> LocalDate,
-  ): () -> LocalDate? {
+  ): Recording {
     mainClock.autoAdvance = false
-    var today by mutableStateOf<LocalDate?>(null)
+    val recording = Recording()
+    val countingClock = {
+      recording.clockReads++
+      clock()
+    }
     setContent {
       CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-        today = rememberToday(clock)
+        val today = rememberToday(countingClock)
+        SideEffect { recording.applied += today }
       }
     }
     mainClock.advanceTimeByFrame()
-    return { today }
+    return recording
   }
 
   private fun ComposeUiTest.moveTo(
