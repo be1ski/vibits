@@ -8,6 +8,7 @@ import space.be1ski.vibits.feature.memos.data.offline.OfflineMemoDto
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosFileDto
 import java.io.File
 import java.io.IOException
+import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
@@ -160,6 +161,40 @@ class DesktopOfflineMemoStorageTest {
     }
 
   @Test
+  fun `when the memos key holds an invalid UTF-8 byte then load throws`() =
+    withTemporaryHome { home ->
+      File(home, "Documents/Vibits").mkdirs()
+      File(home, "Documents/Vibits/memos.json").writeBytes(
+        withInvalidUtf8Byte("""{"me""", """mos":[{"name":"memos/1","content":"Old"}]}"""),
+      )
+
+      assertFailsWith<CharacterCodingException> { createOfflineMemoStorage().load() }
+    }
+
+  @Test
+  fun `when a memo text holds an invalid UTF-8 byte then load throws`() =
+    withTemporaryHome { home ->
+      File(home, "Documents/Vibits").mkdirs()
+      File(home, "Documents/Vibits/memos.json").writeBytes(
+        withInvalidUtf8Byte("""{"memos":[{"name":"memos/1","content":"Ol""", """d"}]}"""),
+      )
+
+      assertFailsWith<CharacterCodingException> { createOfflineMemoStorage().load() }
+    }
+
+  @Test
+  fun `when the stored memos hold Cyrillic text then load returns it`() =
+    withTemporaryHome { home ->
+      File(home, "Documents/Vibits").mkdirs()
+      File(home, "Documents/Vibits/memos.json").writeText("""{"memos":[{"name":"memos/1","content":"Привет, мир"}]}""")
+
+      assertEquals(
+        OfflineMemosFileDto(memos = listOf(OfflineMemoDto(name = "memos/1", content = "Привет, мир"))),
+        createOfflineMemoStorage().load(),
+      )
+    }
+
+  @Test
   fun `when no memos file exists then load returns no memos`() =
     withTemporaryHome {
       assertEquals(OfflineMemosFileDto(memos = emptyList()), createOfflineMemoStorage().load())
@@ -173,6 +208,11 @@ private fun createSymbolicLinkOrSkip(
   val created = runCatching { Files.createSymbolicLink(link, target) }
   assumeTrue("Symbolic links cannot be created here: ${created.exceptionOrNull()}", created.isSuccess)
 }
+
+private fun withInvalidUtf8Byte(
+  before: String,
+  after: String,
+): ByteArray = before.toByteArray() + 0xFF.toByte() + after.toByteArray()
 
 private fun fileKey(path: Path): Any? = Files.readAttributes(path, BasicFileAttributes::class.java).fileKey()
 

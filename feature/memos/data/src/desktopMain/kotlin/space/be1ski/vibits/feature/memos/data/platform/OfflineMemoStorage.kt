@@ -28,7 +28,7 @@ private class DesktopOfflineMemoStorage : OfflineMemoStorage {
     if (Files.notExists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) {
       return OfflineMemosFileDto()
     }
-    return json.decodeFromString<OfflineMemosFileDto>(file.readText())
+    return json.decodeFromString<OfflineMemosFileDto>(Files.newBufferedReader(file.toPath(), Charsets.UTF_8).use { it.readText() })
   }
 
   override fun save(data: OfflineMemosFileDto) {

@@ -42,7 +42,7 @@ class MemosLoadEffectHandler(
         .onSuccess { memos ->
           Log.d(TAG, "Refreshed ${memos.size} memos")
           emit(MemosAction.Loading.MemosLoaded(memos))
-        }
+        }.onFailure { error -> Log.e(TAG, "Failed to read cached memos", error) }
     }
 
   private fun handleLoadRemoteMemos(generation: Int): Flow<MemosAction> =
