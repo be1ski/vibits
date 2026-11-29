@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.platform.date.currentLocalDate
 import space.be1ski.vibits.core.ui.celebration.CelebrationAnimation
@@ -35,6 +36,8 @@ internal fun VibitsApp(
   config: AppContentConfig,
   callbacks: AppContentCallbacks = AppContentCallbacks({}, {}, {}),
   testLogs: List<LogEntry>? = null,
+  clock: () -> LocalDate = ::currentLocalDate,
+  today: LocalDate = rememberToday(clock),
 ) {
   val appState by features.app.state.collectAsState()
   val memosState by features.memos.state.collectAsState()
@@ -42,7 +45,6 @@ internal fun VibitsApp(
   val settingsState by features.settings.state.collectAsState()
 
   val timeZone = remember { TimeZone.currentSystemDefault() }
-  val today = currentLocalDate()
   val habitsTimeline = rememberHabitsConfigTimeline(memosState.memos)
   val todayHabits = rememberTodayHabits(habitsTimeline, memosState.memos, timeZone, today)
 
@@ -71,6 +73,7 @@ internal fun VibitsApp(
     config = config,
     testLogs = testLogs,
     updateState = updateState,
+    today = today,
   )
 
   VibitsAppDialogs(
@@ -100,6 +103,7 @@ private fun VibitsAppShell(
   config: AppContentConfig,
   testLogs: List<LogEntry>?,
   updateState: AppUpdateState,
+  today: LocalDate,
 ) {
   if (wideLayout) {
     VibitsDesktopShell(
@@ -117,6 +121,7 @@ private fun VibitsAppShell(
       upgradeState = updateState.upgradeState,
       onUpgrade = updateState.onUpgrade,
       onRestart = updateState.onRestart,
+      today = today,
     )
   } else {
     VibitsAppScaffold(
@@ -127,6 +132,7 @@ private fun VibitsAppShell(
       currentLanguage = config.appLanguage,
       currentTheme = config.appTheme,
       syncDebounceSeconds = settingsState.selectedSyncDebounceSeconds,
+      today = today,
     )
   }
 }

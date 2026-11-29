@@ -20,6 +20,7 @@ data class StatsScreenState(
   val memos: List<Memo>,
   val range: ActivityRange,
   val activityMode: ActivityMode,
+  val today: LocalDate,
   val useVerticalScroll: Boolean = true,
   val isRefreshing: Boolean = false,
   val enablePullRefresh: Boolean = true,

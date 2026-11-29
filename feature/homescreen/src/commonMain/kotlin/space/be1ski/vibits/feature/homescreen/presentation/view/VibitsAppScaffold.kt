@@ -47,8 +47,9 @@ internal fun VibitsAppScaffold(
   currentLanguage: AppLanguage,
   currentTheme: AppTheme,
   syncDebounceSeconds: Int,
+  today: LocalDate,
 ) {
-  val shell = rememberAppShellState(features, appState, memosState, habitsState)
+  val shell = rememberAppShellState(features, appState, memosState, habitsState, today)
 
   Scaffold(
     floatingActionButton = { AppFab(appState, shell.todayHabits, shell.callbacks) },
@@ -166,6 +167,7 @@ private fun ScaffoldContent(
       dateFormatter = dateFormatter,
       dispatchMemos = features.memos::send,
       feedListState = feedListState,
+      today = today,
     )
   }
 }

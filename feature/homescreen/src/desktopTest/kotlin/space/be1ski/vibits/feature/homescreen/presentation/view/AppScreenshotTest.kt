@@ -237,6 +237,8 @@ class AppScreenshotTest {
               appUpdater = null,
             ),
           testLogs = testLogs,
+          clock = { today },
+          today = today,
         )
       }
     }

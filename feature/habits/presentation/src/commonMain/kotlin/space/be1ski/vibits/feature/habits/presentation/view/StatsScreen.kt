@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import kotlinx.datetime.TimeZone
-import space.be1ski.vibits.core.platform.date.currentLocalDate
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
@@ -70,7 +69,7 @@ private fun rememberStatsScreenDerived(
       cached.habitsConfigTimeline.lastOrNull()?.habits ?: emptyList()
     }
   val timeZone = remember { TimeZone.currentSystemDefault() }
-  val today = remember { currentLocalDate() }
+  val today = state.today
   val todayData = rememberTodayData(state.memos, cached.habitsConfigTimeline, timeZone, today)
 
   val showLast7DaysMatrix =

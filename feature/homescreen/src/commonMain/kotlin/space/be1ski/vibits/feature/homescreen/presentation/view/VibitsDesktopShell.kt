@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.strings.generated.Res
@@ -59,8 +60,9 @@ internal fun VibitsDesktopShell(
   upgradeState: UpgradeState = UpgradeState.IDLE,
   onUpgrade: () -> Unit = {},
   onRestart: () -> Unit = {},
+  today: LocalDate,
 ) {
-  val shell = rememberAppShellState(features, appState, memosState, habitsState)
+  val shell = rememberAppShellState(features, appState, memosState, habitsState, today)
 
   SettingsSyncEffect(features, settingsState, appState)
 
@@ -251,6 +253,7 @@ private fun DesktopContent(
       dateFormatter = shell.dateFormatter,
       dispatchMemos = features.memos::send,
       feedListState = shell.feedListState,
+      today = shell.today,
     )
   }
 }
