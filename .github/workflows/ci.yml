@@ -212,9 +212,7 @@ jobs:
 
           # Prune: squash commits older than 7 days into a single root
           CUTOFF=$(date -d '7 days ago' +%s)
-          OLDEST_RECENT=$(git log --reverse --format='%H %at' | while read hash ts; do
-            if [ "$ts" -ge "$CUTOFF" ]; then echo "$hash"; break; fi
-          done)
+          OLDEST_RECENT=$(git log --reverse --format='%H %at' | awk -v cutoff="$CUTOFF" '!found && $2 >= cutoff { print $1; found = 1 }')
 
           if [ -n "$OLDEST_RECENT" ] && [ "$OLDEST_RECENT" != "$(git rev-list --max-parents=0 HEAD)" ]; then
             # Create new orphan root from OLDEST_RECENT's tree
