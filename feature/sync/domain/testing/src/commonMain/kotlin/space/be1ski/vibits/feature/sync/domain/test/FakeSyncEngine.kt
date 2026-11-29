@@ -10,6 +10,7 @@ class FakeSyncEngine : SyncEngine {
   var performSyncCallCount: Int = 0
   var forceLocalSyncCallCount: Int = 0
   var forceServerSyncCallCount: Int = 0
+  var forceServerSyncOperationIds: Set<String>? = null
   override var isSyncing: Boolean = false
 
   override suspend fun performSync(): SyncResult {
@@ -22,8 +23,9 @@ class FakeSyncEngine : SyncEngine {
     return forceLocalSyncResult
   }
 
-  override suspend fun forceServerSync(): SyncResult {
+  override suspend fun forceServerSync(operationIds: Set<String>): SyncResult {
     forceServerSyncCallCount += 1
+    forceServerSyncOperationIds = operationIds
     return forceServerSyncResult
   }
 }

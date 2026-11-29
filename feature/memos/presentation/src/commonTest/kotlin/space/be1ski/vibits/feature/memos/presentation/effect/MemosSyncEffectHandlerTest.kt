@@ -8,8 +8,12 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.core.platform.logging.LogLevel
+import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
+import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
+import space.be1ski.vibits.feature.memos.domain.usecase.LoadCachedMemosUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_MEMOS_AUTO_SYNC_DEBOUNCE_DURATION
@@ -35,11 +39,14 @@ import kotlin.time.Duration.Companion.seconds
 class MemosSyncEffectHandlerTest {
   private val fakeSyncEngine = FakeSyncEngine()
   private val fakeSyncQueue = FakeSyncQueueRepository()
+  private val cachedMemo = Memo(name = "memos/1", content = "server")
+  private val fakeMemosRepository = FakeMemosRepository().apply { cachedMemosResult = listOf(cachedMemo) }
   private val handler =
     MemosSyncEffectHandler(
       syncEngine = fakeSyncEngine,
       syncQueueRepository = fakeSyncQueue,
       loadSyncDebounceDuration = LoadSyncDebounceDurationUseCase(FakePreferencesRepository()),
+      loadCachedMemos = LoadCachedMemosUseCase(fakeMemosRepository),
     )
 
   private val testMemo =
@@ -167,31 +174,72 @@ class MemosSyncEffectHandlerTest {
     runTest {
       fakeSyncEngine.forceServerSyncResult = SyncResult.Success(listOf(testMemo))
 
-      val actions = handler(MemosEffect.ForceServerSync).toList()
+      val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
       assertEquals(1, actions.size)
       assertTrue(actions[0] is MemosAction.Sync.SyncCompleted)
     }
 
   @Test
-  fun `when ForceServerSync fails then emits SyncFailed`() =
+  fun `when ForceServerSync then passes operation ids to sync engine`() =
     runTest {
-      fakeSyncEngine.forceServerSyncResult = SyncResult.Error("Error")
+      handler(MemosEffect.ForceServerSync(setOf("op-1", "op-2"))).toList()
 
-      val actions = handler(MemosEffect.ForceServerSync).toList()
-
-      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC))), actions)
+      assertEquals(setOf("op-1", "op-2"), fakeSyncEngine.forceServerSyncOperationIds)
     }
 
   @Test
-  fun `when ForceServerSync returns conflict then emits SyncFailed`() =
+  fun `when ForceServerSync fails then emits cached memos and SyncFailed retried as a regular sync`() =
     runTest {
-      fakeSyncEngine.forceServerSyncResult = SyncResult.Conflict(emptyList())
+      fakeSyncEngine.forceServerSyncResult = SyncResult.Error("Error")
 
-      val actions = handler(MemosEffect.ForceServerSync).toList()
+      val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
-      assertEquals(1, actions.size)
-      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC))), actions)
+      assertEquals(
+        listOf(
+          MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo)),
+          MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC)),
+        ),
+        actions,
+      )
+    }
+
+  @Test
+  fun `when ForceServerSync fails and the cache cannot be read then logs a warning and emits SyncFailed`() =
+    runTest {
+      fakeMemosRepository.cachedMemosError = IllegalStateException("handler-test cache read failure")
+      fakeSyncEngine.forceServerSyncResult = SyncResult.Error("Error")
+
+      val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
+
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC))), actions)
+      assertTrue(
+        Log.logs.any {
+          it.level == LogLevel.WARN && it.tag == "MemosSyncEffect" && "handler-test cache read failure" in it.message
+        },
+      )
+    }
+
+  @Test
+  fun `when ForceServerSync returns conflict then emits cached memos and SyncConflictDetected`() =
+    runTest {
+      val conflicts =
+        listOf(
+          SyncConflict(
+            operation = SyncOperation(id = "op-late", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "local"),
+            localMemo = testMemo,
+            serverMemo = testMemo.copy(content = "server"),
+            conflictType = ConflictType.SERVER_NEWER,
+          ),
+        )
+      fakeSyncEngine.forceServerSyncResult = SyncResult.Conflict(conflicts)
+
+      val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
+
+      assertEquals(
+        listOf(MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo)), MemosAction.Sync.SyncConflictDetected(conflicts)),
+        actions,
+      )
     }
 
   @Test
@@ -199,7 +247,7 @@ class MemosSyncEffectHandlerTest {
     runTest {
       fakeSyncEngine.forceServerSyncResult = SyncResult.NoCredentials
 
-      val actions = handler(MemosEffect.ForceServerSync).toList()
+      val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
       assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD))), actions)
     }
@@ -242,6 +290,7 @@ class MemosSyncEffectHandlerTest {
           syncEngine = fakeSyncEngine,
           syncQueueRepository = fakeSyncQueue,
           loadSyncDebounceDuration = LoadSyncDebounceDurationUseCase(debouncePrefs),
+          loadCachedMemos = LoadCachedMemosUseCase(fakeMemosRepository),
         )
       fakeSyncEngine.performSyncResult = SyncResult.Success(listOf(testMemo))
 
@@ -300,5 +349,6 @@ class MemosSyncEffectHandlerTest {
         LoadSyncDebounceDurationUseCase(
           FakePreferencesRepository(UserPreferences(TimeRangeTab.WEEKS, memosAutoSyncDebounceDuration = debounce)),
         ),
+      loadCachedMemos = LoadCachedMemosUseCase(fakeMemosRepository),
     )
 }

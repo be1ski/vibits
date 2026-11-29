@@ -46,8 +46,10 @@ sealed interface MemosEffect {
   /** Force sync with local changes overwriting server. */
   data object ForceLocalSync : Sync
 
-  /** Force sync with server data overwriting local. */
-  data object ForceServerSync : Sync
+  /** Drop the conflicting operations the user saw, then sync the remaining ones. */
+  data class ForceServerSync(
+    val operationIds: Set<String>,
+  ) : Sync
 
   data object LoadSyncStatus : Sync
 

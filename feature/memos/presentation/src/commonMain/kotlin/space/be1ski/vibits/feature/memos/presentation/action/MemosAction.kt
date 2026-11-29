@@ -130,6 +130,11 @@ sealed interface MemosAction : Action {
       val memos: List<Memo>,
     ) : Sync
 
+    /** The local cache after a sync that did not complete, so the screen matches it. */
+    data class CachedMemosReloaded(
+      val memos: List<Memo>,
+    ) : Sync
+
     data class SyncConflictDetected(
       val conflicts: List<SyncConflict>,
     ) : Sync
@@ -145,8 +150,10 @@ sealed interface MemosAction : Action {
     /** User chose to keep local changes. */
     data object ResolveKeepLocal : Sync
 
-    /** User chose to keep server data. */
-    data object ResolveKeepServer : Sync
+    /** User chose to keep server data for the conflicts the dialog showed. */
+    data class ResolveKeepServer(
+      val operationIds: Set<String>,
+    ) : Sync
 
     data object DismissConflictDialog : Sync
 
