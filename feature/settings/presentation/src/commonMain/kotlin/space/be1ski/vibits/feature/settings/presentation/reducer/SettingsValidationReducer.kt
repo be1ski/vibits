@@ -9,6 +9,9 @@ import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 
 internal val validationReducer: Reducer<SettingsAction.Validation, SettingsState, SettingsEffect.Command, SettingsEffect.Notification> =
   reducer { action, state ->
+    if (!state.isValidating || action.validationId != state.validationId) {
+      return@reducer
+    }
     when (action) {
       is SettingsAction.Validation.ValidationSucceeded -> {
         state { state.copy(isValidating = false, isOpen = false, pendingSave = false, appMode = AppMode.ONLINE) }

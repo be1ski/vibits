@@ -26,8 +26,9 @@ internal val saveAndLogsReducer: Reducer<SettingsAction.SaveAndLogs, SettingsSta
           if (baseUrl.isBlank() || token.isBlank()) {
             state { state.copy(validationError = CredentialValidationError.FILL_ALL_FIELDS) }
           } else {
-            state { state.copy(isValidating = true, validationError = null, pendingSave = true) }
-            command(SettingsEffect.Command.ValidateCredentials(baseUrl, token, AppMode.ONLINE))
+            val validationId = state.validationId + 1
+            state { state.copy(isValidating = true, validationError = null, pendingSave = true, validationId = validationId) }
+            command(SettingsEffect.Command.ValidateCredentials(baseUrl, token, AppMode.ONLINE, validationId))
           }
         } else {
           state { state.copy(isOpen = false) }

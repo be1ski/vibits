@@ -141,6 +141,7 @@ class SettingsReducerTest {
         isOpen = true,
         isValidating = true,
         pendingSave = true,
+        validationId = 3,
         editBaseUrl = "https://api.com",
         editToken = "token123",
         selectedLanguage = AppLanguage.ENGLISH,
@@ -148,7 +149,7 @@ class SettingsReducerTest {
         selectedSyncDebounceSeconds = 45,
       ),
     ) {
-      send(SettingsAction.Validation.ValidationSucceeded)
+      send(SettingsAction.Validation.ValidationSucceeded(validationId = 3))
 
       assertState { !isValidating && !isOpen && !pendingSave && appMode == AppMode.ONLINE }
       assertCommandCount(5)
@@ -168,9 +169,10 @@ class SettingsReducerTest {
       SettingsState(
         isValidating = true,
         pendingSave = true,
+        validationId = 3,
       ),
     ) {
-      send(SettingsAction.Validation.ValidationFailed(CredentialValidationError.CONNECTION_FAILED))
+      send(SettingsAction.Validation.ValidationFailed(validationId = 3, error = CredentialValidationError.CONNECTION_FAILED))
 
       assertState { !isValidating && !pendingSave && validationError == CredentialValidationError.CONNECTION_FAILED }
       assertNoEffects()
@@ -303,10 +305,61 @@ class SettingsReducerTest {
     ) {
       send(SettingsAction.SaveAndLogs.Save)
 
-      assertState { isOpen && isValidating && pendingSave && validationError == null }
+      assertState { isOpen && isValidating && pendingSave && validationError == null && validationId == 1 }
 
       val effect = assertHasCommand<SettingsEffect.Command.ValidateCredentials>()
       assertEquals("https://api.com", effect.baseUrl)
       assertEquals("token123", effect.token)
+      assertEquals(1, effect.validationId)
+    }
+
+  @Test
+  fun `when Save starts another check then it gets a new validation id`() =
+    settingsReducer.test(
+      SettingsState(
+        isOpen = true,
+        appMode = AppMode.ONLINE,
+        editBaseUrl = "https://api.com",
+        editToken = "token123",
+        validationId = 1,
+      ),
+    ) {
+      send(SettingsAction.SaveAndLogs.Save)
+
+      assertState { validationId == 2 }
+      assertHasCommand<SettingsEffect.Command.ValidateCredentials> { it.validationId == 2 }
+    }
+
+  @Test
+  fun `when ValidationSucceeded for another check then it is ignored`() =
+    settingsReducer.test(SettingsState(isOpen = true, isValidating = true, validationId = 2)) {
+      send(SettingsAction.Validation.ValidationSucceeded(validationId = 1))
+
+      assertState(SettingsState(isOpen = true, isValidating = true, validationId = 2))
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when ValidationSucceeded after Dismiss then it is ignored`() =
+    settingsReducer.test(SettingsState(isOpen = true, isValidating = true, validationId = 1)) {
+      send(SettingsAction.Dialog.Dismiss)
+      val dismissedState = state
+
+      send(SettingsAction.Validation.ValidationSucceeded(validationId = 1))
+
+      assertState(dismissedState)
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when ValidationFailed after Dismiss then it is ignored`() =
+    settingsReducer.test(SettingsState(isOpen = true, isValidating = true, validationId = 1)) {
+      send(SettingsAction.Dialog.Dismiss)
+      val dismissedState = state
+
+      send(SettingsAction.Validation.ValidationFailed(validationId = 1, error = CredentialValidationError.CONNECTION_FAILED))
+
+      assertState(dismissedState)
+      assertNoEffects()
     }
 }

@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.usecase.SaveCredentialsUseCase
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoStorageManager
@@ -41,10 +42,11 @@ class SettingsEffectHandlerTest {
             baseUrl = "https://test.com",
             token = "token",
             targetMode = AppMode.ONLINE,
+            validationId = 7,
           ),
         ).toList()
 
-      assertEquals(listOf(SettingsAction.Validation.ValidationSucceeded), actions)
+      assertEquals(listOf(SettingsAction.Validation.ValidationSucceeded(validationId = 7)), actions)
     }
 
   @Test
@@ -58,11 +60,14 @@ class SettingsEffectHandlerTest {
             baseUrl = "https://test.com",
             token = "token",
             targetMode = AppMode.ONLINE,
+            validationId = 7,
           ),
         ).toList()
 
-      assertEquals(1, actions.size)
-      assertTrue(actions[0] is SettingsAction.Validation.ValidationFailed)
+      assertEquals(
+        listOf(SettingsAction.Validation.ValidationFailed(validationId = 7, error = CredentialValidationError.CONNECTION_FAILED)),
+        actions,
+      )
     }
 
   @Test

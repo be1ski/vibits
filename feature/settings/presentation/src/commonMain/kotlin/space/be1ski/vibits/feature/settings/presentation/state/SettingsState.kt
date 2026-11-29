@@ -23,4 +23,5 @@ data class SettingsState(
   val showLogsDialog: Boolean = false,
   val appDetails: AppDetails? = null,
   val pendingSave: Boolean = false,
+  val validationId: Int = 0,
 )

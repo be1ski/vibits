@@ -26,8 +26,10 @@ class SettingsCredentialsEffectHandler(
     actions {
       Log.d(TAG, "Testing connection")
       connectionTester(command.baseUrl, command.token)
-        .onSuccess { emit(SettingsAction.Validation.ValidationSucceeded) }
-        .onFailure { emit(SettingsAction.Validation.ValidationFailed(CredentialValidationError.CONNECTION_FAILED)) }
+        .onSuccess { emit(SettingsAction.Validation.ValidationSucceeded(command.validationId)) }
+        .onFailure {
+          emit(SettingsAction.Validation.ValidationFailed(command.validationId, CredentialValidationError.CONNECTION_FAILED))
+        }
     }
 
   private fun handleSaveCredentials(command: SettingsEffect.Command.SaveCredentials): Flow<SettingsAction> =

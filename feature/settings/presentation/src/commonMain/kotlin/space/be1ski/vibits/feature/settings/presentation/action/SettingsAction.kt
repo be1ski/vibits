@@ -60,9 +60,14 @@ sealed interface SettingsAction : Action {
    * Validation flow.
    */
   sealed interface Validation : SettingsAction {
-    data object ValidationSucceeded : Validation
+    val validationId: Int
+
+    data class ValidationSucceeded(
+      override val validationId: Int,
+    ) : Validation
 
     data class ValidationFailed(
+      override val validationId: Int,
       val error: CredentialValidationError,
     ) : Validation
   }
