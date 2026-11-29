@@ -42,6 +42,20 @@ class ConnectionTesterImplTest {
     }
 
   @Test
+  fun `when api returns 503 with a json error then returns failure`() =
+    runTest {
+      val client =
+        createMockClient {
+          respond("""{"code":14,"message":"unavailable"}""", HttpStatusCode.ServiceUnavailable, jsonHeaders())
+        }
+      val tester = ConnectionTesterImpl(MemosApi(client))
+
+      val result = tester("https://example.com", "token")
+
+      assertTrue(result.isFailure)
+    }
+
+  @Test
   fun `when api cancelled then CancellationException propagates`() =
     runTest {
       val client = createMockClient { throw CancellationException("cancelled") }

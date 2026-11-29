@@ -156,6 +156,9 @@
     <string name="msg_offline_onboarding_success">Hər şey hazırdır. Bu gün ilk qeydi işarələyin.</string>
     <string name="msg_offline_onboarding_welcome">Vərdişləri cihazınızda yerli olaraq izləyin. Hesab lazım deyil.</string>
     <string name="msg_refreshing">Yenilənir…</string>
+    <string name="msg_server_failure">Serverdən məlumatları yeniləmək mümkün olmadı</string>
+    <string name="format_server_failure_http">Serverdən məlumatları yeniləmək mümkün olmadı (HTTP %1$d)</string>
+    <string name="msg_showing_last_loaded_data">Son yüklənmiş məlumatlar göstərilir</string>
     <string name="msg_restart_required">Dil dəyişikliyini tətbiq etmək üçün yenidən başlatma tələb olunur</string>
 
     <!-- Language selection -->

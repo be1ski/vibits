@@ -16,10 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
-import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.platform.locale.AppLanguage
-import space.be1ski.vibits.core.strings.generated.Res
-import space.be1ski.vibits.core.strings.generated.msg_fill_all_fields
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.utils.logging.LogEntry
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
@@ -225,10 +222,7 @@ private fun DesktopContent(
     modifier = modifier.fillMaxSize().padding(horizontal = Indent.m, vertical = Indent.xs),
     verticalArrangement = Arrangement.spacedBy(Indent.xs),
   ) {
-    val errorText =
-      memosState.errorMessage
-        ?: if (memosState.credentialsMode && memosState.needsCredentials) stringResource(Res.string.msg_fill_all_fields) else null
-    StatusLines(errorText, resolveStatusLine(memosState, habitsState, shell.prewarmInputs))
+    StatusLines(memosState, resolveStatusLine(memosState, habitsState, shell.prewarmInputs), features.memos::send)
 
     if (appState.selectedScreen != Screen.FEED) {
       val successRate = rememberSuccessRateIfNeeded(appState, shell.activityRange, memosState, habitsState, shell.prewarmInputs)

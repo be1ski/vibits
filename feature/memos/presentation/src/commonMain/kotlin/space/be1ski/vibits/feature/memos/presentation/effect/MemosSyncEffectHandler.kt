@@ -9,6 +9,8 @@ import space.be1ski.vibits.core.elm.EffectHandler
 import space.be1ski.vibits.core.elm.actions
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
+import space.be1ski.vibits.feature.memos.presentation.state.toServerFailure
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadSyncDebounceDurationUseCase
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
@@ -27,17 +29,19 @@ class MemosSyncEffectHandler(
 
   override fun invoke(effect: MemosEffect.Sync): Flow<MemosAction> =
     when (effect) {
-      is MemosEffect.PerformSync -> handlePerformSync()
+      is MemosEffect.PerformSync -> handlePerformSync(debounce = true)
+      is MemosEffect.PerformSyncNow -> handlePerformSync(debounce = false)
       is MemosEffect.ForceLocalSync -> handleForceLocalSync()
       is MemosEffect.ForceServerSync -> handleForceServerSync()
       is MemosEffect.LoadSyncStatus -> handleLoadSyncStatus()
       is MemosEffect.ObserveSyncStatus -> handleObserveSyncStatus()
     }
 
-  private fun handlePerformSync(): Flow<MemosAction> =
+  // Every request registers its id, so a debounced request still waiting when a newer one arrives is skipped.
+  private fun handlePerformSync(debounce: Boolean): Flow<MemosAction> =
     actions {
       val requestId = registerPerformSyncRequest()
-      delay(loadSyncDebounceDuration())
+      if (debounce) delay(loadSyncDebounceDuration())
       if (!isLatestPerformSyncRequest(requestId)) {
         Log.d(TAG, "Skipping stale sync request")
         return@actions
@@ -56,11 +60,11 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Sync error: ${result.message}", result.exception)
-          emit(MemosAction.Sync.SyncFailed(result.message))
+          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.SYNC)))
         }
         is SyncResult.NoCredentials -> {
           Log.w(TAG, "No credentials for sync")
-          emit(MemosAction.Sync.SyncFailed("No credentials configured"))
+          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))
         }
       }
     }
@@ -75,14 +79,14 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Force local sync error: ${result.message}")
-          emit(MemosAction.Sync.SyncFailed(result.message))
+          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.FORCE_LOCAL_SYNC)))
         }
         is SyncResult.Conflict -> {
           // Shouldn't happen with force sync
-          emit(MemosAction.Sync.SyncFailed("Unexpected conflict during force sync"))
+          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_LOCAL_SYNC)))
         }
         is SyncResult.NoCredentials -> {
-          emit(MemosAction.Sync.SyncFailed("No credentials configured"))
+          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))
         }
       }
     }
@@ -97,14 +101,14 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Force server sync error: ${result.message}")
-          emit(MemosAction.Sync.SyncFailed(result.message))
+          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.FORCE_SERVER_SYNC)))
         }
         is SyncResult.Conflict -> {
           // Shouldn't happen with force sync
-          emit(MemosAction.Sync.SyncFailed("Unexpected conflict during force sync"))
+          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC)))
         }
         is SyncResult.NoCredentials -> {
-          emit(MemosAction.Sync.SyncFailed("No credentials configured"))
+          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))
         }
       }
     }

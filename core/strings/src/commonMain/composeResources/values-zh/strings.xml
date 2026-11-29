@@ -156,6 +156,9 @@
     <string name="msg_offline_onboarding_success">一切就绪。今天就标记第一次打卡吧。</string>
     <string name="msg_offline_onboarding_welcome">在设备上本地记录习惯。无需账户。</string>
     <string name="msg_refreshing">正在刷新…</string>
+    <string name="msg_server_failure">无法从服务器刷新数据</string>
+    <string name="format_server_failure_http">无法从服务器刷新数据（HTTP %1$d）</string>
+    <string name="msg_showing_last_loaded_data">正在显示上次加载的数据</string>
     <string name="msg_restart_required">需要重启应用以应用语言更改</string>
 
     <!-- Language selection -->

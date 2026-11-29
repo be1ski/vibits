@@ -156,6 +156,9 @@
     <string name="msg_offline_onboarding_success">ყველაფერი მზადაა. დაამატეთ პირველი ჩანაწერი დღეს.</string>
     <string name="msg_offline_onboarding_welcome">თვალყური ადევნეთ ჩვევებს ლოკალურად თქვენს მოწყობილობაზე. ანგარიში არ არის საჭირო.</string>
     <string name="msg_refreshing">ახლდება…</string>
+    <string name="msg_server_failure">სერვერიდან მონაცემების განახლება ვერ მოხერხდა</string>
+    <string name="format_server_failure_http">სერვერიდან მონაცემების განახლება ვერ მოხერხდა (HTTP %1$d)</string>
+    <string name="msg_showing_last_loaded_data">ნაჩვენებია ბოლოს ჩატვირთული მონაცემები</string>
     <string name="msg_restart_required">ენის ცვლილებისთვის საჭიროა გადატვირთვა</string>
 
     <!-- Language selection -->

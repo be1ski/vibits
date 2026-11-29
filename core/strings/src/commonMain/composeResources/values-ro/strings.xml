@@ -151,6 +151,9 @@
     <string name="msg_offline_onboarding_success">Totul este gata. Marchează prima verificare astăzi.</string>
     <string name="msg_offline_onboarding_welcome">Urmărește obiceiurile local pe dispozitivul tău. Nu este nevoie de cont.</string>
     <string name="msg_refreshing">Se actualizează…</string>
+    <string name="msg_server_failure">Nu s-au putut actualiza datele de pe server</string>
+    <string name="format_server_failure_http">Nu s-au putut actualiza datele de pe server (HTTP %1$d)</string>
+    <string name="msg_showing_last_loaded_data">Se afișează ultimele date încărcate</string>
     <string name="msg_reset_confirm">Sunteți sigur că doriți să resetați aplicația? Toate datele vor fi șterse.</string>
     <string name="msg_reset_choose_option">Alege opțiunea de resetare:</string>
     <string name="msg_select_habit">Selectați cel puțin un obicei.</string>

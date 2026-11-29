@@ -53,6 +53,7 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
@@ -475,6 +476,17 @@ class AppScreenshotTest {
       name = "app_habits_refreshing",
       appState = habitsAppState().copy(appMode = AppMode.ONLINE),
       memosState = MemosState(memos = demoMemos, initialDataLoaded = true, remoteLoadsInFlight = 1),
+      habitsState = HabitsState(activityDataCache = mapOf(key to cached)),
+    )
+  }
+
+  @Test
+  fun `when a server load failed over data then captures the failure line`() {
+    val (key, cached) = computeCache(demoMemos, ActivityRange.Week(LocalDate(2024, 12, 9)), ActivityMode.HABITS, AppMode.ONLINE)
+    captureAppAllVariants(
+      name = "app_habits_server_failure",
+      appState = habitsAppState().copy(appMode = AppMode.ONLINE),
+      memosState = MemosState(memos = demoMemos, initialDataLoaded = true, serverFailure = ServerFailure(503, ServerFailure.Retry.LOAD)),
       habitsState = HabitsState(activityDataCache = mapOf(key to cached)),
     )
   }

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -41,7 +42,9 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -68,6 +71,7 @@ class PeriodStatusUiTest {
         noonUtcMemo("memos/p3", "Evening reading", LocalDate(2026, 12, 2)),
       )
   private val inPeriod = hasAnyAncestor(hasTestTag(StatsTestTags.STATS_SCREEN))
+  private val loadFailure = ServerFailure(503, ServerFailure.Retry.LOAD)
   private val spinner = SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
 
   // region Habits
@@ -192,6 +196,50 @@ class PeriodStatusUiTest {
       onNodeWithText("Server down").assertExists()
       onNodeWithTag(AppShellTestTags.STATUS_CALC_FAILED).assertExists()
       onNodeWithTag(AppShellTestTags.STATUS_REFRESHING).assertExists()
+    }
+
+  @Test
+  fun `when a server load failed over earlier data then the localized failure, the last-data mark and Retry show`() =
+    inBothLayouts { wideLayout ->
+      val features = startApp(habitsApp(AppMode.ONLINE), memos().copy(serverFailure = loadFailure), cachedHabits(AppMode.ONLINE), wideLayout)
+
+      onNodeWithText("Couldn't refresh data from the server (HTTP 503)").assertExists()
+      onNodeWithText("Showing the last loaded data").assertExists()
+      onNodeWithText("Retry").performClick()
+      assertTrue(MemosAction.Loading.Retry in (features.memos as RecordingFeature).actions)
+    }
+
+  @Test
+  fun `when a server load failed without a status then the generic failure shows`() =
+    inBothLayouts { wideLayout ->
+      val failure = ServerFailure(null, ServerFailure.Retry.LOAD)
+      startApp(habitsApp(AppMode.ONLINE), memos().copy(serverFailure = failure), cachedHabits(AppMode.ONLINE), wideLayout)
+
+      onNodeWithText("Couldn't refresh data from the server").assertExists()
+      onNode(hasText("HTTP", substring = true)).assertDoesNotExist()
+    }
+
+  @Test
+  fun `when the retried request is in flight then Retry is disabled`() =
+    inBothLayouts { wideLayout ->
+      val memosState = memos(remoteLoadsInFlight = 1).copy(serverFailure = loadFailure)
+      startApp(habitsApp(AppMode.ONLINE), memosState, cachedHabits(AppMode.ONLINE), wideLayout)
+
+      onNodeWithText("Retry").assertIsNotEnabled()
+    }
+
+  @Test
+  fun `when a load returned no memos and the next load fails then the failure and the last-data mark show`() =
+    inBothLayouts { wideLayout ->
+      val emptyLoad = MemosState(memosRevision = revision, initialDataLoaded = true)
+      val features = startApp(habitsApp(AppMode.ONLINE), emptyLoad, HabitsState(), wideLayout)
+      onNodeWithText("No habits configured yet.").assertExists()
+
+      (features.memos as RecordingFeature).setState(emptyLoad.copy(serverFailure = loadFailure))
+      waitForIdle()
+
+      onNodeWithText("Couldn't refresh data from the server (HTTP 503)").assertExists()
+      onNodeWithText("Showing the last loaded data").assertExists()
     }
 
   @Test

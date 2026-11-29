@@ -69,6 +69,7 @@ internal fun MemosHeader(
         SyncDot(
           syncStatus = memosState.syncStatus,
           isSyncing = memosState.isSyncing,
+          hasError = memosState.hasSyncError,
           onClick = { dispatchMemos(MemosAction.Sync.ShowSyncLogDialog) },
         )
       }
@@ -84,6 +85,7 @@ internal fun MemosHeader(
         SyncDot(
           syncStatus = memosState.syncStatus,
           isSyncing = memosState.isSyncing,
+          hasError = memosState.hasSyncError,
           onClick = { dispatchMemos(MemosAction.Sync.ShowSyncLogDialog) },
         )
       }

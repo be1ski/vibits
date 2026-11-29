@@ -42,11 +42,12 @@ private object SyncColors {
 fun SyncDot(
   syncStatus: SyncStatus,
   isSyncing: Boolean,
+  hasError: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val dotColor by animateColorAsState(
-    targetValue = getDotColor(syncStatus, isSyncing),
+    targetValue = getDotColor(syncStatus, isSyncing, hasError),
     animationSpec = tween(durationMillis = 300),
   )
 
@@ -81,10 +82,11 @@ fun SyncDot(
 private fun getDotColor(
   syncStatus: SyncStatus,
   isSyncing: Boolean,
+  hasError: Boolean,
 ): Color =
   when {
     isSyncing -> SyncColors.Syncing
-    syncStatus.hasFailedOperations -> SyncColors.Error
+    hasError -> SyncColors.Error
     syncStatus.hasPendingOperations -> SyncColors.Pending
     else -> SyncColors.Synced
   }
