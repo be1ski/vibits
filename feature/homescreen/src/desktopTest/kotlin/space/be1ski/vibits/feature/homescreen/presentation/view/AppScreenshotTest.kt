@@ -450,28 +450,7 @@ class AppScreenshotTest {
       name,
       assertions = { onNodeWithTag(displayedTag).assertIsDisplayed() },
     ) {
-      AppContent(
-        appMode = AppMode.ONLINE,
-        showOnboarding = false,
-        justFinishedOnboarding = false,
-        featuresState =
-          FeaturesState(
-            modeSelection = RecordingFeature(ModeSelectionState()),
-            onboarding = RecordingFeature(OnboardingState()),
-            app = features,
-          ),
-        config =
-          AppContentConfig(
-            appTheme = AppTheme.SYSTEM,
-            appLanguage = AppLanguage.ENGLISH,
-            exportService = fakeExportService,
-            currentVersion = "dev",
-            getChangelog = fakeGetChangelog,
-            checkForUpdate = null,
-            appUpdater = null,
-          ),
-        callbacks = AppContentCallbacks(onResetApp = {}, onThemeChanged = {}, onLanguageChanged = {}),
-      )
+      AppContentForTest(AppMode.ONLINE, features)
     }
   }
 

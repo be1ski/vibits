@@ -63,7 +63,6 @@ internal fun FeatureCoordinator(
   }
 }
 
-// Cross-feature coordination via Settings notifications
 @Composable
 internal fun ObserveSettingsNotifications(
   features: AppFeatures,

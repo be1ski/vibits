@@ -85,24 +85,28 @@ fun ComposeUiTest.setAppContentForTest(
   features: AppFeatures,
   wideLayout: Boolean,
 ) {
-  setContent {
-    VibitsTheme(wideLayout = wideLayout) {
-      val config = remember { testConfig() }
-      AppContent(
-        appMode = appMode,
-        showOnboarding = false,
-        justFinishedOnboarding = false,
-        featuresState =
-          FeaturesState(
-            modeSelection = RecordingFeature(ModeSelectionState()),
-            onboarding = RecordingFeature(OnboardingState()),
-            app = features,
-          ),
-        config = config,
-        callbacks = AppContentCallbacks(onResetApp = {}, onThemeChanged = {}, onLanguageChanged = {}),
-      )
-    }
-  }
+  setContent { VibitsTheme(wideLayout = wideLayout) { AppContentForTest(appMode, features) } }
+}
+
+@Composable
+fun AppContentForTest(
+  appMode: AppMode,
+  features: AppFeatures,
+) {
+  val config = remember { testConfig() }
+  AppContent(
+    appMode = appMode,
+    showOnboarding = false,
+    justFinishedOnboarding = false,
+    featuresState =
+      FeaturesState(
+        modeSelection = RecordingFeature(ModeSelectionState()),
+        onboarding = RecordingFeature(OnboardingState()),
+        app = features,
+      ),
+    config = config,
+    callbacks = AppContentCallbacks(onResetApp = {}, onThemeChanged = {}, onLanguageChanged = {}),
+  )
 }
 
 private fun testConfig() =

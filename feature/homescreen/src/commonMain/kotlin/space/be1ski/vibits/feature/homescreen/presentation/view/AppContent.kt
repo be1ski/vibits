@@ -176,7 +176,7 @@ private const val FIRST_CLIENT_ERROR = 400
 private const val LAST_CLIENT_ERROR = 499
 
 // No answer or a refused request may come from a wrong URL or token; a 5xx is the server's own failure.
-private fun ServerFailure.mayBeCredentials(): Boolean = httpStatus.let { it == null || it in FIRST_CLIENT_ERROR..LAST_CLIENT_ERROR }
+private fun ServerFailure.mayBeCredentials(): Boolean = httpStatus == null || httpStatus in FIRST_CLIENT_ERROR..LAST_CLIENT_ERROR
 
 @Composable
 private fun FullScreenState(
