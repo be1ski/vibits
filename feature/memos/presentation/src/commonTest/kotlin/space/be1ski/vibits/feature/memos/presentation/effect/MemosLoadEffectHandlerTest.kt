@@ -28,9 +28,11 @@ class MemosLoadEffectHandlerTest {
   private fun createHandler(
     cachedMemos: List<Memo> = emptyList(),
     listMemosResult: Result<List<Memo>> = Result.success(emptyList()),
+    cachedMemosError: Throwable? = null,
   ): MemosLoadEffectHandler {
     val repository = FakeMemosRepository()
     repository.cachedMemosResult = cachedMemos
+    repository.cachedMemosError = cachedMemosError
     repository.listMemosResult = listMemosResult
 
     return MemosLoadEffectHandler(
@@ -84,6 +86,16 @@ class MemosLoadEffectHandlerTest {
       assertEquals(1, actions.size)
       val action = actions[0] as MemosAction.Loading.CachedMemosLoaded
       assertEquals(3, action.memos.size)
+    }
+
+  @Test
+  fun `when the cache read fails then nothing is emitted`() =
+    runTest {
+      val handler = createHandler(cachedMemosError = IllegalStateException("cache read failure"))
+
+      val actions = handler(MemosEffect.LoadCachedMemos).toList()
+
+      assertEquals(emptyList(), actions)
     }
 
   // ========== LoadRemoteMemos Tests ==========
