@@ -24,6 +24,7 @@ import space.be1ski.vibits.core.strings.generated.msg_server_failure
 import space.be1ski.vibits.core.strings.generated.msg_showing_last_loaded_data
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.feature.homescreen.presentation.StatusLine
+import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 
@@ -31,13 +32,15 @@ import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 internal fun StatusLines(
   memosState: MemosState,
   statusLine: StatusLine,
-  onRetry: () -> Unit,
+  dispatchMemos: (MemosAction) -> Unit,
 ) {
   val errorText =
     memosState.errorMessage
       ?: if (memosState.credentialsMode && memosState.needsCredentials) stringResource(Res.string.msg_fill_all_fields) else null
   errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-  memosState.serverFailure?.let { ServerFailureLine(it, memosState.showsLastLoadedData, !memosState.hasRequestInFlight, onRetry) }
+  memosState.serverFailure?.let {
+    ServerFailureLine(it, memosState.showsLastLoadedData, !memosState.hasRequestInFlight) { dispatchMemos(MemosAction.Loading.Retry) }
+  }
   if (statusLine.calcFailed) {
     Text(
       stringResource(Res.string.msg_checkins_calc_failed),

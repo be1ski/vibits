@@ -222,9 +222,7 @@ private fun DesktopContent(
     modifier = modifier.fillMaxSize().padding(horizontal = Indent.m, vertical = Indent.xs),
     verticalArrangement = Arrangement.spacedBy(Indent.xs),
   ) {
-    StatusLines(memosState, resolveStatusLine(memosState, habitsState, shell.prewarmInputs)) {
-      features.memos.send(MemosAction.Loading.Retry)
-    }
+    StatusLines(memosState, resolveStatusLine(memosState, habitsState, shell.prewarmInputs), features.memos::send)
 
     if (appState.selectedScreen != Screen.FEED) {
       val successRate = rememberSuccessRateIfNeeded(appState, shell.activityRange, memosState, habitsState, shell.prewarmInputs)

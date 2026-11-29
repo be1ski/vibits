@@ -36,7 +36,6 @@ import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.homescreen.presentation.currentRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 
@@ -140,9 +139,7 @@ private fun ScaffoldContent(
       currentTheme,
       syncDebounceSeconds,
     )
-    StatusLines(memosState, resolveStatusLine(memosState, habitsState, prewarmInputs)) {
-      features.memos.send(MemosAction.Loading.Retry)
-    }
+    StatusLines(memosState, resolveStatusLine(memosState, habitsState, prewarmInputs), features.memos::send)
 
     if (appState.selectedScreen != Screen.FEED) {
       val successRate = rememberSuccessRateIfNeeded(appState, activityRange, memosState, habitsState, prewarmInputs)
