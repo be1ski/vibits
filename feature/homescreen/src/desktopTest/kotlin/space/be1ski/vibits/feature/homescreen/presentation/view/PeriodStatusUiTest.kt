@@ -245,9 +245,10 @@ class PeriodStatusUiTest {
     inBothLayouts { wideLayout ->
       startApp(postsApp(), memos(postMemos), failedHabits(AppMode.DEMO), wideLayout)
 
-      onNode(hasTestTag(StatsTestTags.PERIOD_LOADING) and inPeriod).assertDoesNotExist()
-      onNode(hasText("Night") and inPeriod).assertDoesNotExist()
-      onNode(hasText("Show memos") and inPeriod).assertDoesNotExist()
+      onNodeWithTag(StatsTestTags.PERIOD_LOADING).assertDoesNotExist()
+      onNodeWithText("Night").assertDoesNotExist()
+      onNodeWithText("Show memos").assertDoesNotExist()
+      onNode(hasText("%", substring = true)).assertDoesNotExist()
     }
 
   @Test
