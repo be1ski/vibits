@@ -8,4 +8,5 @@ object StatsTestTags {
   const val SINGLE_TOGGLE_DIALOG = "habits_single_toggle_dialog"
   const val WEEK_MATRIX = "habits_week_matrix"
   const val PERIOD_LOADING = "period_loading"
+  const val SUMMARY_MAP = "stats_summary_map"
 }

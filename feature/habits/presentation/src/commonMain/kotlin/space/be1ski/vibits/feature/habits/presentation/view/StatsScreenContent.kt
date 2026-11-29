@@ -557,30 +557,32 @@ private fun StatsMainChartGrid(
   val chartScrollState = rememberScrollState()
   val showTimeline = state.range is ActivityRange.Quarter || state.range is ActivityRange.Year
   val useCalendarLayout = state.range is ActivityRange.Month
-  ContributionGrid(
-    state =
-      ContributionGridState(
-        weekData = derived.weekData,
-        range = state.range,
-        selectedDay = if (habitsState.activeSelectionId == "main") derived.selectedDay else null,
-        selectedWeekStart =
-          if (state.activityMode == ActivityMode.POSTS) habitsState.selectedWeek?.startDate else null,
-        isActiveSelection = habitsState.activeSelectionId == "main",
-        scrollState = chartScrollState,
-        showWeekdayLegend = derived.showWeekdayLegend && !useCalendarLayout,
-        showAllWeekdayLabels = true,
-        compactHeight = derived.useCompactHeight,
-        showTimeline = showTimeline,
-        calendarLayout = useCalendarLayout,
-        today = derived.today,
-        demoMode = state.demoMode,
-      ),
-    dateFormatter = derived.dateFormatter,
-    onDaySelected = onDaySelected,
-    onClearSelection = onClearSelection,
-    onEditRequested = onEditRequested,
-    onCreateRequested = onEditRequested,
-  )
+  Box(Modifier.testTag(StatsTestTags.SUMMARY_MAP)) {
+    ContributionGrid(
+      state =
+        ContributionGridState(
+          weekData = derived.weekData,
+          range = state.range,
+          selectedDay = if (habitsState.activeSelectionId == "main") derived.selectedDay else null,
+          selectedWeekStart =
+            if (state.activityMode == ActivityMode.POSTS) habitsState.selectedWeek?.startDate else null,
+          isActiveSelection = habitsState.activeSelectionId == "main",
+          scrollState = chartScrollState,
+          showWeekdayLegend = derived.showWeekdayLegend && !useCalendarLayout,
+          showAllWeekdayLabels = true,
+          compactHeight = derived.useCompactHeight,
+          showTimeline = showTimeline,
+          calendarLayout = useCalendarLayout,
+          today = derived.today,
+          demoMode = state.demoMode,
+        ),
+      dateFormatter = derived.dateFormatter,
+      onDaySelected = onDaySelected,
+      onClearSelection = onClearSelection,
+      onEditRequested = onEditRequested,
+      onCreateRequested = onEditRequested,
+    )
+  }
 }
 
 @Composable

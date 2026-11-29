@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +41,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -69,6 +73,7 @@ import space.be1ski.vibits.core.ui.platform.hoverAware
 import space.be1ski.vibits.core.ui.theme.AppColors
 import space.be1ski.vibits.core.ui.theme.resolve
 import space.be1ski.vibits.core.utils.date.DAYS_IN_WEEK
+import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 
@@ -366,6 +371,7 @@ private fun ContributionGridWeeks(
       modifier =
         Modifier
           .width(layout.contentWidth)
+          .testTag(ContributionGridTestTags.WEEKS)
           .then(if (layout.useScroll) Modifier.horizontalScroll(state.scrollState) else Modifier),
       horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {
@@ -385,7 +391,10 @@ private fun WeekColumn(
   layoutState: ContributionGridLayoutState,
 ) {
   val isWeekSelected = state.selectedWeekStart == week.startDate
-  Column(verticalArrangement = Arrangement.spacedBy(layoutState.spacing)) {
+  Column(
+    modifier = Modifier.testTag(ContributionGridTestTags.week(week.startDate)),
+    verticalArrangement = Arrangement.spacedBy(layoutState.spacing),
+  ) {
     week.days.forEach { day ->
       ContributionCell(
         state =
@@ -441,6 +450,7 @@ private fun ContributionGridHeaderRow(
         legendSpacing = layoutState.legendSpacing,
         useScroll = layout.useScroll,
         scrollState = state.scrollState,
+        spanLabels = false,
       ),
   )
 }
@@ -466,6 +476,7 @@ private fun ContributionGridTimelineRow(
         legendSpacing = layoutState.legendSpacing,
         useScroll = layout.useScroll,
         scrollState = state.scrollState,
+        spanLabels = state.range is ActivityRange.Year,
       ),
   )
 }
@@ -629,6 +640,7 @@ private data class TimelineRowState(
   val legendSpacing: Dp,
   val useScroll: Boolean,
   val scrollState: ScrollState,
+  val spanLabels: Boolean,
 )
 
 @Composable
@@ -644,27 +656,63 @@ private fun TimelineRow(state: TimelineRowState) {
       modifier =
         Modifier
           .width(state.contentWidth)
+          .testTag(ContributionGridTestTags.TIMELINE)
           .then(if (state.useScroll) Modifier.horizontalScroll(state.scrollState) else Modifier),
       horizontalArrangement = Arrangement.spacedBy(state.spacing),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      state.labels.forEach { label ->
-        Box(
-          modifier =
-            Modifier
-              .width(state.cellSize)
-              .height(state.cellHeight + 4.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          if (label.isNotBlank()) {
-            Text(
-              label,
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+      if (state.spanLabels) {
+        TimelineSpans(state)
+      } else {
+        state.labels.forEachIndexed { index, label ->
+          Box(
+            modifier =
+              Modifier
+                .width(state.cellSize)
+                .height(state.cellHeight + 4.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            if (label.isNotBlank()) {
+              Text(
+                label,
+                modifier = Modifier.testTag(ContributionGridTestTags.label(index)),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
           }
         }
       }
+    }
+  }
+}
+
+/**
+ * Each label spans from its column to the next label. The width is summed from rounded px,
+ * the way the weeks row places its cells and gaps, so every label starts exactly on its week.
+ */
+@Composable
+private fun TimelineSpans(state: TimelineRowState) {
+  val density = LocalDensity.current
+  val cellPx = with(density) { state.cellSize.roundToPx() }
+  val spacingPx = with(density) { state.spacing.roundToPx() }
+  val minHeight = Modifier.heightIn(min = state.cellHeight + Indent.x3s)
+  val starts = state.labels.indices.filter { state.labels[it].isNotBlank() }
+  repeat(starts.firstOrNull() ?: state.labels.size) {
+    Spacer(modifier = Modifier.width(state.cellSize))
+  }
+  starts.forEachIndexed { position, start ->
+    val columns = (starts.getOrNull(position + 1) ?: state.labels.size) - start
+    val spanWidth = with(density) { (columns * cellPx + (columns - 1) * spacingPx).toDp() }
+    Box(modifier = minHeight.width(spanWidth), contentAlignment = Alignment.CenterStart) {
+      Text(
+        state.labels[start],
+        modifier = Modifier.testTag(ContributionGridTestTags.label(start)),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
   }
 }

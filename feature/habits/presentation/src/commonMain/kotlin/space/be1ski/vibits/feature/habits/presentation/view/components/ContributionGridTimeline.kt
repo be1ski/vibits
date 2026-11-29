@@ -1,9 +1,7 @@
 package space.be1ski.vibits.feature.habits.presentation.view.components
 
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.Month
 import space.be1ski.vibits.core.ui.date.DateFormatter
-import space.be1ski.vibits.core.utils.date.quarterIndex
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 
@@ -27,22 +25,13 @@ internal fun buildTimelineLabels(
           ""
         }
       }
-      is ActivityRange.Year -> {
-        val prev = weeks.getOrNull(index - 1)?.inRangeDate()
-        if (isQuarterStart(start) && (prev == null || !isQuarterStart(prev))) {
-          quarterIndex(start.month).toString()
-        } else {
-          ""
-        }
-      }
+      is ActivityRange.Year ->
+        week.days
+          .firstOrNull { it.inRange && it.date.day == 1 }
+          ?.let { formatter.monthShort(it.date.month) }
+          .orEmpty()
     }
   }
 }
 
 private fun ActivityWeek.inRangeDate(): LocalDate = days.firstOrNull { it.inRange }?.date ?: startDate
-
-private const val QUARTER_START_DAY_LIMIT = 7
-
-private fun isQuarterStart(date: LocalDate): Boolean =
-  date.day <= QUARTER_START_DAY_LIMIT &&
-    date.month in setOf(Month.JANUARY, Month.APRIL, Month.JULY, Month.OCTOBER)

@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.habits.presentation.view.components
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
+import kotlinx.datetime.isoDayNumber
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
@@ -98,34 +99,72 @@ class ContributionGridTimelineTest {
   }
 
   @Test
-  fun `when year range then quarter start uses in-range date`() {
-    // Year 2026: first week starts Mon Dec 29 2025
-    val weeks =
-      listOf(
-        week(LocalDate(2025, 12, 29), inRangeFrom = LocalDate(2026, 1, 1)),
-        week(LocalDate(2026, 1, 12), inRangeFrom = LocalDate(2026, 1, 12)),
-      )
-    val labels = buildTimelineLabels(weeks, ActivityRange.Year(2026), formatter)
+  fun `when year 2026 then each month label sits on the week holding its first day`() {
+    val labels = buildTimelineLabels(yearWeeks(2026), ActivityRange.Year(2026), formatter)
 
-    assertEquals("1", labels[0])
-    assertEquals("", labels[1])
+    val expected =
+      labelsAt(
+        53,
+        0 to "Jan",
+        4 to "Feb",
+        8 to "Mar",
+        13 to "Apr",
+        17 to "May",
+        22 to "Jun",
+        26 to "Jul",
+        30 to "Aug",
+        35 to "Sep",
+        39 to "Oct",
+        43 to "Nov",
+        48 to "Dec",
+      )
+    assertEquals(expected, labels)
   }
 
   @Test
-  fun `when year range and two weeks fall in first 7 days of quarter then label appears once`() {
-    // 2026: Jan 1 is Thu → week Mon Dec 29 has inRange from Jan 1 (day 1),
-    // next week Mon Jan 5 has inRange from Jan 5 (day 5) — both ≤ 7
-    val weeks =
-      listOf(
-        week(LocalDate(2025, 12, 29), inRangeFrom = LocalDate(2026, 1, 1)),
-        week(LocalDate(2026, 1, 5), inRangeFrom = LocalDate(2026, 1, 5)),
-        week(LocalDate(2026, 1, 12), inRangeFrom = LocalDate(2026, 1, 12)),
-      )
-    val labels = buildTimelineLabels(weeks, ActivityRange.Year(2026), formatter)
+  fun `when year starts on Monday then Jan is the first label`() {
+    val labels = buildTimelineLabels(yearWeeks(2024), ActivityRange.Year(2024), formatter)
 
-    assertEquals("1", labels[0])
-    assertEquals("", labels[1])
-    assertEquals("", labels[2])
+    val expected =
+      labelsAt(
+        53,
+        0 to "Jan",
+        4 to "Feb",
+        8 to "Mar",
+        13 to "Apr",
+        17 to "May",
+        21 to "Jun",
+        26 to "Jul",
+        30 to "Aug",
+        34 to "Sep",
+        39 to "Oct",
+        43 to "Nov",
+        47 to "Dec",
+      )
+    assertEquals(expected, labels)
+  }
+
+  @Test
+  fun `when year 2012 has 54 weeks then Dec sits on the week holding Dec 1`() {
+    val labels = buildTimelineLabels(yearWeeks(2012), ActivityRange.Year(2012), formatter)
+
+    val expected =
+      labelsAt(
+        54,
+        0 to "Jan",
+        5 to "Feb",
+        9 to "Mar",
+        13 to "Apr",
+        18 to "May",
+        22 to "Jun",
+        26 to "Jul",
+        31 to "Aug",
+        35 to "Sep",
+        40 to "Oct",
+        44 to "Nov",
+        48 to "Dec",
+      )
+    assertEquals(expected, labels)
   }
 
   @Test
@@ -140,6 +179,32 @@ class ContributionGridTimelineTest {
 
     assertEquals("N", labels[0])
     assertEquals("", labels[1])
+  }
+
+  private fun yearWeeks(year: Int): List<ActivityWeek> {
+    val firstDay = LocalDate(year, 1, 1)
+    val lastDay = LocalDate(year, 12, 31)
+    val firstWeekStart = firstDay.toEpochDays() - (firstDay.dayOfWeek.isoDayNumber - 1)
+    val weekStarts =
+      generateSequence(firstWeekStart) { it + 7 }
+        .takeWhile { it <= lastDay.toEpochDays() }
+        .map { LocalDate.fromEpochDays(it) }
+        .toList()
+    return weekStarts.mapIndexed { index, start ->
+      week(
+        startDate = start,
+        inRangeFrom = if (index == 0) firstDay else start,
+        inRangeTo = if (index == weekStarts.lastIndex) lastDay else null,
+      )
+    }
+  }
+
+  private fun labelsAt(
+    size: Int,
+    vararg anchors: Pair<Int, String>,
+  ): List<String> {
+    val byIndex = anchors.toMap()
+    return List(size) { byIndex[it] ?: "" }
   }
 
   private fun week(
