@@ -34,6 +34,8 @@ sealed interface MemosAction : Action {
     /** Refresh memos from cache, always updating state (used after local changes). */
     data object RefreshMemos : Loading
 
+    data object Retry : Loading
+
     data class ResetForModeChange(
       val newMode: AppMode,
     ) : Loading

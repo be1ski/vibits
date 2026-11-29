@@ -45,5 +45,6 @@ data class MemosState(
   val createDialogSaving: Boolean get() = createDialogAttemptId != null
   val editDialogSaving: Boolean get() = editDialogAttemptId != null
   val hasSyncError: Boolean get() = serverFailure != null || syncStatus.hasFailedOperations
-  val showsLastLoadedData: Boolean get() = serverFailure != null && memos.isNotEmpty()
+  val showsLastLoadedData: Boolean get() = serverFailure != null && initialDataLoaded
+  val hasRequestInFlight: Boolean get() = remoteLoadsInFlight > 0 || isSyncing
 }

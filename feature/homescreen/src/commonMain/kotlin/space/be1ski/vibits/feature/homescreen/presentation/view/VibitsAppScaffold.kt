@@ -141,7 +141,7 @@ private fun ScaffoldContent(
       syncDebounceSeconds,
     )
     StatusLines(memosState, resolveStatusLine(memosState, habitsState, prewarmInputs)) {
-      features.memos.send(MemosAction.Loading.LoadMemos)
+      features.memos.send(MemosAction.Loading.Retry)
     }
 
     if (appState.selectedScreen != Screen.FEED) {

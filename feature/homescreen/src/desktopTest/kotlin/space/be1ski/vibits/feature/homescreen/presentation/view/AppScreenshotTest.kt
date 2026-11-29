@@ -486,7 +486,7 @@ class AppScreenshotTest {
     captureAppAllVariants(
       name = "app_habits_server_failure",
       appState = habitsAppState().copy(appMode = AppMode.ONLINE),
-      memosState = MemosState(memos = demoMemos, initialDataLoaded = true, serverFailure = ServerFailure(503)),
+      memosState = MemosState(memos = demoMemos, initialDataLoaded = true, serverFailure = ServerFailure(503, ServerFailure.Retry.LOAD)),
       habitsState = HabitsState(activityDataCache = mapOf(key to cached)),
     )
   }

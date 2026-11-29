@@ -115,7 +115,7 @@ class MemosLoadEffectHandlerTest {
 
       val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(503))), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(503, ServerFailure.Retry.LOAD))), actions)
     }
 
   @Test
@@ -125,7 +125,7 @@ class MemosLoadEffectHandlerTest {
 
       val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null))), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD))), actions)
     }
 
   // ========== RefreshMemos Tests ==========

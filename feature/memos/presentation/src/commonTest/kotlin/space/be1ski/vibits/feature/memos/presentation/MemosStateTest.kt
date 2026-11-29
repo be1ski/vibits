@@ -9,6 +9,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MemosStateTest {
+  private val loadFailure = ServerFailure(503, ServerFailure.Retry.LOAD)
+
   @Test
   fun `when baseUrl and token are blank then hasCredentials is false`() {
     val state = MemosState(baseUrl = "", token = "")
@@ -62,7 +64,7 @@ class MemosStateTest {
 
   @Test
   fun `when the last server load failed with an empty queue then the sync dot shows an error`() {
-    assertTrue(MemosState(serverFailure = ServerFailure(503)).hasSyncError)
+    assertTrue(MemosState(serverFailure = loadFailure).hasSyncError)
   }
 
   @Test
@@ -76,17 +78,39 @@ class MemosStateTest {
   }
 
   @Test
-  fun `when a server failure keeps earlier memos on screen then they are marked as the last loaded data`() {
-    assertTrue(MemosState(memos = listOf(Memo(name = "memos/1", content = "x")), serverFailure = ServerFailure(503)).showsLastLoadedData)
+  fun `when a server failure keeps memos from an earlier load then they are marked as the last loaded data`() {
+    val state = MemosState(memos = listOf(Memo(name = "memos/1", content = "x")), initialDataLoaded = true, serverFailure = loadFailure)
+
+    assertTrue(state.showsLastLoadedData)
   }
 
   @Test
-  fun `when a server failure has no memos to keep then nothing is marked`() {
-    assertFalse(MemosState(serverFailure = ServerFailure(503)).showsLastLoadedData)
+  fun `when an earlier load returned no memos then a server failure still marks the last loaded data`() {
+    assertTrue(MemosState(initialDataLoaded = true, serverFailure = loadFailure).showsLastLoadedData)
+  }
+
+  @Test
+  fun `when a server failure comes before any successful load then nothing is marked`() {
+    assertFalse(MemosState(serverFailure = loadFailure).showsLastLoadedData)
   }
 
   @Test
   fun `when memos are shown without a failure then nothing is marked`() {
-    assertFalse(MemosState(memos = listOf(Memo(name = "memos/1", content = "x"))).showsLastLoadedData)
+    assertFalse(MemosState(memos = listOf(Memo(name = "memos/1", content = "x")), initialDataLoaded = true).showsLastLoadedData)
+  }
+
+  @Test
+  fun `when a server load runs then a request is in flight`() {
+    assertTrue(MemosState(remoteLoadsInFlight = 1).hasRequestInFlight)
+  }
+
+  @Test
+  fun `when a sync runs then a request is in flight`() {
+    assertTrue(MemosState(isSyncing = true).hasRequestInFlight)
+  }
+
+  @Test
+  fun `when no load or sync runs then no request is in flight`() {
+    assertFalse(MemosState().hasRequestInFlight)
   }
 }

@@ -19,6 +19,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -33,16 +34,21 @@ import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 
 private const val TAG = "MemosApi"
 private const val GRPC_NOT_FOUND = 5
+private const val MEMO_NOT_FOUND_MESSAGE = "memo not found"
 
 private fun String.normalizeBaseUrl(): String = trim().trimEnd('/')
 
 private fun HttpResponse.requireSuccess(): HttpResponse = apply { if (!status.isSuccess()) throw MemosHttpException(status.value) }
 
-// Memos answers a missing memo with 404 and the gRPC NOT_FOUND code; a 404 without it is a proxy page or a wrong route.
-// The body is read only for that code and never logged.
-private suspend fun HttpResponse.isMemoNotFound(): Boolean =
-  status == HttpStatusCode.NotFound &&
-    runSuspendCatching { Json.parseToJsonElement(bodyAsText()).jsonObject["code"]?.jsonPrimitive?.intOrNull }.getOrNull() == GRPC_NOT_FOUND
+// DeleteMemo answers a missing memo with 404, gRPC NOT_FOUND and "memo not found" (Memos 26.10.0, 26.11.0, 26.11.2).
+// grpc-gateway answers an unknown route with the same code but "Not Found"; a proxy page has no JSON at all.
+// The body is read only for these two fields and never logged.
+private suspend fun HttpResponse.isMemoNotFound(): Boolean {
+  if (status != HttpStatusCode.NotFound) return false
+  val error = runSuspendCatching { Json.parseToJsonElement(bodyAsText()).jsonObject }.getOrNull()
+  return error?.get("code")?.jsonPrimitive?.intOrNull == GRPC_NOT_FOUND &&
+    error["message"]?.jsonPrimitive?.contentOrNull == MEMO_NOT_FOUND_MESSAGE
+}
 
 @Inject
 @SingleIn(AppScope::class)

@@ -337,6 +337,25 @@ class MemosApiTest {
     }
 
   @Test
+  fun `when deleteMemo gets the gateway route not found body then throws with the status`() =
+    runTest {
+      val api =
+        MemosApi(
+          clientWithHandler {
+            respond(
+              content = """{"code":5,"message":"Not Found","details":[]}""",
+              status = HttpStatusCode.NotFound,
+              headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+          },
+        )
+
+      val error = assertFailsWith<MemosHttpException> { api.deleteMemo("https://example.com", "token", "memos/1") }
+
+      assertEquals(404, error.statusCode)
+    }
+
+  @Test
   fun `when updateMemo gets 404 with the memos not found code then throws with the status`() =
     runTest {
       val api =

@@ -28,6 +28,8 @@ class MemosReducerTest {
     )
 
   private val onlineState = MemosState(baseUrl = "https://api.com", token = "token123")
+  private val loadFailure = ServerFailure(503, ServerFailure.Retry.LOAD)
+  private val syncFailure = ServerFailure(503, ServerFailure.Retry.SYNC)
 
   @Test
   fun `when UpdateBaseUrl then updates baseUrl and clears error`() =
@@ -813,7 +815,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo)))
       assertEquals(1, state.remoteLoadsInFlight)
 
-      send(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null)))
+      send(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))
       assertEquals(0, state.remoteLoadsInFlight)
     }
 
@@ -863,14 +865,21 @@ class MemosReducerTest {
   @Test
   fun `when a server load fails then the data stays and the typed failure is set`() =
     memosReducer.test(
-      onlineState.copy(memos = listOf(testMemo), memosRevision = 7, lastRemoteRevision = 4, remoteLoadsInFlight = 1, isLoading = true),
+      onlineState.copy(
+        memos = listOf(testMemo),
+        memosRevision = 7,
+        lastRemoteRevision = 4,
+        remoteLoadsInFlight = 1,
+        isLoading = true,
+        initialDataLoaded = true,
+      ),
     ) {
-      send(MemosAction.Loading.RemoteMemosFailed(ServerFailure(503)))
+      send(MemosAction.Loading.RemoteMemosFailed(loadFailure))
 
       assertEquals(listOf(testMemo), state.memos)
       assertEquals(7, state.memosRevision)
       assertEquals(4, state.lastRemoteRevision)
-      assertEquals(ServerFailure(503), state.serverFailure)
+      assertEquals(loadFailure, state.serverFailure)
       assertState { !isLoading && hasSyncError && showsLastLoadedData }
       assertEquals(0, state.remoteLoadsInFlight)
       assertNoEffects()
@@ -878,15 +887,15 @@ class MemosReducerTest {
 
   @Test
   fun `when a retry starts after a failed load then the failure stays until the result`() =
-    memosReducer.test(onlineState.copy(memos = listOf(testMemo), serverFailure = ServerFailure(503))) {
-      send(MemosAction.Loading.LoadMemos)
+    memosReducer.test(onlineState.copy(memos = listOf(testMemo), serverFailure = loadFailure)) {
+      send(MemosAction.Loading.Retry)
 
-      assertEquals(ServerFailure(503), state.serverFailure)
+      assertEquals(loadFailure, state.serverFailure)
     }
 
   @Test
   fun `when a server load succeeds after a failure then the failure clears`() =
-    memosReducer.test(onlineState.copy(memos = listOf(testMemo), serverFailure = ServerFailure(503), remoteLoadsInFlight = 1)) {
+    memosReducer.test(onlineState.copy(memos = listOf(testMemo), serverFailure = loadFailure, remoteLoadsInFlight = 1)) {
       send(MemosAction.Loading.RemoteMemosLoaded(emptyList()))
 
       assertEquals(null, state.serverFailure)
@@ -895,10 +904,80 @@ class MemosReducerTest {
 
   @Test
   fun `when the mode resets after a failed load then the failure clears`() =
-    memosReducer.test(onlineState.copy(serverFailure = ServerFailure(503))) {
+    memosReducer.test(onlineState.copy(serverFailure = loadFailure)) {
       send(MemosAction.Loading.ResetForModeChange(AppMode.OFFLINE))
 
       assertEquals(null, state.serverFailure)
+    }
+
+  @Test
+  fun `when a load returned no memos and the next load fails then the failure marks the last loaded data`() =
+    memosReducer.test(onlineState) {
+      send(MemosAction.Loading.LoadMemos)
+      send(MemosAction.Loading.RemoteMemosLoaded(emptyList()))
+      send(MemosAction.Loading.LoadMemos)
+      send(MemosAction.Loading.RemoteMemosFailed(loadFailure))
+
+      assertEquals(loadFailure, state.serverFailure)
+      assertState { memos.isEmpty() && showsLastLoadedData }
+    }
+
+  @Test
+  fun `when Retry follows a failed sync then the sync runs instead of a list reload`() {
+    val pendingLocalMemo = testMemo.copy(name = "local_1_2", content = "Created offline")
+    memosReducer.test(onlineState.copy(memos = listOf(testMemo, pendingLocalMemo), syncStatus = SyncStatus(pendingCount = 1))) {
+      send(MemosAction.Sync.SyncFailed(syncFailure))
+      send(MemosAction.Loading.Retry)
+
+      assertCommands(MemosEffect.PerformSync)
+      assertState { isSyncing && remoteLoadsInFlight == 0 && memos == listOf(testMemo, pendingLocalMemo) }
+    }
+  }
+
+  @Test
+  fun `when Retry follows a failed load then the list reloads`() =
+    memosReducer.test(onlineState.copy(serverFailure = loadFailure)) {
+      send(MemosAction.Loading.Retry)
+
+      assertCommands(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos)
+      assertEquals(1, state.remoteLoadsInFlight)
+    }
+
+  @Test
+  fun `when Retry follows a sync without credentials then the credentials form opens`() =
+    memosReducer.test(MemosState(serverFailure = ServerFailure(null, ServerFailure.Retry.LOAD))) {
+      send(MemosAction.Loading.Retry)
+
+      assertState { credentialsMode }
+      assertNoCommands()
+    }
+
+  @Test
+  fun `when Retry is sent twice after a failed load then one load starts`() =
+    memosReducer.test(onlineState.copy(serverFailure = loadFailure)) {
+      send(MemosAction.Loading.Retry)
+      send(MemosAction.Loading.Retry)
+
+      assertEquals(listOf(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos), allEmittedCommands)
+      assertEquals(1, state.remoteLoadsInFlight)
+    }
+
+  @Test
+  fun `when Retry is sent twice after a failed sync then one sync starts`() =
+    memosReducer.test(onlineState.copy(serverFailure = syncFailure)) {
+      send(MemosAction.Loading.Retry)
+      send(MemosAction.Loading.Retry)
+
+      assertEquals(listOf<MemosEffect>(MemosEffect.PerformSync), allEmittedCommands)
+    }
+
+  @Test
+  fun `when Retry comes without a failure then nothing starts`() =
+    memosReducer.test(onlineState) {
+      send(MemosAction.Loading.Retry)
+
+      assertNoEffects()
+      assertEquals(0, state.remoteLoadsInFlight)
     }
 
   @Test
@@ -1031,16 +1110,16 @@ class MemosReducerTest {
   @Test
   fun `when SyncFailed in online mode then sets the typed failure and stops syncing`() =
     memosReducer.test(MemosState(isOfflineMode = false, isSyncing = true, memos = listOf(testMemo))) {
-      send(MemosAction.Sync.SyncFailed(ServerFailure(503)))
+      send(MemosAction.Sync.SyncFailed(syncFailure))
 
-      assertEquals(ServerFailure(503), state.serverFailure)
+      assertEquals(syncFailure, state.serverFailure)
       assertState { !isSyncing && memos == listOf(testMemo) && hasSyncError }
       assertCommands(MemosEffect.LoadSyncStatus)
     }
 
   @Test
   fun `when sync completes after a failure then the failure clears`() =
-    memosReducer.test(MemosState(isOfflineMode = false, isSyncing = true, serverFailure = ServerFailure(null))) {
+    memosReducer.test(MemosState(isOfflineMode = false, isSyncing = true, serverFailure = ServerFailure(null, ServerFailure.Retry.SYNC))) {
       send(MemosAction.Sync.SyncCompleted(listOf(testMemo)))
 
       assertEquals(null, state.serverFailure)
@@ -1050,7 +1129,7 @@ class MemosReducerTest {
   @Test
   fun `when SyncFailed in offline mode then does nothing`() =
     memosReducer.test(MemosState(isOfflineMode = true, isSyncing = true)) {
-      send(MemosAction.Sync.SyncFailed(ServerFailure(null)))
+      send(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC)))
 
       assertState { isSyncing && serverFailure == null }
       assertNoEffects()

@@ -94,7 +94,7 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.PerformSync).toList()
 
-      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(null))), actions)
+      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC))), actions)
     }
 
   @Test
@@ -104,7 +104,7 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.PerformSync).toList()
 
-      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(503))), actions)
+      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(503, ServerFailure.Retry.SYNC))), actions)
     }
 
   @Test
@@ -114,9 +114,7 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.PerformSync).toList()
 
-      assertEquals(2, actions.size)
-      assertTrue(actions[0] is MemosAction.Sync.SyncStarted)
-      assertTrue(actions[1] is MemosAction.Sync.SyncFailed)
+      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD))), actions)
     }
 
   @Test
@@ -137,8 +135,7 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.ForceLocalSync).toList()
 
-      assertEquals(1, actions.size)
-      assertTrue(actions[0] is MemosAction.Sync.SyncFailed)
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC))), actions)
     }
 
   @Test
@@ -149,7 +146,7 @@ class MemosSyncEffectHandlerTest {
       val actions = handler(MemosEffect.ForceLocalSync).toList()
 
       assertEquals(1, actions.size)
-      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null))), actions)
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC))), actions)
     }
 
   @Test
@@ -181,8 +178,7 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.ForceServerSync).toList()
 
-      assertEquals(1, actions.size)
-      assertTrue(actions[0] is MemosAction.Sync.SyncFailed)
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC))), actions)
     }
 
   @Test
@@ -193,7 +189,7 @@ class MemosSyncEffectHandlerTest {
       val actions = handler(MemosEffect.ForceServerSync).toList()
 
       assertEquals(1, actions.size)
-      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null))), actions)
+      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC))), actions)
     }
 
   @Test

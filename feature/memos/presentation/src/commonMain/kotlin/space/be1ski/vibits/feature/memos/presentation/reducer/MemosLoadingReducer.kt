@@ -1,32 +1,29 @@
 package space.be1ski.vibits.feature.memos.presentation.reducer
 
 import space.be1ski.vibits.core.elm.Reducer
+import space.be1ski.vibits.core.elm.ReducerContext
 import space.be1ski.vibits.core.elm.reducer
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 
 internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffect, Nothing> =
   reducer { action, state ->
     when (action) {
-      is MemosAction.Loading.LoadMemos -> {
-        if (state.needsCredentials) {
-          state { state.copy(credentialsMode = true, errorMessage = null) }
-        } else {
-          state {
-            state.copy(
-              isLoading = true,
-              errorMessage = null,
-              credentialsMode = false,
-              remoteLoadsInFlight = state.remoteLoadsInFlight + 1,
-            )
+      is MemosAction.Loading.LoadMemos -> startLoad(state)
+
+      is MemosAction.Loading.Retry -> {
+        val failure = state.serverFailure
+        when {
+          failure == null || state.hasRequestInFlight -> Unit
+          failure.retry == ServerFailure.Retry.SYNC -> {
+            state { state.copy(isSyncing = true) }
+            command(MemosEffect.PerformSync)
           }
-          if (!state.isOfflineMode) {
-            command(MemosEffect.SaveCredentials(state.baseUrl, state.token))
-          }
-          command(MemosEffect.LoadRemoteMemos)
+          else -> startLoad(state)
         }
       }
 
@@ -107,6 +104,25 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
       }
     }
   }
+
+private fun ReducerContext<MemosState, MemosEffect, Nothing>.startLoad(state: MemosState) {
+  if (state.needsCredentials) {
+    state { state.copy(credentialsMode = true, errorMessage = null) }
+    return
+  }
+  state {
+    state.copy(
+      isLoading = true,
+      errorMessage = null,
+      credentialsMode = false,
+      remoteLoadsInFlight = state.remoteLoadsInFlight + 1,
+    )
+  }
+  if (!state.isOfflineMode) {
+    command(MemosEffect.SaveCredentials(state.baseUrl, state.token))
+  }
+  command(MemosEffect.LoadRemoteMemos)
+}
 
 private fun MemosState.withLoadedMemos(memos: List<Memo>): MemosState =
   copy(

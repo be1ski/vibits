@@ -94,9 +94,9 @@ class MemosSyncReducerTest {
   @Test
   fun `when SyncFailed then sets the typed failure`() =
     memosReducer.test(MemosState(isSyncing = true)) {
-      send(MemosAction.Sync.SyncFailed(ServerFailure(503)))
+      send(MemosAction.Sync.SyncFailed(ServerFailure(503, ServerFailure.Retry.SYNC)))
 
-      assertState { !isSyncing && serverFailure == ServerFailure(503) }
+      assertState { !isSyncing && serverFailure == ServerFailure(503, ServerFailure.Retry.SYNC) }
       assertCommands(MemosEffect.LoadSyncStatus)
     }
 
@@ -170,7 +170,7 @@ class MemosSyncReducerTest {
   @Test
   fun `when SyncFailed in offline mode then does nothing`() =
     memosReducer.test(MemosState(isOfflineMode = true)) {
-      send(MemosAction.Sync.SyncFailed(ServerFailure(null)))
+      send(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC)))
 
       assertState { serverFailure == null }
       assertNoEffects()

@@ -37,7 +37,7 @@ internal fun StatusLines(
     memosState.errorMessage
       ?: if (memosState.credentialsMode && memosState.needsCredentials) stringResource(Res.string.msg_fill_all_fields) else null
   errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-  memosState.serverFailure?.let { ServerFailureLine(it, memosState.showsLastLoadedData, onRetry) }
+  memosState.serverFailure?.let { ServerFailureLine(it, memosState.showsLastLoadedData, !memosState.hasRequestInFlight, onRetry) }
   if (statusLine.calcFailed) {
     Text(
       stringResource(Res.string.msg_checkins_calc_failed),
@@ -66,6 +66,7 @@ internal fun StatusLines(
 private fun ServerFailureLine(
   serverFailure: ServerFailure,
   showsLastLoadedData: Boolean,
+  retryEnabled: Boolean,
   onRetry: () -> Unit,
 ) {
   Row(verticalAlignment = Alignment.CenterVertically) {
@@ -83,6 +84,6 @@ private fun ServerFailureLine(
         )
       }
     }
-    TextButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
+    TextButton(onClick = onRetry, enabled = retryEnabled) { Text(stringResource(Res.string.action_retry)) }
   }
 }

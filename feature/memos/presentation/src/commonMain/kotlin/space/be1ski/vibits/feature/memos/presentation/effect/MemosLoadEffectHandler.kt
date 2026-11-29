@@ -8,6 +8,7 @@ import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.domain.usecase.LoadCachedMemosUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.LoadMemosUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.memos.presentation.state.toServerFailure
 
 private const val TAG = "MemosLoadEffect"
@@ -47,7 +48,7 @@ class MemosLoadEffectHandler(
         .onSuccess { memos -> emit(MemosAction.Loading.RemoteMemosLoaded(memos)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to load memos", error)
-          emit(MemosAction.Loading.RemoteMemosFailed(error.toServerFailure()))
+          emit(MemosAction.Loading.RemoteMemosFailed(error.toServerFailure(ServerFailure.Retry.LOAD)))
         }
     }
 }

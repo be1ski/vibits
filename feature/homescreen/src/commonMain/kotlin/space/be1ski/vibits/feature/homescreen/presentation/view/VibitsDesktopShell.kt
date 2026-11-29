@@ -223,7 +223,7 @@ private fun DesktopContent(
     verticalArrangement = Arrangement.spacedBy(Indent.xs),
   ) {
     StatusLines(memosState, resolveStatusLine(memosState, habitsState, shell.prewarmInputs)) {
-      features.memos.send(MemosAction.Loading.LoadMemos)
+      features.memos.send(MemosAction.Loading.Retry)
     }
 
     if (appState.selectedScreen != Screen.FEED) {

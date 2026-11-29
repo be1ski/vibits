@@ -58,11 +58,11 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Sync error: ${result.message}", result.exception)
-          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure()))
+          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.SYNC)))
         }
         is SyncResult.NoCredentials -> {
           Log.w(TAG, "No credentials for sync")
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null)))
+          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))
         }
       }
     }
@@ -77,14 +77,14 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Force local sync error: ${result.message}")
-          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure()))
+          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.SYNC)))
         }
         is SyncResult.Conflict -> {
           // Shouldn't happen with force sync
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null)))
+          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC)))
         }
         is SyncResult.NoCredentials -> {
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null)))
+          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))
         }
       }
     }
@@ -99,14 +99,14 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Force server sync error: ${result.message}")
-          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure()))
+          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.SYNC)))
         }
         is SyncResult.Conflict -> {
           // Shouldn't happen with force sync
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null)))
+          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC)))
         }
         is SyncResult.NoCredentials -> {
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null)))
+          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))
         }
       }
     }
