@@ -89,13 +89,13 @@ class MemosSortUtilsTest {
     val trackingJan15 =
       Memo(
         name = "memos/jan15",
-        content = "#daily/2026-01-15\n\n#habits/exercise",
+        content = "#daily 2026-01-15\n\n#habits/exercise",
         createTime = Instant.fromEpochMilliseconds(3000L),
       )
     val trackingJan20 =
       Memo(
         name = "memos/jan20",
-        content = "#daily/2026-01-20\n\n#habits/reading",
+        content = "#daily 2026-01-20\n\n#habits/reading",
         createTime = Instant.fromEpochMilliseconds(1000L),
       )
 
@@ -110,13 +110,13 @@ class MemosSortUtilsTest {
     val trackingJan15 =
       Memo(
         name = "memos/jan15",
-        content = "#daily/2026-01-15\n\n#habits/exercise",
+        content = "#daily 2026-01-15\n\n#habits/exercise",
         createTime = Instant.fromEpochMilliseconds(3000L),
       )
     val trackingJan20 =
       Memo(
         name = "memos/jan20",
-        content = "#daily/2026-01-20\n\n#habits/reading",
+        content = "#daily 2026-01-20\n\n#habits/reading",
         createTime = Instant.fromEpochMilliseconds(1000L),
       )
     val regularPost =

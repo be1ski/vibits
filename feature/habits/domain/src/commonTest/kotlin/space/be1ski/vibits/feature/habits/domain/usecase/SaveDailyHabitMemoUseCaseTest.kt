@@ -5,6 +5,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
@@ -14,7 +16,9 @@ import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class SaveDailyHabitMemoUseCaseTest {
   @Test
@@ -245,6 +249,84 @@ class SaveDailyHabitMemoUseCaseTest {
 
       assertTrue(result is SaveDailyMemoResult.Deleted)
       assertEquals(0, repository.memos.size)
+    }
+
+  // ========== Config memo with a habit tag starting with "daily" ==========
+
+  private val configCreateTime = Instant.parse("2026-11-29T12:00:00Z")
+  private val configDate = configCreateTime.toLocalDateTime(TimeZone.currentSystemDefault()).date
+  private val dailyWalkConfigContent =
+    "#habits/config\n\nDaily walk | #habits/daily_walk | #4CAF50\nExercise | #habits/exercise | #2196F3\n"
+  private val dailyWalkConfig =
+    listOf(
+      HabitConfig(tag = "#habits/daily_walk", label = "Daily walk", color = HabitColor(0xFF4CAF50)),
+      HabitConfig(tag = "#habits/exercise", label = "Exercise", color = HabitColor(0xFF2196F3)),
+    )
+
+  private fun repositoryWithDailyWalkConfig(): StatefulFakeMemosRepository =
+    StatefulFakeMemosRepository().apply {
+      memos.add(Memo(name = "memos/config", content = dailyWalkConfigContent, createTime = configCreateTime))
+    }
+
+  @Test
+  fun `when toggleHabit on config day with daily walk config then creates separate daily memo`() =
+    runTest {
+      val repository = repositoryWithDailyWalkConfig()
+      val useCase = SaveDailyHabitMemoUseCase(repository)
+
+      val result = useCase.toggleHabit(configDate, "#habits/daily_walk", dailyWalkConfig)
+
+      assertTrue(result is SaveDailyMemoResult.Created)
+      assertNotEquals("memos/config", result.memo.name)
+      assertEquals(0, repository.updateCount)
+      assertEquals(dailyWalkConfigContent, repository.memos.single { it.name == "memos/config" }.content)
+      assertTrue(result.memo.content.contains("#habits/daily_walk"))
+    }
+
+  @Test
+  fun `when second toggleHabit on config day then updates daily memo not config`() =
+    runTest {
+      val repository = repositoryWithDailyWalkConfig()
+      val useCase = SaveDailyHabitMemoUseCase(repository)
+
+      val first = useCase.toggleHabit(configDate, "#habits/daily_walk", dailyWalkConfig)
+      val second = useCase.toggleHabit(configDate, "#habits/exercise", dailyWalkConfig)
+
+      assertTrue(first is SaveDailyMemoResult.Created)
+      assertTrue(second is SaveDailyMemoResult.Updated)
+      assertEquals(first.memo.name, second.memo.name)
+      assertEquals(dailyWalkConfigContent, repository.memos.single { it.name == "memos/config" }.content)
+      assertTrue(second.memo.content.contains("#habits/daily_walk"))
+      assertTrue(second.memo.content.contains("#habits/exercise"))
+    }
+
+  @Test
+  fun `when daily walk toggled twice on config day then deletes daily memo and keeps config`() =
+    runTest {
+      val repository = repositoryWithDailyWalkConfig()
+      val useCase = SaveDailyHabitMemoUseCase(repository)
+
+      val first = useCase.toggleHabit(configDate, "#habits/daily_walk", dailyWalkConfig)
+      val second = useCase.toggleHabit(configDate, "#habits/daily_walk", dailyWalkConfig)
+
+      assertTrue(first is SaveDailyMemoResult.Created)
+      assertTrue(second is SaveDailyMemoResult.Deleted)
+      assertEquals(first.memo.name, second.memoName)
+      assertEquals(listOf("memos/config"), repository.memos.map { it.name })
+      assertEquals(dailyWalkConfigContent, repository.memos.single().content)
+    }
+
+  @Test
+  fun `when saving content on config day with daily walk config then creates separate daily memo`() =
+    runTest {
+      val repository = repositoryWithDailyWalkConfig()
+      val useCase = SaveDailyHabitMemoUseCase(repository)
+
+      val result = useCase("#habits/daily $configDate\n\n#habits/daily_walk\n")
+
+      assertTrue(result is SaveDailyMemoResult.Created)
+      assertNotEquals("memos/config", result.memo.name)
+      assertEquals(dailyWalkConfigContent, repository.memos.single { it.name == "memos/config" }.content)
     }
 
   // ========== Cancellation Tests ==========

@@ -95,6 +95,55 @@ class ExtractDailyMemosUseCaseTest {
   }
 
   @Test
+  fun `when config memo lists daily walk habit then it is not extracted as daily memo`() {
+    val memo =
+      createMemo(
+        content = "#habits/config\n\nDaily walk | #habits/daily_walk | #4CAF50\n",
+        createTime = KtInstant.parse("2026-11-29T10:00:00Z"),
+      )
+
+    val result = ExtractDailyMemosUseCase(listOf(memo), timeZone)
+
+    assertEquals(0, result.size)
+  }
+
+  @Test
+  fun `when config memo lists daily walk habit next to today's daily memo then daily memo is picked`() {
+    val dailyMemo =
+      createMemo(
+        content = "#habits/daily 2026-11-29\n\n#habits/daily_walk\n",
+        createTime = KtInstant.parse("2026-11-29T09:00:00Z"),
+      ).copy(name = "memos/daily")
+    val configMemo =
+      createMemo(
+        content = "#habits/config\n\nDaily walk | #habits/daily_walk | #4CAF50\n",
+        createTime = KtInstant.parse("2026-11-29T10:00:00Z"),
+      ).copy(name = "memos/config")
+
+    val result = ExtractDailyMemosUseCase.forDate(listOf(dailyMemo, configMemo), timeZone, LocalDate(2026, 11, 29))
+
+    assertEquals("memos/daily", result?.name)
+  }
+
+  @Test
+  fun `when config memo has date in label then parseDailyDateFromContent returns null`() {
+    val content = "#habits/config\n\nDaily walk since 2026-11-01 | #habits/daily_walk | #4CAF50\n"
+
+    val result = parseDailyDateFromContent(content)
+
+    assertNull(result)
+  }
+
+  @Test
+  fun `when legacy daily memo has date then parseDailyDateFromContent extracts it`() {
+    val content = "#daily 2026-11-29\n#habits/exercise"
+
+    val result = parseDailyDateFromContent(content)
+
+    assertEquals(LocalDate(2026, 11, 29), result)
+  }
+
+  @Test
   fun `when content has daily tag with date then parseDailyDateFromContent extracts it`() {
     val content = "#habits/daily 2024-03-25\n- some task"
 

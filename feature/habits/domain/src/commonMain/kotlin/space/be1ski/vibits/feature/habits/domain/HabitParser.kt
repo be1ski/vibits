@@ -164,7 +164,7 @@ fun extractHabitTagsFromContent(content: String?): Set<String> {
   return HABIT_TAG_REGEX
     .findAll(content)
     .map { it.value }
-    .filterNot { it.equals(PostTags.HABITS_DAILY, ignoreCase = true) || it.startsWith(PostTags.HABITS_DAILY) }
+    .filterNot { it.equals(PostTags.HABITS_DAILY, ignoreCase = true) }
     .toSet()
 }
 

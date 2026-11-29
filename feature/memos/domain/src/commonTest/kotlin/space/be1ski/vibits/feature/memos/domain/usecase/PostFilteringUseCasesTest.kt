@@ -104,6 +104,55 @@ class PostFilteringUseCasesTest {
   }
 
   @Test
+  fun `when classification is case insensitive then legacy markers still work`() {
+    val memo1 = Memo(name = "test1", content = "#Habits_Config\nExercise", createTime = testInstant)
+    val memo2 = Memo(name = "test2", content = "#DAILY 2026-11-29", createTime = testInstant)
+
+    assertEquals(PostFilter.CONFIG, ClassifyPostTypeUseCase(memo1))
+    assertEquals(PostFilter.HABIT_TRACKING, ClassifyPostTypeUseCase(memo2))
+  }
+
+  @Test
+  fun `when regular post has tag starting with daily then classifies as REGULAR`() {
+    val journal = Memo(name = "test1", content = "Evening notes #daily_journal", createTime = testInstant)
+    val reading = Memo(name = "test2", content = "Read 20 pages #dailyreading", createTime = testInstant)
+
+    assertEquals(PostFilter.REGULAR, ClassifyPostTypeUseCase(journal))
+    assertEquals(PostFilter.REGULAR, ClassifyPostTypeUseCase(reading))
+  }
+
+  @Test
+  fun `when regular post has tag starting with config marker then classifies as REGULAR`() {
+    val memo = Memo(name = "test", content = "How to #habits/configure the app", createTime = testInstant)
+
+    assertEquals(PostFilter.REGULAR, ClassifyPostTypeUseCase(memo))
+  }
+
+  @Test
+  fun `when daily memo lists habit tagged habits config_backup then classifies as HABIT_TRACKING`() {
+    val memo =
+      Memo(
+        name = "test",
+        content = "#habits/daily 2026-11-29\n\n#habits/config_backup\n",
+        createTime = testInstant,
+      )
+
+    assertEquals(PostFilter.HABIT_TRACKING, ClassifyPostTypeUseCase(memo))
+  }
+
+  @Test
+  fun `when config lists daily walk habit then classifies as CONFIG`() {
+    val memo =
+      Memo(
+        name = "test",
+        content = "#habits/config\n\nDaily walk | #habits/daily_walk | #4CAF50\n",
+        createTime = testInstant,
+      )
+
+    assertEquals(PostFilter.CONFIG, ClassifyPostTypeUseCase(memo))
+  }
+
+  @Test
   fun `when memo has both config and tracking tags then config takes priority`() {
     val memo =
       Memo(

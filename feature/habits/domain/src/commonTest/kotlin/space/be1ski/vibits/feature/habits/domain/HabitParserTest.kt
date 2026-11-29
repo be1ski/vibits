@@ -202,6 +202,34 @@ class HabitParserTest {
   }
 
   @Test
+  fun `when daily memo has daily walk tag then extracts it`() {
+    val content = "#habits/daily 2026-11-29\n\n#habits/daily_walk\n"
+
+    val result = extractHabitTagsFromContent(content)
+
+    assertEquals(setOf("#habits/daily_walk"), result)
+  }
+
+  @Test
+  fun `when daily marker has different case then excludes it`() {
+    val content = "#habits/DAILY 2026-11-29\n#habits/exercise"
+
+    val result = extractHabitTagsFromContent(content)
+
+    assertEquals(setOf("#habits/exercise"), result)
+  }
+
+  @Test
+  fun `when daily memo has daily walk tag then counts it as completed`() {
+    val content = "#habits/daily 2026-11-29\n\n#habits/daily_walk\n"
+    val habits = setOf("#habits/daily_walk", "#habits/exercise")
+
+    val result = extractCompletedHabits(content, habits)
+
+    assertEquals(setOf("#habits/daily_walk"), result)
+  }
+
+  @Test
   fun `when content is null then returns empty set`() {
     val result = extractHabitTagsFromContent(null)
     assertTrue(result.isEmpty())

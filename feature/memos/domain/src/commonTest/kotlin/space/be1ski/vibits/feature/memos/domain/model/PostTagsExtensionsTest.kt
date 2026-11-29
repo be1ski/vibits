@@ -48,6 +48,63 @@ class PostTagsExtensionsTest {
   }
 
   @Test
+  fun `isDailyMemo when config lists daily walk habit then returns false`() {
+    val content = "#habits/config\n\nDaily walk | #habits/daily_walk | #4CAF50\n"
+
+    assertFalse(content.isDailyMemo())
+  }
+
+  @Test
+  fun `isDailyMemo when config lists habit tagged habits daily then returns false`() {
+    val content = "#habits/config\n\ndaily | #habits/daily | #4CAF50\n"
+
+    assertFalse(content.isDailyMemo())
+  }
+
+  @Test
+  fun `isDailyMemo when tag only starts with daily then returns false`() {
+    assertFalse("Notes #daily_journal".isDailyMemo())
+    assertFalse("Notes #dailyreading 2026-11-29".isDailyMemo())
+    assertFalse("Notes #daily/journal".isDailyMemo())
+  }
+
+  @Test
+  fun `isDailyMemo when daily marker is followed by whitespace or end then returns true`() {
+    assertTrue("#habits/daily 2026-11-29\n\n#habits/daily_walk\n".isDailyMemo())
+    assertTrue("#habits/daily 2026-11-29\r\n#habits/exercise".isDailyMemo())
+    assertTrue("#daily\n- task".isDailyMemo())
+    assertTrue("Today's habits #daily".isDailyMemo())
+  }
+
+  @Test
+  fun `isDailyMemo when daily memo lists habit tagged habits config_backup then returns true`() {
+    val content = "#habits/daily 2026-11-29\n\n#habits/config_backup\n"
+
+    assertTrue(content.isDailyMemo())
+  }
+
+  @Test
+  fun `isConfigMemo when daily memo lists habit tagged habits config_backup then returns false`() {
+    val content = "#habits/daily 2026-11-29\n\n#habits/config_backup\n"
+
+    assertFalse(content.isConfigMemo())
+  }
+
+  @Test
+  fun `isConfigMemo when tag only starts with config marker then returns false`() {
+    assertFalse("Notes #habits/configure".isConfigMemo())
+    assertFalse("Notes #habits_configuration".isConfigMemo())
+  }
+
+  @Test
+  fun `isConfigMemo when config marker is followed by whitespace or end then returns true`() {
+    assertTrue("#habits/config\n\nExercise | #habits/exercise | #4CAF50\n".isConfigMemo())
+    assertTrue("#habits/config\nExercise | #habits/exercise".isConfigMemo())
+    assertTrue("#habits_config\r\nExercise | #habits/exercise".isConfigMemo())
+    assertTrue("Exercise | #habits/exercise\n#habits/config".isConfigMemo())
+  }
+
+  @Test
   fun `isConfigTag when starts with HABITS_CONFIG then returns true`() {
     val tag = "#habits/config"
 
