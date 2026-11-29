@@ -12,6 +12,7 @@ import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
+import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
@@ -19,9 +20,12 @@ import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.EditableHabit
 import space.be1ski.vibits.feature.habits.presentation.state.EditorError
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
+import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class HabitsReducerTest {
   private val testDay =
@@ -44,6 +48,11 @@ class HabitsReducerTest {
       HabitConfig("#habits/exercise", "Exercise"),
       HabitConfig("#habits/reading", "Reading"),
     )
+
+  private val inputsA = PrewarmInputs(memosRevision = 5, appMode = AppMode.ONLINE, today = LocalDate(2026, 11, 30))
+  private val inputsB = inputsA.copy(today = LocalDate(2026, 12, 1))
+  private val prewarmMemos = listOf(Memo(name = "memos/1", content = "test"))
+  private val staleActivity = CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null)
 
   private val testConfigMemo =
     Memo(
@@ -767,121 +776,131 @@ class HabitsReducerTest {
     }
 
   @Test
-  fun `when RequestPrewarmAllRanges then sets initial loading and emits prewarm effect`() =
-    habitsReducer.test(
-      HabitsState(
-        needsCacheRefresh = true,
-        isInitialLoading = false,
-      ),
-    ) {
-      val memos = listOf(Memo(name = "memos/1", content = "test"))
-      send(HabitsAction.Cache.RequestPrewarmAllRanges(memos = memos, appMode = AppMode.ONLINE))
+  fun `when RequestPrewarmAllRanges while idle then the prewarm starts with these inputs`() =
+    habitsReducer.test(HabitsState()) {
+      send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmMemos, inputsA))
 
-      assertState { !needsCacheRefresh && isInitialLoading }
-      val effect = assertHasCommand<HabitsEffect.RunPrewarmAllRanges>()
-      assertEquals(memos, effect.memos)
-      assertEquals(AppMode.ONLINE, effect.appMode)
+      assertState { lastStartedPrewarm == inputsA && isInitialLoading }
+      assertCommands(HabitsEffect.RunPrewarmAllRanges(prewarmMemos, inputsA))
     }
 
   @Test
-  fun `when UpdateActivityData then stores data in cache and clears recalculating flag`() =
+  fun `when a prewarm starts then the previous outcome is cleared`() =
+    listOf(true, false).forEach { failed ->
+      habitsReducer.test(
+        HabitsState(
+          lastStartedPrewarm = inputsA,
+          lastFinishedPrewarm = PrewarmOutcome(inputsA, failed),
+          needsCacheRefresh = true,
+        ),
+      ) {
+        send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmMemos, inputsA))
+
+        assertState { lastFinishedPrewarm == null && !needsCacheRefresh && isInitialLoading }
+        assertCommands(HabitsEffect.RunPrewarmAllRanges(prewarmMemos, inputsA))
+      }
+    }
+
+  @Test
+  fun `when a request arrives during a prewarm then it is dropped`() {
+    val running = HabitsState(isInitialLoading = true, lastStartedPrewarm = inputsA)
+    habitsReducer.test(running) {
+      send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmMemos, inputsB))
+
+      assertState(running)
+      assertNoEffects()
+    }
+  }
+
+  @Test
+  fun `when a late duplicate arrives in idle then it is dropped`() =
+    listOf(true, false).forEach { failed ->
+      val finished = HabitsState(lastStartedPrewarm = inputsA, lastFinishedPrewarm = PrewarmOutcome(inputsA, failed))
+      habitsReducer.test(finished) {
+        send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmMemos, inputsA))
+
+        assertState(finished)
+        assertNoEffects()
+      }
+      habitsReducer.test(finished.copy(needsCacheRefresh = true)) {
+        send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmMemos, inputsA))
+
+        assertCommands(HabitsEffect.RunPrewarmAllRanges(prewarmMemos, inputsA))
+      }
+    }
+
+  @Test
+  fun `when PrewarmSucceeded then it replaces every key of its app mode`() {
+    val week23 = ActivityRange.Week(LocalDate(2026, 11, 23))
+    val week30 = ActivityRange.Week(LocalDate(2026, 11, 30))
+    val fresh = ActivitySummary(weeks = emptyList(), maxDaily = 3, maxWeekly = 7)
     habitsReducer.test(
       HabitsState(
-        activityDataCache = emptyMap(),
-        isRecalculating = setOf(ActivityCacheKey(ActivityRange.Week(LocalDate(2024, 1, 1)), ActivityMode.HABITS, AppMode.ONLINE)),
+        isInitialLoading = true,
+        lastStartedPrewarm = inputsA,
+        activityDataCache =
+          mapOf(
+            ActivityCacheKey(week23, ActivityMode.HABITS, AppMode.ONLINE) to staleActivity,
+            ActivityCacheKey(week23, ActivityMode.HABITS, AppMode.DEMO) to staleActivity,
+          ),
       ),
     ) {
-      val weekData = ActivitySummary(weeks = emptyList(), maxDaily = 5, maxWeekly = 10)
       send(
-        HabitsAction.Cache.UpdateActivityData(
-          range = ActivityRange.Week(LocalDate(2024, 1, 1)),
-          mode = ActivityMode.HABITS,
-          appMode = AppMode.ONLINE,
-          weekData = weekData,
-          configTimeline = emptyList(),
-          successRate = null,
+        HabitsAction.Cache.PrewarmSucceeded(
+          inputsA,
+          listOf(PrewarmResult(week30, ActivityMode.HABITS, AppMode.ONLINE, fresh, emptyList(), null)),
         ),
       )
 
-      assertState {
-        activityDataCache.size == 1 &&
-          activityDataCache.values.first().weekData == weekData &&
-          isRecalculating.isEmpty()
-      }
+      assertEquals(
+        mapOf(
+          ActivityCacheKey(week23, ActivityMode.HABITS, AppMode.DEMO) to staleActivity,
+          ActivityCacheKey(week30, ActivityMode.HABITS, AppMode.ONLINE) to CachedActivity(fresh, emptyList(), null),
+        ),
+        state.activityDataCache,
+      )
+      assertEquals(PrewarmOutcome(inputsA, failed = false), state.lastFinishedPrewarm)
+      assertEquals(5, state.lastSucceededPrewarmRevision)
+      assertFalse(state.isInitialLoading)
       assertNoEffects()
     }
+  }
 
   @Test
-  fun `when InvalidateAllCache then clears cache and sets needsCacheRefresh`() =
+  fun `when PrewarmFailed then the cache stays and the failure is recorded`() {
+    val cache =
+      mapOf(ActivityCacheKey(ActivityRange.Week(LocalDate(2026, 11, 23)), ActivityMode.HABITS, AppMode.ONLINE) to staleActivity)
+    habitsReducer.test(
+      HabitsState(
+        isInitialLoading = true,
+        lastStartedPrewarm = inputsA,
+        activityDataCache = cache,
+        lastSucceededPrewarmRevision = 4,
+      ),
+    ) {
+      send(HabitsAction.Cache.PrewarmFailed(inputsA))
+
+      assertEquals(cache, state.activityDataCache)
+      assertEquals(PrewarmOutcome(inputsA, failed = true), state.lastFinishedPrewarm)
+      assertEquals(4, state.lastSucceededPrewarmRevision)
+      assertFalse(state.isInitialLoading)
+      assertNoEffects()
+    }
+  }
+
+  @Test
+  fun `when the cache is invalidated then the outcome is cleared`() =
     habitsReducer.test(
       HabitsState(
         activityDataCache =
-          mapOf(
-            ActivityCacheKey(ActivityRange.Week(LocalDate(2024, 1, 1)), ActivityMode.HABITS, AppMode.ONLINE) to
-              CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null),
-          ),
-        isRecalculating = setOf(ActivityCacheKey(ActivityRange.Week(LocalDate(2024, 1, 1)), ActivityMode.HABITS, AppMode.ONLINE)),
-        needsCacheRefresh = false,
-        isInitialLoading = false,
+          mapOf(ActivityCacheKey(ActivityRange.Week(LocalDate(2024, 1, 1)), ActivityMode.HABITS, AppMode.ONLINE) to staleActivity),
+        lastStartedPrewarm = inputsA,
+        lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = true),
       ),
     ) {
       send(HabitsAction.Cache.InvalidateAllCache)
 
-      assertState {
-        activityDataCache.isEmpty() &&
-          isRecalculating.isEmpty() &&
-          needsCacheRefresh &&
-          !isInitialLoading
-      }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when InvalidateCache then marks key as recalculating and emits effect`() =
-    habitsReducer.test(
-      HabitsState(
-        activityDataCache =
-          mapOf(
-            ActivityCacheKey(ActivityRange.Week(LocalDate(2024, 1, 1)), ActivityMode.HABITS, AppMode.ONLINE) to
-              CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null),
-          ),
-        isRecalculating = emptySet(),
-        needsCacheRefresh = true,
-      ),
-    ) {
-      val memos = listOf(Memo(name = "memos/1", content = "test"))
-      send(
-        HabitsAction.Cache.InvalidateCache(
-          range = ActivityRange.Week(LocalDate(2024, 1, 1)),
-          mode = ActivityMode.HABITS,
-          appMode = AppMode.ONLINE,
-          memos = memos,
-        ),
-      )
-
-      assertState {
-        isRecalculating.size == 1 &&
-          isRecalculating.contains(ActivityCacheKey(ActivityRange.Week(LocalDate(2024, 1, 1)), ActivityMode.HABITS, AppMode.ONLINE)) &&
-          !needsCacheRefresh
-      }
-      val effect = assertHasCommand<HabitsEffect.RecalculateActivityData>()
-      assertEquals(ActivityRange.Week(LocalDate(2024, 1, 1)), effect.range)
-      assertEquals(ActivityMode.HABITS, effect.mode)
-      assertEquals(AppMode.ONLINE, effect.appMode)
-      assertEquals(memos, effect.memos)
-    }
-
-  @Test
-  fun `when PrewarmCompleted then clears initial loading flag`() =
-    habitsReducer.test(
-      HabitsState(
-        isInitialLoading = true,
-        needsCacheRefresh = true,
-      ),
-    ) {
-      send(HabitsAction.Cache.PrewarmCompleted)
-
-      assertState { !isInitialLoading && needsCacheRefresh }
+      assertState { lastFinishedPrewarm == null && activityDataCache.isEmpty() && needsCacheRefresh }
       assertNoEffects()
     }
 }

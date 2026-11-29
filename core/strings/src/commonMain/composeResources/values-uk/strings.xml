@@ -134,12 +134,14 @@
     <string name="msg_edit_config_warning">Редагування цієї конфігурації вплине на всі історичні дані. Нові звички відображатимуться як «не виконано» для минулих днів.</string>
     <string name="msg_edit_config_warning_detail">Найкраща практика: створіть нову конфігурацію. Історичні дані збережуть стару конфігурацію, а нові дані використовуватимуть нову.</string>
     <string name="msg_delete_config_warning">Ви впевнені, що хочете видалити цей конфіг? Пост з конфігурацією буде видалено з ваших нотаток назавжди.</string>
+    <string name="msg_checkins_calc_failed">Не вдалося порахувати відмітки</string>
     <string name="msg_delete_day_confirm">Звички не обрано. Запис за цей день буде видалено.</string>
     <string name="msg_delete_day_warning">Ви впевнені, що хочете видалити запис за цей день? Пост з відмітками буде видалено з ваших нотаток назавжди.</string>
     <string name="msg_empty_state_no_habits">Створіть звичку, щоб почати відстеження в офлайн-режимі.</string>
     <string name="msg_fill_all_fields">Заповніть усі поля</string>
     <string name="msg_habit_name_required">Назва звички обов'язкова</string>
     <string name="msg_habit_setup">Придумайте значущу назву для вашої звички.</string>
+    <string name="msg_loading_checkins">Завантажуємо відмітки…</string>
     <string name="msg_no_habits_tracked">Звички не відстежені</string>
     <string name="msg_no_habits_yet">Звички ще не налаштовано.</string>
     <string name="msg_no_logs">Логів поки немає</string>
@@ -151,6 +153,7 @@
     <string name="msg_mark_not_done_confirm">Зняти позначку з «%1$s» за %2$s?</string>
     <string name="msg_offline_onboarding_success">Все готово. Відзначте першу запис сьогодні.</string>
     <string name="msg_offline_onboarding_welcome">Відстежуйте звички локально на вашому пристрої. Обліковий запис не потрібен.</string>
+    <string name="msg_refreshing">Оновлюємо…</string>
     <string name="msg_restart_required">Для застосування потрібен перезапуск</string>
 
     <!-- Language selection -->

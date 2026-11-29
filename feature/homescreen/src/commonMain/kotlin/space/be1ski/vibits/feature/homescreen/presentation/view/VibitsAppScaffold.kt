@@ -11,9 +11,7 @@ import androidx.compose.material.icons.filled.AddTask
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -28,13 +26,17 @@ import space.be1ski.vibits.core.strings.generated.msg_fill_all_fields
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
-import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.domain.usecase.EarliestMemoDateUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.IsActivityRangeBeforeUseCase
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
+import space.be1ski.vibits.feature.homescreen.presentation.currentRangeForTab
+import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
+import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 
@@ -47,8 +49,10 @@ internal fun VibitsAppScaffold(
   currentLanguage: AppLanguage,
   currentTheme: AppTheme,
   syncDebounceSeconds: Int,
+  today: LocalDate,
+  clock: () -> LocalDate,
 ) {
-  val shell = rememberAppShellState(features, appState, memosState, habitsState)
+  val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock)
 
   Scaffold(
     floatingActionButton = { AppFab(appState, shell.todayHabits, shell.callbacks) },
@@ -62,10 +66,10 @@ internal fun VibitsAppScaffold(
       appState = appState,
       memosState = memosState,
       habitsState = habitsState,
-      habitsTimeline = shell.habitsTimeline,
       activityRange = shell.activityRange,
       timeZone = shell.timeZone,
       today = shell.today,
+      prewarmInputs = shell.prewarmInputs,
       callbacks = shell.callbacks,
       currentLanguage = currentLanguage,
       currentTheme = currentTheme,
@@ -105,10 +109,10 @@ private fun ScaffoldContent(
   appState: AppState,
   memosState: MemosState,
   habitsState: HabitsState,
-  habitsTimeline: List<HabitsConfigEntry>,
   activityRange: ActivityRange,
   timeZone: TimeZone,
   today: LocalDate,
+  prewarmInputs: PrewarmInputs,
   callbacks: ScaffoldCallbacks,
   currentLanguage: AppLanguage,
   currentTheme: AppTheme,
@@ -139,13 +143,13 @@ private fun ScaffoldContent(
     val errorText =
       memosState.errorMessage
         ?: if (memosState.credentialsMode && memosState.needsCredentials) stringResource(Res.string.msg_fill_all_fields) else null
-    errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    StatusLines(errorText, resolveStatusLine(memosState, habitsState, prewarmInputs))
 
     if (appState.selectedScreen != Screen.FEED) {
-      val successRate = rememberSuccessRateIfNeeded(appState, habitsTimeline, activityRange, habitsState)
+      val successRate = rememberSuccessRateIfNeeded(appState, activityRange, memosState, habitsState, prewarmInputs)
       TimeRangeControls(
         selectedTab = selectedTab,
-        rangeLabel = formatRangeLabel(activityRange, dateFormatter),
+        rangeLabel = formatRangeLabel(activityRange, dateFormatter, today),
         successRate = successRate,
         canGoBack = canGoBack,
         canGoForward = canGoForward,
@@ -160,12 +164,16 @@ private fun ScaffoldContent(
       appState = appState,
       currentRange = currentRange,
       minRange = minRange,
+      activityRange = activityRange,
       habitsState = habitsState,
       onHabitsAction = features.habits::send,
       onAppAction = features.app::send,
       dateFormatter = dateFormatter,
       dispatchMemos = features.memos::send,
       feedListState = feedListState,
+      today = today,
+      prewarmInputs = prewarmInputs,
+      onTrackToday = callbacks.onOpenTodayEditor,
     )
   }
 }

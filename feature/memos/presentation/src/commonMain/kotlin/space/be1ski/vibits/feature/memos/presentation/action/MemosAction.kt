@@ -48,6 +48,14 @@ sealed interface MemosAction : Action {
     data class MemosLoaded(
       val memos: List<Memo>,
     ) : Loading
+
+    data class RemoteMemosLoaded(
+      val memos: List<Memo>,
+    ) : Loading
+
+    data class RemoteMemosFailed(
+      val error: String,
+    ) : Loading
   }
 
   sealed interface Crud : MemosAction {

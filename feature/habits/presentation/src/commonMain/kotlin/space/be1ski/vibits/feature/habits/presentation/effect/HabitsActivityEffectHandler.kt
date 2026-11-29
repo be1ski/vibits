@@ -1,58 +1,37 @@
 package space.be1ski.vibits.feature.habits.presentation.effect
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.EffectHandler
 import space.be1ski.vibits.core.elm.actions
+import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
-import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.PrewarmActivityDataUseCase
+import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 private const val TAG = "HabitsActivityEffect"
 
 class HabitsActivityEffectHandler(
-  private val calculateActivityDataUseCase: CalculateActivityDataUseCase,
-  private val prewarmActivityDataUseCase: PrewarmActivityDataUseCase,
+  private val prewarm: suspend (memos: List<Memo>, appMode: AppMode, today: LocalDate) -> List<PrewarmResult>,
 ) : EffectHandler<HabitsEffect.Activity, HabitsAction> {
   override fun invoke(effect: HabitsEffect.Activity): Flow<HabitsAction> =
     when (effect) {
-      is HabitsEffect.RunPrewarmAllRanges -> handleRunPrewarmAllRanges(effect)
-      is HabitsEffect.RecalculateActivityData -> handleRecalculateActivityData(effect)
+      is HabitsEffect.RunPrewarmAllRanges -> runPrewarm(effect)
     }
 
-  private fun handleRunPrewarmAllRanges(effect: HabitsEffect.RunPrewarmAllRanges): Flow<HabitsAction> =
+  private fun runPrewarm(effect: HabitsEffect.RunPrewarmAllRanges): Flow<HabitsAction> =
     actions {
-      Log.d(TAG, "Prewarming all ranges for AppMode: ${effect.appMode}")
-      val results = prewarmActivityDataUseCase(effect.memos, effect.appMode)
-      // Emit AFTER withContext (TC-04: avoid Flow invariant violation)
-      results.forEach { result ->
-        emit(
-          HabitsAction.Cache.UpdateActivityData(
-            range = result.range,
-            mode = result.mode,
-            appMode = result.appMode,
-            weekData = result.weekData,
-            configTimeline = result.configTimeline,
-            successRate = result.successRate,
-          ),
+      Log.d(TAG, "Prewarming all ranges for ${effect.inputs}")
+      val action =
+        runSuspendCatching { prewarm(effect.memos, effect.inputs.appMode, effect.inputs.today) }.fold(
+          onSuccess = { HabitsAction.Cache.PrewarmSucceeded(effect.inputs, it) },
+          onFailure = {
+            Log.e(TAG, "Prewarm failed for ${effect.inputs}", it)
+            HabitsAction.Cache.PrewarmFailed(effect.inputs)
+          },
         )
-      }
-      emit(HabitsAction.Cache.PrewarmCompleted)
-    }
-
-  private fun handleRecalculateActivityData(effect: HabitsEffect.RecalculateActivityData): Flow<HabitsAction> =
-    actions {
-      Log.d(TAG, "Recalculating for ${effect.range}")
-      val result = calculateActivityDataUseCase(effect.range, effect.mode, effect.memos)
-      emit(
-        HabitsAction.Cache.UpdateActivityData(
-          range = effect.range,
-          mode = effect.mode,
-          appMode = effect.appMode,
-          weekData = result.weekData,
-          configTimeline = result.configTimeline,
-          successRate = result.successRate,
-        ),
-      )
+      emit(action)
     }
 }

@@ -237,6 +237,8 @@ class AppScreenshotTest {
               appUpdater = null,
             ),
           testLogs = testLogs,
+          clock = { today },
+          today = today,
         )
       }
     }
@@ -456,6 +458,25 @@ class AppScreenshotTest {
     val appState = habitsAppState(tab = TimeRangeTab.YEARS, periodStartDate = periodStart)
     val habitsState = habitsStateWithCache(range)
     captureAppAllVariants(name = "app_habits_year", appState = appState, habitsState = habitsState, hero = true)
+  }
+
+  @Test
+  fun `when period loading then captures loading period`() =
+    captureAppAllVariants(
+      name = "app_habits_loading_period",
+      appState = habitsAppState(),
+      habitsState = HabitsState(isInitialLoading = true),
+    )
+
+  @Test
+  fun `when refreshing over data then captures refreshing`() {
+    val (key, cached) = computeCache(demoMemos, ActivityRange.Week(LocalDate(2024, 12, 9)), ActivityMode.HABITS, AppMode.ONLINE)
+    captureAppAllVariants(
+      name = "app_habits_refreshing",
+      appState = habitsAppState().copy(appMode = AppMode.ONLINE),
+      memosState = MemosState(memos = demoMemos, initialDataLoaded = true, remoteLoadsInFlight = 1),
+      habitsState = HabitsState(activityDataCache = mapOf(key to cached)),
+    )
   }
 
   // endregion
@@ -842,6 +863,8 @@ class AppScreenshotTest {
                 checkForUpdate = null,
                 appUpdater = null,
               ),
+            clock = { today },
+            today = today,
           )
           CelebrationOverlay(
             animation = CelebrationAnimation.Confetti,

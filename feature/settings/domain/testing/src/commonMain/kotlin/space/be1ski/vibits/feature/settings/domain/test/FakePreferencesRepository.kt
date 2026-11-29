@@ -5,7 +5,7 @@ import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
 import space.be1ski.vibits.feature.settings.domain.repository.PreferencesRepository
 
 class FakePreferencesRepository(
-  initial: UserPreferences = UserPreferences(TimeRangeTab.WEEKS, TimeRangeTab.WEEKS),
+  initial: UserPreferences = UserPreferences(TimeRangeTab.WEEKS),
 ) : PreferencesRepository {
   var stored: UserPreferences = initial
     private set

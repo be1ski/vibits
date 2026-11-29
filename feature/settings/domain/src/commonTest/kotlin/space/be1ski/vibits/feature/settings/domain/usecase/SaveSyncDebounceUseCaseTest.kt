@@ -24,7 +24,6 @@ class SaveSyncDebounceUseCaseTest {
   fun `when save sync debounce then preserves other preferences`() {
     val initialPrefs =
       UserPreferences(
-        habitsTimeRangeTab = TimeRangeTab.MONTHS,
         postsTimeRangeTab = TimeRangeTab.QUARTERS,
         theme = AppTheme.DARK,
         language = AppLanguage.ENGLISH,
@@ -35,7 +34,7 @@ class SaveSyncDebounceUseCaseTest {
     useCase(45)
 
     assertEquals(45.seconds, repository.stored.memosAutoSyncDebounceDuration)
-    assertEquals(TimeRangeTab.MONTHS, repository.stored.habitsTimeRangeTab)
+    assertEquals(TimeRangeTab.QUARTERS, repository.stored.postsTimeRangeTab)
     assertEquals(AppLanguage.ENGLISH, repository.stored.language)
     assertEquals(AppTheme.DARK, repository.stored.theme)
   }

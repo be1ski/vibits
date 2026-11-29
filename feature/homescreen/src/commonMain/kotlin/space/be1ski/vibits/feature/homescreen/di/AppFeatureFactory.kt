@@ -9,24 +9,22 @@ import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.effect.AppEffect
 import space.be1ski.vibits.feature.homescreen.presentation.effect.AppEffectHandler
 import space.be1ski.vibits.feature.homescreen.presentation.reducer.appReducer
-import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
-import space.be1ski.vibits.feature.settings.domain.usecase.SaveTimeRangeTabUseCase
+import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
+import space.be1ski.vibits.feature.settings.domain.usecase.SavePostsTimeRangeTabUseCase
 
 internal fun createAppFeature(
-  saveTimeRangeTab: SaveTimeRangeTabUseCase,
+  savePostsTimeRangeTab: SavePostsTimeRangeTabUseCase,
   initialMode: AppMode,
   currentDate: LocalDate,
-  initialHabitsTab: TimeRangeTab = TimeRangeTab.WEEKS,
-  initialPostsTab: TimeRangeTab = TimeRangeTab.WEEKS,
+  initialPrefs: UserPreferences,
 ): Feature<AppAction, AppState, AppEffect, Nothing> =
   FeatureImpl(
     initialState =
       AppState(
         appMode = initialMode,
         periodStartDate = currentDate,
-        habitsTimeRangeTab = initialHabitsTab,
-        postsTimeRangeTab = initialPostsTab,
+        postsTimeRangeTab = initialPrefs.postsTimeRangeTab,
       ),
     reducer = appReducer,
-    effectHandler = AppEffectHandler(saveTimeRangeTab),
+    effectHandler = AppEffectHandler(savePostsTimeRangeTab),
   )

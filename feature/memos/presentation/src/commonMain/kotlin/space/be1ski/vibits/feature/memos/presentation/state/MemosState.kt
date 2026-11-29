@@ -9,6 +9,8 @@ data class MemosState(
   val memos: List<Memo> = emptyList(),
   val memosRevision: Int = 0,
   val isLoading: Boolean = false,
+  val remoteLoadsInFlight: Int = 0,
+  val lastRemoteRevision: Int = 0,
   val errorMessage: String? = null,
   val credentialsMode: Boolean = false,
   val baseUrl: String = "",

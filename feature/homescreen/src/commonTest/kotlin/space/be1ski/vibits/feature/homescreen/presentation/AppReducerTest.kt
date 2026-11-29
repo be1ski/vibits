@@ -27,13 +27,12 @@ class AppReducerTest {
     }
 
   @Test
-  fun `when TimeRange SetHabitsTab then updates tab and emits save effect`() =
+  fun `when TimeRange SetHabitsTab then updates tab without saving it`() =
     appReducer.test(AppState(periodStartDate = testDate)) {
       send(AppAction.TimeRange.SetHabitsTab(TimeRangeTab.MONTHS))
 
       assertState { habitsTimeRangeTab == TimeRangeTab.MONTHS }
-      val effect = assertHasCommand<AppEffect.SaveHabitsTimeRangeTab>()
-      assertEquals(TimeRangeTab.MONTHS, effect.tab)
+      assertNoEffects()
     }
 
   @Test
@@ -74,7 +73,7 @@ class AppReducerTest {
       send(AppAction.TimeRange.ChangeHabitsTab(oldTab = TimeRangeTab.MONTHS, newTab = TimeRangeTab.WEEKS))
 
       assertState { habitsTimeRangeTab == TimeRangeTab.WEEKS && periodStartDate == LocalDate(2024, Month.MARCH, 31) }
-      assertHasCommand<AppEffect.SaveHabitsTimeRangeTab>()
+      assertNoEffects()
     }
 
   @Test

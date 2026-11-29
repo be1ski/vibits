@@ -26,6 +26,8 @@ class MemosReducerTest {
       updateTime = Instant.fromEpochMilliseconds(2000L),
     )
 
+  private val onlineState = MemosState(baseUrl = "https://api.com", token = "token123")
+
   @Test
   fun `when UpdateBaseUrl then updates baseUrl and clears error`() =
     memosReducer.test(MemosState(errorMessage = "some error")) {
@@ -410,6 +412,111 @@ class MemosReducerTest {
 
       assertState { memos.isEmpty() && !initialDataLoaded && !isLoading && isOfflineMode }
       assertNoEffects()
+    }
+
+  // ============ Server Loads ============
+
+  @Test
+  fun `when LoadMemos online then one server load is counted`() =
+    memosReducer.test(onlineState) {
+      send(MemosAction.Loading.LoadMemos)
+
+      assertEquals(1, state.remoteLoadsInFlight)
+      assertHasCommand<MemosEffect.LoadRemoteMemos>()
+    }
+
+  @Test
+  fun `when the cache is empty online then one server load is counted`() =
+    memosReducer.test(onlineState) {
+      send(MemosAction.Loading.CachedMemosLoaded(emptyList()))
+
+      assertEquals(1, state.remoteLoadsInFlight)
+      assertCommands(MemosEffect.LoadRemoteMemos)
+    }
+
+  @Test
+  fun `when two server loads overlap then the count holds until the second result`() =
+    memosReducer.test(onlineState) {
+      send(MemosAction.Loading.LoadMemos)
+      send(MemosAction.Loading.LoadMemos)
+      assertEquals(2, state.remoteLoadsInFlight)
+
+      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo)))
+      assertEquals(1, state.remoteLoadsInFlight)
+
+      send(MemosAction.Loading.RemoteMemosFailed("x"))
+      assertEquals(0, state.remoteLoadsInFlight)
+    }
+
+  @Test
+  fun `when a local refresh or a crud result arrives during a load then the count and the server revision stay`() =
+    memosReducer.test(onlineState.copy(memosRevision = 3, lastRemoteRevision = 2)) {
+      send(MemosAction.Loading.LoadMemos)
+
+      send(MemosAction.Loading.MemosLoaded(listOf(testMemo)))
+      assertEquals(1, state.remoteLoadsInFlight)
+
+      listOf(
+        MemosAction.Crud.MemoCreated(testMemo.copy(name = "memos/2")),
+        MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content")),
+        MemosAction.Crud.MemoDeleted("memos/2"),
+        MemosAction.Crud.OperationFailed("x"),
+      ).forEach { action ->
+        send(action)
+        assertEquals(1, state.remoteLoadsInFlight, "after $action")
+        assertEquals(2, state.lastRemoteRevision, "after $action")
+      }
+    }
+
+  @Test
+  fun `when a server load succeeds then its memos are shown`() =
+    memosReducer.test(onlineState.copy(remoteLoadsInFlight = 1, isLoading = true, errorMessage = "old error")) {
+      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo)))
+
+      assertEquals(listOf(testMemo), state.memos)
+      assertState { !isLoading && errorMessage == null && initialDataLoaded }
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when a server load succeeds then its revision is remembered`() =
+    memosReducer.test(onlineState.copy(memosRevision = 3, remoteLoadsInFlight = 1)) {
+      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo)))
+      assertEquals(4, state.memosRevision)
+      assertEquals(4, state.lastRemoteRevision)
+      assertEquals(0, state.remoteLoadsInFlight)
+
+      send(MemosAction.Loading.MemosLoaded(listOf(testMemo)))
+      assertEquals(5, state.memosRevision)
+      assertEquals(4, state.lastRemoteRevision)
+    }
+
+  @Test
+  fun `when a server load fails then the data stays and the error shows`() =
+    memosReducer.test(
+      onlineState.copy(memos = listOf(testMemo), memosRevision = 7, lastRemoteRevision = 4, remoteLoadsInFlight = 1, isLoading = true),
+    ) {
+      send(MemosAction.Loading.RemoteMemosFailed("boom"))
+
+      assertEquals(listOf(testMemo), state.memos)
+      assertEquals(7, state.memosRevision)
+      assertEquals(4, state.lastRemoteRevision)
+      assertEquals("boom", state.errorMessage)
+      assertState { !isLoading }
+      assertEquals(0, state.remoteLoadsInFlight)
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when the mode resets during a load then the count stays`() =
+    memosReducer.test(onlineState) {
+      send(MemosAction.Loading.LoadMemos)
+
+      send(MemosAction.Loading.ResetForModeChange(AppMode.OFFLINE))
+      assertEquals(1, state.remoteLoadsInFlight)
+
+      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo)))
+      assertEquals(0, state.remoteLoadsInFlight)
     }
 
   // ============ Crud Reducer - Additional Tests ============

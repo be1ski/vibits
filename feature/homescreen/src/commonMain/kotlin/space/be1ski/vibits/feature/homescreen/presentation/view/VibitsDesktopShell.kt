@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.strings.generated.Res
@@ -31,6 +30,9 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.homescreen.presentation.currentRangeForTab
+import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
+import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
@@ -59,8 +61,10 @@ internal fun VibitsDesktopShell(
   upgradeState: UpgradeState = UpgradeState.IDLE,
   onUpgrade: () -> Unit = {},
   onRestart: () -> Unit = {},
+  today: LocalDate,
+  clock: () -> LocalDate,
 ) {
-  val shell = rememberAppShellState(features, appState, memosState, habitsState)
+  val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock)
 
   SettingsSyncEffect(features, settingsState, appState)
 
@@ -224,13 +228,13 @@ private fun DesktopContent(
     val errorText =
       memosState.errorMessage
         ?: if (memosState.credentialsMode && memosState.needsCredentials) stringResource(Res.string.msg_fill_all_fields) else null
-    errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    StatusLines(errorText, resolveStatusLine(memosState, habitsState, shell.prewarmInputs))
 
     if (appState.selectedScreen != Screen.FEED) {
-      val successRate = rememberSuccessRateIfNeeded(appState, shell.habitsTimeline, shell.activityRange, habitsState)
+      val successRate = rememberSuccessRateIfNeeded(appState, shell.activityRange, memosState, habitsState, shell.prewarmInputs)
       TimeRangeControls(
         selectedTab = selectedTab,
-        rangeLabel = formatRangeLabel(shell.activityRange, shell.dateFormatter),
+        rangeLabel = formatRangeLabel(shell.activityRange, shell.dateFormatter, shell.today),
         successRate = successRate,
         canGoBack = canGoBack,
         canGoForward = canGoForward,
@@ -245,12 +249,16 @@ private fun DesktopContent(
       appState = appState,
       currentRange = currentRange,
       minRange = minRange,
+      activityRange = shell.activityRange,
       habitsState = habitsState,
       onHabitsAction = features.habits::send,
       onAppAction = features.app::send,
       dateFormatter = shell.dateFormatter,
       dispatchMemos = features.memos::send,
       feedListState = shell.feedListState,
+      today = shell.today,
+      prewarmInputs = shell.prewarmInputs,
+      onTrackToday = shell.callbacks.onOpenTodayEditor,
     )
   }
 }
