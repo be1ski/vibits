@@ -1,22 +1,26 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -70,7 +74,9 @@ class YearMapsUiTest {
   private val h6 = sixHabits[5]
   private val postMemo = noonMemo("memos/p1", "Morning walk notes", LocalDate(2026, 11, 20), timeZone)
   private val june10 = LocalDate(2026, 6, 10)
+  private val june11 = LocalDate(2026, 6, 11)
   private val weekOfJune10 = LocalDate(2026, 6, 8)
+  private val firstWeekOfYear = LocalDate(2025, 12, 29)
   private val inStats = hasAnyAncestor(hasTestTag(StatsTestTags.STATS_SCREEN))
   private val inSummary = hasAnyAncestor(hasTestTag(StatsTestTags.SUMMARY_MAP))
   private val summaryTitle = hasText("Summary") and inStats
@@ -107,6 +113,24 @@ class YearMapsUiTest {
   fun `when wide years with 6 habits then no picker and summary precedes maps in config order`() = assertWideYearMaps(sixHabits)
 
   @Test
+  fun `when the year's last config drops a habit then that habit gets no map`() =
+    withEnglishLocale {
+      runWideUiTest {
+        val kept = sixHabits.take(2)
+        val dropped = sixHabits[2]
+        val configs =
+          listOf(
+            configMemo("memos/c1", kept + dropped, LocalDate(2026, 1, 5)),
+            configMemo("memos/c2", kept, LocalDate(2026, 6, 1)),
+          )
+        startWideYears(loadedMemos(configs))
+
+        assertMapsInOrder(kept)
+        onNodeWithTag(StatsTestTags.habitMap(dropped.tag)).assertDoesNotExist()
+      }
+    }
+
+  @Test
   fun `when the last map's day is clicked after scrolling then its tooltip shows only that habit`() =
     withEnglishLocale {
       runWideUiTest {
@@ -122,6 +146,11 @@ class YearMapsUiTest {
         onNodeWithText("✓ h5").assertDoesNotExist()
         onNodeWithText("Edit day").assertDoesNotExist()
         onNodeWithText("Create day").assertDoesNotExist()
+
+        clickCell(StatsTestTags.habitMap(h6.tag), weekOfJune10, THURSDAY)
+        applySelectDay(features, june11, "habit:${h6.tag}")
+        onNodeWithText("2026-06-11: 0/1 habits").assertExists()
+        onNodeWithText("Create day").assertDoesNotExist()
       }
     }
 
@@ -133,7 +162,7 @@ class YearMapsUiTest {
 
         // Thursday first: a tooltip opens under its cell and would cover the day below it.
         clickDay(StatsTestTags.SUMMARY_MAP, weekOfJune10, THURSDAY)
-        applySelectDay(features, LocalDate(2026, 6, 11), "main")
+        applySelectDay(features, june11, "main")
         onNodeWithText("Create day").assertExists()
 
         clickDay(StatsTestTags.SUMMARY_MAP, weekOfJune10, WEDNESDAY)
@@ -153,7 +182,8 @@ class YearMapsUiTest {
         applySelectDay(features, june10, "habit:${h5.tag}")
         onNodeWithText("• h5").assertExists()
 
-        clickDay(StatsTestTags.habitMap(h6.tag), weekOfJune10, WEDNESDAY)
+        // A pointer click outside the open Popup would dismiss it on its own; only the selection change may close it.
+        clickCell(StatsTestTags.habitMap(h6.tag), weekOfJune10, WEDNESDAY)
         applySelectDay(features, june10, "habit:${h6.tag}")
         onNodeWithText("• h5").assertDoesNotExist()
         onNodeWithText("✓ h6").assertExists()
@@ -169,6 +199,7 @@ class YearMapsUiTest {
         onNode(hasText("No habits configured yet.") and inStats).assertExists()
         onNode(hasText("Configure habits") and inStats).assertExists()
         assertNoMaps()
+        onNode(hasTestTag(ContributionGridTestTags.week(firstWeekOfYear)) and inSummary).assertDoesNotExist()
       }
     }
 
@@ -219,19 +250,21 @@ class YearMapsUiTest {
         chip.performClick()
         applyAppAction(features, AppAction.UI.SetSelectedHabitTag(h2.tag))
         chip.assertIsSelected()
-        onNodeWithTag(StatsTestTags.SELECTED_HABIT_CHART).assertExists()
+        assertOnlySelectedHabitChart()
 
         onNodeWithText("Years").performClick()
         applyAppAction(features, AppAction.TimeRange.ChangeHabitsTab(TimeRangeTab.MONTHS, TimeRangeTab.YEARS))
         onNodeWithTag(StatsTestTags.HABIT_PICKER).assertDoesNotExist()
         onNode(summaryTitle).assertExists()
         sixHabits.forEach { onNodeWithTag(StatsTestTags.habitMap(it.tag)).assertExists() }
+        onNodeWithTag(StatsTestTags.SELECTED_HABIT_CHART).assertDoesNotExist()
+        assertEquals(h2.tag, features.app.state.value.selectedHabitTag)
 
         onNodeWithText("Months").performClick()
         applyAppAction(features, AppAction.TimeRange.ChangeHabitsTab(TimeRangeTab.YEARS, TimeRangeTab.MONTHS))
         onNodeWithTag(StatsTestTags.HABIT_PICKER).assertExists()
         chip.assertIsSelected()
-        onNodeWithTag(StatsTestTags.SELECTED_HABIT_CHART).assertExists()
+        assertOnlySelectedHabitChart()
         val appActions = (features.app as RecordingFeature).actions
         assertTrue(AppAction.UI.SetSelectedHabitTag(null) !in appActions, "recorded: $appActions")
       }
@@ -250,7 +283,7 @@ class YearMapsUiTest {
           )
         startApp(postsYears, loadedMemos(yearMemos(sixHabits) + postMemo), wideLayout = true)
 
-        onNode(hasTestTag(ContributionGridTestTags.week(LocalDate(2025, 12, 29))) and inSummary).assertExists()
+        onNode(hasTestTag(ContributionGridTestTags.week(firstWeekOfYear)) and inSummary).assertExists()
         onNode(hasTestTag(ContributionGridTestTags.label(0)) and inSummary).assertTextEquals("Jan")
         assertNoMaps()
       }
@@ -286,6 +319,7 @@ class YearMapsUiTest {
 
   private fun ComposeUiTest.assertMapsInOrder(habits: List<FixtureHabit>) {
     onNodeWithTag(StatsTestTags.HABIT_PICKER).assertDoesNotExist()
+    onAllNodes(anyHabitMap).assertCountEquals(habits.size)
     val nodes =
       listOf(onNode(summaryTitle), onNodeWithTag(StatsTestTags.SUMMARY_MAP)) +
         habits.map { onNodeWithTag(StatsTestTags.habitMap(it.tag)) }
@@ -294,11 +328,17 @@ class YearMapsUiTest {
     habits.forEach { assertHeader(it.tag, it.name) }
   }
 
+  private fun ComposeUiTest.assertOnlySelectedHabitChart() {
+    onNodeWithTag(StatsTestTags.SELECTED_HABIT_CHART).assertExists()
+    onNodeWithTag(StatsTestTags.SUMMARY_MAP).assertDoesNotExist()
+    onNode(anyHabitMap).assertDoesNotExist()
+  }
+
   private fun ComposeUiTest.assertDataWithoutHabits() {
     onNode(hasText("No habits configured yet.") and inStats).assertExists()
     onNode(hasText("Add a habits config memo to start tracking.") and inStats).assertExists()
     assertNoMaps()
-    onNode(hasTestTag(ContributionGridTestTags.week(LocalDate(2025, 12, 29))) and inSummary).assertExists()
+    onNode(hasTestTag(ContributionGridTestTags.week(firstWeekOfYear)) and inSummary).assertExists()
   }
 
   private fun ComposeUiTest.assertNoMaps() {
@@ -321,8 +361,13 @@ class YearMapsUiTest {
     name: String,
   ) {
     val inMap = hasAnyAncestor(hasTestTag(StatsTestTags.habitMap(tag)))
-    onNode(hasTestTag(StatsTestTags.habitDot(tag)) and inMap).assertExists()
-    onNode(hasText(name) and inMap).assertExists()
+    val dot = onNode(hasTestTag(StatsTestTags.habitDot(tag)) and inMap).getUnclippedBoundsInRoot()
+    val label = onNode(hasText(name) and inMap).getUnclippedBoundsInRoot()
+    assertTrue(dot.right <= label.left, "$tag dot ends at ${dot.right}, after its name starts at ${label.left}")
+    val onePx = with(density) { 1f.toDp() }
+    val dotCenter = (dot.top + dot.bottom) / 2
+    val labelCenter = (label.top + label.bottom) / 2
+    assertEquals(labelCenter.value, dotCenter.value, onePx.value, "$tag dot is not centred on its name")
   }
 
   private fun ComposeUiTest.clickDay(
@@ -336,6 +381,15 @@ class YearMapsUiTest {
       click(Offset(centerX, row * (cellSize + gap) + cellSize / 2))
     }
     // No waitForIdle here: the grid drops its tooltip on the next frame unless applySelectDay has run.
+  }
+
+  private fun ComposeUiTest.clickCell(
+    gridTag: String,
+    weekStart: LocalDate,
+    row: Int,
+  ) {
+    val inWeek = hasAnyAncestor(hasTestTag(ContributionGridTestTags.week(weekStart))) and hasAnyAncestor(hasTestTag(gridTag))
+    onAllNodes(hasClickAction() and inWeek)[row].performSemanticsAction(SemanticsActions.OnClick)
   }
 
   private fun ComposeUiTest.applySelectDay(
@@ -404,14 +458,15 @@ class YearMapsUiTest {
 
   private fun yearMemos(habits: List<FixtureHabit>) =
     listOf(
-      noonMemo(
-        "memos/c1",
-        "#habits/config\n\n" + habits.joinToString("\n") { "${it.name} | ${it.tag}" },
-        LocalDate(2025, 12, 1),
-        timeZone,
-      ),
+      configMemo("memos/c1", habits, LocalDate(2025, 12, 1)),
       noonMemo("memos/d0610", "#habits/daily 2026-06-10\n\n${h6.tag}", june10, timeZone),
     )
+
+  private fun configMemo(
+    name: String,
+    habits: List<FixtureHabit>,
+    date: LocalDate,
+  ) = noonMemo(name, "#habits/config\n\n" + habits.joinToString("\n") { "${it.name} | ${it.tag}" }, date, timeZone)
 
   private fun cacheFor(
     appState: AppState,

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.datetime.LocalDate
@@ -140,6 +141,21 @@ class YearTimelineUiTest {
         waitForIdle()
 
         onNodeWithTag(ContributionGridTestTags.label(0)).assertTextEquals("Jan")
+      }
+    }
+
+  @Test
+  fun `when a month name cannot fit its span then the label is one ellipsized line`() =
+    withEnglishLocale {
+      runDesktopComposeUiTest(width = 360, height = 800) {
+        val longFormatter = monthFormatter(englishMonths.map { "$it-month-name-that-cannot-fit-any-span" })
+        setYearGrid { longFormatter }
+
+        val layout = onNodeWithTag(ContributionGridTestTags.label(0)).textLayout()
+        assertEquals(1, layout.lineCount, "line count")
+        // A label cut to maxLines = 1 reports didOverflowHeight; didOverflowWidth stays false.
+        assertTrue(layout.didOverflowHeight, "the label fits its span, so nothing is ellipsized")
+        assertEquals(TextOverflow.Ellipsis, layout.layoutInput.overflow)
       }
     }
 
