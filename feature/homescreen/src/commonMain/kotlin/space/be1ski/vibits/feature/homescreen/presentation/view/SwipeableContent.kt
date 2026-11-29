@@ -148,14 +148,14 @@ private fun SwipeablePagerContent(
     // Not saveable: a restored page would map through the new opening's binding.
     val pagerState = remember { PagerState(currentPage = initialPage, pageCount = { pageCount }) }
 
-    LaunchedEffect(currentDelta, minDelta) {
+    LaunchedEffect(currentDelta) {
       val targetPage = (currentDelta - minDelta).coerceIn(0, pageCount - 1)
       if (pagerState.currentPage != targetPage) {
         pagerState.scrollToPage(targetPage)
       }
     }
 
-    LaunchedEffect(pagerState, minDelta) {
+    LaunchedEffect(pagerState) {
       snapshotFlow { pagerState.settledPage }.collect { page ->
         val delta = page + minDelta
         val newRange = NavigateActivityRangeUseCase(currentRange, delta)

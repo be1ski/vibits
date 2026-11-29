@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -933,20 +934,14 @@ private fun LastSevenDaysMatrix(
             modifier = Modifier.size(width = cellWidth, height = cellHeight),
             contentAlignment = Alignment.Center,
           ) {
-            if (day.date == today) {
-              Text(
-                formatter.dayOfWeekShort(day.date.dayOfWeek),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { stateDescription = todayLabel },
-              )
-            } else {
-              Text(
-                formatter.dayOfWeekShort(day.date.dayOfWeek),
-                style = MaterialTheme.typography.labelSmall,
-              )
-            }
+            val isToday = day.date == today
+            Text(
+              formatter.dayOfWeekShort(day.date.dayOfWeek),
+              style = MaterialTheme.typography.labelSmall,
+              color = if (isToday) MaterialTheme.colorScheme.primary else Color.Unspecified,
+              fontWeight = if (isToday) FontWeight.Bold else null,
+              modifier = if (isToday) Modifier.semantics { stateDescription = todayLabel } else Modifier,
+            )
           }
         }
       }

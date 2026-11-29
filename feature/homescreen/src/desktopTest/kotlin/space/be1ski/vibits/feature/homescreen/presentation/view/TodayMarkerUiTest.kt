@@ -17,8 +17,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
-import space.be1ski.vibits.core.ui.test.runCompactUiTest
-import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -96,13 +94,6 @@ class TodayMarkerUiTest {
         .fetchSemanticsNode()
         .boundsInRoot.center.x
     return onAllNodes(hasClickAction() and inMatrix).fetchSemanticsNodes().any { headerX in it.boundsInRoot.left..it.boundsInRoot.right }
-  }
-
-  private fun inBothLayouts(block: ComposeUiTest.(wideLayout: Boolean) -> Unit) {
-    withEnglishLocale {
-      runWideUiTest { block(true) }
-      runCompactUiTest { block(false) }
-    }
   }
 
   private fun ComposeUiTest.startApp(

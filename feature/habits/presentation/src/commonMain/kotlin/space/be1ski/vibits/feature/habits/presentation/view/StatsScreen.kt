@@ -87,8 +87,7 @@ private fun rememberStatsScreenDerived(
       cached.habitsConfigTimeline.lastOrNull()?.habits ?: emptyList()
     }
   val timeZone = remember { TimeZone.currentSystemDefault() }
-  val today = state.today
-  val todayData = rememberTodayData(state.memos, cached.habitsConfigTimeline, timeZone, today)
+  val todayData = rememberTodayData(state.memos, cached.habitsConfigTimeline, timeZone, state.today)
 
   val showLast7DaysMatrix =
     activityMode == ActivityMode.HABITS &&
@@ -113,7 +112,7 @@ private fun rememberStatsScreenDerived(
       },
     todayConfig = todayData.todayConfig,
     todayDay = todayData.todayDay,
-    today = today,
+    today = state.today,
     timeZone = timeZone,
     successRate = cached.successRate,
     periodPosts = remember(state.memos, range, timeZone) { GetPeriodPostsUseCase(state.memos, range, timeZone) },

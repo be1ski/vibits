@@ -7,6 +7,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.locale.AppLanguage
+import space.be1ski.vibits.core.ui.test.runCompactUiTest
+import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.feature.changelog.domain.test.FakeChangelogRepository
 import space.be1ski.vibits.feature.changelog.domain.test.FakeLastSeenVersionStore
@@ -28,6 +30,14 @@ inline fun <T> withEnglishLocale(block: () -> T): T {
     return block()
   } finally {
     Locale.setDefault(previous)
+  }
+}
+
+@OptIn(ExperimentalTestApi::class)
+fun inBothLayouts(block: ComposeUiTest.(wideLayout: Boolean) -> Unit) {
+  withEnglishLocale {
+    runWideUiTest { block(true) }
+    runCompactUiTest { block(false) }
   }
 }
 

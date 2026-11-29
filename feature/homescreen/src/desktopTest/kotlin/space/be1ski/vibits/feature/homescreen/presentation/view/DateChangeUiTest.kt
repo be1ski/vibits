@@ -17,20 +17,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
-import space.be1ski.vibits.core.ui.test.runCompactUiTest
-import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
@@ -175,13 +171,6 @@ class DateChangeUiTest {
     afterChange()
   }
 
-  private fun inBothLayouts(block: ComposeUiTest.(wideLayout: Boolean) -> Unit) {
-    withEnglishLocale {
-      runWideUiTest { block(true) }
-      runCompactUiTest { block(false) }
-    }
-  }
-
   private fun ComposeUiTest.startApp(
     memos: List<Memo>,
     periodStartDate: LocalDate,
@@ -208,10 +197,10 @@ class DateChangeUiTest {
     )
 
   private fun records(from: LocalDate): List<Memo> {
-    val createTime = LocalDateTime(from, LocalTime(12, 0)).toInstant(TimeZone.currentSystemDefault())
+    val timeZone = TimeZone.currentSystemDefault()
     return listOf(
-      Memo(name = "memos/1", content = "#habits/config\n\nExercise | #habits/exercise | #4CAF50", createTime = createTime),
-      Memo(name = "memos/2", content = "#habits/daily $from\n\n#habits/exercise", createTime = createTime),
+      noonMemo("memos/1", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", from, timeZone),
+      noonMemo("memos/2", "#habits/daily $from\n\n#habits/exercise", from, timeZone),
     )
   }
 

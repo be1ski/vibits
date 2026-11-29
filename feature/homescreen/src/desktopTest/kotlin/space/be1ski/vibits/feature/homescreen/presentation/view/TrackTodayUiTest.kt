@@ -17,8 +17,7 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.CalculateSuccessRateUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityDataUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
@@ -36,8 +35,7 @@ class TrackTodayUiTest {
   private val sunday = LocalDate(2026, 11, 29)
   private val monday = LocalDate(2026, 11, 30)
   private val week = ActivityRange.Week(LocalDate(2026, 11, 23))
-  private val timeZone = TimeZone.currentSystemDefault()
-  private val fixture = ClickDateFixture(timeZone)
+  private val fixture = ClickDateFixture(TimeZone.currentSystemDefault())
 
   @Test
   fun `when the FAB is tapped after midnight then the editor opens on the new date`() =
@@ -93,22 +91,9 @@ class TrackTodayUiTest {
     return features
   }
 
-  private fun weekCache(): Pair<ActivityCacheKey, CachedActivity> {
-    val memos = fixture.memos
-    val configTimeline = fixture.timeline
-    val weekData =
-      BuildActivityDataUseCase(BuildDayDataUseCase()).buildWeekData(
-        configTimeline = configTimeline,
-        dailyMemos = ExtractDailyMemosUseCase(memos, timeZone),
-        timeZone = timeZone,
-        memos = memos,
-        range = week,
-        mode = ActivityMode.HABITS,
-        today = sunday,
-      )
-    val successRate = CalculateSuccessRateUseCase(weekData, week, sunday, configTimeline.firstOrNull()?.date)
-    return ActivityCacheKey(week, ActivityMode.HABITS, AppMode.DEMO) to CachedActivity(weekData, configTimeline, successRate)
-  }
+  private fun weekCache(): Pair<ActivityCacheKey, CachedActivity> =
+    ActivityCacheKey(week, ActivityMode.HABITS, AppMode.DEMO) to
+      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(week, ActivityMode.HABITS, fixture.memos, sunday)
 
   private fun assertEditorOpensOnMonday(features: AppFeatures) {
     val editor = (features.habits as RecordingFeature).actions.filterIsInstance<HabitsAction.Editor.OpenEditor>().last()

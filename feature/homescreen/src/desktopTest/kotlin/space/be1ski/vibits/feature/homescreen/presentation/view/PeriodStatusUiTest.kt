@@ -18,7 +18,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
-import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
@@ -275,13 +274,6 @@ class PeriodStatusUiTest {
   // endregion
 
   // region Helpers
-
-  private fun inBothLayouts(block: ComposeUiTest.(wideLayout: Boolean) -> Unit) {
-    withEnglishLocale {
-      runWideUiTest { block(true) }
-      runCompactUiTest { block(false) }
-    }
-  }
 
   private fun ComposeUiTest.assertSpinnerIn(tag: String) {
     onNode(spinner and hasAnyAncestor(hasTestTag(tag))).assertExists()
