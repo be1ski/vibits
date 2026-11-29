@@ -21,10 +21,14 @@ data class MemosState(
   // Create dialog
   val showCreateDialog: Boolean = false,
   val createDialogContent: String = "",
+  val createDialogSaving: Boolean = false,
+  val createDialogError: String? = null,
   // Edit dialog
   val showEditDialog: Boolean = false,
   val editDialogContent: String = "",
   val editDialogMemo: Memo? = null,
+  val editDialogSaving: Boolean = false,
+  val editDialogError: String? = null,
   // Sync state
   val syncStatus: SyncStatus = SyncStatus(),
   val isSyncing: Boolean = false,

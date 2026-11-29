@@ -26,7 +26,14 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
 
       is MemosAction.Crud.MemoCreated -> {
         val updatedMemos = sortedMemos(state.memos + action.memo)
-        state { state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1, isLoading = false) }
+        state {
+          val created = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1, isLoading = false)
+          if (state.createDialogSaving) {
+            created.copy(showCreateDialog = false, createDialogContent = "", createDialogSaving = false)
+          } else {
+            created
+          }
+        }
         // Trigger sync to push local changes to server in online mode
         if (!state.isOfflineMode) {
           command(MemosEffect.PerformSync)
@@ -40,7 +47,14 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
               if (memo.name == action.memo.name) action.memo else memo
             },
           )
-        state { state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1, isLoading = false) }
+        state {
+          val updated = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1, isLoading = false)
+          if (state.editDialogSaving) {
+            updated.copy(showEditDialog = false, editDialogContent = "", editDialogMemo = null, editDialogSaving = false)
+          } else {
+            updated
+          }
+        }
         // Trigger sync to push local changes to server in online mode
         if (!state.isOfflineMode) {
           command(MemosEffect.PerformSync)
@@ -57,7 +71,16 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
       }
 
       is MemosAction.Crud.OperationFailed -> {
-        state { state.copy(isLoading = false, errorMessage = action.error) }
+        state {
+          state.copy(
+            isLoading = false,
+            errorMessage = action.error,
+            createDialogSaving = false,
+            createDialogError = if (state.createDialogSaving) action.error else state.createDialogError,
+            editDialogSaving = false,
+            editDialogError = if (state.editDialogSaving) action.error else state.editDialogError,
+          )
+        }
       }
     }
   }

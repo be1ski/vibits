@@ -24,14 +24,22 @@ internal val editDialogReducer: Reducer<MemosAction.EditDialog, MemosState, Memo
       }
 
       is MemosAction.EditDialog.DismissEditDialog -> {
-        state { state.copy(showEditDialog = false, editDialogContent = "", editDialogMemo = null) }
+        state {
+          state.copy(
+            showEditDialog = false,
+            editDialogContent = "",
+            editDialogMemo = null,
+            editDialogSaving = false,
+            editDialogError = null,
+          )
+        }
       }
 
       is MemosAction.EditDialog.ConfirmEditDialog -> {
         val memo = state.editDialogMemo
         val content = state.editDialogContent.trim()
-        if (memo != null && content.isNotBlank()) {
-          state { state.copy(showEditDialog = false, editDialogContent = "", editDialogMemo = null, isLoading = true) }
+        if (memo != null && content.isNotBlank() && !state.editDialogSaving) {
+          state { state.copy(editDialogSaving = true, editDialogError = null, isLoading = true) }
           command(MemosEffect.UpdateMemo(memo.name, content))
         }
       }
