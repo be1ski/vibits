@@ -48,8 +48,6 @@ sealed interface MemosAction : Action {
       val memos: List<Memo>,
     ) : Loading
 
-    data object CachedMemosFailed : Loading
-
     data class MemosLoaded(
       val memos: List<Memo>,
     ) : Loading

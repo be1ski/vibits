@@ -18,6 +18,7 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_retry
 import space.be1ski.vibits.core.strings.generated.msg_connection_failed_hint
+import space.be1ski.vibits.core.strings.generated.msg_data_load_failure
 import space.be1ski.vibits.core.strings.generated.msg_state_loading
 import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.strings.generated.title_state_loading
@@ -109,6 +110,7 @@ private fun AppWithLoadingScreen(
 ) {
   val memosState by features.memos.state.collectAsState()
   val firstLoadFailure = memosState.firstLoadFailure
+  ObserveSettingsNotifications(features, callbacks)
 
   when {
     memosState.initialDataLoaded ->
@@ -116,9 +118,8 @@ private fun AppWithLoadingScreen(
         features = features,
         justFinishedOnboarding = justFinishedOnboarding,
         config = config,
-        callbacks = callbacks,
       )
-    firstLoadFailure != null -> FirstLoadFailureScreen(firstLoadFailure, memosState, features, config, callbacks)
+    firstLoadFailure != null -> FirstLoadFailureScreen(firstLoadFailure, memosState, features, config)
     else -> LoadingScreen()
   }
 }
@@ -140,17 +141,18 @@ private fun FirstLoadFailureScreen(
   memosState: MemosState,
   features: AppFeatures,
   config: AppContentConfig,
-  callbacks: AppContentCallbacks,
 ) {
   val appState by features.app.state.collectAsState()
   val settingsState by features.settings.state.collectAsState()
-  ObserveSettingsNotifications(features, callbacks)
+  val offline = memosState.isOfflineMode
+  val retrying = memosState.hasRequestInFlight
 
   FullScreenState(AppShellTestTags.FIRST_LOAD_FAILURE) {
     StatePanel(
-      title = serverFailureText(serverFailure),
-      message = stringResource(Res.string.msg_connection_failed_hint),
-      primaryActionLabel = stringResource(Res.string.action_retry),
+      title = if (offline) stringResource(Res.string.msg_data_load_failure) else serverFailureText(serverFailure),
+      message = stringResource(Res.string.msg_connection_failed_hint).takeIf { !offline && serverFailure.mayBeCredentials() },
+      icon = if (retrying) ({ CircularProgressIndicator() }) else null,
+      primaryActionLabel = if (retrying) null else stringResource(Res.string.action_retry),
       onPrimaryAction = { features.memos.send(MemosAction.Loading.Retry) },
       secondaryActionLabel = stringResource(Res.string.nav_settings),
       onSecondaryAction = {
@@ -169,6 +171,12 @@ private fun FirstLoadFailureScreen(
   }
   SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService)
 }
+
+private const val FIRST_CLIENT_ERROR = 400
+private const val LAST_CLIENT_ERROR = 499
+
+// No answer or a refused request may come from a wrong URL or token; a 5xx is the server's own failure.
+private fun ServerFailure.mayBeCredentials(): Boolean = httpStatus.let { it == null || it in FIRST_CLIENT_ERROR..LAST_CLIENT_ERROR }
 
 @Composable
 private fun FullScreenState(

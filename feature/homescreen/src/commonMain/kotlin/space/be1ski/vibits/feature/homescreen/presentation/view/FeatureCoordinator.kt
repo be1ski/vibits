@@ -24,11 +24,8 @@ internal fun FeatureCoordinator(
   settingsState: SettingsState,
   currentLanguage: AppLanguage,
   currentTheme: AppTheme,
-  callbacks: AppContentCallbacks,
 ) {
   val dispatchers = features.dispatchers()
-
-  ObserveSettingsNotifications(features, callbacks)
 
   // Auto-open settings when credentials required (skip for DEMO/OFFLINE modes)
   val wideLayout = LocalWideLayout.current

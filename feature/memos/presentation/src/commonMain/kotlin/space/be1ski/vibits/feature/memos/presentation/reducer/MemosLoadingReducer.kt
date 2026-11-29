@@ -69,15 +69,13 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
           }
         } else if (!state.isOfflineMode) {
           // Cache is empty and we're online - load from server immediately
-          startRemoteLoad(state)
+          state { state.copy(isLoading = true, remoteLoadsInFlight = state.remoteLoadsInFlight + 1) }
+          command(MemosEffect.LoadRemoteMemos)
         } else {
           // Offline mode with no cache - mark as loaded
           state { state.copy(initialDataLoaded = true) }
         }
       }
-
-      // Online the cache is skipped; offline the storage is read again instead of opening an empty account.
-      is MemosAction.Loading.CachedMemosFailed -> startRemoteLoad(state)
 
       is MemosAction.Loading.MemosLoaded -> {
         state { state.withLoadedMemos(action.memos) }
@@ -122,11 +120,6 @@ private fun ReducerContext<MemosState, MemosEffect, Nothing>.startLoad(state: Me
   if (!state.isOfflineMode) {
     command(MemosEffect.SaveCredentials(state.baseUrl, state.token))
   }
-  command(MemosEffect.LoadRemoteMemos)
-}
-
-private fun ReducerContext<MemosState, MemosEffect, Nothing>.startRemoteLoad(state: MemosState) {
-  state { state.copy(isLoading = true, remoteLoadsInFlight = state.remoteLoadsInFlight + 1) }
   command(MemosEffect.LoadRemoteMemos)
 }
 

@@ -127,13 +127,13 @@ class MemosStateTest {
   }
 
   @Test
-  fun `when the retried first load runs then no first-load failure is shown`() {
-    assertNull(MemosState(serverFailure = loadFailure, remoteLoadsInFlight = 1).firstLoadFailure)
+  fun `when the retried first load runs then the first-load failure stays`() {
+    assertEquals(loadFailure, MemosState(serverFailure = loadFailure, remoteLoadsInFlight = 1).firstLoadFailure)
   }
 
   @Test
-  fun `when the retried first-load sync runs then no first-load failure is shown`() {
-    assertNull(MemosState(serverFailure = loadFailure, isSyncing = true).firstLoadFailure)
+  fun `when the retried first-load sync runs then the first-load failure stays`() {
+    assertEquals(loadFailure, MemosState(serverFailure = loadFailure, isSyncing = true).firstLoadFailure)
   }
 
   @Test
