@@ -102,10 +102,10 @@ private fun rememberStatsScreenDerived(
     weekData = cached.weekData,
     showWeekdayLegend = range is ActivityRange.Week || range is ActivityRange.Month || range is ActivityRange.Quarter,
     useCompactHeight = range !is ActivityRange.Week,
-    collapseHabits = activityMode == ActivityMode.HABITS && range is ActivityRange.Year,
     showLast7DaysMatrix = showLast7DaysMatrix,
     showHabitSections = !showLast7DaysMatrix && activityMode == ActivityMode.HABITS && currentHabitsConfig.isNotEmpty(),
-    useHabitPicker = state.wideLayout && activityMode == ActivityMode.HABITS && currentHabitsConfig.isNotEmpty(),
+    useHabitPicker =
+      state.wideLayout && activityMode == ActivityMode.HABITS && currentHabitsConfig.isNotEmpty() && range !is ActivityRange.Year,
     fitYearGridsToPixels = state.wideLayout && activityMode == ActivityMode.HABITS && range is ActivityRange.Year,
     selectedDay =
       remember(cached.weekData.weeks, habitsState.selectedDate) {

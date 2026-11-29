@@ -10,6 +10,7 @@ object StatsTestTags {
   const val PERIOD_LOADING = "period_loading"
   const val SUMMARY_MAP = "stats_summary_map"
   const val HABIT_PICKER = "stats_habit_picker"
+  const val SELECTED_HABIT_CHART = "stats_selected_habit_chart"
 
   fun habitMap(tag: String) = "stats_habit_map_$tag"
 

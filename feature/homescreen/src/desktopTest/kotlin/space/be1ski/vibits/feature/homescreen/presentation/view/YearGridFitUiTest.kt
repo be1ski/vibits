@@ -10,6 +10,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.width
 import kotlinx.datetime.LocalDate
@@ -38,9 +39,26 @@ import kotlin.test.assertTrue
 class YearGridFitUiTest {
   private val today = LocalDate(2026, 11, 29)
   private val timeZone = TimeZone.currentSystemDefault()
+  private val habitTags = (1..6).map { "#habits/h$it" }
   private val memos =
-    listOf(noonMemo("memos/c1", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", LocalDate(2011, 12, 1), timeZone))
-  private val inSummary = hasAnyAncestor(hasTestTag(StatsTestTags.SUMMARY_MAP))
+    listOf(
+      noonMemo(
+        "memos/c1",
+        """
+        #habits/config
+
+        h1 | #habits/h1
+        Read twenty pages of a novel before bed without any screens. | #habits/h2
+        h3 | #habits/h3
+        h4 | #habits/h4
+        h5 | #habits/h5
+        h6 | #habits/h6
+        """.trimIndent(),
+        LocalDate(2011, 12, 1),
+        timeZone,
+      ),
+    )
+  private val habitMapTags = habitTags.map { StatsTestTags.habitMap(it) }
 
   @Test
   fun `when wide year 2026 then every week is whole and unclipped`() =
@@ -50,6 +68,14 @@ class YearGridFitUiTest {
   fun `when wide year 2012 then every week is whole and unclipped`() =
     assertWeeksFit(year = 2012, firstWeek = LocalDate(2011, 12, 26), lastWeek = LocalDate(2012, 12, 31))
 
+  @Test
+  fun `when wide year 2026 then a week sits on one x across the summary and all maps`() =
+    assertWeeksAligned(2026, listOf(LocalDate(2025, 12, 29), LocalDate(2026, 6, 29), LocalDate(2026, 12, 28)))
+
+  @Test
+  fun `when wide year 2012 then a week sits on one x across the summary and all maps`() =
+    assertWeeksAligned(2012, listOf(LocalDate(2011, 12, 26), LocalDate(2012, 7, 2), LocalDate(2012, 12, 31)))
+
   private fun assertWeeksFit(
     year: Int,
     firstWeek: LocalDate,
@@ -57,17 +83,46 @@ class YearGridFitUiTest {
   ) = withEnglishLocale {
     runWideUiTest {
       startApp(ActivityRange.Year(year))
-      val weeks = summary(ContributionGridTestTags.WEEKS)
-      weeks.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.HorizontalScrollAxisRange))
-
-      val first = assertUnclipped(firstWeek)
-      val last = assertUnclipped(lastWeek)
-
-      assertTrue(first.width.value > 0f, "first week has no width")
-      assertEquals(first.width.value, last.width.value, HALF_DP, "last week is narrower than the first")
-      val weeksRight = weeks.getUnclippedBoundsInRoot().right
-      assertTrue(last.right <= weeksRight, "last week ends at ${last.right}, past the grid at $weeksRight")
+      assertGridFits(StatsTestTags.SUMMARY_MAP, firstWeek, lastWeek)
     }
+  }
+
+  private fun assertWeeksAligned(
+    year: Int,
+    weekStarts: List<LocalDate>,
+  ) = withEnglishLocale {
+    runWideUiTest {
+      startApp(ActivityRange.Year(year))
+
+      weekStarts.forEach { weekStart ->
+        val summaryLeft = week(StatsTestTags.SUMMARY_MAP, weekStart).getUnclippedBoundsInRoot().left
+        habitMapTags.forEach { mapTag ->
+          val left = week(mapTag, weekStart).getUnclippedBoundsInRoot().left
+          assertEquals(summaryLeft.value, left.value, HALF_DP, "week $weekStart in $mapTag at $left, in the summary at $summaryLeft")
+        }
+      }
+      (listOf(StatsTestTags.SUMMARY_MAP) + habitMapTags).forEach { gridTag ->
+        assertGridFits(gridTag, firstWeek = weekStarts.first(), lastWeek = weekStarts.last())
+      }
+    }
+  }
+
+  private fun ComposeUiTest.assertGridFits(
+    gridTag: String,
+    firstWeek: LocalDate,
+    lastWeek: LocalDate,
+  ) {
+    onNodeWithTag(gridTag).performScrollTo()
+    val weeks = onNode(hasTestTag(ContributionGridTestTags.WEEKS) and hasAnyAncestor(hasTestTag(gridTag)))
+    weeks.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.HorizontalScrollAxisRange))
+
+    val first = assertUnclipped(gridTag, firstWeek)
+    val last = assertUnclipped(gridTag, lastWeek)
+
+    assertTrue(first.width.value > 0f, "first week in $gridTag has no width")
+    assertEquals(first.width.value, last.width.value, HALF_DP, "last week in $gridTag is narrower than the first")
+    val weeksRight = weeks.getUnclippedBoundsInRoot().right
+    assertTrue(last.right <= weeksRight, "last week in $gridTag ends at ${last.right}, past the grid at $weeksRight")
   }
 
   private fun ComposeUiTest.startApp(range: ActivityRange.Year) {
@@ -91,16 +146,21 @@ class YearGridFitUiTest {
     ActivityCacheKey(range, ActivityMode.HABITS, AppMode.DEMO) to
       CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(range, ActivityMode.HABITS, memos, today)
 
-  private fun ComposeUiTest.summary(tag: String): SemanticsNodeInteraction = onNode(hasTestTag(tag) and inSummary)
+  private fun ComposeUiTest.week(
+    gridTag: String,
+    weekStart: LocalDate,
+  ): SemanticsNodeInteraction = onNode(hasTestTag(ContributionGridTestTags.week(weekStart)) and hasAnyAncestor(hasTestTag(gridTag)))
 
-  private fun ComposeUiTest.assertUnclipped(weekStart: LocalDate) =
-    summary(ContributionGridTestTags.week(weekStart)).performScrollTo().let { week ->
-      val unclipped = week.getUnclippedBoundsInRoot()
-      val clipped = week.getBoundsInRoot()
-      assertEquals(unclipped.left.value, clipped.left.value, HALF_DP, "week $weekStart is clipped on the left")
-      assertEquals(unclipped.right.value, clipped.right.value, HALF_DP, "week $weekStart is clipped on the right")
-      unclipped
-    }
+  private fun ComposeUiTest.assertUnclipped(
+    gridTag: String,
+    weekStart: LocalDate,
+  ) = week(gridTag, weekStart).let { week ->
+    val unclipped = week.getUnclippedBoundsInRoot()
+    val clipped = week.getBoundsInRoot()
+    assertEquals(unclipped.left.value, clipped.left.value, HALF_DP, "week $weekStart in $gridTag is clipped on the left")
+    assertEquals(unclipped.right.value, clipped.right.value, HALF_DP, "week $weekStart in $gridTag is clipped on the right")
+    unclipped
+  }
 
   private companion object {
     const val HALF_DP = 0.5f

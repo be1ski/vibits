@@ -656,6 +656,7 @@ internal fun StatsHabitSections(
           isActiveSelection = habitsState.activeSelectionId == selectionId,
           showWeekdayLegend = derived.showWeekdayLegend,
           compactHeight = derived.useCompactHeight,
+          fitColumnsToPixels = derived.fitYearGridsToPixels,
           range = derived.state.range,
           demoMode = derived.state.demoMode,
           today = derived.today,
@@ -710,6 +711,7 @@ private fun HabitActivitySection(
           compactHeight = state.compactHeight,
           showTimeline = showTimeline,
           calendarLayout = useCalendarLayout,
+          fitColumnsToPixels = state.fitColumnsToPixels,
           today = state.today,
           habitColor = state.habitColor,
           demoMode = state.demoMode,
@@ -736,25 +738,27 @@ internal fun StatsSelectedHabitChart(
     }
   val onClearSelection = remember(dispatch) { { dispatch(HabitsAction.Selection.ClearSelection) } }
 
-  if (derived.showLast7DaysMatrix) {
-    val onSingleHabitToggle =
-      remember(dispatch, derived.currentHabitsConfig) {
-        { day: ContributionDay, habitTag: String, habitLabel: String ->
-          dispatch(
-            HabitsAction.SingleToggle.RequestSingleHabitToggle(day, habitTag, habitLabel, derived.currentHabitsConfig),
-          )
+  Box(Modifier.testTag(StatsTestTags.SELECTED_HABIT_CHART)) {
+    if (derived.showLast7DaysMatrix) {
+      val onSingleHabitToggle =
+        remember(dispatch, derived.currentHabitsConfig) {
+          { day: ContributionDay, habitTag: String, habitLabel: String ->
+            dispatch(
+              HabitsAction.SingleToggle.RequestSingleHabitToggle(day, habitTag, habitLabel, derived.currentHabitsConfig),
+            )
+          }
         }
-      }
-    SingleHabitWeekStrip(
-      days = derived.weekData.lastSevenDays(),
-      habit = habit,
-      compactHeight = derived.useCompactHeight,
-      demoMode = derived.state.demoMode,
-      formatter = derived.dateFormatter,
-      onHabitClick = onSingleHabitToggle,
-    )
-  } else {
-    SelectedHabitGrid(derived, habit, selectionId, onDaySelected, onClearSelection)
+      SingleHabitWeekStrip(
+        days = derived.weekData.lastSevenDays(),
+        habit = habit,
+        compactHeight = derived.useCompactHeight,
+        demoMode = derived.state.demoMode,
+        formatter = derived.dateFormatter,
+        onHabitClick = onSingleHabitToggle,
+      )
+    } else {
+      SelectedHabitGrid(derived, habit, selectionId, onDaySelected, onClearSelection)
+    }
   }
 }
 
