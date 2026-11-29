@@ -9,6 +9,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
@@ -16,6 +17,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MemosApiTest {
@@ -200,6 +203,103 @@ class MemosApiTest {
       assertEquals("Network error", error.message)
     }
 
+  @Test
+  fun `when listMemos gets 503 with a json error then throws with the status`() =
+    runTest {
+      val api = MemosApi(clientWithHandler { respondUnavailableJson() })
+
+      val error = assertFailsWith<MemosHttpException> { api.listMemos("https://example.com", "token", 20, null) }
+
+      assertEquals(HttpStatusCode.ServiceUnavailable, error.status)
+    }
+
+  @Test
+  fun `when listMemos gets 503 with a non-json body then throws with the status`() =
+    runTest {
+      val api =
+        MemosApi(
+          clientWithHandler {
+            respond(
+              content = "<html><body>503 Service Temporarily Unavailable</body></html>",
+              status = HttpStatusCode.ServiceUnavailable,
+              headers = headersOf(HttpHeaders.ContentType, ContentType.Text.Html.toString()),
+            )
+          },
+        )
+
+      val error = assertFailsWith<MemosHttpException> { api.listMemos("https://example.com", "token", 20, null) }
+
+      assertEquals(HttpStatusCode.ServiceUnavailable, error.status)
+    }
+
+  @Test
+  fun `when listMemos gets 200 with an empty list then returns no memos`() =
+    runTest {
+      val api =
+        MemosApi(
+          clientWithHandler {
+            respond(
+              content = """{"memos":[]}""",
+              headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+          },
+        )
+
+      val response = api.listMemos("https://example.com", "token", 20, null)
+
+      assertEquals(emptyList(), response.memos)
+    }
+
+  @Test
+  fun `when createMemo gets 503 then throws with the status`() =
+    runTest {
+      val api = MemosApi(clientWithHandler { respondUnavailableJson() })
+
+      val error = assertFailsWith<MemosHttpException> { api.createMemo("https://example.com", "token", "Content") }
+
+      assertEquals(HttpStatusCode.ServiceUnavailable, error.status)
+    }
+
+  @Test
+  fun `when updateMemo gets 503 then throws with the status`() =
+    runTest {
+      val api = MemosApi(clientWithHandler { respondUnavailableJson() })
+
+      val error = assertFailsWith<MemosHttpException> { api.updateMemo("https://example.com", "token", "memos/1", "Updated") }
+
+      assertEquals(HttpStatusCode.ServiceUnavailable, error.status)
+    }
+
+  @Test
+  fun `when deleteMemo gets 503 then throws with the status`() =
+    runTest {
+      val api = MemosApi(clientWithHandler { respondUnavailableJson() })
+
+      val error = assertFailsWith<MemosHttpException> { api.deleteMemo("https://example.com", "token", "memos/1") }
+
+      assertEquals(HttpStatusCode.ServiceUnavailable, error.status)
+    }
+
+  @Test
+  fun `when the error body echoes the token then the exception message leaves it out`() =
+    runTest {
+      val api =
+        MemosApi(
+          clientWithHandler {
+            respond(
+              content = """{"code":16,"message":"invalid access token secret-token"}""",
+              status = HttpStatusCode.Unauthorized,
+              headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+          },
+        )
+
+      val error = assertFailsWith<MemosHttpException> { api.listMemos("https://example.com", "secret-token", 20, null) }
+
+      assertFalse(error.message.orEmpty().contains("secret-token"))
+      assertTrue(error.message.orEmpty().contains("401"))
+    }
+
   private fun apiWithFailingClient(): MemosApi {
     val client =
       HttpClient(MockEngine { throw RuntimeException("Network error") }) {
@@ -221,6 +321,13 @@ class MemosApiTest {
         )
       }
     }
+
+  private fun MockRequestHandleScope.respondUnavailableJson() =
+    respond(
+      content = """{"code":14,"message":"unavailable"}""",
+      status = HttpStatusCode.ServiceUnavailable,
+      headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+    )
 
   private fun bodyText(request: HttpRequestData): String =
     when (val body = request.body) {

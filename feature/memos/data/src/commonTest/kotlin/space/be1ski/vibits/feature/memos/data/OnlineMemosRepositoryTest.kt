@@ -9,6 +9,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.Json
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.memos.data.remote.MemosApi
+import space.be1ski.vibits.feature.memos.data.remote.MemosHttpException
 import space.be1ski.vibits.feature.memos.data.test.FakeMemoCache
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
@@ -175,6 +177,57 @@ class OnlineMemosRepositoryTest {
         )
 
       assertFailsWith<CancellationException> { repository.listMemos() }
+    }
+
+  @Test
+  fun `when the server answers 503 then listMemos throws and the cache stays`() =
+    runRepositoryTest(
+      handler = {
+        respond(
+          content = """{"code":14,"message":"unavailable"}""",
+          status = HttpStatusCode.ServiceUnavailable,
+          headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+        )
+      },
+    ) { client ->
+      val cached = Memo(name = "memos/1", content = "Cached", createTime = Instant.parse("2024-01-01T00:00:00Z"))
+      val cache = FakeMemoCache(memos = listOf(cached))
+      val repository =
+        OnlineMemosRepository(
+          memosApi = MemosApi(client),
+          credentialsRepository = FakeCredentialsRepository(Credentials(baseUrl = "https://example.com", token = "token")),
+          memoCache = cache,
+        )
+
+      assertFailsWith<MemosHttpException> { repository.listMemos() }
+
+      assertEquals(listOf(cached), cache.readMemos())
+      assertEquals(0, cache.replaceCalls)
+    }
+
+  @Test
+  fun `when the server answers 200 with no memos then the cache is emptied`() =
+    runRepositoryTest(
+      handler = {
+        respond(
+          content = """{"memos":[]}""",
+          headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+        )
+      },
+    ) { client ->
+      val cache =
+        FakeMemoCache(memos = listOf(Memo(name = "memos/1", content = "Cached", createTime = Instant.parse("2024-01-01T00:00:00Z"))))
+      val repository =
+        OnlineMemosRepository(
+          memosApi = MemosApi(client),
+          credentialsRepository = FakeCredentialsRepository(Credentials(baseUrl = "https://example.com", token = "token")),
+          memoCache = cache,
+        )
+
+      val result = repository.listMemos()
+
+      assertEquals(emptyList(), result)
+      assertEquals(emptyList(), cache.readMemos())
     }
 
   @Test
