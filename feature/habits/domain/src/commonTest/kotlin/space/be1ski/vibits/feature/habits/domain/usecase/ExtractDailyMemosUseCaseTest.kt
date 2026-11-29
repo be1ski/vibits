@@ -95,6 +95,55 @@ class ExtractDailyMemosUseCaseTest {
   }
 
   @Test
+  fun `when config memo lists daily walk habit then it is not extracted as daily memo`() {
+    val memo =
+      createMemo(
+        content = "#habits/config\n\nDaily walk | #habits/daily_walk | #4CAF50\n",
+        createTime = KtInstant.parse("2026-11-29T10:00:00Z"),
+      )
+
+    val result = ExtractDailyMemosUseCase(listOf(memo), timeZone)
+
+    assertEquals(0, result.size)
+  }
+
+  @Test
+  fun `when config memo lists daily walk habit next to today's daily memo then daily memo is picked`() {
+    val dailyMemo =
+      createMemo(
+        content = "#habits/daily 2026-11-29\n\n#habits/daily_walk\n",
+        createTime = KtInstant.parse("2026-11-29T09:00:00Z"),
+      ).copy(name = "memos/daily")
+    val configMemo =
+      createMemo(
+        content = "#habits/config\n\nDaily walk | #habits/daily_walk | #4CAF50\n",
+        createTime = KtInstant.parse("2026-11-29T10:00:00Z"),
+      ).copy(name = "memos/config")
+
+    val result = ExtractDailyMemosUseCase.forDate(listOf(dailyMemo, configMemo), timeZone, LocalDate(2026, 11, 29))
+
+    assertEquals("memos/daily", result?.name)
+  }
+
+  @Test
+  fun `when config memo has date in label then parseDailyDateFromContent returns null`() {
+    val content = "#habits/config\n\nDaily walk since 2026-11-01 | #habits/daily_walk | #4CAF50\n"
+
+    val result = parseDailyDateFromContent(content)
+
+    assertNull(result)
+  }
+
+  @Test
+  fun `when legacy daily memo has date then parseDailyDateFromContent extracts it`() {
+    val content = "#daily 2026-11-29\n#habits/exercise"
+
+    val result = parseDailyDateFromContent(content)
+
+    assertEquals(LocalDate(2026, 11, 29), result)
+  }
+
+  @Test
   fun `when content has daily tag with date then parseDailyDateFromContent extracts it`() {
     val content = "#habits/daily 2024-03-25\n- some task"
 
@@ -119,6 +168,85 @@ class ExtractDailyMemosUseCaseTest {
     val result = parseDailyDateFromContent(content)
 
     assertNull(result)
+  }
+
+  @Test
+  fun `when regular memo links to daily anchor then it is not extracted as daily memo`() {
+    val memo =
+      createMemo(
+        content = "Reading log: https://example.org/log#daily",
+        createTime = KtInstant.parse("2026-11-29T10:00:00Z"),
+      )
+
+    val result = ExtractDailyMemosUseCase(listOf(memo), timeZone)
+
+    assertEquals(0, result.size)
+  }
+
+  @Test
+  fun `when config header has different case and lists habit tagged habits daily then it is not extracted`() {
+    val memo =
+      createMemo(
+        content = "#Habits_Config\nExercise | #habits/exercise\nDaily | #habits/daily",
+        createTime = KtInstant.parse("2026-11-29T10:00:00Z"),
+      )
+
+    val result = ExtractDailyMemosUseCase.forDate(listOf(memo), timeZone, LocalDate(2026, 11, 29))
+
+    assertNull(result)
+  }
+
+  @Test
+  fun `when daily header is upper case then extracts it by content date`() {
+    val memo =
+      createMemo(
+        content = "#DAILY 2026-11-28\n#habits/exercise",
+        createTime = KtInstant.parse("2026-11-29T10:00:00Z"),
+      )
+
+    val result = ExtractDailyMemosUseCase(listOf(memo), timeZone)
+
+    assertEquals(setOf(LocalDate(2026, 11, 28)), result.keys)
+  }
+
+  @Test
+  fun `when daily marker is followed by no-break space then parseDailyDateFromContent extracts date`() {
+    val content = "#daily\u00A02026-11-29\n#habits/exercise"
+
+    val result = parseDailyDateFromContent(content)
+
+    assertEquals(LocalDate(2026, 11, 29), result)
+  }
+
+  @Test
+  fun `when date is glued to daily marker then parseDailyDateFromContent returns null`() {
+    val content = "#habits/daily2026-11-28\n#daily 2026-11-29"
+
+    val result = parseDailyDateFromContent(content)
+
+    assertNull(result)
+  }
+
+  @Test
+  fun `when daily header is below other text then parseDailyDateFromContent returns null`() {
+    val content = "Some text\n#habits/daily 2024-01-15"
+
+    val result = parseDailyDateFromContent(content)
+
+    assertNull(result)
+  }
+
+  @Test
+  fun `when daily header has invalid date then parseDailyDateFromContent returns null`() {
+    assertNull(parseDailyDateFromContent("#habits/daily not-a-date\n#habits/exercise"))
+    assertNull(parseDailyDateFromContent("#habits/daily 2026-13-45"))
+    assertNull(parseDailyDateFromContent(""))
+  }
+
+  @Test
+  fun `when daily header has text after date then parseDailyDateFromContent extracts date`() {
+    assertEquals(LocalDate(2026, 11, 29), parseDailyDateFromContent("#habits/daily 2026-11-29 evening\n#habits/exercise"))
+    assertEquals(LocalDate(2026, 11, 29), parseDailyDateFromContent("#habits/daily  2026-11-29\r\n#habits/exercise"))
   }
 
   @Test

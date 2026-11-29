@@ -141,6 +141,34 @@ class HabitsMemoEffectHandlerTest {
     }
 
   @Test
+  fun `when CreateMemo with config header in other case then creates config directly`() =
+    runTest {
+      val content = "#Habits_Config\nExercise | #habits/exercise"
+      val repository =
+        FakeMemosRepository().apply {
+          createMemoResult = Result.success(Memo(name = "memos/config", content = content))
+        }
+      val handler = createHandler(repository)
+
+      val actions = handler(HabitsEffect.CreateMemo(content)).toList()
+
+      assertIs<HabitsAction.Response.MemoCreated>(actions.single())
+      assertEquals(1, repository.createMemoCalls)
+    }
+
+  @Test
+  fun `when CreateMemo starts with tag that only begins with config marker then takes daily path`() =
+    runTest {
+      val repository = FakeMemosRepository()
+      val handler = createHandler(repository)
+
+      val actions = handler(HabitsEffect.CreateMemo("#habits/configure the app\nExercise")).toList()
+
+      assertIs<HabitsAction.Response.MemoOperationFailed>(actions.single())
+      assertEquals(0, repository.createMemoCalls)
+    }
+
+  @Test
   fun `when CreateMemo with daily content and no existing then creates`() =
     runTest {
       val expectedMemo = Memo(name = "memos/daily", content = "#habits/daily 2026-01-30\n\nexercise")

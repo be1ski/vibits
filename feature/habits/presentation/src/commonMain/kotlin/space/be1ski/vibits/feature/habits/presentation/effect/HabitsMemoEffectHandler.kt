@@ -10,7 +10,7 @@ import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
-import space.be1ski.vibits.feature.memos.domain.model.isConfigTag
+import space.be1ski.vibits.feature.memos.domain.model.isConfigMemo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 
 private const val TAG = "HabitsMemoEffect"
@@ -54,7 +54,7 @@ class HabitsMemoEffectHandler(
 
   private fun handleCreateMemo(effect: HabitsEffect.CreateMemo): Flow<HabitsAction> =
     actions {
-      if (effect.content.isConfigTag()) {
+      if (effect.content.isConfigMemo()) {
         Log.d(TAG, "Creating config memo")
         runSuspendCatching { memosRepository.createMemo(effect.content) }
           .onSuccess { memo ->

@@ -4,14 +4,13 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
-import space.be1ski.vibits.feature.habits.domain.parseHabitConfigLine
+import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.isConfigMemo
-import space.be1ski.vibits.feature.memos.domain.model.isConfigTag
 
 /**
  * Extracts habits configuration entries from memos.
- * Config memos are identified by PostTags.HABITS_CONFIG or PostTags.HABITS_CONFIG_ALT tags.
+ * Config memos are identified by a PostTags.HABITS_CONFIG or PostTags.HABITS_CONFIG_ALT header.
  */
 object ExtractHabitsConfigUseCase {
   operator fun invoke(
@@ -26,18 +25,7 @@ object ExtractHabitsConfigUseCase {
         // Use createTime for config memos to keep date stable when content is edited
         val instant = memo.createTime ?: return@mapNotNull null
         val date = instant.toLocalDateTime(timeZone).date
-        val lines =
-          memo.content
-            .lineSequence()
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .filterNot { it.isConfigTag() }
-        val habits =
-          lines
-            .mapNotNull { line -> parseHabitConfigLine(line) }
-            .distinctBy { it.tag }
-            .toList()
-        HabitsConfigEntry(date = date, habits = habits, memo = memo) to instant
+        HabitsConfigEntry(date = date, habits = parseConfigFromContent(memo.content), memo = memo) to instant
       }
     return entries
       .sortedBy { it.second.toEpochMilliseconds() }

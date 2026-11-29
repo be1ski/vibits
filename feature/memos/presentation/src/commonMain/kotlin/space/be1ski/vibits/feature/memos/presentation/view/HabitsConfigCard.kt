@@ -24,9 +24,8 @@ import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.habits.localizedHabitLabel
 import space.be1ski.vibits.feature.habits.domain.model.demoHabit
-import space.be1ski.vibits.feature.habits.domain.parseHabitConfigLine
+import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
 import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.isConfigTag
 
 @Composable
 internal fun HabitsConfigCard(
@@ -35,15 +34,7 @@ internal fun HabitsConfigCard(
   demoMode: Boolean = false,
 ) {
   val timeZone = TimeZone.currentSystemDefault()
-  val habits =
-    memo.content
-      .lineSequence()
-      .map { it.trim() }
-      .filter { it.isNotBlank() }
-      .filterNot { it.isConfigTag() }
-      .mapNotNull { line -> parseHabitConfigLine(line) }
-      .distinctBy { it.tag }
-      .toList()
+  val habits = parseConfigFromContent(memo.content)
 
   Column(verticalArrangement = Arrangement.spacedBy(Indent.xs)) {
     val instant = memo.createTime
