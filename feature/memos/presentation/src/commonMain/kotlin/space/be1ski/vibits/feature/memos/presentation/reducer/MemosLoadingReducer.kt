@@ -36,7 +36,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
       is MemosAction.Loading.ResetForModeChange -> {
         val isOffline = action.newMode == AppMode.OFFLINE || action.newMode == AppMode.DEMO
         state {
-          state.copy(
+          state.withNewLoadGeneration().copy(
             memos = emptyList(),
             memosRevision = state.memosRevision + 1,
             initialDataLoaded = false,
@@ -70,7 +70,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
         } else if (!state.isOfflineMode) {
           // Cache is empty and we're online - load from server immediately
           state { state.copy(isLoading = true, remoteLoadsInFlight = state.remoteLoadsInFlight + 1) }
-          command(MemosEffect.LoadRemoteMemos)
+          command(MemosEffect.LoadRemoteMemos(state.loadGeneration))
         } else {
           // Offline mode with no cache - mark as loaded
           state { state.copy(initialDataLoaded = true) }
@@ -82,6 +82,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
       }
 
       is MemosAction.Loading.RemoteMemosLoaded -> {
+        if (action.generation < state.loadGeneration) return@reducer
         val loaded = state.withLoadedMemos(action.memos)
         state {
           loaded.copy(
@@ -93,6 +94,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
       }
 
       is MemosAction.Loading.RemoteMemosFailed -> {
+        if (action.generation < state.loadGeneration) return@reducer
         state {
           state.copy(
             isLoading = false,
@@ -120,7 +122,7 @@ private fun ReducerContext<MemosState, MemosEffect, Nothing>.startLoad(state: Me
   if (!state.isOfflineMode) {
     command(MemosEffect.SaveCredentials(state.baseUrl, state.token))
   }
-  command(MemosEffect.LoadRemoteMemos)
+  command(MemosEffect.LoadRemoteMemos(state.loadGeneration))
 }
 
 private fun ReducerContext<MemosState, MemosEffect, Nothing>.startSync(
@@ -130,6 +132,9 @@ private fun ReducerContext<MemosState, MemosEffect, Nothing>.startSync(
   state { state.copy(isSyncing = true) }
   command(effect)
 }
+
+// Results of loads started before a mode or credentials change carry an older generation and are dropped.
+internal fun MemosState.withNewLoadGeneration(): MemosState = copy(loadGeneration = loadGeneration + 1, remoteLoadsInFlight = 0)
 
 private fun MemosState.withLoadedMemos(memos: List<Memo>): MemosState =
   copy(

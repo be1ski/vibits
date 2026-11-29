@@ -17,7 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 @Composable
 fun StatePanel(
   title: String,
-  message: String,
+  message: String?,
   modifier: Modifier = Modifier,
   icon: @Composable (() -> Unit)? = null,
   primaryActionLabel: String? = null,
@@ -43,15 +43,17 @@ fun StatePanel(
       modifier = Modifier.fillMaxWidth(),
     )
 
-    Spacer(modifier = Modifier.height(Indent.xs))
+    if (message != null) {
+      Spacer(modifier = Modifier.height(Indent.xs))
 
-    Text(
-      text = message,
-      style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      textAlign = TextAlign.Center,
-      modifier = Modifier.fillMaxWidth(),
-    )
+      Text(
+        text = message,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
 
     if (primaryActionLabel != null && onPrimaryAction != null) {
       Spacer(modifier = Modifier.height(Indent.l))

@@ -154,6 +154,7 @@
     <string name="msg_server_failure">Couldn't refresh data from the server</string>
     <string name="format_server_failure_http">Couldn't refresh data from the server (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Showing the last loaded data</string>
+    <string name="msg_data_load_failure">Couldn't load your data</string>
     <string name="msg_reset_confirm">Are you sure you want to reset the app? This will clear all data.</string>
     <string name="msg_reset_choose_option">Choose reset option:</string>
     <string name="msg_select_habit">Select at least one habit.</string>

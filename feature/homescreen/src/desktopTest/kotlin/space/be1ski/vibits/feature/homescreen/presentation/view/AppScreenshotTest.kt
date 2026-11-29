@@ -59,6 +59,7 @@ import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
+import space.be1ski.vibits.feature.settings.presentation.view.SettingsTestTags
 import space.be1ski.vibits.feature.sync.domain.model.ConflictType
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
@@ -418,6 +419,38 @@ class AppScreenshotTest {
             onLanguageChanged = {},
           ),
       )
+    }
+  }
+
+  @Test
+  fun `when the first load failed then captures the failure screen`() =
+    captureFirstLoadFailure("app_first_load_failure", SettingsState(), AppShellTestTags.FIRST_LOAD_FAILURE)
+
+  @Test
+  fun `when settings open over the failed first load then captures the settings dialog`() =
+    captureFirstLoadFailure(
+      "app_first_load_failure_settings",
+      SettingsState(isOpen = true, appMode = AppMode.ONLINE, editBaseUrl = "https://memos.example.com", editToken = "token"),
+      SettingsTestTags.SETTINGS_DIALOG,
+    )
+
+  private fun captureFirstLoadFailure(
+    name: String,
+    settingsState: SettingsState,
+    displayedTag: String,
+  ) {
+    val features =
+      AppFeatures(
+        app = RecordingFeature(AppState(appMode = AppMode.ONLINE, periodStartDate = today)),
+        memos = RecordingFeature(MemosState(serverFailure = ServerFailure(503, ServerFailure.Retry.LOAD))),
+        habits = RecordingFeature(HabitsState()),
+        settings = RecordingFeature(settingsState),
+      )
+    captureAllVariants(
+      name,
+      assertions = { onNodeWithTag(displayedTag).assertIsDisplayed() },
+    ) {
+      AppContentForTest(AppMode.ONLINE, features)
     }
   }
 

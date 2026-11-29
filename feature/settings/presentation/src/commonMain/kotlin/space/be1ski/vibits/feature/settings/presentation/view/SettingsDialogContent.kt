@@ -5,12 +5,15 @@ package space.be1ski.vibits.feature.settings.presentation.view
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -142,7 +145,9 @@ fun SettingsDialog(
     modifier = Modifier.testTag(SettingsTestTags.SETTINGS_DIALOG),
     title = { Text(stringResource(Res.string.nav_settings)) },
     text = {
-      SettingsFormContent(state = state, dispatch = dispatch, exportService = exportService)
+      Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        SettingsFormContent(state = state, dispatch = dispatch, exportService = exportService)
+      }
     },
     confirmButton = { SettingsDialogConfirmButton(dispatch) },
     dismissButton = { SettingsDialogDismissButton(dispatch) },

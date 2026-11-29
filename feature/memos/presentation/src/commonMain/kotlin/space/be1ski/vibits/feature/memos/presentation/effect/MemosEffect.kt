@@ -18,7 +18,9 @@ sealed interface MemosEffect {
 
   data object LoadCachedMemos : Load
 
-  data object LoadRemoteMemos : Load
+  data class LoadRemoteMemos(
+    val generation: Int,
+  ) : Load
 
   /** Refresh memos from cache, always updating state. */
   data object RefreshMemos : Load

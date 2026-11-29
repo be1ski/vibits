@@ -35,7 +35,6 @@ internal fun VibitsApp(
   features: AppFeatures,
   justFinishedOnboarding: Boolean = false,
   config: AppContentConfig,
-  callbacks: AppContentCallbacks = AppContentCallbacks({}, {}, {}),
   testLogs: List<LogEntry>? = null,
   clock: () -> LocalDate = ::currentLocalDate,
   today: LocalDate = rememberToday(clock),
@@ -60,7 +59,6 @@ internal fun VibitsApp(
     settingsState = settingsState,
     currentLanguage = config.appLanguage,
     currentTheme = config.appTheme,
-    callbacks = callbacks,
   )
 
   val wideLayout = LocalWideLayout.current
