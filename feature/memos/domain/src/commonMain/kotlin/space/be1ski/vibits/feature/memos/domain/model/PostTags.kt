@@ -18,19 +18,14 @@ object PostTags {
 }
 
 /**
- * Checks if this string represents a config memo by detecting config tags in content.
+ * Checks if this string is a config memo: its [MemoHeader] is a config marker.
  */
-fun String.isConfigMemo(): Boolean = contains(PostTags.HABITS_CONFIG) || contains(PostTags.HABITS_CONFIG_ALT)
+fun String.isConfigMemo(): Boolean = MemoHeader.parse(this) is MemoHeader.Config
 
 /**
- * Checks if this string represents a daily habits memo.
+ * Checks if this string is a daily habits memo: its [MemoHeader] is a daily marker.
  */
-fun String.isDailyMemo(): Boolean = contains(PostTags.HABITS_DAILY) || contains(PostTags.DAILY)
-
-/**
- * Checks if this string is a config tag (starts with config prefix).
- */
-fun String.isConfigTag(): Boolean = startsWith(PostTags.HABITS_CONFIG) || startsWith(PostTags.HABITS_CONFIG_ALT)
+fun String.isDailyMemo(): Boolean = MemoHeader.parse(this) is MemoHeader.Daily
 
 /**
  * Removes habit tag prefixes from this string.

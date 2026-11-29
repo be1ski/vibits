@@ -55,6 +55,45 @@ class ExtractHabitsConfigUseCaseTest {
   }
 
   @Test
+  fun `when config lists bare habit tag starting with config marker then keeps it`() {
+    val memo =
+      createMemo(
+        content = "#habits/config\n#habits/config_backup",
+        createTime = KtInstant.parse("2024-01-15T10:00:00Z"),
+      )
+
+    val result = ExtractHabitsConfigUseCase(listOf(memo), timeZone)
+
+    assertEquals(listOf("#habits/config_backup"), result.single().habits.map { it.tag })
+  }
+
+  @Test
+  fun `when config header has different case then extracts habits`() {
+    val memo =
+      createMemo(
+        content = "#Habits_Config\nExercise | #habits/exercise",
+        createTime = KtInstant.parse("2024-01-15T10:00:00Z"),
+      )
+
+    val result = ExtractHabitsConfigUseCase(listOf(memo), timeZone)
+
+    assertEquals(listOf("#habits/exercise"), result.single().habits.map { it.tag })
+  }
+
+  @Test
+  fun `when config marker is below the header then ignores memo`() {
+    val memo =
+      createMemo(
+        content = "Notes about #habits/config\nExercise | #habits/exercise",
+        createTime = KtInstant.parse("2024-01-15T10:00:00Z"),
+      )
+
+    val result = ExtractHabitsConfigUseCase(listOf(memo), timeZone)
+
+    assertEquals(0, result.size)
+  }
+
+  @Test
   fun `when multiple configs exist then sorts by date`() {
     val memo1 =
       createMemo(

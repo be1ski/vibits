@@ -15,7 +15,7 @@ class PostFilteringUseCasesTest {
     val memo =
       Memo(
         name = "test",
-        content = "Some content #habits/config more text",
+        content = "#habits/config\nExercise | #habits/exercise",
         createTime = testInstant,
       )
 
@@ -29,7 +29,7 @@ class PostFilteringUseCasesTest {
     val memo =
       Memo(
         name = "test",
-        content = "Content with #habits_config tag",
+        content = "#habits_config\nExercise",
         createTime = testInstant,
       )
 
@@ -43,7 +43,7 @@ class PostFilteringUseCasesTest {
     val memo =
       Memo(
         name = "test",
-        content = "Daily log #habits/daily completed",
+        content = "#habits/daily 2026-11-29\n#habits/exercise",
         createTime = testInstant,
       )
 
@@ -57,7 +57,7 @@ class PostFilteringUseCasesTest {
     val memo =
       Memo(
         name = "test",
-        content = "Today's habits #daily",
+        content = "#daily 2026-11-29",
         createTime = testInstant,
       )
 
@@ -101,6 +101,113 @@ class PostFilteringUseCasesTest {
 
     assertEquals(PostFilter.CONFIG, ClassifyPostTypeUseCase(memo1))
     assertEquals(PostFilter.HABIT_TRACKING, ClassifyPostTypeUseCase(memo2))
+  }
+
+  @Test
+  fun `when classification is case insensitive then legacy markers still work`() {
+    val memo1 = Memo(name = "test1", content = "#Habits_Config\nExercise", createTime = testInstant)
+    val memo2 = Memo(name = "test2", content = "#DAILY 2026-11-29", createTime = testInstant)
+
+    assertEquals(PostFilter.CONFIG, ClassifyPostTypeUseCase(memo1))
+    assertEquals(PostFilter.HABIT_TRACKING, ClassifyPostTypeUseCase(memo2))
+  }
+
+  @Test
+  fun `when regular post has tag starting with daily then classifies as REGULAR`() {
+    val journal = Memo(name = "test1", content = "Evening notes #daily_journal", createTime = testInstant)
+    val reading = Memo(name = "test2", content = "Read 20 pages #dailyreading", createTime = testInstant)
+
+    assertEquals(PostFilter.REGULAR, ClassifyPostTypeUseCase(journal))
+    assertEquals(PostFilter.REGULAR, ClassifyPostTypeUseCase(reading))
+  }
+
+  @Test
+  fun `when regular post has tag starting with config marker then classifies as REGULAR`() {
+    val memo = Memo(name = "test", content = "How to #habits/configure the app", createTime = testInstant)
+
+    assertEquals(PostFilter.REGULAR, ClassifyPostTypeUseCase(memo))
+  }
+
+  @Test
+  fun `when daily memo lists habit tagged habits config_backup then classifies as HABIT_TRACKING`() {
+    val memo =
+      Memo(
+        name = "test",
+        content = "#habits/daily 2026-11-29\n\n#habits/config_backup\n",
+        createTime = testInstant,
+      )
+
+    assertEquals(PostFilter.HABIT_TRACKING, ClassifyPostTypeUseCase(memo))
+  }
+
+  @Test
+  fun `when config lists daily walk habit then classifies as CONFIG`() {
+    val memo =
+      Memo(
+        name = "test",
+        content = "#habits/config\n\nDaily walk | #habits/daily_walk | #4CAF50\n",
+        createTime = testInstant,
+      )
+
+    assertEquals(PostFilter.CONFIG, ClassifyPostTypeUseCase(memo))
+  }
+
+  @Test
+  fun `when markers are only below the header then classifies as REGULAR`() {
+    val contents =
+      listOf(
+        "Some content #habits/config more text",
+        "Content with #habits_config tag",
+        "Daily log #habits/daily completed",
+        "Today's habits #daily",
+        "Notes\n#habits/daily 2026-11-29\n#habits/exercise",
+      )
+
+    contents.forEach { content ->
+      assertEquals(PostFilter.REGULAR, ClassifyPostTypeUseCase(Memo(name = "test", content = content)), content)
+    }
+  }
+
+  @Test
+  fun `when daily marker is inside a link then classifies as REGULAR`() {
+    val memo = Memo(name = "test", content = "https://example.org/log#daily", createTime = testInstant)
+
+    assertEquals(PostFilter.REGULAR, ClassifyPostTypeUseCase(memo))
+  }
+
+  @Test
+  fun `when header is a habit tag starting with daily then classifies as REGULAR`() {
+    val memo = Memo(name = "test", content = "#habits/daily_walk", createTime = testInstant)
+
+    assertEquals(PostFilter.REGULAR, ClassifyPostTypeUseCase(memo))
+  }
+
+  @Test
+  fun `when daily memo lists habit tagged habits config then classifies as HABIT_TRACKING`() {
+    val memo = Memo(name = "test", content = "#habits/daily 2026-11-29\n\n#habits/config\n", createTime = testInstant)
+
+    assertEquals(PostFilter.HABIT_TRACKING, ClassifyPostTypeUseCase(memo))
+  }
+
+  @Test
+  fun `when daily header has dotted capital I then classifies as HABIT_TRACKING`() {
+    val memo = Memo(name = "test", content = "#DA\u0130LY 2026-11-29", createTime = testInstant)
+
+    assertEquals(PostFilter.HABIT_TRACKING, ClassifyPostTypeUseCase(memo))
+  }
+
+  @Test
+  fun `when daily marker is followed by no-break space then classifies as HABIT_TRACKING`() {
+    val memo = Memo(name = "test", content = "#daily\u00A02026-11-29", createTime = testInstant)
+
+    assertEquals(PostFilter.HABIT_TRACKING, ClassifyPostTypeUseCase(memo))
+  }
+
+  @Test
+  fun `when date is glued to daily marker then classifies as REGULAR`() {
+    val memo = Memo(name = "test", content = "#habits/daily2026-11-28\n#daily 2026-11-29", createTime = testInstant)
+
+    assertEquals(PostFilter.REGULAR, ClassifyPostTypeUseCase(memo))
   }
 
   @Test

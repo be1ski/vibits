@@ -323,6 +323,34 @@ class BuildDayDataUseCaseTest {
     assertEquals(2f / 3f, result.completionRatio, 0.01f)
   }
 
+  @Test
+  fun `when checkbox memo has unchecked habit then count matches habit statuses`() {
+    val checkboxHabits =
+      listOf(
+        HabitConfig(tag = "#habits/exercise", label = "Exercise"),
+        HabitConfig(tag = "#habits/daily_walk", label = "Daily walk"),
+      )
+    val checkboxConfigEntry = HabitsConfigEntry(date = configDate, habits = checkboxHabits, memo = configMemo)
+    val dailyMemo =
+      DailyMemo(name = "daily", content = "#daily 2024-01-12\n- [x] #habits/exercise\n- [ ] #habits/daily_walk")
+    val context =
+      DayBuildContext(
+        date = LocalDate(2024, 1, 12),
+        bounds = bounds,
+        mode = ActivityMode.HABITS,
+        configTimeline = listOf(checkboxConfigEntry),
+        dailyMemos = mapOf(LocalDate(2024, 1, 12) to dailyMemo),
+        counts = emptyMap(),
+        today = today,
+      )
+
+    val result = useCase(context)
+
+    assertEquals(listOf(true, false), result.habitStatuses.map { it.done })
+    assertEquals(1, result.count)
+    assertEquals(0.5f, result.completionRatio)
+  }
+
   // count tests for POSTS mode
 
   @Test

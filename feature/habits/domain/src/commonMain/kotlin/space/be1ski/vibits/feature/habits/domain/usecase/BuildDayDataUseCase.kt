@@ -2,7 +2,6 @@ package space.be1ski.vibits.feature.habits.domain.usecase
 
 import dev.zacsweers.metro.Inject
 import space.be1ski.vibits.feature.habits.domain.buildHabitStatuses
-import space.be1ski.vibits.feature.habits.domain.extractHabitTagsFromContent
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
@@ -54,18 +53,9 @@ class BuildDayDataUseCase {
       } else {
         emptyList()
       }
-    val memoHabitTags =
-      if (useHabits) {
-        extractHabitTagsFromContent(dailyMemo?.content)
-      } else {
-        emptySet()
-      }
-    val configTags = if (useHabits) habitsForDay.map { it.tag }.toSet() else emptySet()
     return HabitSelectionState(
       useHabits = useHabits,
       habitStatuses = habitStatuses,
-      memoHabitTags = memoHabitTags,
-      configTags = configTags,
     )
   }
 
@@ -74,15 +64,6 @@ class BuildDayDataUseCase {
     habitState: HabitSelectionState,
   ): Int =
     when {
-      habitState.useHabits && habitState.memoHabitTags.isNotEmpty() -> {
-        val memoRelevantTags =
-          if (habitState.configTags.isNotEmpty()) {
-            habitState.memoHabitTags.intersect(habitState.configTags)
-          } else {
-            habitState.memoHabitTags
-          }
-        memoRelevantTags.size
-      }
       habitState.useHabits -> habitState.habitStatuses.count { it.done }
       context.mode == ActivityMode.POSTS -> context.counts[context.date] ?: 0
       else -> 0
@@ -96,7 +77,5 @@ class BuildDayDataUseCase {
   private data class HabitSelectionState(
     val useHabits: Boolean,
     val habitStatuses: List<HabitStatus>,
-    val memoHabitTags: Set<String>,
-    val configTags: Set<String>,
   )
 }
