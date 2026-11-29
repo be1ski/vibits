@@ -6,15 +6,15 @@ import kotlin.test.assertTrue
 
 class PostTagsExtensionsTest {
   @Test
-  fun `isConfigMemo when contains HABITS_CONFIG then returns true`() {
-    val content = "Some text\n#habits/config\nMore text"
+  fun `isConfigMemo when header is HABITS_CONFIG then returns true`() {
+    val content = "#habits/config\nExercise | #habits/exercise"
 
     assertTrue(content.isConfigMemo())
   }
 
   @Test
-  fun `isConfigMemo when contains HABITS_CONFIG_ALT then returns true`() {
-    val content = "Some text\n#habits_config\nMore text"
+  fun `isConfigMemo when header is HABITS_CONFIG_ALT then returns true`() {
+    val content = "#habits_config\nExercise"
 
     assertTrue(content.isConfigMemo())
   }
@@ -24,6 +24,26 @@ class PostTagsExtensionsTest {
     val content = "#habits/exercise"
 
     assertFalse(content.isConfigMemo())
+  }
+
+  @Test
+  fun `isConfigMemo when config marker is below the header then returns false`() {
+    assertFalse("Some text\n#habits/config\nMore text".isConfigMemo())
+    assertFalse("Exercise | #habits/exercise\n#habits/config".isConfigMemo())
+    assertFalse("Some content #habits_config more text".isConfigMemo())
+  }
+
+  @Test
+  fun `isConfigMemo when daily memo lists habit tagged habits config then returns false`() {
+    val content = "#habits/daily 2026-11-29\n\n#habits/config\n"
+
+    assertFalse(content.isConfigMemo())
+  }
+
+  @Test
+  fun `isConfigMemo when config header has different case then returns true`() {
+    assertTrue("#Habits_Config\nExercise | #habits/exercise\nDaily | #habits/daily".isConfigMemo())
+    assertTrue("#HABITS/CONFIG\nExercise | #habits/exercise".isConfigMemo())
   }
 
   @Test
@@ -66,14 +86,56 @@ class PostTagsExtensionsTest {
     assertFalse("Notes #daily_journal".isDailyMemo())
     assertFalse("Notes #dailyreading 2026-11-29".isDailyMemo())
     assertFalse("Notes #daily/journal".isDailyMemo())
+    assertFalse("#dailyreading 2026-11-29".isDailyMemo())
+  }
+
+  @Test
+  fun `isDailyMemo when header is a habit tag starting with daily then returns false`() {
+    assertFalse("#habits/daily_walk".isDailyMemo())
+    assertFalse("#habits/daily_walk 2026-11-29\n".isDailyMemo())
+  }
+
+  @Test
+  fun `isDailyMemo when daily marker is inside a link then returns false`() {
+    assertFalse("https://example.org/log#daily".isDailyMemo())
+    assertFalse("See https://example.org/log#daily 2026-11-29".isDailyMemo())
+    assertFalse("foo#daily 2026-11-29".isDailyMemo())
+  }
+
+  @Test
+  fun `isDailyMemo when daily marker is below the header then returns false`() {
+    assertFalse("Today's habits #daily".isDailyMemo())
+    assertFalse("Notes\n#habits/daily 2026-11-29\n#habits/exercise".isDailyMemo())
   }
 
   @Test
   fun `isDailyMemo when daily marker is followed by whitespace or end then returns true`() {
     assertTrue("#habits/daily 2026-11-29\n\n#habits/daily_walk\n".isDailyMemo())
     assertTrue("#habits/daily 2026-11-29\r\n#habits/exercise".isDailyMemo())
+    assertTrue("#habits/daily\t2026-11-29".isDailyMemo())
     assertTrue("#daily\n- task".isDailyMemo())
-    assertTrue("Today's habits #daily".isDailyMemo())
+    assertTrue("#daily".isDailyMemo())
+    assertTrue("\n\n  #habits/daily 2026-11-29".isDailyMemo())
+  }
+
+  @Test
+  fun `isDailyMemo when daily marker is followed by no-break space then returns true`() {
+    assertTrue("#daily 2026-11-29".isDailyMemo())
+    assertTrue("#habits/daily 2026-11-29\n#habits/exercise".isDailyMemo())
+  }
+
+  @Test
+  fun `isDailyMemo when daily header has different case then returns true`() {
+    assertTrue("#DAILY 2026-11-29".isDailyMemo())
+    assertTrue("#Habits/Daily 2026-11-29".isDailyMemo())
+    assertTrue("#DAİLY 2026-11-29".isDailyMemo())
+  }
+
+  @Test
+  fun `isDailyMemo when daily memo lists habit tagged habits config then returns true`() {
+    val content = "#habits/daily 2026-11-29\n\n#habits/config\n"
+
+    assertTrue(content.isDailyMemo())
   }
 
   @Test
@@ -81,6 +143,13 @@ class PostTagsExtensionsTest {
     val content = "#habits/daily 2026-11-29\n\n#habits/config_backup\n"
 
     assertTrue(content.isDailyMemo())
+  }
+
+  @Test
+  fun `isDailyMemo when config header has different case and lists habit tagged habits daily then returns false`() {
+    val content = "#Habits_Config\nExercise | #habits/exercise\nDaily | #habits/daily"
+
+    assertFalse(content.isDailyMemo())
   }
 
   @Test
@@ -94,6 +163,8 @@ class PostTagsExtensionsTest {
   fun `isConfigMemo when tag only starts with config marker then returns false`() {
     assertFalse("Notes #habits/configure".isConfigMemo())
     assertFalse("Notes #habits_configuration".isConfigMemo())
+    assertFalse("#habits/configure the app".isConfigMemo())
+    assertFalse("#habits/config_backup".isConfigMemo())
   }
 
   @Test
@@ -101,28 +172,9 @@ class PostTagsExtensionsTest {
     assertTrue("#habits/config\n\nExercise | #habits/exercise | #4CAF50\n".isConfigMemo())
     assertTrue("#habits/config\nExercise | #habits/exercise".isConfigMemo())
     assertTrue("#habits_config\r\nExercise | #habits/exercise".isConfigMemo())
-    assertTrue("Exercise | #habits/exercise\n#habits/config".isConfigMemo())
-  }
-
-  @Test
-  fun `isConfigTag when starts with HABITS_CONFIG then returns true`() {
-    val tag = "#habits/config"
-
-    assertTrue(tag.isConfigTag())
-  }
-
-  @Test
-  fun `isConfigTag when starts with HABITS_CONFIG_ALT then returns true`() {
-    val tag = "#habits_config"
-
-    assertTrue(tag.isConfigTag())
-  }
-
-  @Test
-  fun `isConfigTag when does not start with config prefix then returns false`() {
-    val tag = "#habits/exercise"
-
-    assertFalse(tag.isConfigTag())
+    assertTrue("#habits/config".isConfigMemo())
+    assertTrue("#habits/config   \nExercise".isConfigMemo())
+    assertTrue("\n  #habits/config\nExercise".isConfigMemo())
   }
 
   @Test

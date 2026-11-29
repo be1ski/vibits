@@ -329,6 +329,87 @@ class SaveDailyHabitMemoUseCaseTest {
       assertEquals(dailyWalkConfigContent, repository.memos.single { it.name == "memos/config" }.content)
     }
 
+  // ========== Body tags never change the memo type ==========
+
+  private val habitNamedConfig =
+    listOf(
+      HabitConfig(tag = "#habits/config", label = "config", color = HabitColor(0xFF4CAF50)),
+      HabitConfig(tag = "#habits/exercise", label = "Exercise", color = HabitColor(0xFF2196F3)),
+    )
+
+  @Test
+  fun `when saving daily content with habit named config then creates daily memo`() =
+    runTest {
+      val repository = StatefulFakeMemosRepository()
+      val useCase = SaveDailyHabitMemoUseCase(repository)
+
+      val result = useCase("#habits/daily 2026-11-29\n\n#habits/config\n")
+
+      assertTrue(result is SaveDailyMemoResult.Created)
+      assertEquals("#habits/daily 2026-11-29\n\n#habits/config\n", result.memo.content)
+    }
+
+  @Test
+  fun `when habit named config is toggled then next toggle updates the same daily memo`() =
+    runTest {
+      val repository = StatefulFakeMemosRepository()
+      val useCase = SaveDailyHabitMemoUseCase(repository)
+      val date = LocalDate(2026, 11, 29)
+
+      val first = useCase.toggleHabit(date, "#habits/config", habitNamedConfig)
+      val second = useCase.toggleHabit(date, "#habits/exercise", habitNamedConfig)
+
+      assertTrue(first is SaveDailyMemoResult.Created)
+      assertTrue(second is SaveDailyMemoResult.Updated)
+      assertEquals(first.memo.name, second.memo.name)
+      assertEquals(listOf("#habits/daily 2026-11-29\n\n#habits/config\n#habits/exercise\n"), repository.memos.map { it.content })
+    }
+
+  @Test
+  fun `when regular memo links to daily anchor on toggled date then creates daily memo and keeps the note`() =
+    runTest {
+      val noteContent = "Reading log: https://example.org/log#daily"
+      val repository =
+        StatefulFakeMemosRepository().apply {
+          memos.add(Memo(name = "memos/note", content = noteContent, createTime = configCreateTime))
+        }
+      val useCase = SaveDailyHabitMemoUseCase(repository)
+
+      val result = useCase.toggleHabit(configDate, "#habits/exercise", dailyWalkConfig)
+
+      assertTrue(result is SaveDailyMemoResult.Created)
+      assertEquals(0, repository.updateCount)
+      assertEquals(noteContent, repository.memos.single { it.name == "memos/note" }.content)
+    }
+
+  @Test
+  fun `when config header in other case lists habit tagged habits daily then unchecking keeps the config`() =
+    runTest {
+      val previousConfigContent = "#habits/config\n\nExercise | #habits/exercise | #2196F3\n"
+      val mixedCaseConfigContent = "#Habits_Config\nExercise | #habits/exercise\nDaily | #habits/daily"
+      val repository =
+        StatefulFakeMemosRepository().apply {
+          memos.add(
+            Memo(
+              name = "memos/previous",
+              content = previousConfigContent,
+              createTime = Instant.parse("2026-11-01T12:00:00Z"),
+            ),
+          )
+          memos.add(Memo(name = "memos/mixed", content = mixedCaseConfigContent, createTime = configCreateTime))
+        }
+      val useCase = SaveDailyHabitMemoUseCase(repository)
+      val exerciseOnly = listOf(HabitConfig(tag = "#habits/exercise", label = "Exercise", color = HabitColor(0xFF2196F3)))
+
+      val result = useCase.toggleHabit(configDate, "#habits/exercise", exerciseOnly)
+
+      assertTrue(result is SaveDailyMemoResult.Created)
+      assertEquals(
+        listOf(previousConfigContent, mixedCaseConfigContent),
+        repository.memos.filter { it.name != result.memo.name }.map { it.content },
+      )
+    }
+
   // ========== Cancellation Tests ==========
 
   @Test

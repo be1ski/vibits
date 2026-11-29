@@ -4,16 +4,15 @@ import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
+import space.be1ski.vibits.feature.memos.domain.model.MemoHeader
 import space.be1ski.vibits.feature.memos.domain.model.PostTags
-import space.be1ski.vibits.feature.memos.domain.model.isConfigMemo
-import space.be1ski.vibits.feature.memos.domain.model.isConfigTag
 import space.be1ski.vibits.feature.memos.domain.model.stripHabitPrefixes
 
 /** Regex for matching whitespace sequences (for tag normalization). */
 private val WHITESPACE_REGEX = Regex("\\s+")
 
-/** Regex for matching checkbox format: "- \[x\] habit" or "* \[X\] habit". */
-private val CHECKBOX_REGEX = Regex("^\\s*[-*]\\s*\\[(x|X)\\]\\s+(.+)$")
+/** Regex for matching checkbox format: "- \[x\] habit", "* \[X\] habit" or "- \[ \] habit". */
+private val CHECKBOX_REGEX = Regex("^\\s*[-*]\\s*\\[([ xX])\\]\\s+(.+)$")
 
 /** Regex for extracting habit tags from content. */
 private val HABIT_TAG_REGEX = Regex("${PostTags.HABITS_PREFIX}[^\\s]+")
@@ -132,39 +131,30 @@ fun extractCompletedHabits(
   content: String,
   habits: Set<String>,
 ): Set<String> {
-  val done = mutableSetOf<String>()
-  val lines = content.lineSequence()
-  var sawCheckbox = false
-  lines.forEach { line ->
-    val match = CHECKBOX_REGEX.find(line)
-    if (match != null) {
-      sawCheckbox = true
-      val trailing = match.groupValues[2]
-      val habitTag = habits.firstOrNull { tag -> trailing.contains(tag) }
-      if (habitTag != null) {
-        done.add(habitTag)
-      }
-      return@forEach
+  val checkboxes = content.lineSequence().mapNotNull { CHECKBOX_REGEX.find(it) }.toList()
+  val doneTags =
+    if (checkboxes.isEmpty()) {
+      extractHabitTagsFromContent(content)
+    } else {
+      checkboxes
+        .filter { it.groupValues[1].isNotBlank() }
+        .flatMap { checkbox -> HABIT_TAG_REGEX.findAll(checkbox.groupValues[2]).map { it.value } }
+        .toSet()
     }
-  }
-  if (!sawCheckbox) {
-    val tags = extractHabitTagsFromContent(content)
-    done.addAll(tags.intersect(habits))
-  }
-  return done
+  return doneTags.intersect(habits)
 }
 
 /**
- * Extracts all habit tags from content (excluding PostTags.HABITS_DAILY marker).
+ * Extracts all habit tags below the [MemoHeader] (the whole content when there is no header).
  */
 fun extractHabitTagsFromContent(content: String?): Set<String> {
   if (content.isNullOrBlank()) {
     return emptySet()
   }
+  val body = MemoHeader.parse(content)?.body ?: content
   return HABIT_TAG_REGEX
-    .findAll(content)
+    .findAll(body)
     .map { it.value }
-    .filterNot { it.equals(PostTags.HABITS_DAILY, ignoreCase = true) }
     .toSet()
 }
 
@@ -173,14 +163,11 @@ fun extractHabitTagsFromContent(content: String?): Set<String> {
  * Returns the list of habits defined in the memo, or empty list if not a config memo.
  */
 fun parseConfigFromContent(content: String): List<HabitConfig> {
-  if (!content.isConfigMemo()) {
-    return emptyList()
-  }
-  return content
+  val header = MemoHeader.parse(content) as? MemoHeader.Config ?: return emptyList()
+  return header.body
     .lineSequence()
     .map { it.trim() }
     .filter { it.isNotBlank() }
-    .filterNot { it.isConfigTag() }
     .mapNotNull { line -> parseHabitConfigLine(line) }
     .distinctBy { it.tag }
     .toList()

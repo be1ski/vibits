@@ -23,10 +23,10 @@ import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.habits.localizedHabitLabel
 import space.be1ski.vibits.feature.habits.domain.extractCompletedHabits
-import space.be1ski.vibits.feature.habits.domain.extractDateFromTrackingContent
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.demoHabit
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.parseDailyDateFromContent
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 @Composable
@@ -39,7 +39,7 @@ internal fun HabitsTrackingCard(
   val timeZone = TimeZone.currentSystemDefault()
 
   // Extract date from tracking memo content
-  val trackedDate = extractDateFromTrackingContent(memo.content)
+  val trackedDate = parseDailyDateFromContent(memo.content)
   if (trackedDate == null) {
     // Fallback to plain text if date cannot be extracted
     val instant = memo.createTime ?: memo.updateTime

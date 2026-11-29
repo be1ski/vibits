@@ -262,7 +262,7 @@ class HabitsEffectHandlerTest {
     runTest {
       val date = LocalDate(2026, 1, 30)
       val existingMemo =
-        Memo(name = "memos/existing", content = "#habits/daily 2026-01-30\n\n- [x] exercise")
+        Memo(name = "memos/existing", content = "#habits/daily 2026-01-30\n\n- [x] #habits/exercise")
       val repository =
         FakeMemosRepository().apply {
           cachedMemosResult = listOf(existingMemo)
@@ -272,14 +272,14 @@ class HabitsEffectHandlerTest {
       val habitsConfig =
         listOf(
           space.be1ski.vibits.feature.habits.domain.model
-            .HabitConfig(tag = "exercise", label = "Exercise"),
+            .HabitConfig(tag = "#habits/exercise", label = "Exercise"),
         )
 
       val actions =
         handler(
           HabitsEffect.ToggleDailyHabit(
             date = date,
-            habitTag = "exercise",
+            habitTag = "#habits/exercise",
             habitsConfig = habitsConfig,
           ),
         ).toList()

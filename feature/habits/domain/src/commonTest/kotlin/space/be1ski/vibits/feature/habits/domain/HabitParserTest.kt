@@ -230,6 +230,45 @@ class HabitParserTest {
   }
 
   @Test
+  fun `when daily memo lists habit named daily then counts it as completed`() {
+    val content = "#habits/daily 2026-11-29\n\n#habits/daily\n"
+    val habits = setOf("#habits/daily", "#habits/exercise")
+
+    val result = extractCompletedHabits(content, habits)
+
+    assertEquals(setOf("#habits/daily"), result)
+  }
+
+  @Test
+  fun `when daily memo lists habit named daily then extracts its tag`() {
+    val content = "#habits/daily 2026-11-29\n\n#habits/daily\n#habits/exercise\n"
+
+    val result = extractHabitTagsFromContent(content)
+
+    assertEquals(setOf("#habits/daily", "#habits/exercise"), result)
+  }
+
+  @Test
+  fun `when checkbox lines are all unchecked then nothing is completed`() {
+    val content = "#daily 2026-11-29\n- [ ] #habits/exercise\n- [ ] #habits/reading"
+    val habits = setOf("#habits/exercise", "#habits/reading")
+
+    val result = extractCompletedHabits(content, habits)
+
+    assertTrue(result.isEmpty())
+  }
+
+  @Test
+  fun `when checked line has longer tag of another habit then credits only the whole tag`() {
+    val content = "#daily 2026-11-29\n- [x] #habits/daily_walk\n- [x] #habits/reading"
+    val habits = linkedSetOf("#habits/daily", "#habits/read", "#habits/daily_walk", "#habits/reading")
+
+    val result = extractCompletedHabits(content, habits)
+
+    assertEquals(setOf("#habits/daily_walk", "#habits/reading"), result)
+  }
+
+  @Test
   fun `when content is null then returns empty set`() {
     val result = extractHabitTagsFromContent(null)
     assertTrue(result.isEmpty())
@@ -367,6 +406,33 @@ class HabitParserTest {
       #habits/daily 2024-01-15
       #habits/exercise
       """.trimIndent()
+
+    val result = parseConfigFromContent(content)
+
+    assertTrue(result.isEmpty())
+  }
+
+  @Test
+  fun `when config lists bare habit tags starting with config marker then parses them`() {
+    val content = "#habits/config\n#habits/config_backup\n#habits/config\nExercise | #habits/exercise"
+
+    val result = parseConfigFromContent(content)
+
+    assertEquals(listOf("#habits/config_backup", "#habits/config", "#habits/exercise"), result.map { it.tag })
+  }
+
+  @Test
+  fun `when config header has different case then parses habits`() {
+    val content = "#Habits_Config\nExercise | #habits/exercise\nDaily | #habits/daily"
+
+    val result = parseConfigFromContent(content)
+
+    assertEquals(listOf("#habits/exercise", "#habits/daily"), result.map { it.tag })
+  }
+
+  @Test
+  fun `when config marker is below the header then returns empty list`() {
+    val content = "Notes\n#habits/config\nExercise | #habits/exercise"
 
     val result = parseConfigFromContent(content)
 

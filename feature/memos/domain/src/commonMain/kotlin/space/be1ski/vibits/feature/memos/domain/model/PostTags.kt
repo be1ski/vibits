@@ -17,25 +17,15 @@ object PostTags {
   const val HABITS_HASHTAG = "#habits"
 }
 
-// A marker is a whole tag: like a habit tag (`#habits/` + non-whitespace), it ends at whitespace or end of text.
-private const val TAG_END = "(?!\\S)"
-private val CONFIG_MARKER_REGEX = Regex("(?:${PostTags.HABITS_CONFIG}|${PostTags.HABITS_CONFIG_ALT})$TAG_END")
-private val DAILY_MARKER_REGEX = Regex("(?:${PostTags.HABITS_DAILY}|${PostTags.DAILY})$TAG_END")
+/**
+ * Checks if this string is a config memo: its [MemoHeader] is a config marker.
+ */
+fun String.isConfigMemo(): Boolean = MemoHeader.parse(this) is MemoHeader.Config
 
 /**
- * Checks if this string represents a config memo by detecting config tags in content.
+ * Checks if this string is a daily habits memo: its [MemoHeader] is a daily marker.
  */
-fun String.isConfigMemo(): Boolean = CONFIG_MARKER_REGEX.containsMatchIn(this)
-
-/**
- * Checks if this string represents a daily habits memo. A config memo is never a daily memo.
- */
-fun String.isDailyMemo(): Boolean = !isConfigMemo() && DAILY_MARKER_REGEX.containsMatchIn(this)
-
-/**
- * Checks if this string is a config tag (starts with config prefix).
- */
-fun String.isConfigTag(): Boolean = startsWith(PostTags.HABITS_CONFIG) || startsWith(PostTags.HABITS_CONFIG_ALT)
+fun String.isDailyMemo(): Boolean = MemoHeader.parse(this) is MemoHeader.Daily
 
 /**
  * Removes habit tag prefixes from this string.
