@@ -1,7 +1,12 @@
 package space.be1ski.vibits.feature.sync.data
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
@@ -388,6 +393,50 @@ class OfflineFirstMemosRepositoryTest {
       assertEquals("Real content", cache.memos.first().content)
     }
 
+  @Test
+  fun `when restoreServerMemo for a memo with a pending operation then keeps the cached memo`() =
+    runTest {
+      val (repository, cache, syncQueue) = createRepository()
+      cache.memos.add(Memo(name = "memos/1", content = "Local edit"))
+      syncQueue.operations.add(
+        SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "Local edit"),
+      )
+
+      repository.restoreServerMemo("memos/1", Memo(name = "memos/1", content = "Server"))
+
+      assertEquals(listOf("Local edit"), cache.memos.map { it.content })
+    }
+
+  @Test
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun `when restoreServerMemo runs during a local edit then the local edit stays in the cache`() =
+    runTest {
+      val (repository, cache, syncQueue) = createRepository()
+      cache.memos.add(Memo(name = "memos/1", content = "Old"))
+      val enqueueGate = CompletableDeferred<Unit>()
+      syncQueue.addOperationGate = enqueueGate
+
+      val edit = launch { repository.updateMemoLocally("memos/1", "Local edit") }
+      runCurrent()
+      val restore = launch { repository.restoreServerMemo("memos/1", Memo(name = "memos/1", content = "Server")) }
+      runCurrent()
+      enqueueGate.complete(Unit)
+      joinAll(edit, restore)
+
+      assertEquals(listOf("Local edit"), cache.memos.map { it.content })
+    }
+
+  @Test
+  fun `when restoreServerMemo for a memo without pending operations then caches the server version`() =
+    runTest {
+      val (repository, cache, _) = createRepository()
+      cache.memos.add(Memo(name = "memos/1", content = "Local edit"))
+
+      repository.restoreServerMemo("memos/1", Memo(name = "memos/1", content = "Server"))
+
+      assertEquals(listOf("Server"), cache.memos.map { it.content })
+    }
+
   // ========== Fake Implementations ==========
 
   private class FakeMemoCache : MemoCache {
@@ -426,7 +475,11 @@ class OfflineFirstMemosRepositoryTest {
     /** When true, updateContent always returns false to simulate race condition */
     var simulateUpdateContentRace = false
 
+    /** When set, addOperation suspends until it completes, so a local write holds the repository lock */
+    var addOperationGate: CompletableDeferred<Unit>? = null
+
     override suspend fun addOperation(operation: SyncOperation) {
+      addOperationGate?.await()
       operations.add(operation)
     }
 

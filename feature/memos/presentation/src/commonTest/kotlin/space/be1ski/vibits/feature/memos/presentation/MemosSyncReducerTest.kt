@@ -121,12 +121,40 @@ class MemosSyncReducerTest {
     }
 
   @Test
-  fun `when ResolveKeepServer then starts syncing and emits ForceServerSync`() =
-    memosReducer.test(MemosState(syncConflicts = listOf(testConflict))) {
-      send(MemosAction.Sync.ResolveKeepServer)
+  fun `when ResolveKeepServer then emits ForceServerSync with the operation ids from the action`() {
+    val newerConflict = testConflict.copy(operation = testOperation.copy(id = "op2", memoName = "memos/2"))
+    memosReducer.test(MemosState(syncConflicts = listOf(testConflict, newerConflict))) {
+      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
 
-      assertState { isSyncing }
-      assertCommands(MemosEffect.ForceServerSync)
+      assertCommands(MemosEffect.ForceServerSync(setOf("op1")))
+    }
+  }
+
+  @Test
+  fun `when CachedMemosReloaded then shows the memos sorted and keeps the error`() {
+    val olderMemo = testMemo.copy(name = "memos/0", createTime = Instant.fromEpochMilliseconds(500L))
+    memosReducer.test(MemosState(errorMessage = "Network error", memosRevision = 3)) {
+      send(MemosAction.Sync.CachedMemosReloaded(listOf(olderMemo, testMemo)))
+
+      assertState { memos == listOf(testMemo, olderMemo) && memosRevision == 4 && errorMessage == "Network error" }
+    }
+  }
+
+  @Test
+  fun `when CachedMemosReloaded in offline mode then does nothing`() =
+    memosReducer.test(MemosState(isOfflineMode = true)) {
+      send(MemosAction.Sync.CachedMemosReloaded(listOf(testMemo)))
+
+      assertState { memos.isEmpty() && memosRevision == 0 }
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when ResolveKeepServer then closes the conflict dialog and keeps syncing`() =
+    memosReducer.test(MemosState(syncConflicts = listOf(testConflict), showConflictDialog = true)) {
+      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
+
+      assertState { isSyncing && !showConflictDialog }
     }
 
   @Test
@@ -199,7 +227,7 @@ class MemosSyncReducerTest {
   @Test
   fun `when ResolveKeepServer in offline mode then does nothing`() =
     memosReducer.test(MemosState(isOfflineMode = true)) {
-      send(MemosAction.Sync.ResolveKeepServer)
+      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
 
       assertState { !isSyncing }
       assertNoEffects()

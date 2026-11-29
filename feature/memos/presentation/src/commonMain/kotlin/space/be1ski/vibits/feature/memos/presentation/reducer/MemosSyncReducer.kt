@@ -41,6 +41,10 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
         command(MemosEffect.LoadSyncStatus)
       }
 
+      is MemosAction.Sync.CachedMemosReloaded -> {
+        state { state.copy(memos = sortedMemos(action.memos), memosRevision = state.memosRevision + 1) }
+      }
+
       is MemosAction.Sync.SyncConflictDetected -> {
         state {
           state.copy(
@@ -66,8 +70,8 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
       }
 
       is MemosAction.Sync.ResolveKeepServer -> {
-        state { state.copy(isSyncing = true) }
-        command(MemosEffect.ForceServerSync)
+        state { state.copy(isSyncing = true, showConflictDialog = false) }
+        command(MemosEffect.ForceServerSync(action.operationIds))
       }
 
       is MemosAction.Sync.DismissConflictDialog -> {

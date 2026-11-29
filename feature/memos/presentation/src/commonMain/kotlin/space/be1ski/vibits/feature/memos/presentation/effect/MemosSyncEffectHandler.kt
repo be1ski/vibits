@@ -2,12 +2,15 @@ package space.be1ski.vibits.feature.memos.presentation.effect
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import space.be1ski.vibits.core.elm.EffectHandler
 import space.be1ski.vibits.core.elm.actions
+import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.feature.memos.domain.usecase.LoadCachedMemosUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.memos.presentation.state.toServerFailure
@@ -23,6 +26,7 @@ class MemosSyncEffectHandler(
   private val syncEngine: SyncEngine,
   private val syncQueueRepository: SyncQueueRepository,
   private val loadSyncDebounceDuration: LoadSyncDebounceDurationUseCase,
+  private val loadCachedMemos: LoadCachedMemosUseCase,
 ) : EffectHandler<MemosEffect.Sync, MemosAction> {
   private val debounceMutex = Mutex()
   private var latestPerformSyncRequestId = 0L
@@ -32,7 +36,7 @@ class MemosSyncEffectHandler(
       is MemosEffect.PerformSync -> handlePerformSync(debounce = true)
       is MemosEffect.PerformSyncNow -> handlePerformSync(debounce = false)
       is MemosEffect.ForceLocalSync -> handleForceLocalSync()
-      is MemosEffect.ForceServerSync -> handleForceServerSync()
+      is MemosEffect.ForceServerSync -> handleForceServerSync(effect.operationIds)
       is MemosEffect.LoadSyncStatus -> handleLoadSyncStatus()
       is MemosEffect.ObserveSyncStatus -> handleObserveSyncStatus()
     }
@@ -91,27 +95,35 @@ class MemosSyncEffectHandler(
       }
     }
 
-  private fun handleForceServerSync(): Flow<MemosAction> =
+  private fun handleForceServerSync(operationIds: Set<String>): Flow<MemosAction> =
     actions {
       Log.d(TAG, "Forcing server sync")
-      when (val result = syncEngine.forceServerSync()) {
+      when (val result = syncEngine.forceServerSync(operationIds)) {
         is SyncResult.Success -> {
           Log.i(TAG, "Force server sync completed")
           emit(MemosAction.Sync.SyncCompleted(result.syncedMemos))
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Force server sync error: ${result.message}")
-          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.FORCE_SERVER_SYNC)))
+          emitCachedMemos()
+          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.SYNC)))
         }
         is SyncResult.Conflict -> {
-          // Shouldn't happen with force sync
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC)))
+          Log.w(TAG, "Force server sync conflicts: ${result.conflicts.size}")
+          emitCachedMemos()
+          emit(MemosAction.Sync.SyncConflictDetected(result.conflicts))
         }
         is SyncResult.NoCredentials -> {
           emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))
         }
       }
     }
+
+  private suspend fun FlowCollector<MemosAction>.emitCachedMemos() {
+    runSuspendCatching { loadCachedMemos() }
+      .onSuccess { memos -> emit(MemosAction.Sync.CachedMemosReloaded(memos)) }
+      .onFailure { e -> Log.w(TAG, "Failed to reload cached memos: ${e::class.simpleName}: ${e.message}") }
+  }
 
   private fun handleLoadSyncStatus(): Flow<MemosAction> =
     actions {

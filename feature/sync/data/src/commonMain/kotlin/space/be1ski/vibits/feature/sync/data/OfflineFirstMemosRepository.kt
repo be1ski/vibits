@@ -237,6 +237,24 @@ class OfflineFirstMemosRepository(
   }
 
   /**
+   * Puts the server version of a memo into the local cache, or removes the memo when the server has none.
+   * A memo that still has a pending operation keeps its local version.
+   * Used when the user keeps the server version of a conflict.
+   * Thread-safe.
+   */
+  suspend fun restoreServerMemo(
+    name: String,
+    serverMemo: Memo?,
+  ) = mutex.withLock {
+    if (syncQueue.getPendingOperations().any { it.memoName == name }) {
+      Log.d(TAG, "Kept local memo with pending changes: $name")
+    } else {
+      if (serverMemo != null) memoCache.upsertMemo(serverMemo) else memoCache.deleteMemo(name)
+      Log.d(TAG, "Restored server version of memo: $name")
+    }
+  }
+
+  /**
    * Clears all online mode data (cache and pending operations).
    * Called when switching away from ONLINE mode to prevent data leakage.
    * Thread-safe.

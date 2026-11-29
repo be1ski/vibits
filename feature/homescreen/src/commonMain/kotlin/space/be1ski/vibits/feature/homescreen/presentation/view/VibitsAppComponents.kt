@@ -123,7 +123,9 @@ private fun MemosDialogs(
     SyncConflictDialog(
       conflictCount = memosState.syncConflicts.size,
       onKeepLocal = { dispatchMemos(MemosAction.Sync.ResolveKeepLocal) },
-      onKeepServer = { dispatchMemos(MemosAction.Sync.ResolveKeepServer) },
+      onKeepServer = {
+        dispatchMemos(MemosAction.Sync.ResolveKeepServer(memosState.syncConflicts.map { it.operation.id }.toSet()))
+      },
       onDismiss = { dispatchMemos(MemosAction.Sync.DismissConflictDialog) },
     )
   }

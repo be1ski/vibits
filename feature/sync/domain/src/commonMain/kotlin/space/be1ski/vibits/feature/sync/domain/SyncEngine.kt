@@ -7,7 +7,7 @@ interface SyncEngine {
 
   suspend fun performSync(): SyncResult
 
-  suspend fun forceServerSync(): SyncResult
+  suspend fun forceServerSync(operationIds: Set<String>): SyncResult
 
   suspend fun forceLocalSync(): SyncResult
 }
