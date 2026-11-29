@@ -74,10 +74,12 @@ sealed interface MemosAction : Action {
 
     data class MemoCreated(
       val memo: Memo,
+      val attemptId: Int?,
     ) : Crud
 
     data class MemoUpdated(
       val memo: Memo,
+      val attemptId: Int?,
     ) : Crud
 
     data class MemoDeleted(
@@ -86,6 +88,7 @@ sealed interface MemosAction : Action {
 
     data class OperationFailed(
       val error: String,
+      val attemptId: Int?,
     ) : Crud
   }
 

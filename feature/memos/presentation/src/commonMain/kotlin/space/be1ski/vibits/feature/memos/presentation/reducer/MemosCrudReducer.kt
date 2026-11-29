@@ -11,12 +11,12 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
     when (action) {
       is MemosAction.Crud.CreateMemo -> {
         state { state.copy(isLoading = true) }
-        command(MemosEffect.CreateMemo(action.content))
+        command(MemosEffect.CreateMemo(action.content, null))
       }
 
       is MemosAction.Crud.UpdateMemo -> {
         state { state.copy(isLoading = true) }
-        command(MemosEffect.UpdateMemo(action.name, action.content))
+        command(MemosEffect.UpdateMemo(action.name, action.content, null))
       }
 
       is MemosAction.Crud.DeleteMemo -> {
@@ -26,7 +26,14 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
 
       is MemosAction.Crud.MemoCreated -> {
         val updatedMemos = sortedMemos(state.memos + action.memo)
-        state { state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1, isLoading = false) }
+        state {
+          val created = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1, isLoading = false)
+          if (state.createDialogAttemptId.isSameAttempt(action.attemptId)) {
+            created.copy(showCreateDialog = false, createDialogContent = "", createDialogAttemptId = null)
+          } else {
+            created
+          }
+        }
         // Trigger sync to push local changes to server in online mode
         if (!state.isOfflineMode) {
           command(MemosEffect.PerformSync)
@@ -40,7 +47,14 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
               if (memo.name == action.memo.name) action.memo else memo
             },
           )
-        state { state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1, isLoading = false) }
+        state {
+          val updated = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1, isLoading = false)
+          if (state.editDialogAttemptId.isSameAttempt(action.attemptId)) {
+            updated.copy(showEditDialog = false, editDialogContent = "", editDialogMemo = null, editDialogAttemptId = null)
+          } else {
+            updated
+          }
+        }
         // Trigger sync to push local changes to server in online mode
         if (!state.isOfflineMode) {
           command(MemosEffect.PerformSync)
@@ -57,7 +71,17 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
       }
 
       is MemosAction.Crud.OperationFailed -> {
-        state { state.copy(isLoading = false, errorMessage = action.error) }
+        state {
+          when {
+            state.createDialogAttemptId.isSameAttempt(action.attemptId) ->
+              state.copy(isLoading = false, createDialogAttemptId = null, createDialogFailed = true)
+            state.editDialogAttemptId.isSameAttempt(action.attemptId) ->
+              state.copy(isLoading = false, editDialogAttemptId = null, editDialogFailed = true)
+            else -> state.copy(isLoading = false, errorMessage = action.error)
+          }
+        }
       }
     }
   }
+
+private fun Int?.isSameAttempt(attemptId: Int?): Boolean = this != null && this == attemptId

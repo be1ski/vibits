@@ -134,6 +134,7 @@
     <string name="msg_delete_config_warning">Are you sure you want to delete this config? This will permanently remove the configuration post from your memos.</string>
     <string name="msg_empty_state_no_habits">Create one to start tracking offline.</string>
     <string name="msg_checkins_calc_failed">Couldn't calculate check-ins</string>
+    <string name="msg_memo_save_failed">Couldn't save the memo. Try again.</string>
     <string name="msg_delete_day_confirm">No habits selected. The daily entry will be deleted.</string>
     <string name="msg_delete_day_warning">Are you sure you want to delete this day's entry? This will permanently remove the tracking post from your memos.</string>
     <string name="msg_edit_config_warning">Editing this config will affect all historical data. New habits will appear as "not completed" for past days.</string>

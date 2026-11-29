@@ -161,8 +161,7 @@ class MemosReducerTest {
       send(MemosAction.Crud.CreateMemo("New memo content"))
 
       assertState { isLoading }
-      val effect = assertHasCommand<MemosEffect.CreateMemo>()
-      assertEquals("New memo content", effect.content)
+      assertCommands(MemosEffect.CreateMemo("New memo content", null))
     }
 
   @Test
@@ -171,9 +170,7 @@ class MemosReducerTest {
       send(MemosAction.Crud.UpdateMemo("memos/1", "Updated content"))
 
       assertState { isLoading }
-      val effect = assertHasCommand<MemosEffect.UpdateMemo>()
-      assertEquals("memos/1", effect.name)
-      assertEquals("Updated content", effect.content)
+      assertCommands(MemosEffect.UpdateMemo("memos/1", "Updated content", null))
     }
 
   @Test
@@ -189,7 +186,7 @@ class MemosReducerTest {
   @Test
   fun `when MemoCreated then adds memo stops loading and triggers sync`() =
     memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo))) {
-      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "New")))
+      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "New"), null))
 
       assertState { memos.size == 2 && !isLoading }
       assertCommands(MemosEffect.PerformSync)
@@ -198,7 +195,7 @@ class MemosReducerTest {
   @Test
   fun `when MemoUpdated then updates memo stops loading and triggers sync`() =
     memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo))) {
-      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content")))
+      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), null))
 
       assertState { memos.size == 1 && memos.first().content == "Updated content" && !isLoading }
       assertCommands(MemosEffect.PerformSync)
@@ -216,7 +213,7 @@ class MemosReducerTest {
   @Test
   fun `when MemoCreated in offline mode then does not trigger sync`() =
     memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo), isOfflineMode = true)) {
-      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "New")))
+      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "New"), null))
 
       assertState { memos.size == 2 && !isLoading }
       assertNoEffects()
@@ -225,7 +222,7 @@ class MemosReducerTest {
   @Test
   fun `when OperationFailed then sets error and stops loading`() =
     memosReducer.test(MemosState(isLoading = true)) {
-      send(MemosAction.Crud.OperationFailed("Network error"))
+      send(MemosAction.Crud.OperationFailed("Network error", null))
 
       assertState { !isLoading && errorMessage == "Network error" }
       assertNoEffects()
@@ -303,22 +300,206 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when DismissCreateDialog then closes dialog and clears content`() =
-    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Some content")) {
+  fun `when DismissCreateDialog then closes dialog and clears content and failure`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Some content", createDialogFailed = true)) {
       send(MemosAction.CreateDialog.DismissCreateDialog)
 
-      assertState { !showCreateDialog && createDialogContent == "" }
+      assertState { !showCreateDialog && createDialogContent == "" && !createDialogFailed }
       assertNoEffects()
     }
 
   @Test
-  fun `when ConfirmCreateDialog with content then closes dialog and emits CreateMemo`() =
+  fun `when ConfirmCreateDialog with content then keeps dialog open while saving and emits CreateMemo`() =
     memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "  New memo  ")) {
       send(MemosAction.CreateDialog.ConfirmCreateDialog)
 
-      assertState { !showCreateDialog && createDialogContent == "" && isLoading }
-      val effect = assertHasCommand<MemosEffect.CreateMemo>()
-      assertEquals("New memo", effect.content)
+      assertState { showCreateDialog && createDialogContent == "  New memo  " && createDialogSaving && isLoading }
+      assertCommands(MemosEffect.CreateMemo("New memo", 1))
+    }
+
+  @Test
+  fun `when the memo is created then the create dialog closes and clears the text`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "Buy milk"), 1))
+
+      assertState { !showCreateDialog && createDialogContent == "" && !createDialogSaving && memos.size == 1 }
+    }
+
+  @Test
+  fun `when creating a memo fails then the dialog stays open with the typed text and the failure`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+
+      assertState {
+        showCreateDialog && createDialogContent == "Buy milk" && !createDialogSaving && createDialogFailed && !isLoading
+      }
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when creating a memo fails then the error stays in the dialog only`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+
+      assertEquals(null, state.errorMessage)
+    }
+
+  @Test
+  fun `when retrying after a failed create then emits CreateMemo with a new attempt and clears the failure`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+
+      assertState { showCreateDialog && createDialogSaving && !createDialogFailed }
+      assertCommands(MemosEffect.CreateMemo("Buy milk", 2))
+    }
+
+  @Test
+  fun `when a retried create succeeds then no error is left`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "Buy milk"), 2))
+
+      assertState { !showCreateDialog && !createDialogFailed && errorMessage == null }
+    }
+
+  @Test
+  fun `when ConfirmCreateDialog while saving then does not create a second memo`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+
+      assertEquals(listOf<MemosEffect>(MemosEffect.CreateMemo("Buy milk", 1)), allEmittedCommands)
+    }
+
+  @Test
+  fun `when text arrives after ConfirmCreateDialog then the dialog keeps the confirmed text`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk and eggs"))
+
+      assertState { createDialogContent == "Buy milk" && createDialogSaving }
+      assertNoEffects()
+      assertEquals(listOf<MemosEffect>(MemosEffect.CreateMemo("Buy milk", 1)), allEmittedCommands)
+    }
+
+  @Test
+  fun `when text arrives after ConfirmCreateDialog and the memo is created then the dialog closes`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk and eggs"))
+
+      assertState { createDialogContent == "Buy milk" }
+
+      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "Buy milk"), 1))
+      assertState { !showCreateDialog && createDialogContent == "" && !createDialogSaving }
+    }
+
+  @Test
+  fun `when text arrives after ConfirmCreateDialog and the create fails then the confirmed text stays editable`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk and eggs"))
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+
+      assertState { showCreateDialog && createDialogContent == "Buy milk" && createDialogFailed }
+
+      send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk and bread"))
+      assertState { createDialogContent == "Buy milk and bread" }
+    }
+
+  @Test
+  fun `when a delete fails before the create dialog confirms then the dialog shows no failure`() =
+    memosReducer.test(MemosState(memos = listOf(testMemo))) {
+      send(MemosAction.Crud.DeleteMemo("memos/1"))
+      send(MemosAction.CreateDialog.ShowCreateDialog)
+      send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk"))
+      send(MemosAction.Crud.OperationFailed("Memo not found", null))
+
+      assertState { showCreateDialog && createDialogContent == "Buy milk" && !createDialogFailed }
+      assertEquals("Memo not found", state.errorMessage)
+
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      assertCommands(MemosEffect.CreateMemo("Buy milk", 1))
+    }
+
+  @Test
+  fun `when a delete fails while the create dialog is saving then the dialog keeps saving`() =
+    memosReducer.test(MemosState(memos = listOf(testMemo))) {
+      send(MemosAction.Crud.DeleteMemo("memos/1"))
+      send(MemosAction.CreateDialog.ShowCreateDialog)
+      send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk"))
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.Crud.OperationFailed("Memo not found", null))
+
+      assertState { showCreateDialog && createDialogContent == "Buy milk" && createDialogSaving && !createDialogFailed }
+      assertEquals("Memo not found", state.errorMessage)
+
+      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "Buy milk"), 1))
+      assertState { !showCreateDialog && createDialogContent == "" }
+    }
+
+  @Test
+  fun `when an earlier create finishes before the reopened dialog confirms then the reopened dialog keeps its text`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.CreateDialog.DismissCreateDialog)
+      send(MemosAction.CreateDialog.ShowCreateDialog)
+      send(MemosAction.CreateDialog.UpdateCreateContent("Call mom"))
+      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "Buy milk"), 1))
+
+      assertState { showCreateDialog && createDialogContent == "Call mom" && !createDialogSaving && memos.size == 1 }
+
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      assertCommands(MemosEffect.CreateMemo("Call mom", 2))
+    }
+
+  @Test
+  fun `when an earlier create finishes while the reopened dialog is saving then the reopened dialog stays open`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.CreateDialog.DismissCreateDialog)
+      send(MemosAction.CreateDialog.ShowCreateDialog)
+      send(MemosAction.CreateDialog.UpdateCreateContent("Call mom"))
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "Buy milk"), 1))
+
+      assertState { showCreateDialog && createDialogContent == "Call mom" && createDialogSaving && memos.size == 1 }
+
+      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/3", content = "Call mom"), 2))
+      assertState { !showCreateDialog && createDialogContent == "" && memos.size == 2 }
+    }
+
+  @Test
+  fun `when an earlier create fails while the reopened dialog is saving then the error goes to the screen`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.CreateDialog.DismissCreateDialog)
+      send(MemosAction.CreateDialog.ShowCreateDialog)
+      send(MemosAction.CreateDialog.UpdateCreateContent("Call mom"))
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+
+      assertState { showCreateDialog && createDialogContent == "Call mom" && createDialogSaving && !createDialogFailed }
+      assertEquals("disk I/O error", state.errorMessage)
+    }
+
+  @Test
+  fun `when a create fails while the edit dialog is saving then only the create dialog shows the failure`() =
+    memosReducer.test(MemosState(memos = listOf(testMemo), showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.EditDialog.ShowEditDialog(testMemo))
+      send(MemosAction.EditDialog.UpdateEditContent("Edited"))
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+
+      assertState { createDialogFailed && !createDialogSaving && editDialogSaving && !editDialogFailed }
     }
 
   @Test
@@ -350,40 +531,227 @@ class MemosReducerTest {
 
   @Test
   fun `when DismissEditDialog then closes dialog and clears state`() =
-    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Content", editDialogMemo = testMemo)) {
+    memosReducer.test(
+      MemosState(showEditDialog = true, editDialogContent = "Content", editDialogMemo = testMemo, editDialogFailed = true),
+    ) {
       send(MemosAction.EditDialog.DismissEditDialog)
 
-      assertState { !showEditDialog && editDialogContent == "" && editDialogMemo == null }
+      assertState { !showEditDialog && editDialogContent == "" && editDialogMemo == null && !editDialogFailed }
       assertNoEffects()
     }
 
   @Test
-  fun `when ConfirmEditDialog with content then closes dialog and emits UpdateMemo`() =
-    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "  Updated  ", editDialogMemo = testMemo)) {
+  fun `when ConfirmEditDialog with content then keeps dialog open while saving and emits UpdateMemo`() =
+    memosReducer.test(
+      MemosState(showEditDialog = true, editDialogContent = "  Updated  ", editDialogMemo = testMemo, editDialogFailed = true),
+    ) {
       send(MemosAction.EditDialog.ConfirmEditDialog)
 
-      assertState { !showEditDialog && editDialogContent == "" && editDialogMemo == null && isLoading }
-      val effect = assertHasCommand<MemosEffect.UpdateMemo>()
-      assertEquals(testMemo.name, effect.name)
-      assertEquals("Updated", effect.content)
+      assertState {
+        showEditDialog && editDialogContent == "  Updated  " && editDialogMemo == testMemo && editDialogSaving &&
+          !editDialogFailed && isLoading
+      }
+      assertCommands(MemosEffect.UpdateMemo("memos/1", "Updated", 1))
     }
 
   @Test
-  fun `when ConfirmEditDialog with blank content then does nothing`() =
-    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "   ", editDialogMemo = testMemo)) {
+  fun `when ConfirmEditDialog with blank content then does nothing`() {
+    val blankDraft = MemosState(showEditDialog = true, editDialogContent = "   ", editDialogMemo = testMemo)
+    memosReducer.test(blankDraft) {
       send(MemosAction.EditDialog.ConfirmEditDialog)
 
-      assertState { showEditDialog }
+      assertState(blankDraft)
+      assertNoEffects()
+    }
+  }
+
+  @Test
+  fun `when ConfirmEditDialog with null memo then does nothing`() {
+    val draftWithoutMemo = MemosState(showEditDialog = true, editDialogContent = "Content", editDialogMemo = null)
+    memosReducer.test(draftWithoutMemo) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+
+      assertState(draftWithoutMemo)
+      assertNoEffects()
+    }
+  }
+
+  @Test
+  fun `when the memo is updated then the edit dialog closes and clears its state`() =
+    memosReducer.test(
+      MemosState(memos = listOf(testMemo), showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo),
+    ) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Edited"), 1))
+
+      assertState { !showEditDialog && editDialogContent == "" && editDialogMemo == null && !editDialogSaving }
+    }
+
+  @Test
+  fun `when editing a memo fails then the dialog stays open with the edited text and the failure`() =
+    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo)) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+
+      assertState {
+        showEditDialog && editDialogContent == "Edited" && editDialogMemo == testMemo && !editDialogSaving &&
+          editDialogFailed && !isLoading
+      }
       assertNoEffects()
     }
 
   @Test
-  fun `when ConfirmEditDialog with null memo then does nothing`() =
-    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Content", editDialogMemo = null)) {
+  fun `when editing a memo fails then the error stays in the dialog only`() =
+    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo)) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+
+      assertEquals(null, state.errorMessage)
+    }
+
+  @Test
+  fun `when a retried edit succeeds then no error is left`() =
+    memosReducer.test(
+      MemosState(memos = listOf(testMemo), showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo),
+    ) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      assertCommands(MemosEffect.UpdateMemo("memos/1", "Edited", 2))
+      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Edited"), 2))
+
+      assertState { !showEditDialog && !editDialogFailed && errorMessage == null }
+    }
+
+  @Test
+  fun `when ConfirmEditDialog while saving then does not send a second update`() =
+    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo)) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
       send(MemosAction.EditDialog.ConfirmEditDialog)
 
-      assertState { showEditDialog }
+      assertEquals(listOf<MemosEffect>(MemosEffect.UpdateMemo("memos/1", "Edited", 1)), allEmittedCommands)
+    }
+
+  @Test
+  fun `when text arrives after ConfirmEditDialog then the dialog keeps the confirmed text`() =
+    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo)) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.EditDialog.UpdateEditContent("Edited again"))
+
+      assertState { editDialogContent == "Edited" && editDialogSaving }
       assertNoEffects()
+      assertEquals(listOf<MemosEffect>(MemosEffect.UpdateMemo("memos/1", "Edited", 1)), allEmittedCommands)
+    }
+
+  @Test
+  fun `when text arrives after ConfirmEditDialog and the memo is updated then the dialog closes`() =
+    memosReducer.test(
+      MemosState(memos = listOf(testMemo), showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo),
+    ) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.EditDialog.UpdateEditContent("Edited again"))
+
+      assertState { editDialogContent == "Edited" }
+
+      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Edited"), 1))
+      assertState { !showEditDialog && editDialogContent == "" && !editDialogSaving }
+    }
+
+  @Test
+  fun `when text arrives after ConfirmEditDialog and the edit fails then the confirmed text stays editable`() =
+    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo)) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.EditDialog.UpdateEditContent("Edited again"))
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+
+      assertState { showEditDialog && editDialogContent == "Edited" && editDialogFailed }
+
+      send(MemosAction.EditDialog.UpdateEditContent("Edited once more"))
+      assertState { editDialogContent == "Edited once more" }
+    }
+
+  @Test
+  fun `when a delete fails before the edit dialog confirms then the dialog shows no failure`() =
+    memosReducer.test(MemosState(memos = listOf(testMemo))) {
+      send(MemosAction.Crud.DeleteMemo("memos/2"))
+      send(MemosAction.EditDialog.ShowEditDialog(testMemo))
+      send(MemosAction.EditDialog.UpdateEditContent("Edited"))
+      send(MemosAction.Crud.OperationFailed("Memo not found", null))
+
+      assertState { showEditDialog && editDialogContent == "Edited" && !editDialogFailed }
+      assertEquals("Memo not found", state.errorMessage)
+
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      assertCommands(MemosEffect.UpdateMemo("memos/1", "Edited", 1))
+    }
+
+  @Test
+  fun `when a delete fails while the edit dialog is saving then the dialog keeps saving`() =
+    memosReducer.test(MemosState(memos = listOf(testMemo))) {
+      send(MemosAction.Crud.DeleteMemo("memos/2"))
+      send(MemosAction.EditDialog.ShowEditDialog(testMemo))
+      send(MemosAction.EditDialog.UpdateEditContent("Edited"))
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.Crud.OperationFailed("Memo not found", null))
+
+      assertState { showEditDialog && editDialogContent == "Edited" && editDialogSaving && !editDialogFailed }
+      assertEquals("Memo not found", state.errorMessage)
+
+      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Edited"), 1))
+      assertState { !showEditDialog && editDialogContent == "" }
+    }
+
+  @Test
+  fun `when an earlier edit finishes before the reopened dialog confirms then the reopened dialog keeps its text`() =
+    memosReducer.test(
+      MemosState(memos = listOf(testMemo), showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo),
+    ) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.EditDialog.DismissEditDialog)
+      send(MemosAction.EditDialog.ShowEditDialog(testMemo))
+      send(MemosAction.EditDialog.UpdateEditContent("Edited again"))
+      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Edited"), 1))
+
+      assertState {
+        showEditDialog && editDialogContent == "Edited again" && !editDialogSaving && memos.single().content == "Edited"
+      }
+
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      assertCommands(MemosEffect.UpdateMemo("memos/1", "Edited again", 2))
+    }
+
+  @Test
+  fun `when an earlier edit finishes while the reopened dialog is saving then the reopened dialog stays open`() =
+    memosReducer.test(
+      MemosState(memos = listOf(testMemo), showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo),
+    ) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.EditDialog.DismissEditDialog)
+      send(MemosAction.EditDialog.ShowEditDialog(testMemo))
+      send(MemosAction.EditDialog.UpdateEditContent("Edited again"))
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Edited"), 1))
+
+      assertState {
+        showEditDialog && editDialogContent == "Edited again" && editDialogSaving && memos.single().content == "Edited"
+      }
+
+      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Edited again"), 2))
+      assertState { !showEditDialog && editDialogContent == "" && memos.single().content == "Edited again" }
+    }
+
+  @Test
+  fun `when an earlier edit fails while the reopened dialog is saving then the error goes to the screen`() =
+    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo)) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.EditDialog.DismissEditDialog)
+      send(MemosAction.EditDialog.ShowEditDialog(testMemo))
+      send(MemosAction.EditDialog.UpdateEditContent("Edited again"))
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+
+      assertState { showEditDialog && editDialogContent == "Edited again" && editDialogSaving && !editDialogFailed }
+      assertEquals("disk I/O error", state.errorMessage)
     }
 
   // ============ Loading Reducer - Additional Tests ============
@@ -457,10 +825,10 @@ class MemosReducerTest {
       assertEquals(1, state.remoteLoadsInFlight)
 
       listOf(
-        MemosAction.Crud.MemoCreated(testMemo.copy(name = "memos/2")),
-        MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content")),
+        MemosAction.Crud.MemoCreated(testMemo.copy(name = "memos/2"), null),
+        MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), null),
         MemosAction.Crud.MemoDeleted("memos/2"),
-        MemosAction.Crud.OperationFailed("x"),
+        MemosAction.Crud.OperationFailed("x", null),
       ).forEach { action ->
         send(action)
         assertEquals(1, state.remoteLoadsInFlight, "after $action")
@@ -524,7 +892,7 @@ class MemosReducerTest {
   @Test
   fun `when MemoUpdated in offline mode then does not trigger sync`() =
     memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo), isOfflineMode = true)) {
-      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content")))
+      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), null))
 
       assertState { memos.size == 1 && memos.first().content == "Updated content" && !isLoading }
       assertNoEffects()

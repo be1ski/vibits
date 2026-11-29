@@ -28,10 +28,10 @@ class MemosWriteEffectHandler(
     actions {
       Log.d(TAG, "Creating memo")
       runSuspendCatching { createMemo(effect.content) }
-        .onSuccess { memo -> emit(MemosAction.Crud.MemoCreated(memo)) }
+        .onSuccess { memo -> emit(MemosAction.Crud.MemoCreated(memo, effect.attemptId)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to create memo", error)
-          emit(MemosAction.Crud.OperationFailed(error.message ?: "Failed to create memo"))
+          emit(MemosAction.Crud.OperationFailed(error.message ?: "Failed to create memo", effect.attemptId))
         }
     }
 
@@ -39,10 +39,10 @@ class MemosWriteEffectHandler(
     actions {
       Log.d(TAG, "Updating memo: ${effect.name}")
       runSuspendCatching { updateMemo(effect.name, effect.content) }
-        .onSuccess { memo -> emit(MemosAction.Crud.MemoUpdated(memo)) }
+        .onSuccess { memo -> emit(MemosAction.Crud.MemoUpdated(memo, effect.attemptId)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to update memo", error)
-          emit(MemosAction.Crud.OperationFailed(error.message ?: "Failed to update memo"))
+          emit(MemosAction.Crud.OperationFailed(error.message ?: "Failed to update memo", effect.attemptId))
         }
     }
 
@@ -53,7 +53,7 @@ class MemosWriteEffectHandler(
         .onSuccess { emit(MemosAction.Crud.MemoDeleted(effect.name)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to delete memo", error)
-          emit(MemosAction.Crud.OperationFailed(error.message ?: "Failed to delete memo"))
+          emit(MemosAction.Crud.OperationFailed(error.message ?: "Failed to delete memo", null))
         }
     }
 }

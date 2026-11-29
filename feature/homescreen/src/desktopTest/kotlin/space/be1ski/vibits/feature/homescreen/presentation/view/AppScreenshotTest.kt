@@ -815,6 +815,21 @@ class AppScreenshotTest {
         ),
     )
 
+  @Test
+  fun `when creating a memo failed then captures create dialog with text and error`() =
+    captureAppAllVariants(
+      name = "app_create_memo_failed",
+      appState = feedAppState(),
+      memosState =
+        MemosState(
+          memos = demoMemos,
+          initialDataLoaded = true,
+          showCreateDialog = true,
+          createDialogContent = "Buy milk on the way home",
+          createDialogFailed = true,
+        ),
+    )
+
   // endregion
 
   // region Celebration

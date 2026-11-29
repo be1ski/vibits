@@ -136,6 +136,7 @@
     <string name="msg_edit_config_warning_detail">Ən yaxşı təcrübə: yeni konfiqurasiya yaradın. Tarixi məlumatlar köhnə konfiqurasiyada qalar, yeni məlumatlar isə yenisini istifadə edər.</string>
     <string name="msg_delete_config_warning">Bu konfiqurasiyanı silmək istədiyinizə əminsiniz? Bu, konfiqurasiya yazısını qeydlərinizdən birdəfəlik siləcək.</string>
     <string name="msg_checkins_calc_failed">Qeydləri hesablamaq mümkün olmadı</string>
+    <string name="msg_memo_save_failed">Qeydi yadda saxlamaq mümkün olmadı. Yenidən cəhd edin.</string>
     <string name="msg_delete_day_confirm">Vərdiş seçilməyib. Günlük qeyd silinəcək.</string>
     <string name="msg_delete_day_warning">Bu günün qeydini silmək istədiyinizdən əminsiniz? Bu, izləmə yazısını qeydlərinizdən birdəfəlik siləcək.</string>
     <string name="msg_empty_state_no_habits">Oflayn rejimdə izləməyə başlamaq üçün vərdiş yaradın.</string>

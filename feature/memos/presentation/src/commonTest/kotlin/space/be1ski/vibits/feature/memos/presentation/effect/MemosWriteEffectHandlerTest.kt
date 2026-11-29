@@ -49,13 +49,14 @@ class MemosWriteEffectHandlerTest {
       val createdMemo = Memo(name = "memos/new", content = "new content")
       val handler = createHandler(createMemoResult = Result.success(createdMemo))
 
-      val actions = handler(MemosEffect.CreateMemo("new content")).toList()
+      val actions = handler(MemosEffect.CreateMemo("new content", 7)).toList()
 
       assertEquals(1, actions.size)
       assertIs<MemosAction.Crud.MemoCreated>(actions[0])
       val action = actions[0] as MemosAction.Crud.MemoCreated
       assertEquals("memos/new", action.memo.name)
       assertEquals("new content", action.memo.content)
+      assertEquals(7, action.attemptId)
     }
 
   @Test
@@ -63,12 +64,13 @@ class MemosWriteEffectHandlerTest {
     runTest {
       val handler = createHandler(createMemoResult = Result.failure(RuntimeException("Network error")))
 
-      val actions = handler(MemosEffect.CreateMemo("content")).toList()
+      val actions = handler(MemosEffect.CreateMemo("content", 7)).toList()
 
       assertEquals(1, actions.size)
       assertIs<MemosAction.Crud.OperationFailed>(actions[0])
       val action = actions[0] as MemosAction.Crud.OperationFailed
       assertEquals("Network error", action.error)
+      assertEquals(7, action.attemptId)
     }
 
   @Test
@@ -76,7 +78,7 @@ class MemosWriteEffectHandlerTest {
     runTest {
       val handler = createHandler(createMemoResult = Result.failure(RuntimeException()))
 
-      val actions = handler(MemosEffect.CreateMemo("content")).toList()
+      val actions = handler(MemosEffect.CreateMemo("content", null)).toList()
 
       assertEquals(1, actions.size)
       assertIs<MemosAction.Crud.OperationFailed>(actions[0])
@@ -92,13 +94,14 @@ class MemosWriteEffectHandlerTest {
       val updatedMemo = Memo(name = "memos/1", content = "updated content")
       val handler = createHandler(updateMemoResult = Result.success(updatedMemo))
 
-      val actions = handler(MemosEffect.UpdateMemo("memos/1", "updated content")).toList()
+      val actions = handler(MemosEffect.UpdateMemo("memos/1", "updated content", 8)).toList()
 
       assertEquals(1, actions.size)
       assertIs<MemosAction.Crud.MemoUpdated>(actions[0])
       val action = actions[0] as MemosAction.Crud.MemoUpdated
       assertEquals("memos/1", action.memo.name)
       assertEquals("updated content", action.memo.content)
+      assertEquals(8, action.attemptId)
     }
 
   @Test
@@ -106,12 +109,13 @@ class MemosWriteEffectHandlerTest {
     runTest {
       val handler = createHandler(updateMemoResult = Result.failure(RuntimeException("Update failed")))
 
-      val actions = handler(MemosEffect.UpdateMemo("memos/1", "content")).toList()
+      val actions = handler(MemosEffect.UpdateMemo("memos/1", "content", 8)).toList()
 
       assertEquals(1, actions.size)
       assertIs<MemosAction.Crud.OperationFailed>(actions[0])
       val action = actions[0] as MemosAction.Crud.OperationFailed
       assertEquals("Update failed", action.error)
+      assertEquals(8, action.attemptId)
     }
 
   @Test
@@ -119,7 +123,7 @@ class MemosWriteEffectHandlerTest {
     runTest {
       val handler = createHandler(updateMemoResult = Result.failure(RuntimeException()))
 
-      val actions = handler(MemosEffect.UpdateMemo("memos/1", "content")).toList()
+      val actions = handler(MemosEffect.UpdateMemo("memos/1", "content", null)).toList()
 
       assertEquals(1, actions.size)
       assertIs<MemosAction.Crud.OperationFailed>(actions[0])
@@ -153,6 +157,7 @@ class MemosWriteEffectHandlerTest {
       assertIs<MemosAction.Crud.OperationFailed>(actions[0])
       val action = actions[0] as MemosAction.Crud.OperationFailed
       assertEquals("Delete failed", action.error)
+      assertEquals(null, action.attemptId)
     }
 
   @Test
@@ -176,7 +181,7 @@ class MemosWriteEffectHandlerTest {
       val handler = createHandler(createMemoResult = Result.failure(CancellationException("cancelled")))
 
       assertFailsWith<CancellationException> {
-        handler(MemosEffect.CreateMemo("content")).toList()
+        handler(MemosEffect.CreateMemo("content", null)).toList()
       }
     }
 
@@ -186,7 +191,7 @@ class MemosWriteEffectHandlerTest {
       val handler = createHandler(updateMemoResult = Result.failure(CancellationException("cancelled")))
 
       assertFailsWith<CancellationException> {
-        handler(MemosEffect.UpdateMemo("memos/1", "content")).toList()
+        handler(MemosEffect.UpdateMemo("memos/1", "content", null)).toList()
       }
     }
 
@@ -212,8 +217,8 @@ class MemosWriteEffectHandlerTest {
           deleteMemoResult = Result.success(Unit),
         )
 
-      val createActions = handler(MemosEffect.CreateMemo("content")).toList()
-      val updateActions = handler(MemosEffect.UpdateMemo("memos/1", "content")).toList()
+      val createActions = handler(MemosEffect.CreateMemo("content", null)).toList()
+      val updateActions = handler(MemosEffect.UpdateMemo("memos/1", "content", null)).toList()
       val deleteActions = handler(MemosEffect.DeleteMemo("memos/1")).toList()
 
       assertIs<MemosAction.Crud.MemoCreated>(createActions[0])

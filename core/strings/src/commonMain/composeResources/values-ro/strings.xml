@@ -136,6 +136,7 @@
     <string name="msg_edit_config_warning_detail">Cea mai bună practică: creează o configurație nouă. Datele istorice vor păstra configurația veche, iar datele noi vor folosi configurația nouă.</string>
     <string name="msg_delete_config_warning">Sigur doriți să ștergeți această configurație? Aceasta va elimina definitiv postarea de configurare din notele dvs.</string>
     <string name="msg_checkins_calc_failed">Verificările nu au putut fi calculate</string>
+    <string name="msg_memo_save_failed">Nota nu a putut fi salvată. Încearcă din nou.</string>
     <string name="msg_delete_day_confirm">Niciun obicei selectat. Înregistrarea zilnică va fi ștearsă.</string>
     <string name="msg_delete_day_warning">Sunteți sigur că doriți să ștergeți înregistrarea acestei zile? Aceasta va elimina definitiv postarea de urmărire din notițele dumneavoastră.</string>
     <string name="msg_fill_all_fields">Completați toate câmpurile</string>

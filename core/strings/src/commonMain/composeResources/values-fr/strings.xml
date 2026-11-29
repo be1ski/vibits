@@ -136,6 +136,7 @@
     <string name="msg_edit_config_warning_detail">Bonne pratique : créez une nouvelle configuration. Les données historiques conserveront l\'ancienne configuration et les nouvelles données utiliseront la nouvelle.</string>
     <string name="msg_delete_config_warning">Êtes-vous sûr de vouloir supprimer cette configuration ? Cela supprimera définitivement la publication de configuration de vos notes.</string>
     <string name="msg_checkins_calc_failed">Impossible de calculer les check-ins</string>
+    <string name="msg_memo_save_failed">Impossible d\'enregistrer la note. Réessayez.</string>
     <string name="msg_delete_day_confirm">Aucune habitude sélectionnée. L\'entrée du jour sera supprimée.</string>
     <string name="msg_delete_day_warning">Êtes-vous sûr de vouloir supprimer l\'entrée de ce jour ? Cela supprimera définitivement la publication de suivi de vos notes.</string>
     <string name="msg_empty_state_no_habits">Créez-en une pour commencer le suivi hors ligne.</string>

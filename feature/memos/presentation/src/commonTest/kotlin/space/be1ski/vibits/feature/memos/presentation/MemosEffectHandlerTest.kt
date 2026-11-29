@@ -114,9 +114,9 @@ class MemosEffectHandlerTest {
         }
       val handler = createHandler(memosRepository = memosRepo)
 
-      val actions = handler(MemosEffect.CreateMemo(content = "new content")).toList()
+      val actions = handler(MemosEffect.CreateMemo(content = "new content", attemptId = 7)).toList()
 
-      assertEquals(listOf(MemosAction.Crud.MemoCreated(expectedMemo)), actions)
+      assertEquals(listOf(MemosAction.Crud.MemoCreated(expectedMemo, 7)), actions)
     }
 
   @Test
@@ -128,7 +128,7 @@ class MemosEffectHandlerTest {
         }
       val handler = createHandler(memosRepository = memosRepo)
 
-      val actions = handler(MemosEffect.CreateMemo(content = "test")).toList()
+      val actions = handler(MemosEffect.CreateMemo(content = "test", attemptId = null)).toList()
 
       assertEquals(1, actions.size)
       assertTrue(actions[0] is MemosAction.Crud.OperationFailed)
@@ -146,10 +146,10 @@ class MemosEffectHandlerTest {
 
       val actions =
         handler(
-          MemosEffect.UpdateMemo(name = "memos/1", content = "updated"),
+          MemosEffect.UpdateMemo(name = "memos/1", content = "updated", attemptId = 8),
         ).toList()
 
-      assertEquals(listOf(MemosAction.Crud.MemoUpdated(expectedMemo)), actions)
+      assertEquals(listOf(MemosAction.Crud.MemoUpdated(expectedMemo, 8)), actions)
     }
 
   @Test
@@ -163,7 +163,7 @@ class MemosEffectHandlerTest {
 
       val actions =
         handler(
-          MemosEffect.UpdateMemo(name = "memos/1", content = "updated"),
+          MemosEffect.UpdateMemo(name = "memos/1", content = "updated", attemptId = 8),
         ).toList()
 
       assertTrue(actions[0] is MemosAction.Crud.OperationFailed)

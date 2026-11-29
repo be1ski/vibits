@@ -136,6 +136,7 @@
     <string name="msg_edit_config_warning_detail">Melhor prática: crie uma nova configuração. Os dados históricos manterão a configuração antiga, e os dados novos usarão a nova.</string>
     <string name="msg_delete_config_warning">Tem certeza de que deseja excluir esta configuração? Isso removerá permanentemente a publicação de configuração de suas notas.</string>
     <string name="msg_checkins_calc_failed">Não foi possível calcular os check-ins</string>
+    <string name="msg_memo_save_failed">Não foi possível salvar a nota. Tente novamente.</string>
     <string name="msg_delete_day_confirm">Nenhum hábito selecionado. A entrada diária será excluída.</string>
     <string name="msg_delete_day_warning">Tem certeza de que deseja excluir a entrada deste dia? Isso removerá permanentemente a publicação de rastreamento das suas notas.</string>
     <string name="msg_empty_state_no_habits">Crie um para começar a rastrear offline.</string>
