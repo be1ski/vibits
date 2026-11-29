@@ -15,7 +15,6 @@ import space.be1ski.vibits.feature.onboarding.di.OnboardingDependencies
 import space.be1ski.vibits.feature.onboarding.domain.usecase.ShouldShowOnboardingUseCase
 import space.be1ski.vibits.feature.settings.di.SettingsDependencies
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
-import space.be1ski.vibits.feature.settings.domain.usecase.SaveTimeRangeTabUseCase
 
 /**
  * Single entry point for all app dependencies.
@@ -26,7 +25,6 @@ class AppDependencies(
   val localeProvider: LocaleProvider,
   val loadPreferences: LoadPreferencesUseCase,
   val fixInvalidOnlineMode: FixInvalidOnlineModeUseCase,
-  val saveTimeRangeTab: SaveTimeRangeTabUseCase,
   val getChangelog: GetChangelogUseCase,
   val checkForUpdate: CheckForUpdateUseCase,
   val appUpdater: AppUpdater,

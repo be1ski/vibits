@@ -231,7 +231,7 @@ class MemosSyncEffectHandlerTest {
     runTest {
       val debouncePrefs =
         FakePreferencesRepository(
-          UserPreferences(TimeRangeTab.WEEKS, TimeRangeTab.WEEKS, memosAutoSyncDebounceDuration = 30.seconds),
+          UserPreferences(TimeRangeTab.WEEKS, memosAutoSyncDebounceDuration = 30.seconds),
         )
       val debounceHandler =
         MemosSyncEffectHandler(
