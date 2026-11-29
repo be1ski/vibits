@@ -79,11 +79,11 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Force local sync error: ${result.message}")
-          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.SYNC)))
+          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.FORCE_LOCAL_SYNC)))
         }
         is SyncResult.Conflict -> {
           // Shouldn't happen with force sync
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC)))
+          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_LOCAL_SYNC)))
         }
         is SyncResult.NoCredentials -> {
           emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))
@@ -101,11 +101,11 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Force server sync error: ${result.message}")
-          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.SYNC)))
+          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.FORCE_SERVER_SYNC)))
         }
         is SyncResult.Conflict -> {
           // Shouldn't happen with force sync
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC)))
+          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_SERVER_SYNC)))
         }
         is SyncResult.NoCredentials -> {
           emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))

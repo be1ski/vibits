@@ -17,13 +17,12 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
 
       is MemosAction.Loading.Retry -> {
         val failure = state.serverFailure
-        when {
-          failure == null || state.hasRequestInFlight -> Unit
-          failure.retry == ServerFailure.Retry.SYNC -> {
-            state { state.copy(isSyncing = true) }
-            command(MemosEffect.PerformSyncNow)
-          }
-          else -> startLoad(state)
+        if (failure == null || state.hasRequestInFlight) return@reducer
+        when (failure.retry) {
+          ServerFailure.Retry.LOAD -> startLoad(state)
+          ServerFailure.Retry.SYNC -> startSync(state, MemosEffect.PerformSyncNow)
+          ServerFailure.Retry.FORCE_SERVER_SYNC -> startSync(state, MemosEffect.ForceServerSync)
+          ServerFailure.Retry.FORCE_LOCAL_SYNC -> startSync(state, MemosEffect.ForceLocalSync)
         }
       }
 
@@ -122,6 +121,14 @@ private fun ReducerContext<MemosState, MemosEffect, Nothing>.startLoad(state: Me
     command(MemosEffect.SaveCredentials(state.baseUrl, state.token))
   }
   command(MemosEffect.LoadRemoteMemos)
+}
+
+private fun ReducerContext<MemosState, MemosEffect, Nothing>.startSync(
+  state: MemosState,
+  effect: MemosEffect.Sync,
+) {
+  state { state.copy(isSyncing = true) }
+  command(effect)
 }
 
 private fun MemosState.withLoadedMemos(memos: List<Memo>): MemosState =

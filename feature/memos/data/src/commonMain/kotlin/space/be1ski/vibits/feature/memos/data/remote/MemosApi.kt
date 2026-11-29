@@ -42,13 +42,14 @@ private fun HttpResponse.requireSuccess(): HttpResponse = apply { if (!status.is
 
 // DeleteMemo answers a missing memo with 404, gRPC NOT_FOUND and "memo not found" (Memos 26.10.0, 26.11.0, 26.11.2).
 // grpc-gateway answers an unknown route with the same code but "Not Found"; a proxy page has no JSON at all.
-// The body is read only for these two fields and never logged.
-private suspend fun HttpResponse.isMemoNotFound(): Boolean {
-  if (status != HttpStatusCode.NotFound) return false
-  val error = runSuspendCatching { Json.parseToJsonElement(bodyAsText()).jsonObject }.getOrNull()
-  return error?.get("code")?.jsonPrimitive?.intOrNull == GRPC_NOT_FOUND &&
-    error["message"]?.jsonPrimitive?.contentOrNull == MEMO_NOT_FOUND_MESSAGE
-}
+// The body is read only for these two fields and never logged; any other shape counts as a plain 404.
+private suspend fun HttpResponse.isMemoNotFound(): Boolean =
+  status == HttpStatusCode.NotFound &&
+    runSuspendCatching {
+      val error = Json.parseToJsonElement(bodyAsText()).jsonObject
+      error["code"]?.jsonPrimitive?.intOrNull == GRPC_NOT_FOUND &&
+        error["message"]?.jsonPrimitive?.contentOrNull == MEMO_NOT_FOUND_MESSAGE
+    }.getOrDefault(false)
 
 @Inject
 @SingleIn(AppScope::class)

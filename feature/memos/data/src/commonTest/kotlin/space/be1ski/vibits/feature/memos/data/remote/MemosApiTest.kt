@@ -356,6 +356,26 @@ class MemosApiTest {
     }
 
   @Test
+  fun `when deleteMemo gets 404 with an object message then throws with the status`() =
+    runTest {
+      val api = MemosApi(clientWithHandler { respondNotFoundJson("""{"code":5,"message":{"detail":"not found"}}""") })
+
+      val error = assertFailsWith<MemosHttpException> { api.deleteMemo("https://example.com", "token", "memos/1") }
+
+      assertEquals(404, error.statusCode)
+    }
+
+  @Test
+  fun `when deleteMemo gets 404 with an array code then throws with the status`() =
+    runTest {
+      val api = MemosApi(clientWithHandler { respondNotFoundJson("""{"code":[5],"message":"memo not found"}""") })
+
+      val error = assertFailsWith<MemosHttpException> { api.deleteMemo("https://example.com", "token", "memos/1") }
+
+      assertEquals(404, error.statusCode)
+    }
+
+  @Test
   fun `when updateMemo gets 404 with the memos not found code then throws with the status`() =
     runTest {
       val api =
@@ -433,6 +453,13 @@ class MemosApiTest {
         )
       }
     }
+
+  private fun MockRequestHandleScope.respondNotFoundJson(body: String) =
+    respond(
+      content = body,
+      status = HttpStatusCode.NotFound,
+      headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+    )
 
   private fun MockRequestHandleScope.respondUnavailableJson() =
     respond(

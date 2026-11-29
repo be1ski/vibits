@@ -935,6 +935,24 @@ class MemosReducerTest {
   }
 
   @Test
+  fun `when Retry follows a failed keep-server sync then the keep-server sync repeats`() =
+    memosReducer.test(onlineState.copy(serverFailure = ServerFailure(503, ServerFailure.Retry.FORCE_SERVER_SYNC))) {
+      send(MemosAction.Loading.Retry)
+
+      assertCommands(MemosEffect.ForceServerSync)
+      assertState { isSyncing }
+    }
+
+  @Test
+  fun `when Retry follows a failed keep-local sync then the keep-local sync repeats`() =
+    memosReducer.test(onlineState.copy(serverFailure = ServerFailure(503, ServerFailure.Retry.FORCE_LOCAL_SYNC))) {
+      send(MemosAction.Loading.Retry)
+
+      assertCommands(MemosEffect.ForceLocalSync)
+      assertState { isSyncing }
+    }
+
+  @Test
   fun `when Retry follows a failed load then the list reloads`() =
     memosReducer.test(onlineState.copy(serverFailure = loadFailure)) {
       send(MemosAction.Loading.Retry)
