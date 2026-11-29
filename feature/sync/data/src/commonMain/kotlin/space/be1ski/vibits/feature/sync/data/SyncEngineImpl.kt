@@ -143,6 +143,11 @@ internal class SyncEngineImpl(
       discardedOperations.forEach { syncQueue.removeOperation(it.id) }
       Log.d(TAG, "Discarded ${discardedOperations.size} conflicting operations")
 
+      val serverMemosByName = serverMemos.associateBy { it.name }
+      discardedOperations.mapNotNull { it.memoName }.distinct().forEach { name ->
+        offlineFirstRepository.restoreServerMemo(name, serverMemosByName[name])
+      }
+
       executeSyncFlow(serverMemos)
     }.getOrElse { e ->
       Log.e(TAG, "Force server sync failed", e)

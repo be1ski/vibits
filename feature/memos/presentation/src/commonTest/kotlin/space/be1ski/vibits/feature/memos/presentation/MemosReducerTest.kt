@@ -1196,16 +1196,16 @@ class MemosReducerTest {
   @Test
   fun `when ResolveKeepServer in online mode then starts syncing and emits ForceServerSync`() =
     memosReducer.test(MemosState(isOfflineMode = false)) {
-      send(MemosAction.Sync.ResolveKeepServer)
+      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
 
       assertState { isSyncing }
-      assertCommands(MemosEffect.ForceServerSync(emptySet()))
+      assertCommands(MemosEffect.ForceServerSync(setOf("op1")))
     }
 
   @Test
   fun `when ResolveKeepServer in offline mode then does nothing`() =
     memosReducer.test(MemosState(isOfflineMode = true)) {
-      send(MemosAction.Sync.ResolveKeepServer)
+      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
 
       assertState { !isSyncing }
       assertNoEffects()

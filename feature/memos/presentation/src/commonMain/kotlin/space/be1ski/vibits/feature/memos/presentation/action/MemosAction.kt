@@ -145,8 +145,10 @@ sealed interface MemosAction : Action {
     /** User chose to keep local changes. */
     data object ResolveKeepLocal : Sync
 
-    /** User chose to keep server data. */
-    data object ResolveKeepServer : Sync
+    /** User chose to keep server data for the conflicts the dialog showed. */
+    data class ResolveKeepServer(
+      val operationIds: Set<String>,
+    ) : Sync
 
     data object DismissConflictDialog : Sync
 

@@ -224,6 +224,7 @@ class MemosEffectHandlerTest {
           syncEngine = FakeSyncEngine(),
           syncQueueRepository = FakeSyncQueueRepository(),
           loadSyncDebounceDuration = LoadSyncDebounceDurationUseCase(FakePreferencesRepository()),
+          loadCachedMemos = LoadCachedMemosUseCase(memosRepository),
         ),
     )
   }

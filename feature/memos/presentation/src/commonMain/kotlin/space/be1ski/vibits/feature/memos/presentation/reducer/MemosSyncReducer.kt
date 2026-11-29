@@ -66,8 +66,8 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
       }
 
       is MemosAction.Sync.ResolveKeepServer -> {
-        state { state.copy(isSyncing = true) }
-        command(MemosEffect.ForceServerSync(state.syncConflicts.map { it.operation.id }.toSet()))
+        state { state.copy(isSyncing = true, showConflictDialog = false) }
+        command(MemosEffect.ForceServerSync(action.operationIds))
       }
 
       is MemosAction.Sync.DismissConflictDialog -> {

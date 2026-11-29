@@ -45,6 +45,33 @@ class SyncEngineImplTest {
       memoName = "local_123_456",
       content = "new memo",
     )
+  private val newerServerMemo2 =
+    Memo(name = "memos/2", content = "server content 2", updateTime = Instant.parse("2024-01-02T00:00:00Z"))
+  private val lateConflictingDelete =
+    SyncOperation(
+      id = "op-late",
+      type = SyncOperationType.DELETE,
+      memoName = "memos/2",
+      createdAt = Instant.parse("2024-01-01T00:00:00Z"),
+    )
+  private val newerServerMemo3 =
+    Memo(name = "memos/3", content = "server content 3", updateTime = Instant.parse("2024-01-02T00:00:00Z"))
+  private val conflictingDelete =
+    SyncOperation(
+      id = "op-deleted",
+      type = SyncOperationType.DELETE,
+      memoName = "memos/3",
+      createdAt = Instant.parse("2024-01-01T00:00:00Z"),
+    )
+  private val localMemo4 = Memo(name = "memos/4", content = "local content 4")
+  private val serverDeletedUpdate =
+    SyncOperation(
+      id = "op-gone",
+      type = SyncOperationType.UPDATE,
+      memoName = "memos/4",
+      content = "local content 4",
+      createdAt = Instant.parse("2024-01-01T00:00:00Z"),
+    )
 
   private fun createEngine(
     credentials: Credentials = Credentials(baseUrl = "https://memos.example.com", token = "test-token"),
@@ -252,22 +279,75 @@ class SyncEngineImplTest {
   @Test
   fun `when forceServerSync then discards only given operations and sends the rest`() =
     runTest {
-      val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo))
+      val unrelatedUpdate =
+        SyncOperation(id = "op-update", type = SyncOperationType.UPDATE, memoName = "memos/5", content = "edited 5")
+      val unrelatedDelete = SyncOperation(id = "op-delete", type = SyncOperationType.DELETE, memoName = "memos/6")
+      val remoteSource =
+        FakeMemosRemoteSource(
+          memos =
+            listOf(
+              newerServerMemo,
+              Memo(name = "memos/5", content = "server 5"),
+              Memo(name = "memos/6", content = "server 6"),
+            ),
+        )
       val (engine, cache, syncQueue) =
         createEngine(
           remoteSource = remoteSource,
-          initialCachedMemos = listOf(localEditedMemo, localNewMemo),
-          pendingOperations = listOf(conflictingUpdate, unrelatedCreate),
+          initialCachedMemos = listOf(localEditedMemo, localNewMemo, Memo(name = "memos/5", content = "edited 5")),
+          pendingOperations = listOf(conflictingUpdate, unrelatedCreate, unrelatedUpdate, unrelatedDelete),
         )
 
       val result = engine.forceServerSync(setOf("op-conflict"))
 
       assertIs<SyncResult.Success>(result)
-      assertEquals(0, remoteSource.updateCalls)
       assertEquals(1, remoteSource.createCalls)
-      assertEquals(listOf("server content", "new memo"), result.syncedMemos.map { it.content })
-      assertEquals(listOf("server content", "new memo"), cache.readMemos().map { it.content })
+      assertEquals(1, remoteSource.updateCalls)
+      assertEquals(1, remoteSource.deleteCalls)
+      val expectedMemos = mapOf("memos/1" to "server content", "memos/5" to "edited 5", "memos/new-1" to "new memo")
+      assertEquals(expectedMemos, result.syncedMemos.associate { it.name to it.content })
+      assertEquals(expectedMemos, cache.readMemos().associate { it.name to it.content })
       assertTrue(syncQueue.operations.isEmpty())
+    }
+
+  @Test
+  fun `when forceServerSync ends in Conflict then cache holds the server version of dropped memos`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo, newerServerMemo2, newerServerMemo3))
+      val (engine, cache, _) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localEditedMemo, localMemo4),
+          pendingOperations = listOf(conflictingUpdate, serverDeletedUpdate, conflictingDelete, lateConflictingDelete),
+        )
+
+      val result = engine.forceServerSync(setOf("op-conflict", "op-gone", "op-deleted"))
+
+      assertIs<SyncResult.Conflict>(result)
+      assertEquals(
+        mapOf("memos/1" to "server content", "memos/3" to "server content 3"),
+        cache.readMemos().associate { it.name to it.content },
+      )
+    }
+
+  @Test
+  fun `when forceServerSync ends in Error then cache holds the server version of dropped memos`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo), failWrites = true)
+      val (engine, cache, _) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localEditedMemo, localMemo4, localNewMemo),
+          pendingOperations = listOf(conflictingUpdate, serverDeletedUpdate, unrelatedCreate),
+        )
+
+      val result = engine.forceServerSync(setOf("op-conflict", "op-gone"))
+
+      assertIs<SyncResult.Error>(result)
+      assertEquals(
+        mapOf("memos/1" to "server content", "local_123_456" to "new memo"),
+        cache.readMemos().associate { it.name to it.content },
+      )
     }
 
   @Test
@@ -307,15 +387,6 @@ class SyncEngineImplTest {
   @Test
   fun `when forceServerSync finds a conflict outside the given operations then returns Conflict and keeps it queued`() =
     runTest {
-      val lateConflictingDelete =
-        SyncOperation(
-          id = "op-late",
-          type = SyncOperationType.DELETE,
-          memoName = "memos/2",
-          createdAt = Instant.parse("2024-01-01T00:00:00Z"),
-        )
-      val newerServerMemo2 =
-        Memo(name = "memos/2", content = "server content 2", updateTime = Instant.parse("2024-01-02T00:00:00Z"))
       val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo, newerServerMemo2))
       val (engine, _, syncQueue) =
         createEngine(

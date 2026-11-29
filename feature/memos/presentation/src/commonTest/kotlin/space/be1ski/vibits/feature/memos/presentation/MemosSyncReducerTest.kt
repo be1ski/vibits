@@ -121,15 +121,22 @@ class MemosSyncReducerTest {
     }
 
   @Test
-  fun `when ResolveKeepServer then starts syncing and emits ForceServerSync with conflict operation ids`() {
-    val secondConflict = testConflict.copy(operation = testOperation.copy(id = "op2", memoName = "memos/2"))
-    memosReducer.test(MemosState(syncConflicts = listOf(testConflict, secondConflict))) {
-      send(MemosAction.Sync.ResolveKeepServer)
+  fun `when ResolveKeepServer then emits ForceServerSync with the operation ids from the action`() {
+    val newerConflict = testConflict.copy(operation = testOperation.copy(id = "op2", memoName = "memos/2"))
+    memosReducer.test(MemosState(syncConflicts = listOf(testConflict, newerConflict))) {
+      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
 
-      assertState { isSyncing }
-      assertCommands(MemosEffect.ForceServerSync(setOf("op1", "op2")))
+      assertCommands(MemosEffect.ForceServerSync(setOf("op1")))
     }
   }
+
+  @Test
+  fun `when ResolveKeepServer then closes the conflict dialog and keeps syncing`() =
+    memosReducer.test(MemosState(syncConflicts = listOf(testConflict), showConflictDialog = true)) {
+      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
+
+      assertState { isSyncing && !showConflictDialog }
+    }
 
   @Test
   fun `when DismissConflictDialog then hides dialog`() =
@@ -201,7 +208,7 @@ class MemosSyncReducerTest {
   @Test
   fun `when ResolveKeepServer in offline mode then does nothing`() =
     memosReducer.test(MemosState(isOfflineMode = true)) {
-      send(MemosAction.Sync.ResolveKeepServer)
+      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
 
       assertState { !isSyncing }
       assertNoEffects()

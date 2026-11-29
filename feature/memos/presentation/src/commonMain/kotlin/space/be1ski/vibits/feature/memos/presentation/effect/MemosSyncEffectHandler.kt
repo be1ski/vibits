@@ -2,12 +2,15 @@ package space.be1ski.vibits.feature.memos.presentation.effect
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import space.be1ski.vibits.core.elm.EffectHandler
 import space.be1ski.vibits.core.elm.actions
+import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.feature.memos.domain.usecase.LoadCachedMemosUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.memos.presentation.state.toServerFailure
@@ -23,6 +26,7 @@ class MemosSyncEffectHandler(
   private val syncEngine: SyncEngine,
   private val syncQueueRepository: SyncQueueRepository,
   private val loadSyncDebounceDuration: LoadSyncDebounceDurationUseCase,
+  private val loadCachedMemos: LoadCachedMemosUseCase,
 ) : EffectHandler<MemosEffect.Sync, MemosAction> {
   private val debounceMutex = Mutex()
   private var latestPerformSyncRequestId = 0L
@@ -101,10 +105,12 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Force server sync error: ${result.message}")
+          emitCachedMemos()
           emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.FORCE_SERVER_SYNC)))
         }
         is SyncResult.Conflict -> {
           Log.w(TAG, "Force server sync conflicts: ${result.conflicts.size}")
+          emitCachedMemos()
           emit(MemosAction.Sync.SyncConflictDetected(result.conflicts))
         }
         is SyncResult.NoCredentials -> {
@@ -112,6 +118,12 @@ class MemosSyncEffectHandler(
         }
       }
     }
+
+  // Emitted before the result: MemosLoaded clears errorMessage, which SyncFailed then sets.
+  private suspend fun FlowCollector<MemosAction>.emitCachedMemos() {
+    runSuspendCatching { loadCachedMemos() }
+      .onSuccess { memos -> emit(MemosAction.Loading.MemosLoaded(memos)) }
+  }
 
   private fun handleLoadSyncStatus(): Flow<MemosAction> =
     actions {
