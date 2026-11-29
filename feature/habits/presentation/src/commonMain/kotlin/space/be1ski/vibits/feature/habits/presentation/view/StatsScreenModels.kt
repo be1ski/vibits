@@ -56,6 +56,7 @@ internal data class StatsScreenDerivedState(
   val showLast7DaysMatrix: Boolean,
   val showHabitSections: Boolean,
   val useHabitPicker: Boolean,
+  val fitYearGridsToPixels: Boolean,
   val selectedDay: ContributionDay?,
   val todayConfig: List<HabitConfig>,
   val todayDay: ContributionDay?,

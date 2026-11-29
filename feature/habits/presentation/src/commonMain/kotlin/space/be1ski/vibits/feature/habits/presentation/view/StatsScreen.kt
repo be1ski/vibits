@@ -106,6 +106,7 @@ private fun rememberStatsScreenDerived(
     showLast7DaysMatrix = showLast7DaysMatrix,
     showHabitSections = !showLast7DaysMatrix && activityMode == ActivityMode.HABITS && currentHabitsConfig.isNotEmpty(),
     useHabitPicker = state.wideLayout && activityMode == ActivityMode.HABITS && currentHabitsConfig.isNotEmpty(),
+    fitYearGridsToPixels = state.wideLayout && activityMode == ActivityMode.HABITS && range is ActivityRange.Year,
     selectedDay =
       remember(cached.weekData.weeks, habitsState.selectedDate) {
         habitsState.selectedDate?.let { date -> cached.weekData.findDayByDate(date) }

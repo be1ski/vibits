@@ -186,12 +186,16 @@ private fun ContributionGridContent(
   val legendSpacing = if (state.showWeekdayLegend) spacing else 0.dp
   val availableWidth = (maxWidth - legendWidth - legendSpacing).coerceAtLeast(0.dp)
   val layout =
-    calculateLayout(
-      availableWidth,
-      columns,
-      minColumnSize = minCell,
-      spacing = spacing,
-    )
+    if (state.fitColumnsToPixels) {
+      calculatePixelLayout(availableWidth, columns, minCell, spacing, LocalDensity.current)
+    } else {
+      calculateLayout(
+        availableWidth,
+        columns,
+        minColumnSize = minCell,
+        spacing = spacing,
+      )
+    }
   val timelineLabels =
     remember(state.weekData.weeks, state.range) {
       if (state.showTimeline) buildTimelineLabels(state.weekData.weeks, state.range, dateFormatter) else emptyList()
@@ -212,7 +216,7 @@ private fun ContributionGridContent(
     ContributionGridLayoutState(
       layout = layout,
       cellHeight = cellHeight,
-      spacing = spacing,
+      spacing = layout.spacing,
       legendWidth = legendWidth,
       legendSpacing = legendSpacing,
       timelineLabels = timelineLabels,
@@ -730,6 +734,7 @@ private data class DayTooltip(
  */
 internal data class ChartLayout(
   val columnSize: Dp,
+  val spacing: Dp,
   val contentWidth: Dp,
   val useScroll: Boolean,
 )

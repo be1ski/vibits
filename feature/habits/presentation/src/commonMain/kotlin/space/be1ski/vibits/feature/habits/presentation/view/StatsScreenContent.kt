@@ -573,6 +573,7 @@ private fun StatsMainChartGrid(
           compactHeight = derived.useCompactHeight,
           showTimeline = showTimeline,
           calendarLayout = useCalendarLayout,
+          fitColumnsToPixels = derived.fitYearGridsToPixels,
           today = derived.today,
           demoMode = state.demoMode,
         ),
