@@ -223,6 +223,17 @@ class PeriodStatusUiTest {
       onNodeWithText("50%").assertExists()
     }
 
+  @Test
+  fun `when the cached config has no habits then no badge shows`() =
+    inBothLayouts { wideLayout ->
+      val records = habitMemos + noonUtcMemo("memos/c2", "#habits/config\n\n", LocalDate(2026, 11, 20))
+      val habitsState = HabitsState(activityDataCache = mapOf(cache(records, ActivityMode.HABITS, AppMode.DEMO)))
+      startApp(habitsApp(AppMode.DEMO), memos(records), habitsState, wideLayout)
+
+      onNodeWithText("No habits configured yet.").assertExists()
+      onNode(hasText("%", substring = true)).assertDoesNotExist()
+    }
+
   // endregion
 
   // region Posts

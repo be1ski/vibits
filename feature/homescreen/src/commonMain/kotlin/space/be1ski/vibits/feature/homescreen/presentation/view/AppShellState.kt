@@ -113,5 +113,7 @@ internal fun rememberSuccessRateIfNeeded(
   val isHabitsScreen = appState.selectedScreen == Screen.HABITS
   val key = ActivityCacheKey(activityRange, ActivityMode.HABITS, appState.appMode)
   val shouldCalculate = isHabitsScreen && resolvePeriodContent(key, memosState, habitsState, prewarmInputs) == PeriodContent.DATA
-  return if (shouldCalculate) habitsState.activityDataCache[key]?.successRate?.rate else null
+  val cached = habitsState.activityDataCache[key]
+  val hasHabits = cached?.configTimeline?.lastOrNull()?.habits?.isNotEmpty() == true
+  return if (shouldCalculate && hasHabits) cached.successRate?.rate else null
 }
