@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.plus
@@ -112,7 +113,7 @@ private fun TimeRangeNavigator(
       horizontalArrangement = Arrangement.spacedBy(Indent.s),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Text(rangeLabel, style = MaterialTheme.typography.titleSmall)
+      Text(rangeLabel, style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag(AppShellTestTags.PERIOD_LABEL))
       successRate?.let { rate ->
         SuccessRateBadge(rate)
       }

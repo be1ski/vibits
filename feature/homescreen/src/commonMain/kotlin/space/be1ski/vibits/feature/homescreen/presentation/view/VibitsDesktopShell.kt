@@ -247,6 +247,7 @@ private fun DesktopContent(
       appState = appState,
       currentRange = currentRange,
       minRange = minRange,
+      activityRange = shell.activityRange,
       habitsState = habitsState,
       onHabitsAction = features.habits::send,
       onAppAction = features.app::send,

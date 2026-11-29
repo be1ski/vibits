@@ -1,5 +1,7 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
+import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
+
 object AppShellTestTags {
   const val LOADING_SCREEN = "app_loading_screen"
   const val BOTTOM_NAV_HABITS = "app_nav_habits"
@@ -14,4 +16,8 @@ object AppShellTestTags {
   const val SIDEBAR_NEW_MEMO = "desktop_new_memo"
   const val SIDEBAR_SETTINGS = "desktop_settings"
   const val SIDEBAR_UPDATE_PILL = "desktop_update_pill"
+  const val PERIOD_LABEL = "period_label"
+  const val PERIOD_PAGER = "period_pager"
+
+  fun periodPageTag(range: ActivityRange): String = "period_page_$range"
 }

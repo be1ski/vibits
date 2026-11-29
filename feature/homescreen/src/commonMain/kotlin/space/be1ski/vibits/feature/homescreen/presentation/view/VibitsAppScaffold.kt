@@ -161,6 +161,7 @@ private fun ScaffoldContent(
       appState = appState,
       currentRange = currentRange,
       minRange = minRange,
+      activityRange = activityRange,
       habitsState = habitsState,
       onHabitsAction = features.habits::send,
       onAppAction = features.app::send,

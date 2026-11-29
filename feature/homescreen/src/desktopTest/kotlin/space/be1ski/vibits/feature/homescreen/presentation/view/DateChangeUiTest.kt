@@ -1,0 +1,182 @@
+package space.be1ski.vibits.feature.homescreen.presentation.view
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import space.be1ski.vibits.core.elm.test.RecordingFeature
+import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.ui.test.runCompactUiTest
+import space.be1ski.vibits.core.ui.test.runWideUiTest
+import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
+import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.homescreen.domain.model.AppState
+import space.be1ski.vibits.feature.homescreen.domain.model.Screen
+import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class DateChangeUiTest {
+  private val sunday = LocalDate(2026, 11, 29)
+  private val monday = LocalDate(2026, 11, 30)
+
+  @Test
+  fun `when the date moves from sunday to monday on an empty account then the period stays`() =
+    assertPeriodStays(memos = emptyList(), periodStartDate = sunday, from = sunday, to = monday)
+
+  @Test
+  fun `when the date moves from sunday to monday with records then the period stays`() =
+    assertPeriodStays(memos = records(LocalDate(2026, 11, 2)), periodStartDate = sunday, from = sunday, to = monday)
+
+  @Test
+  fun `when the date moves from monday to tuesday then the period stays`() =
+    assertPeriodStays(memos = emptyList(), periodStartDate = monday, from = monday, to = LocalDate(2026, 12, 1))
+
+  @Test
+  fun `when the date jumps three weeks then the period stays`() =
+    assertPeriodStays(memos = emptyList(), periodStartDate = sunday, from = sunday, to = LocalDate(2026, 12, 20)) {
+      onNodeWithContentDescription("Next").assertIsEnabled()
+    }
+
+  @Test
+  fun `when the date moves back before the selected period then the current week is shown`() =
+    inBothLayouts { wideLayout ->
+      var today by mutableStateOf(monday)
+      val features = startApp(records(LocalDate(2026, 11, 2)), periodStartDate = monday, { today }, wideLayout)
+
+      today = LocalDate(2026, 11, 20)
+      waitForIdle()
+
+      assertEquals(emptyList(), features.rangeChanges())
+      assertEquals(monday, features.app.state.value.periodStartDate)
+      val label = periodLabel()
+      assertTrue("16" in label && "22" in label, label)
+      onNodeWithTag(AppShellTestTags.periodPageTag(ActivityRange.Week(LocalDate(2026, 11, 16)))).assertIsDisplayed()
+    }
+
+  @Test
+  fun `when stepping forward from a week before the earliest record then one range change is sent`() =
+    inBothLayouts { wideLayout ->
+      val features = startApp(records(LocalDate(2026, 11, 9)), periodStartDate = LocalDate(2026, 11, 2), { sunday }, wideLayout)
+      val expected = listOf(AppAction.TimeRange.SetActivityRange(ActivityRange.Week(LocalDate(2026, 11, 9))))
+
+      onNodeWithContentDescription("Next").performClick()
+      waitForIdle()
+      assertEquals(expected, features.rangeChanges())
+
+      (features.app as RecordingFeature).setState(appState(periodStartDate = LocalDate(2026, 11, 9)))
+      waitForIdle()
+
+      assertEquals(expected, features.rangeChanges())
+      onNodeWithTag(AppShellTestTags.periodPageTag(ActivityRange.Week(LocalDate(2026, 11, 9)))).assertIsDisplayed()
+    }
+
+  @Test
+  fun `when the date moves back before the earliest record then the screen still renders`() =
+    inBothLayouts { wideLayout ->
+      var today by mutableStateOf(monday)
+      val features = startApp(records(LocalDate(2026, 11, 25)), periodStartDate = monday, { today }, wideLayout)
+
+      today = LocalDate(2026, 11, 20)
+      waitForIdle()
+
+      assertEquals(emptyList(), features.rangeChanges())
+      onNodeWithTag(AppShellTestTags.PERIOD_LABEL).assertExists()
+    }
+
+  @Test
+  fun `when the user swipes to the previous week then exactly one range change is sent`() =
+    inBothLayouts { wideLayout ->
+      val features = startApp(records(LocalDate(2026, 11, 2)), periodStartDate = sunday, { sunday }, wideLayout)
+
+      onNodeWithTag(AppShellTestTags.PERIOD_PAGER).performTouchInput { swipeRight() }
+      waitForIdle()
+
+      assertEquals(ActivityRange.Week(LocalDate(2026, 11, 16)), features.rangeChanges().single().range)
+    }
+
+  private fun assertPeriodStays(
+    memos: List<Memo>,
+    periodStartDate: LocalDate,
+    from: LocalDate,
+    to: LocalDate,
+    afterChange: ComposeUiTest.() -> Unit = {},
+  ) = inBothLayouts { wideLayout ->
+    var today by mutableStateOf(from)
+    val features = startApp(memos, periodStartDate, { today }, wideLayout)
+    val label = periodLabel()
+
+    today = to
+    waitForIdle()
+
+    assertEquals(emptyList(), features.rangeChanges())
+    assertEquals(label, periodLabel())
+    afterChange()
+  }
+
+  private fun inBothLayouts(block: ComposeUiTest.(wideLayout: Boolean) -> Unit) {
+    withEnglishLocale {
+      runWideUiTest { block(true) }
+      runCompactUiTest { block(false) }
+    }
+  }
+
+  private fun ComposeUiTest.startApp(
+    memos: List<Memo>,
+    periodStartDate: LocalDate,
+    today: () -> LocalDate,
+    wideLayout: Boolean,
+  ): AppFeatures {
+    val features =
+      testFeatures(
+        appState = appState(periodStartDate),
+        memosState = MemosState(memos = memos, initialDataLoaded = true),
+        habitsState = HabitsState(),
+      )
+    setVibitsAppForTest(features, today = today, clock = today, wideLayout = wideLayout)
+    waitForIdle()
+    return features
+  }
+
+  private fun appState(periodStartDate: LocalDate) =
+    AppState(
+      appMode = AppMode.OFFLINE,
+      selectedScreen = Screen.HABITS,
+      habitsTimeRangeTab = TimeRangeTab.WEEKS,
+      periodStartDate = periodStartDate,
+    )
+
+  private fun records(from: LocalDate): List<Memo> {
+    val createTime = LocalDateTime(from, LocalTime(12, 0)).toInstant(TimeZone.currentSystemDefault())
+    return listOf(
+      Memo(name = "memos/1", content = "#habits/config\n\nExercise | #habits/exercise | #4CAF50", createTime = createTime),
+      Memo(name = "memos/2", content = "#habits/daily $from\n\n#habits/exercise", createTime = createTime),
+    )
+  }
+
+  private fun ComposeUiTest.periodLabel(): String =
+    onNodeWithTag(AppShellTestTags.PERIOD_LABEL).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+
+  private fun AppFeatures.rangeChanges(): List<AppAction.TimeRange.SetActivityRange> =
+    (app as RecordingFeature).actions.filterIsInstance<AppAction.TimeRange.SetActivityRange>()
+}

@@ -51,7 +51,7 @@ internal fun rememberAppShellState(
   val habitsTimeline = rememberHabitsConfigTimeline(memosState.memos)
   val todayHabits = rememberTodayHabits(habitsTimeline, memosState.memos, timeZone, today)
 
-  val activityRange = activityRangeForAppState(appState)
+  val activityRange = activityRangeForAppState(appState, today)
   val feedListState = rememberLazyListState()
   val scope = rememberCoroutineScope()
   val callbacks =

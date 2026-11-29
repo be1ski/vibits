@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -12,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.ui.Indent
@@ -24,6 +26,7 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityRangeDeltaUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.IsActivityRangeBeforeUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.NavigateActivityRangeUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
@@ -49,6 +52,7 @@ internal fun SwipeableTabContent(
   appState: AppState,
   currentRange: ActivityRange,
   minRange: ActivityRange?,
+  activityRange: ActivityRange,
   habitsState: HabitsState,
   onHabitsAction: (HabitsAction) -> Unit,
   onAppAction: (AppAction) -> Unit,
@@ -100,6 +104,7 @@ internal fun SwipeableTabContent(
       appState = appState,
       currentRange = currentRange,
       minRange = minRange,
+      activityRange = activityRange,
       habitsState = habitsState,
       onHabitsAction = onHabitsAction,
       onAppAction = onAppAction,
@@ -115,69 +120,73 @@ private fun SwipeablePagerContent(
   appState: AppState,
   currentRange: ActivityRange,
   minRange: ActivityRange?,
+  activityRange: ActivityRange,
   habitsState: HabitsState,
   onHabitsAction: (HabitsAction) -> Unit,
   onAppAction: (AppAction) -> Unit,
   dateFormatter: DateFormatter,
   today: LocalDate,
 ) {
-  val activityRange = activityRangeForAppState(appState)
   val currentActivityRange by rememberUpdatedState(activityRange)
   val currentDelta =
     remember(activityRange, currentRange) {
       CalculateActivityRangeDeltaUseCase(currentRange, activityRange)
     }
-  val minDelta =
-    remember(minRange, currentRange) {
-      minRange?.let { CalculateActivityRangeDeltaUseCase(currentRange, it) } ?: -PAGER_CENTER_PAGE
-    }
-  val maxDelta = 0
-  val pageCount = maxDelta - minDelta + 1
-  val initialPage = (currentDelta - minDelta).coerceIn(0, pageCount - 1)
+  val minDelta = pagerMinDelta(minRange, currentRange, activityRange)
 
-  val pagerState =
-    rememberPagerState(
-      initialPage = initialPage,
-      pageCount = { pageCount },
-    )
+  // A new date range or lower bound changes what each page index means; recreate the pager so
+  // its settledPage collector never maps an index through the old binding.
+  key(currentRange, minDelta) {
+    val maxDelta = 0
+    val pageCount = maxDelta - minDelta + 1
+    val initialPage = (currentDelta - minDelta).coerceIn(0, pageCount - 1)
 
-  LaunchedEffect(currentDelta, minDelta) {
-    val targetPage = (currentDelta - minDelta).coerceIn(0, pageCount - 1)
-    if (pagerState.currentPage != targetPage) {
-      pagerState.scrollToPage(targetPage)
-    }
-  }
+    val pagerState =
+      rememberPagerState(
+        initialPage = initialPage,
+        pageCount = { pageCount },
+      )
 
-  LaunchedEffect(pagerState, minDelta) {
-    snapshotFlow { pagerState.settledPage }.collect { page ->
-      val delta = page + minDelta
-      val newRange = NavigateActivityRangeUseCase(currentRange, delta)
-      if (newRange != currentActivityRange) {
-        onAppAction(AppAction.TimeRange.SetActivityRange(newRange))
-        onHabitsAction(HabitsAction.Selection.ClearSelection)
+    LaunchedEffect(currentDelta, minDelta) {
+      val targetPage = (currentDelta - minDelta).coerceIn(0, pageCount - 1)
+      if (pagerState.currentPage != targetPage) {
+        pagerState.scrollToPage(targetPage)
       }
     }
-  }
 
-  HorizontalPager(
-    state = pagerState,
-    modifier = Modifier.fillMaxSize(),
-    beyondViewportPageCount = 0,
-    pageSpacing = Indent.xl,
-    key = { it },
-  ) { page ->
-    val delta = page + minDelta
-    val pageRange = NavigateActivityRangeUseCase(currentRange, delta)
-    MemosTabContent(
-      memosState = memosState,
-      appState = appState,
-      activityRange = pageRange,
-      habitsState = habitsState,
-      onHabitsAction = onHabitsAction,
-      onAppAction = onAppAction,
-      dateFormatter = dateFormatter,
-      today = today,
-    )
+    LaunchedEffect(pagerState, minDelta) {
+      snapshotFlow { pagerState.settledPage }.collect { page ->
+        val delta = page + minDelta
+        val newRange = NavigateActivityRangeUseCase(currentRange, delta)
+        if (newRange != currentActivityRange) {
+          onAppAction(AppAction.TimeRange.SetActivityRange(newRange))
+          onHabitsAction(HabitsAction.Selection.ClearSelection)
+        }
+      }
+    }
+
+    HorizontalPager(
+      state = pagerState,
+      modifier = Modifier.fillMaxSize().testTag(AppShellTestTags.PERIOD_PAGER),
+      beyondViewportPageCount = 0,
+      pageSpacing = Indent.xl,
+      key = { it },
+    ) { page ->
+      val delta = page + minDelta
+      val pageRange = NavigateActivityRangeUseCase(currentRange, delta)
+      Box(Modifier.testTag(AppShellTestTags.periodPageTag(pageRange))) {
+        MemosTabContent(
+          memosState = memosState,
+          appState = appState,
+          activityRange = pageRange,
+          habitsState = habitsState,
+          onHabitsAction = onHabitsAction,
+          onAppAction = onAppAction,
+          dateFormatter = dateFormatter,
+          today = today,
+        )
+      }
+    }
   }
 }
 
@@ -240,15 +249,32 @@ private fun MemosTabContent(
   }
 }
 
-internal fun activityRangeForAppState(appState: AppState): ActivityRange {
+internal fun activityRangeForAppState(
+  appState: AppState,
+  today: LocalDate,
+): ActivityRange {
   val date = appState.periodStartDate
-  return when (appState.currentTimeRangeTab) {
-    TimeRangeTab.WEEKS -> ActivityRange.Week(startOfWeek(date))
-    TimeRangeTab.MONTHS -> ActivityRange.Month(date.year, date.month)
-    TimeRangeTab.QUARTERS -> ActivityRange.Quarter(date.year, quarterIndex(date))
-    TimeRangeTab.YEARS -> ActivityRange.Year(date.year)
-  }
+  val selected =
+    when (appState.currentTimeRangeTab) {
+      TimeRangeTab.WEEKS -> ActivityRange.Week(startOfWeek(date))
+      TimeRangeTab.MONTHS -> ActivityRange.Month(date.year, date.month)
+      TimeRangeTab.QUARTERS -> ActivityRange.Quarter(date.year, quarterIndex(date))
+      TimeRangeTab.YEARS -> ActivityRange.Year(date.year)
+    }
+  val current = currentRangeForTab(appState.currentTimeRangeTab, today)
+  return if (IsActivityRangeBeforeUseCase(current, selected)) current else selected
 }
+
+internal fun pagerMinDelta(
+  minRange: ActivityRange?,
+  currentRange: ActivityRange,
+  selectedRange: ActivityRange,
+): Int =
+  minOf(
+    minRange?.let { CalculateActivityRangeDeltaUseCase(currentRange, it) } ?: -PAGER_CENTER_PAGE,
+    CalculateActivityRangeDeltaUseCase(currentRange, selectedRange),
+    0,
+  )
 
 internal fun currentRangeForTab(
   tab: TimeRangeTab,
