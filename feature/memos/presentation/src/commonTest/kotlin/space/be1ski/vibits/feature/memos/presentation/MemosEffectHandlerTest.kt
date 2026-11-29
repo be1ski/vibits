@@ -76,7 +76,7 @@ class MemosEffectHandlerTest {
     }
 
   @Test
-  fun `when LoadRemoteMemos effect succeeds then emits MemosLoaded`() =
+  fun `when the server load succeeds then RemoteMemosLoaded is emitted`() =
     runTest {
       val expectedMemos = listOf(Memo(name = "memos/1", content = "remote"))
       val memosRepo =
@@ -87,23 +87,21 @@ class MemosEffectHandlerTest {
 
       val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.MemosLoaded(expectedMemos)), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(expectedMemos)), actions)
     }
 
   @Test
-  fun `when LoadRemoteMemos effect fails then emits OperationFailed`() =
+  fun `when the server load fails then RemoteMemosFailed carries the message`() =
     runTest {
       val memosRepo =
         FakeMemosRepository().apply {
-          listMemosResult = Result.failure(Exception("Network error"))
+          listMemosResult = Result.failure(IllegalStateException("boom"))
         }
       val handler = createHandler(memosRepository = memosRepo)
 
       val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(1, actions.size)
-      assertTrue(actions[0] is MemosAction.Crud.OperationFailed)
-      assertEquals("Network error", (actions[0] as MemosAction.Crud.OperationFailed).error)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed("boom")), actions)
     }
 
   @Test

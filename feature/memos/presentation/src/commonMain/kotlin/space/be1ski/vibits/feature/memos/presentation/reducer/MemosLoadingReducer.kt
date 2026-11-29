@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.memos.presentation.reducer
 import space.be1ski.vibits.core.elm.Reducer
 import space.be1ski.vibits.core.elm.reducer
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
@@ -14,7 +15,14 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
         if (state.needsCredentials) {
           state { state.copy(credentialsMode = true, errorMessage = null) }
         } else {
-          state { state.copy(isLoading = true, errorMessage = null, credentialsMode = false) }
+          state {
+            state.copy(
+              isLoading = true,
+              errorMessage = null,
+              credentialsMode = false,
+              remoteLoadsInFlight = state.remoteLoadsInFlight + 1,
+            )
+          }
           if (!state.isOfflineMode) {
             command(MemosEffect.SaveCredentials(state.baseUrl, state.token))
           }
@@ -64,7 +72,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
           }
         } else if (!state.isOfflineMode) {
           // Cache is empty and we're online - load from server immediately
-          state { state.copy(isLoading = true) }
+          state { state.copy(isLoading = true, remoteLoadsInFlight = state.remoteLoadsInFlight + 1) }
           command(MemosEffect.LoadRemoteMemos)
         } else {
           // Offline mode with no cache - mark as loaded
@@ -73,15 +81,36 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
       }
 
       is MemosAction.Loading.MemosLoaded -> {
+        state { state.withLoadedMemos(action.memos) }
+      }
+
+      is MemosAction.Loading.RemoteMemosLoaded -> {
+        val loaded = state.withLoadedMemos(action.memos)
+        state {
+          loaded.copy(
+            remoteLoadsInFlight = state.remoteLoadsInFlight - 1,
+            lastRemoteRevision = loaded.memosRevision,
+          )
+        }
+      }
+
+      is MemosAction.Loading.RemoteMemosFailed -> {
         state {
           state.copy(
-            memos = sortedMemos(action.memos),
-            memosRevision = state.memosRevision + 1,
             isLoading = false,
-            errorMessage = null,
-            initialDataLoaded = true,
+            errorMessage = action.error,
+            remoteLoadsInFlight = state.remoteLoadsInFlight - 1,
           )
         }
       }
     }
   }
+
+private fun MemosState.withLoadedMemos(memos: List<Memo>): MemosState =
+  copy(
+    memos = sortedMemos(memos),
+    memosRevision = memosRevision + 1,
+    isLoading = false,
+    errorMessage = null,
+    initialDataLoaded = true,
+  )
