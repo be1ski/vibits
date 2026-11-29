@@ -20,7 +20,9 @@ internal val editDialogReducer: Reducer<MemosAction.EditDialog, MemosState, Memo
       }
 
       is MemosAction.EditDialog.UpdateEditContent -> {
-        state { state.copy(editDialogContent = action.content) }
+        if (!state.editDialogSaving) {
+          state { state.copy(editDialogContent = action.content) }
+        }
       }
 
       is MemosAction.EditDialog.DismissEditDialog -> {

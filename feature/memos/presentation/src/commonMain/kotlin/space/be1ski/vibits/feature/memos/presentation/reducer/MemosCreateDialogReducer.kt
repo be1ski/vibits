@@ -14,7 +14,9 @@ internal val createDialogReducer: Reducer<MemosAction.CreateDialog, MemosState, 
       }
 
       is MemosAction.CreateDialog.UpdateCreateContent -> {
-        state { state.copy(createDialogContent = action.content) }
+        if (!state.createDialogSaving) {
+          state { state.copy(createDialogContent = action.content) }
+        }
       }
 
       is MemosAction.CreateDialog.DismissCreateDialog -> {

@@ -379,6 +379,42 @@ class MemosReducerTest {
     }
 
   @Test
+  fun `when text arrives after ConfirmCreateDialog then the dialog keeps the confirmed text`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk and eggs"))
+
+      assertState { createDialogContent == "Buy milk" && createDialogSaving }
+      assertNoEffects()
+      assertEquals(listOf<MemosEffect>(MemosEffect.CreateMemo("Buy milk", 1)), allEmittedCommands)
+    }
+
+  @Test
+  fun `when text arrives after ConfirmCreateDialog and the memo is created then the dialog closes`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk and eggs"))
+
+      assertState { createDialogContent == "Buy milk" }
+
+      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "Buy milk"), 1))
+      assertState { !showCreateDialog && createDialogContent == "" && !createDialogSaving }
+    }
+
+  @Test
+  fun `when text arrives after ConfirmCreateDialog and the create fails then the confirmed text stays editable`() =
+    memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
+      send(MemosAction.CreateDialog.ConfirmCreateDialog)
+      send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk and eggs"))
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+
+      assertState { showCreateDialog && createDialogContent == "Buy milk" && createDialogFailed }
+
+      send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk and bread"))
+      assertState { createDialogContent == "Buy milk and bread" }
+    }
+
+  @Test
   fun `when a delete fails before the create dialog confirms then the dialog shows no failure`() =
     memosReducer.test(MemosState(memos = listOf(testMemo))) {
       send(MemosAction.Crud.DeleteMemo("memos/1"))
@@ -572,6 +608,44 @@ class MemosReducerTest {
       send(MemosAction.EditDialog.ConfirmEditDialog)
 
       assertEquals(listOf<MemosEffect>(MemosEffect.UpdateMemo("memos/1", "Edited", 1)), allEmittedCommands)
+    }
+
+  @Test
+  fun `when text arrives after ConfirmEditDialog then the dialog keeps the confirmed text`() =
+    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo)) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.EditDialog.UpdateEditContent("Edited again"))
+
+      assertState { editDialogContent == "Edited" && editDialogSaving }
+      assertNoEffects()
+      assertEquals(listOf<MemosEffect>(MemosEffect.UpdateMemo("memos/1", "Edited", 1)), allEmittedCommands)
+    }
+
+  @Test
+  fun `when text arrives after ConfirmEditDialog and the memo is updated then the dialog closes`() =
+    memosReducer.test(
+      MemosState(memos = listOf(testMemo), showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo),
+    ) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.EditDialog.UpdateEditContent("Edited again"))
+
+      assertState { editDialogContent == "Edited" }
+
+      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Edited"), 1))
+      assertState { !showEditDialog && editDialogContent == "" && !editDialogSaving }
+    }
+
+  @Test
+  fun `when text arrives after ConfirmEditDialog and the edit fails then the confirmed text stays editable`() =
+    memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo)) {
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+      send(MemosAction.EditDialog.UpdateEditContent("Edited again"))
+      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+
+      assertState { showEditDialog && editDialogContent == "Edited" && editDialogFailed }
+
+      send(MemosAction.EditDialog.UpdateEditContent("Edited once more"))
+      assertState { editDialogContent == "Edited once more" }
     }
 
   @Test
