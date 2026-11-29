@@ -48,7 +48,7 @@ internal fun VibitsApp(
   val habitsTimeline = rememberHabitsConfigTimeline(memosState.memos)
   val todayHabits = rememberTodayHabits(habitsTimeline, memosState.memos, timeZone, today)
 
-  val celebrationAnimation = rememberCelebrationState(todayHabits, justFinishedOnboarding)
+  val celebrationAnimation = rememberCelebrationState(todayHabits, today, justFinishedOnboarding)
   val changelogEntries = rememberChangelogEntries(config)
   val updateState = rememberUpdateState(config)
 
@@ -74,6 +74,7 @@ internal fun VibitsApp(
     testLogs = testLogs,
     updateState = updateState,
     today = today,
+    clock = clock,
   )
 
   VibitsAppDialogs(
@@ -104,6 +105,7 @@ private fun VibitsAppShell(
   testLogs: List<LogEntry>?,
   updateState: AppUpdateState,
   today: LocalDate,
+  clock: () -> LocalDate,
 ) {
   if (wideLayout) {
     VibitsDesktopShell(
@@ -122,6 +124,7 @@ private fun VibitsAppShell(
       onUpgrade = updateState.onUpgrade,
       onRestart = updateState.onRestart,
       today = today,
+      clock = clock,
     )
   } else {
     VibitsAppScaffold(
@@ -133,6 +136,7 @@ private fun VibitsAppShell(
       currentTheme = config.appTheme,
       syncDebounceSeconds = settingsState.selectedSyncDebounceSeconds,
       today = today,
+      clock = clock,
     )
   }
 }
@@ -140,10 +144,11 @@ private fun VibitsAppShell(
 @Composable
 private fun rememberCelebrationState(
   todayHabits: TodayHabits,
+  today: LocalDate,
   justFinishedOnboarding: Boolean,
 ): MutableState<CelebrationAnimation?> {
   val state = remember { mutableStateOf<CelebrationAnimation?>(null) }
-  val allJustCompleted = rememberAllHabitsJustCompleted(todayHabits, justFinishedOnboarding)
+  val allJustCompleted = rememberAllHabitsJustCompleted(todayHabits, today, justFinishedOnboarding)
   LaunchedEffect(allJustCompleted) {
     if (allJustCompleted) state.value = CelebrationAnimation.Confetti
   }

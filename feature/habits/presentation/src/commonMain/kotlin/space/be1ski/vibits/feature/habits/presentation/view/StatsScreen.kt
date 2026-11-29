@@ -45,11 +45,12 @@ fun StatsScreen(
   dateFormatter: DateFormatter,
   habitsState: HabitsState = HabitsState(),
   onHabitsAction: (HabitsAction) -> Unit = {},
+  onTrackToday: () -> Unit,
   onPostsListExpandedChange: (Boolean) -> Unit = {},
   onSelectedHabitTagChange: (String?) -> Unit = {},
 ) {
   val derived = rememberStatsScreenDerived(state, appMode, habitsState, dateFormatter)
-  StatsScreenContent(derived, onHabitsAction, onPostsListExpandedChange, onSelectedHabitTagChange)
+  StatsScreenContent(derived, onHabitsAction, onTrackToday, onPostsListExpandedChange, onSelectedHabitTagChange)
   StatsScreenDialogs(derived, onHabitsAction)
 }
 
@@ -168,6 +169,7 @@ private fun rememberTodayData(
 private fun StatsScreenContent(
   derived: StatsScreenDerivedState,
   dispatch: (HabitsAction) -> Unit,
+  onTrackToday: () -> Unit,
   onPostsListExpandedChange: (Boolean) -> Unit,
   onSelectedHabitTagChange: (String?) -> Unit,
 ) {
@@ -194,7 +196,7 @@ private fun StatsScreenContent(
     modifier = Modifier.fillMaxSize().then(columnModifier).testTag(StatsTestTags.STATS_SCREEN),
   ) {
     StatsHabitsEmptyState(derived, dispatch)
-    StatsInfoCard(derived, dispatch)
+    StatsInfoCard(derived, dispatch, onTrackToday)
     StatsPostsInfoCard(derived)
     if (derived.useHabitPicker && !derived.showLast7DaysMatrix) {
       HabitPicker(

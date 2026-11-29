@@ -89,6 +89,7 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 internal fun StatsInfoCard(
   derived: StatsScreenDerivedState,
   dispatch: (HabitsAction) -> Unit,
+  onTrackToday: () -> Unit,
 ) {
   val state = derived.state
   val isHabitsMode = state.activityMode == ActivityMode.HABITS
@@ -117,12 +118,7 @@ internal fun StatsInfoCard(
         )
       }
       if (!state.wideLayout) {
-        Button(
-          onClick = {
-            val day = derived.todayDay ?: return@Button
-            dispatch(HabitsAction.Editor.OpenEditor(day = day, config = derived.todayConfig))
-          },
-        ) {
+        Button(onClick = onTrackToday) {
           Text(stringResource(Res.string.action_track))
         }
       }

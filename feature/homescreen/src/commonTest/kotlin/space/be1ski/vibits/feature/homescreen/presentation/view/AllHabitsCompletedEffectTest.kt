@@ -1,43 +1,31 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AllHabitsCompletedEffectTest {
+  private val sunday = LocalDate(2026, 11, 29)
+  private val monday = LocalDate(2026, 11, 30)
+
   @Test
-  fun `when initial null to true then no celebration`() {
-    val result = shouldTriggerCelebration(previouslyAllDone = null, currentlyAllDone = true)
-    assertFalse(result)
+  fun `when all habits become done on the same day then it celebrates`() {
+    assertTrue(shouldTriggerCelebration(CelebrationBaseline(monday, allDone = false), today = monday, allDone = true))
   }
 
   @Test
-  fun `when false to true then celebration`() {
-    val result = shouldTriggerCelebration(previouslyAllDone = false, currentlyAllDone = true)
-    assertTrue(result)
+  fun `when the date changes to an already completed day then it does not celebrate`() {
+    assertFalse(shouldTriggerCelebration(CelebrationBaseline(sunday, allDone = false), today = monday, allDone = true))
   }
 
   @Test
-  fun `when true to true then no celebration`() {
-    val result = shouldTriggerCelebration(previouslyAllDone = true, currentlyAllDone = true)
-    assertFalse(result)
+  fun `when there is no baseline then it does not celebrate`() {
+    assertFalse(shouldTriggerCelebration(previous = null, today = monday, allDone = true))
   }
 
   @Test
-  fun `when true to false then no celebration`() {
-    val result = shouldTriggerCelebration(previouslyAllDone = true, currentlyAllDone = false)
-    assertFalse(result)
-  }
-
-  @Test
-  fun `when false to false then no celebration`() {
-    val result = shouldTriggerCelebration(previouslyAllDone = false, currentlyAllDone = false)
-    assertFalse(result)
-  }
-
-  @Test
-  fun `when null to false then no celebration`() {
-    val result = shouldTriggerCelebration(previouslyAllDone = null, currentlyAllDone = false)
-    assertFalse(result)
+  fun `when already done then it does not celebrate again`() {
+    assertFalse(shouldTriggerCelebration(CelebrationBaseline(monday, allDone = true), today = monday, allDone = true))
   }
 }

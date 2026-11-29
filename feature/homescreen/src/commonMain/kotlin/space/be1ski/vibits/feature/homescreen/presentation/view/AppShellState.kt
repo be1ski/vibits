@@ -45,6 +45,7 @@ internal fun rememberAppShellState(
   memosState: MemosState,
   habitsState: HabitsState,
   today: LocalDate,
+  clock: () -> LocalDate,
 ): AppShellState {
   val timeZone = remember { TimeZone.currentSystemDefault() }
   val dateFormatter = rememberDateFormatter()
@@ -63,7 +64,10 @@ internal fun rememberAppShellState(
       onMemosAction = features.memos::send,
       feedListState = feedListState,
       scope = scope,
-      todayHabits = todayHabits,
+      habitsTimeline = habitsTimeline,
+      memos = memosState.memos,
+      timeZone = timeZone,
+      clock = clock,
     )
 
   PrewarmCacheEffects(features, appState, memosState, habitsState)

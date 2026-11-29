@@ -5,12 +5,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
+import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.domain.usecase.NavigateActivityRangeUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 
@@ -35,7 +39,10 @@ internal fun rememberScaffoldCallbacks(
   onMemosAction: (MemosAction) -> Unit,
   feedListState: LazyListState,
   scope: CoroutineScope,
-  todayHabits: TodayHabits,
+  habitsTimeline: List<HabitsConfigEntry>,
+  memos: List<Memo>,
+  timeZone: TimeZone,
+  clock: () -> LocalDate,
 ): ScaffoldCallbacks {
   val onClearSelection =
     remember(onHabitsAction) {
@@ -53,9 +60,9 @@ internal fun rememberScaffoldCallbacks(
       { onMemosAction(MemosAction.CreateDialog.ShowCreateDialog) }
     }
   val onOpenTodayEditor =
-    remember(onHabitsAction, todayHabits) {
+    remember(onHabitsAction, habitsTimeline, memos, timeZone, clock) {
       {
-        todayHabits.day?.let { onHabitsAction(HabitsAction.Editor.OpenEditor(day = it, config = todayHabits.config)) }
+        todayEditorAction(habitsTimeline, memos, timeZone, clock())?.let(onHabitsAction)
         Unit
       }
     }

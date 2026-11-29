@@ -5,23 +5,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.datetime.LocalDate
 
 internal fun shouldTriggerCelebration(
-  previouslyAllDone: Boolean?,
-  currentlyAllDone: Boolean,
-): Boolean = currentlyAllDone && previouslyAllDone == false
+  previous: CelebrationBaseline?,
+  today: LocalDate,
+  allDone: Boolean,
+): Boolean = previous != null && previous.date == today && !previous.allDone && allDone
 
 @Composable
 internal fun rememberAllHabitsJustCompleted(
   todayHabits: TodayHabits,
-  celebrateImmediately: Boolean = false,
+  today: LocalDate,
+  celebrateImmediately: Boolean,
 ): Boolean {
   val allDone = todayHabits.day?.let { it.totalHabits > 0 && it.count == it.totalHabits } ?: false
 
-  val initialValue = if (celebrateImmediately) false else null
-  var previouslyAllDone by remember { mutableStateOf<Boolean?>(initialValue) }
-  val justCompleted = shouldTriggerCelebration(previouslyAllDone, allDone)
-  previouslyAllDone = allDone
+  val initialValue = if (celebrateImmediately) CelebrationBaseline(today, allDone = false) else null
+  var baseline by remember { mutableStateOf(initialValue) }
+  val justCompleted = shouldTriggerCelebration(baseline, today, allDone)
+  baseline = CelebrationBaseline(today, allDone)
 
   return justCompleted
 }
+
+internal data class CelebrationBaseline(
+  val date: LocalDate,
+  val allDone: Boolean,
+)

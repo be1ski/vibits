@@ -60,6 +60,7 @@ internal fun SwipeableTabContent(
   dispatchMemos: (MemosAction) -> Unit = {},
   feedListState: LazyListState,
   today: LocalDate,
+  onTrackToday: () -> Unit,
 ) {
   val wideLayout = LocalWideLayout.current
   if (appState.selectedScreen == Screen.FEED) {
@@ -110,6 +111,7 @@ internal fun SwipeableTabContent(
       onAppAction = onAppAction,
       dateFormatter = dateFormatter,
       today = today,
+      onTrackToday = onTrackToday,
     )
   }
 }
@@ -126,6 +128,7 @@ private fun SwipeablePagerContent(
   onAppAction: (AppAction) -> Unit,
   dateFormatter: DateFormatter,
   today: LocalDate,
+  onTrackToday: () -> Unit,
 ) {
   val currentActivityRange by rememberUpdatedState(activityRange)
   val currentDelta =
@@ -181,6 +184,7 @@ private fun SwipeablePagerContent(
           onAppAction = onAppAction,
           dateFormatter = dateFormatter,
           today = today,
+          onTrackToday = onTrackToday,
         )
       }
     }
@@ -197,6 +201,7 @@ private fun MemosTabContent(
   onAppAction: (AppAction) -> Unit,
   dateFormatter: DateFormatter,
   today: LocalDate,
+  onTrackToday: () -> Unit,
 ) {
   val wideLayout = LocalWideLayout.current
   val memos = memosState.memos
@@ -219,6 +224,7 @@ private fun MemosTabContent(
         dateFormatter = dateFormatter,
         habitsState = habitsState,
         onHabitsAction = onHabitsAction,
+        onTrackToday = onTrackToday,
         onSelectedHabitTagChange = { onAppAction(AppAction.UI.SetSelectedHabitTag(it)) },
       )
     Screen.STATS ->
@@ -239,6 +245,7 @@ private fun MemosTabContent(
         dateFormatter = dateFormatter,
         habitsState = habitsState,
         onHabitsAction = onHabitsAction,
+        onTrackToday = onTrackToday,
         onPostsListExpandedChange = { onAppAction(AppAction.UI.SetPostsListExpanded(it)) },
       )
     Screen.FEED -> Unit

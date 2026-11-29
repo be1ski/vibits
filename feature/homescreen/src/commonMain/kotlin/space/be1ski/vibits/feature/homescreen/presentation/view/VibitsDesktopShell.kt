@@ -61,8 +61,9 @@ internal fun VibitsDesktopShell(
   onUpgrade: () -> Unit = {},
   onRestart: () -> Unit = {},
   today: LocalDate,
+  clock: () -> LocalDate,
 ) {
-  val shell = rememberAppShellState(features, appState, memosState, habitsState, today)
+  val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock)
 
   SettingsSyncEffect(features, settingsState, appState)
 
@@ -255,6 +256,7 @@ private fun DesktopContent(
       dispatchMemos = features.memos::send,
       feedListState = shell.feedListState,
       today = shell.today,
+      onTrackToday = shell.callbacks.onOpenTodayEditor,
     )
   }
 }
