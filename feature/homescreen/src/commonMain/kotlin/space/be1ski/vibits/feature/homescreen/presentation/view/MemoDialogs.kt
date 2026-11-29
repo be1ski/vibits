@@ -18,6 +18,7 @@ import space.be1ski.vibits.core.strings.generated.action_cancel
 import space.be1ski.vibits.core.strings.generated.action_create
 import space.be1ski.vibits.core.strings.generated.action_save
 import space.be1ski.vibits.core.strings.generated.hint_write_memo
+import space.be1ski.vibits.core.strings.generated.msg_memo_save_failed
 import space.be1ski.vibits.core.strings.generated.title_edit_memo
 import space.be1ski.vibits.core.strings.generated.title_new_memo
 import space.be1ski.vibits.core.ui.Indent
@@ -40,12 +41,12 @@ internal fun MemoCreateDialog(
         TextField(
           value = state.createDialogContent,
           onValueChange = { dispatch(MemosAction.CreateDialog.UpdateCreateContent(it)) },
+          readOnly = state.createDialogSaving,
           placeholder = { Text(stringResource(Res.string.hint_write_memo)) },
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
         )
-        state.createDialogError?.let { error ->
-          Spacer(Modifier.height(Indent.xs))
-          Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (state.createDialogFailed) {
+          MemoSaveFailedText()
         }
       }
     },
@@ -81,11 +82,11 @@ internal fun MemoEditDialog(
         TextField(
           value = state.editDialogContent,
           onValueChange = { dispatch(MemosAction.EditDialog.UpdateEditContent(it)) },
-          modifier = Modifier.fillMaxWidth(),
+          readOnly = state.editDialogSaving,
+          modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
         )
-        state.editDialogError?.let { error ->
-          Spacer(Modifier.height(Indent.xs))
-          Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (state.editDialogFailed) {
+          MemoSaveFailedText()
         }
       }
     },
@@ -102,5 +103,15 @@ internal fun MemoEditDialog(
         Text(stringResource(Res.string.action_cancel))
       }
     },
+  )
+}
+
+@Composable
+private fun MemoSaveFailedText() {
+  Spacer(Modifier.height(Indent.xs))
+  Text(
+    stringResource(Res.string.msg_memo_save_failed),
+    color = MaterialTheme.colorScheme.error,
+    style = MaterialTheme.typography.bodySmall,
   )
 }

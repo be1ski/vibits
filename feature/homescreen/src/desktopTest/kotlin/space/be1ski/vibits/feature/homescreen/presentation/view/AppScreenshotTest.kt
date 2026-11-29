@@ -826,7 +826,7 @@ class AppScreenshotTest {
           initialDataLoaded = true,
           showCreateDialog = true,
           createDialogContent = "Buy milk on the way home",
-          createDialogError = "disk I/O error",
+          createDialogFailed = true,
         ),
     )
 

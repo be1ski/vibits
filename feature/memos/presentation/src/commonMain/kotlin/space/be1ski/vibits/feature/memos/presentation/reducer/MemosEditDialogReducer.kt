@@ -29,8 +29,8 @@ internal val editDialogReducer: Reducer<MemosAction.EditDialog, MemosState, Memo
             showEditDialog = false,
             editDialogContent = "",
             editDialogMemo = null,
-            editDialogSaving = false,
-            editDialogError = null,
+            editDialogAttemptId = null,
+            editDialogFailed = false,
           )
         }
       }
@@ -39,8 +39,11 @@ internal val editDialogReducer: Reducer<MemosAction.EditDialog, MemosState, Memo
         val memo = state.editDialogMemo
         val content = state.editDialogContent.trim()
         if (memo != null && content.isNotBlank() && !state.editDialogSaving) {
-          state { state.copy(editDialogSaving = true, editDialogError = null, isLoading = true) }
-          command(MemosEffect.UpdateMemo(memo.name, content))
+          val attemptId = state.lastWriteAttemptId + 1
+          state {
+            state.copy(lastWriteAttemptId = attemptId, editDialogAttemptId = attemptId, editDialogFailed = false, isLoading = true)
+          }
+          command(MemosEffect.UpdateMemo(memo.name, content, attemptId))
         }
       }
     }

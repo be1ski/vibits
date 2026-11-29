@@ -136,6 +136,7 @@
     <string name="msg_edit_config_warning_detail">बेहतर तरीका: नई कॉन्फ़िगरेशन बनाएँ। ऐतिहासिक डेटा पुरानी कॉन्फ़िगरेशन के साथ रहेगा और नया डेटा नई कॉन्फ़िगरेशन का उपयोग करेगा।</string>
     <string name="msg_delete_config_warning">क्या आप वाकई इस कॉन्फ़िग को हटाना चाहते हैं? यह आपके मेमो से कॉन्फ़िगरेशन पोस्ट को स्थायी रूप से हटा देगा।</string>
     <string name="msg_checkins_calc_failed">चेक-इन की गणना नहीं हो सकी</string>
+    <string name="msg_memo_save_failed">मेमो सेव नहीं हो सका। दोबारा प्रयास करें।</string>
     <string name="msg_delete_day_confirm">कोई आदत चयनित नहीं। दैनिक प्रविष्टि हटा दी जाएगी।</string>
     <string name="msg_delete_day_warning">क्या आप वाकई इस दिन की प्रविष्टि को हटाना चाहते हैं? यह ट्रैकिंग पोस्ट को आपके मेमो से स्थायी रूप से हटा देगा।</string>
     <string name="msg_empty_state_no_habits">ऑफ़लाइन मोड में ट्रैकिंग शुरू करने के लिए आदत बनाएं।</string>
