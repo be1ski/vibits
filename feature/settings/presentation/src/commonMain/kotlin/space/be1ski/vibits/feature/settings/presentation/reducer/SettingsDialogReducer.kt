@@ -24,6 +24,7 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
             validationError = null,
             showResetConfirmation = false,
             isResetting = false,
+            resetFailed = false,
             showLogsDialog = false,
           )
         }

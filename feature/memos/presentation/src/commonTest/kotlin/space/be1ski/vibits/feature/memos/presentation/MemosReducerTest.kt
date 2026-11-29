@@ -1052,6 +1052,40 @@ class MemosReducerTest {
     }
 
   @Test
+  fun `when the offline memos cannot be read before the first load then the first load fails with a Retry that reads them again`() =
+    memosReducer.test(MemosState(isOfflineMode = true)) {
+      val readFailure = ServerFailure(null, ServerFailure.Retry.LOAD)
+      send(MemosAction.Loading.CachedMemosFailed)
+
+      assertState { !isLoading && !initialDataLoaded && memos.isEmpty() }
+      assertEquals(readFailure, state.firstLoadFailure)
+      assertNoEffects()
+
+      send(MemosAction.Loading.Retry)
+      assertHasCommand<MemosEffect.LoadRemoteMemos>()
+    }
+
+  @Test
+  fun `when the cache cannot be read online then nothing changes`() =
+    memosReducer.test(onlineState) {
+      send(MemosAction.Loading.CachedMemosFailed)
+
+      assertEquals(onlineState, state)
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when the offline memos cannot be read after the first load then nothing changes`() {
+    val loaded = MemosState(isOfflineMode = true, initialDataLoaded = true, memos = listOf(testMemo))
+    memosReducer.test(loaded) {
+      send(MemosAction.Loading.CachedMemosFailed)
+
+      assertEquals(loaded, state)
+      assertNoEffects()
+    }
+  }
+
+  @Test
   fun `when the mode resets during a load then the old load stops counting and its answer is dropped`() =
     memosReducer.test(onlineState) {
       send(MemosAction.Loading.LoadMemos)

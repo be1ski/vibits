@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.settings.presentation.effect
 import kotlinx.coroutines.flow.Flow
 import space.be1ski.vibits.core.elm.EffectHandler
 import space.be1ski.vibits.core.elm.actions
+import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppWithMemosUseCase
@@ -42,7 +43,11 @@ class SettingsModeEffectHandler(
   private fun handleResetAppWithMemos(): Flow<SettingsAction> =
     actions {
       Log.i(TAG, "Resetting app with memos")
-      resetAppWithMemos()
-      emit(SettingsAction.Reset.ResetCompleted)
+      runSuspendCatching { resetAppWithMemos() }
+        .onSuccess { emit(SettingsAction.Reset.ResetCompleted) }
+        .onFailure { error ->
+          Log.e(TAG, "Failed to reset app with memos", error)
+          emit(SettingsAction.Reset.ResetFailed)
+        }
     }
 }

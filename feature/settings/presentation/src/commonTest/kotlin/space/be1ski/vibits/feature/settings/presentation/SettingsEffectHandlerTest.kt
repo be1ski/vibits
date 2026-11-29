@@ -134,6 +134,17 @@ class SettingsEffectHandlerTest {
     }
 
   @Test
+  fun `when ResetAppWithMemos and clearing memos fails then emits ResetFailed`() =
+    runTest {
+      val memoStorageManager = FakeMemoStorageManager().apply { clearAllFailure = IllegalStateException("disk full") }
+      val handler = createHandler(memoStorageManager = memoStorageManager)
+
+      val actions = handler(SettingsEffect.Command.ResetAppWithMemos).toList()
+
+      assertEquals(listOf(SettingsAction.Reset.ResetFailed), actions)
+    }
+
+  @Test
   fun `when SaveLanguage then saves language to repository`() =
     runTest {
       val prefsRepo = FakePreferencesRepository()

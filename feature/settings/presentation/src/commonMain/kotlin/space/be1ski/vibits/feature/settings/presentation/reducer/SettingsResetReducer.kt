@@ -14,12 +14,12 @@ internal val resetReducer: Reducer<SettingsAction.Reset, SettingsState, Settings
       }
 
       is SettingsAction.Reset.ConfirmReset -> {
-        state { state.copy(showResetConfirmation = false, isResetting = true) }
+        state { state.copy(showResetConfirmation = false, isResetting = true, resetFailed = false) }
         command(SettingsEffect.Command.ResetApp)
       }
 
       is SettingsAction.Reset.ConfirmResetWithMemos -> {
-        state { state.copy(showResetConfirmation = false, isResetting = true) }
+        state { state.copy(showResetConfirmation = false, isResetting = true, resetFailed = false) }
         command(SettingsEffect.Command.ResetAppWithMemos)
       }
 
@@ -30,6 +30,10 @@ internal val resetReducer: Reducer<SettingsAction.Reset, SettingsState, Settings
       is SettingsAction.Reset.ResetCompleted -> {
         state { state.copy(isOpen = false, isResetting = false) }
         notify(SettingsEffect.Notification.ResetCompleted)
+      }
+
+      is SettingsAction.Reset.ResetFailed -> {
+        state { state.copy(isResetting = false, resetFailed = true) }
       }
     }
   }

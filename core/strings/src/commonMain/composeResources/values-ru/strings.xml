@@ -150,6 +150,7 @@
     <string name="msg_no_memos_yet">За этот период воспоминаний нет.</string>
     <string name="msg_reset_confirm">Сбросить приложение? Все данные будут удалены.</string>
     <string name="msg_reset_choose_option">Выберите вариант сброса:</string>
+    <string name="msg_reset_failed">Не удалось выполнить сброс. Попробуйте ещё раз.</string>
     <string name="msg_select_habit">Выберите хотя бы одну привычку.</string>
     <string name="msg_mark_done_confirm">Отметить «%1$s» как выполненную за %2$s?</string>
     <string name="msg_mark_not_done_confirm">Снять отметку «%1$s» за %2$s?</string>

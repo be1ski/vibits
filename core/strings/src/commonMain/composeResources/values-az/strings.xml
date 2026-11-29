@@ -151,6 +151,7 @@
     <string name="msg_no_memos_yet">Bu dövrdə qeyd yoxdur.</string>
     <string name="msg_reset_confirm">Tətbiqi sıfırlamaq istədiyinizə əminsiniz? Bütün məlumatlar silinəcək.</string>
     <string name="msg_reset_choose_option">Sıfırlama variantını seçin:</string>
+    <string name="msg_reset_failed">Sıfırlamaq mümkün olmadı. Yenidən cəhd edin.</string>
     <string name="msg_select_habit">Ən azı bir vərdiş seçin.</string>
     <string name="msg_mark_done_confirm">«%1$s» %2$s üçün tamamlanmış kimi qeyd edilsin?</string>
     <string name="msg_mark_not_done_confirm">%2$s tarixində «%1$s» qeydini silmək istəyirsiniz?</string>

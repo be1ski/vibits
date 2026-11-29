@@ -238,6 +238,20 @@ class OnboardingUseCasesTest {
       assertTrue(result)
     }
 
+  @Test
+  fun `when should show onboarding and the stored memos cannot be read then returns false`() =
+    runTest {
+      val store = FakeOnboardingStore(completed = false)
+      val memosRepository = FakeMemosRepository().apply { cachedMemosError = IllegalStateException("corrupt file") }
+      val dataSource = HabitPresetsDataSourceImpl()
+      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
+      val useCase = ShouldShowOnboardingUseCase(repository)
+
+      val result = useCase()
+
+      assertFalse(result)
+    }
+
   // ========== Cancellation Tests ==========
 
   @Test

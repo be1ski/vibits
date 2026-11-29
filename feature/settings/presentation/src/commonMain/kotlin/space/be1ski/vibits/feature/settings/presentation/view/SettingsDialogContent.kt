@@ -109,6 +109,7 @@ import space.be1ski.vibits.core.strings.generated.msg_export_success
 import space.be1ski.vibits.core.strings.generated.msg_logs_empty_hint
 import space.be1ski.vibits.core.strings.generated.msg_no_logs
 import space.be1ski.vibits.core.strings.generated.msg_reset_choose_option
+import space.be1ski.vibits.core.strings.generated.msg_reset_failed
 import space.be1ski.vibits.core.strings.generated.msg_restart_required
 import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.strings.generated.theme_dark
@@ -223,6 +224,13 @@ internal fun SettingsFormContent(
       SyncDebounceSlider(
         seconds = state.selectedSyncDebounceSeconds,
         onSecondsChange = { dispatch(SettingsAction.Input.SelectSyncDebounce(it)) },
+      )
+    }
+    if (state.resetFailed) {
+      Text(
+        text = stringResource(Res.string.msg_reset_failed),
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodySmall,
       )
     }
     ActionsRow(

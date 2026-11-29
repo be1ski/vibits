@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.feature.memos.data.platform.OfflineMemoStorage
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -297,17 +298,99 @@ class OfflineMemosRepositoryTest {
 
       assertEquals(1, storage.saved?.memos?.size)
     }
+
+  @Test
+  fun `when createMemo and the save fails then the failure is rethrown`() =
+    runTest {
+      val repository = OfflineMemosRepository(FakeOfflineMemoStorage(saveFailure = IllegalStateException("disk full")))
+
+      val error = assertFailsWith<IllegalStateException> { repository.createMemo("New memo") }
+
+      assertEquals("disk full", error.message)
+    }
+
+  @Test
+  fun `when updateMemo and the save fails then the failure is rethrown`() =
+    runTest {
+      val storage =
+        FakeOfflineMemoStorage(
+          initial = OfflineMemosFileDto(memos = listOf(OfflineMemoDto(name = "memos/1", content = "Old content"))),
+          saveFailure = IllegalStateException("disk full"),
+        )
+      val repository = OfflineMemosRepository(storage)
+
+      val error = assertFailsWith<IllegalStateException> { repository.updateMemo("memos/1", "New content") }
+
+      assertEquals("disk full", error.message)
+    }
+
+  @Test
+  fun `when deleteMemo and the save fails then the failure is rethrown`() =
+    runTest {
+      val storage =
+        FakeOfflineMemoStorage(
+          initial = OfflineMemosFileDto(memos = listOf(OfflineMemoDto(name = "memos/1", content = "Keep"))),
+          saveFailure = IllegalStateException("disk full"),
+        )
+      val repository = OfflineMemosRepository(storage)
+
+      val error = assertFailsWith<IllegalStateException> { repository.deleteMemo("memos/1") }
+
+      assertEquals("disk full", error.message)
+    }
+
+  @Test
+  fun `when createMemo and the load fails then it fails without saving`() =
+    runTest {
+      val storage = FakeOfflineMemoStorage(loadFailure = IllegalStateException("corrupt file"))
+      val repository = OfflineMemosRepository(storage)
+
+      assertFailsWith<IllegalStateException> { repository.createMemo("New memo") }
+
+      assertEquals(0, storage.saveCalls)
+    }
+
+  @Test
+  fun `when updateMemo and the load fails then it fails without saving`() =
+    runTest {
+      val storage = FakeOfflineMemoStorage(loadFailure = IllegalStateException("corrupt file"))
+      val repository = OfflineMemosRepository(storage)
+
+      assertFailsWith<IllegalStateException> { repository.updateMemo("memos/1", "New content") }
+
+      assertEquals(0, storage.saveCalls)
+    }
+
+  @Test
+  fun `when deleteMemo and the load fails then it fails without saving`() =
+    runTest {
+      val storage = FakeOfflineMemoStorage(loadFailure = IllegalStateException("corrupt file"))
+      val repository = OfflineMemosRepository(storage)
+
+      assertFailsWith<IllegalStateException> { repository.deleteMemo("memos/1") }
+
+      assertEquals(0, storage.saveCalls)
+    }
 }
 
 private class FakeOfflineMemoStorage(
   private val initial: OfflineMemosFileDto = OfflineMemosFileDto(),
+  private val loadFailure: Throwable? = null,
+  private val saveFailure: Throwable? = null,
 ) : OfflineMemoStorage {
   var saved: OfflineMemosFileDto? = null
     private set
+  var saveCalls: Int = 0
+    private set
 
-  override fun load(): OfflineMemosFileDto = saved ?: initial
+  override fun load(): OfflineMemosFileDto {
+    loadFailure?.let { throw it }
+    return saved ?: initial
+  }
 
   override fun save(data: OfflineMemosFileDto) {
+    saveCalls += 1
+    saveFailure?.let { throw it }
     saved = data
   }
 }

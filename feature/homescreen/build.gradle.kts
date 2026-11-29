@@ -68,6 +68,9 @@ kotlin {
     val desktopTest by getting {
       dependencies {
         implementation(projects.core.ui.testing)
+        implementation(projects.feature.auth.domain.testing)
+        implementation(projects.feature.memos.domain.testing)
+        implementation(projects.feature.sync.domain.testing)
       }
     }
     androidMain {
