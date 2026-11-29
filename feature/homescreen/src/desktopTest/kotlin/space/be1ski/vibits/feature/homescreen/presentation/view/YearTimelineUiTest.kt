@@ -224,7 +224,11 @@ class YearTimelineUiTest {
         val layout = label.textLayout()
         assertEquals(1, layout.lineCount, "label $index line count")
         assertTrue(
-          !layout.didOverflowHeight || layout.layoutInput.overflow == TextOverflow.Ellipsis,
+          layout.size.height >= layout.multiParagraph.height,
+          "label $index is cut vertically",
+        )
+        assertTrue(
+          !layout.multiParagraph.didExceedMaxLines || layout.layoutInput.overflow == TextOverflow.Ellipsis,
           "label $index is cut without an ellipsis",
         )
         bounds
