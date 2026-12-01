@@ -257,12 +257,13 @@ jobs:
             desc "Habit tracker powered by Memos"
             homepage "https://be1ski.github.io/vibits/"
 
-            depends_on macos: ">= :ventura"
+            depends_on macos: :ventura
 
             app "Vibits.app"
 
-            postflight do
-              system "xattr", "-cr", "#{appdir}/Vibits.app"
+            postflight_steps do
+              run "/usr/bin/xattr", args: ["-cr", "{{appdir}}/Vibits.app"],
+                                    writable_paths: ["Vibits.app"], writable_base: :appdir
             end
 
             zap trash: [
