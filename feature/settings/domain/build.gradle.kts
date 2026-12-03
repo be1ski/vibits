@@ -7,7 +7,7 @@ kotlin {
   sourceSets {
     commonMain {
       dependencies {
-        implementation(projects.core.platform)
+        api(projects.core.platform)
         implementation(projects.feature.auth.domain)
         implementation(libs.kotlinx.coroutines.core)
       }
