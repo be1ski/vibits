@@ -1,6 +1,5 @@
 package space.be1ski.vibits.core.platform.app
 
-import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
@@ -41,7 +40,7 @@ object DesktopStoragePaths {
       }
     val env = environmentSuffix().ifBlank { "prod" }
     val target = baseDir.resolve("$APP_NAME-$env")
-    runCatching { Files.createDirectories(target) }
+    target.toFile().mkdirs()
     return target
   }
 

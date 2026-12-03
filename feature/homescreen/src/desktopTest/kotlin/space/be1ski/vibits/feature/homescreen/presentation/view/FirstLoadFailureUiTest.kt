@@ -57,6 +57,7 @@ import space.be1ski.vibits.feature.sync.domain.test.FakeSyncEngine
 import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class FirstLoadFailureUiTest {
@@ -242,7 +243,7 @@ class FirstLoadFailureUiTest {
 
         onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
           .performScrollTo()
-          .performSemanticsAction(SemanticsActions.SetProgress) { it(12f) }
+          .performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(12f)) }
         waitForIdle()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.Input.SelectSyncDebounce(12)), features.settingsActions())
