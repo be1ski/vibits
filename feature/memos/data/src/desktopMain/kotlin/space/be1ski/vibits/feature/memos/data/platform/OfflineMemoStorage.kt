@@ -36,12 +36,13 @@ private class DesktopOfflineMemoStorage : OfflineMemoStorage {
     val file = getFile().resolveSymbolicLink()
     file.parentFile?.mkdirs()
     val tempFile = createTempFile(file.parentFile?.toPath(), "memos", ".tmp").toFile()
-    runCatching {
+    try {
       tempFile.writeText(json.encodeToString(OfflineMemosFileDto.serializer(), data))
       copyPosixPermissions(file, tempFile)
       Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-    }.onFailure { tempFile.delete() }
-      .getOrThrow()
+    } finally {
+      tempFile.delete()
+    }
   }
 
   private fun File.resolveSymbolicLink(): File = if (Files.isSymbolicLink(toPath())) toPath().toRealPath().toFile() else this
