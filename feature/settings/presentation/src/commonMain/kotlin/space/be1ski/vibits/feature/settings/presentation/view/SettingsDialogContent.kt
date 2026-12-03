@@ -33,7 +33,9 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -303,10 +305,15 @@ private fun SyncDebounceSlider(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
+    val sliderState =
+      rememberSliderState(
+        value = seconds.toFloat(),
+        trackRange = MIN_SYNC_DEBOUNCE_SECONDS.toFloat()..MAX_SYNC_DEBOUNCE_SECONDS.toFloat(),
+      )
+    SideEffect { sliderState.value = seconds.toFloat() }
     Slider(
-      value = seconds.toFloat(),
+      state = sliderState,
       onValueChange = { onSecondsChange(it.toInt()) },
-      valueRange = MIN_SYNC_DEBOUNCE_SECONDS.toFloat()..MAX_SYNC_DEBOUNCE_SECONDS.toFloat(),
       modifier = Modifier.fillMaxWidth(),
     )
   }

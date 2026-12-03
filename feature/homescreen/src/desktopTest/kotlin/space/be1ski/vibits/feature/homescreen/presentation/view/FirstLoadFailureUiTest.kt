@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -16,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -217,6 +220,36 @@ class FirstLoadFailureUiTest {
     }
 
   @Test
+  fun `when a token is typed in the settings dialog then only the typed token is sent to settings`() =
+    withEnglishLocale {
+      runDesktopComposeUiTest(width = 960, height = 960) {
+        val settingsState = SettingsState(isOpen = true, appMode = AppMode.ONLINE, editToken = "token-1")
+        val features = startApp(failedFirstLoad, settingsState = settingsState, wideLayout = true)
+
+        onNode(hasSetTextAction() and hasText("Access token")).performScrollTo().performTextReplacement("token-2")
+        waitForIdle()
+
+        assertEquals(listOf<SettingsAction>(SettingsAction.Input.UpdateToken("token-2")), features.settingsActions())
+      }
+    }
+
+  @Test
+  fun `when the sync delay slider is moved in the settings dialog then the new seconds are sent to settings`() =
+    withEnglishLocale {
+      runDesktopComposeUiTest(width = 960, height = 960) {
+        val settingsState = SettingsState(isOpen = true, appMode = AppMode.ONLINE, selectedSyncDebounceSeconds = 5)
+        val features = startApp(failedFirstLoad, settingsState = settingsState, wideLayout = true)
+
+        onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+          .performScrollTo()
+          .performSemanticsAction(SemanticsActions.SetProgress) { it(12f) }
+        waitForIdle()
+
+        assertEquals(listOf<SettingsAction>(SettingsAction.Input.SelectSyncDebounce(12)), features.settingsActions())
+      }
+    }
+
+  @Test
   fun `when new credentials are saved then the memos load with them on the loading, retrying and home screens`() =
     inBothLayouts { wideLayout ->
       listOf(notLoaded, retryingFirstLoad, notLoaded.copy(initialDataLoaded = true)).forEach { memosState ->
@@ -286,6 +319,8 @@ class FirstLoadFailureUiTest {
   }
 
   private fun AppFeatures.memosActions(): List<MemosAction> = (memos as RecordingFeature).actions
+
+  private fun AppFeatures.settingsActions(): List<SettingsAction> = (settings as RecordingFeature).actions
 
   private fun AppFeatures.settingsNotification(notification: SettingsEffect.Notification) {
     (settings as RecordingFeature).sendNotification(notification)
