@@ -80,7 +80,7 @@ jobs:
 
       - name: Visual regression test
         if: always()
-        uses: reg-viz/reg-actions@v3
+        uses: reg-viz/reg-actions@v4
         with:
           github-token: "${{ secrets.GITHUB_TOKEN }}"
           image-directory-path: "./build/ui-screenshots"
