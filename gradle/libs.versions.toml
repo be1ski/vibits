@@ -2,7 +2,7 @@
 activityCompose = "1.13.0"
 atomicfu = "0.33.0"
 appcompat = "1.8.0"
-ktlint = "14.2.0"
+ktlint = "15.0.0"
 ktlintLib = "1.7.1"
 agp = "9.5.3"
 composeBom = "2026.12.00"
