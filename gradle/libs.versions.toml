@@ -1,5 +1,5 @@
 [versions]
-activityCompose = "1.13.0"
+activityCompose = "1.13.1"
 atomicfu = "0.33.0"
 appcompat = "1.8.0"
 ktlint = "15.0.1"
