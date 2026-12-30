@@ -17,7 +17,7 @@ fun buildDayStatuses(
   habits: List<HabitConfig>,
 ): List<HabitStatus> {
   val done = doneHabitTags(dailyMemos)
-  return buildHabitStatuses(content = null, habits).map { it.copy(done = it.tag in done) }
+  return habits.map { HabitStatus(tag = it.tag, label = it.label, done = it.tag in done) }
 }
 
 /**

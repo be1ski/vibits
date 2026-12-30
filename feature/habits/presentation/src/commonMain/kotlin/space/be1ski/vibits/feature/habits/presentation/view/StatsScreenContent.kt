@@ -80,6 +80,7 @@ import space.be1ski.vibits.core.ui.icons.Icons
 import space.be1ski.vibits.core.ui.theme.AppColors
 import space.be1ski.vibits.core.ui.theme.resolve
 import space.be1ski.vibits.core.utils.date.DAYS_IN_WEEK
+import space.be1ski.vibits.feature.habits.domain.buildDayStatuses
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
@@ -89,6 +90,7 @@ import space.be1ski.vibits.feature.habits.domain.model.findDayByDate
 import space.be1ski.vibits.feature.habits.domain.model.forHabit
 import space.be1ski.vibits.feature.habits.domain.model.lastSevenDays
 import space.be1ski.vibits.feature.habits.domain.usecase.CountDailyPostsUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
@@ -114,14 +116,14 @@ internal fun StatsInfoCard(
 
   if (!isHabitsMode || derived.currentHabitsConfig.isEmpty() || state.wideLayout) return
 
-  val todayStatuses = derived.todayDay?.habitStatuses.orEmpty()
+  val todayStatuses =
+    remember(derived.currentHabitsConfig, state.memos, state.today) {
+      buildDayStatuses(ExtractDailyMemosUseCase.forDate(state.memos, state.today), derived.currentHabitsConfig)
+    }
   val todayDone = todayStatuses.count { it.done }
-  val todayTotal = todayStatuses.size
-
-  if (todayTotal == 0) return
 
   StatsInfoCardLayout(
-    primaryText = stringResource(Res.string.format_habits_progress, todayDone, todayTotal),
+    primaryText = stringResource(Res.string.format_habits_progress, todayDone, todayStatuses.size),
     actions = {
       IconButton(
         onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(derived.currentHabitsConfig)) },
@@ -134,10 +136,8 @@ internal fun StatsInfoCard(
           tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-      if (!state.wideLayout) {
-        Button(onClick = onTrackToday) {
-          Text(stringResource(Res.string.action_track))
-        }
+      Button(onClick = onTrackToday) {
+        Text(stringResource(Res.string.action_track))
       }
     },
   )
@@ -611,7 +611,6 @@ private fun StatsMainChartGrid(
         selectedDay = selectedDay,
         selectedWeekStart =
           if (state.activityMode == ActivityMode.POSTS) habitsState.selectedWeek?.startDate else null,
-        isActiveSelection = habitsState.activeSelectionId == "main",
         scrollState = chartScrollState,
         showWeekdayLegend = derived.showWeekdayLegend && !useCalendarLayout,
         showAllWeekdayLabels = true,
@@ -692,7 +691,6 @@ internal fun StatsHabitSections(
           habit = habit,
           baseWeekData = derived.weekData,
           selectedDate = if (habitsState.activeSelectionId == selectionId) habitsState.selectedDate else null,
-          isActiveSelection = habitsState.activeSelectionId == selectionId,
           showWeekdayLegend = derived.showWeekdayLegend,
           compactHeight = derived.useCompactHeight,
           range = derived.state.range,
@@ -742,7 +740,6 @@ private fun HabitActivitySection(
           range = state.range,
           selectedDay = selectedDay,
           selectedWeekStart = null,
-          isActiveSelection = state.isActiveSelection,
           scrollState = chartScrollState,
           showWeekdayLegend = state.showWeekdayLegend && !useCalendarLayout,
           showAllWeekdayLabels = true,
@@ -798,7 +795,6 @@ internal fun StatsSelectedHabitChart(
         range = derived.state.range,
         selectedDay = selectedDay,
         selectedWeekStart = null,
-        isActiveSelection = habitsState.activeSelectionId == selectionId,
         scrollState = chartScrollState,
         showWeekdayLegend = derived.showWeekdayLegend && !useCalendarLayout,
         showAllWeekdayLabels = true,
@@ -837,7 +833,7 @@ private fun LastSevenDaysMatrix(
     val layout =
       LocalDensity.current.calculateLayout(
         widthPx = constraints.maxWidth,
-        columns = days.size.coerceAtLeast(1),
+        columns = days.size,
         minColumnSize = 0.dp,
         spacing = spacing,
         labelWidth = labelWidth,

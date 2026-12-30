@@ -80,13 +80,10 @@ private fun WeeklyBarChartBars(
   onTooltipChange: (WeekTooltip?) -> Unit,
 ) {
   BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-    val columns =
-      state.weekData.weeks.size
-        .coerceAtLeast(1)
+    val columns = state.weekData.weeks.size
     val spacing = ChartDimens.spacing(state.compactHeight)
     val legendWidth = if (state.showWeekdayLegend) ChartDimens.legendWidth else 0.dp
-    val minCell = ChartDimens.minCell(state.compactHeight)
-    val layout = LocalDensity.current.calculateLayout(constraints.maxWidth, columns, minCell, spacing, legendWidth)
+    val layout = LocalDensity.current.calculateLayout(constraints.maxWidth, columns, ChartDimens.minCell, spacing, legendWidth)
 
     Row(
       modifier = Modifier.fillMaxWidth(),

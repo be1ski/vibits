@@ -30,9 +30,7 @@ import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
-import space.be1ski.vibits.feature.habits.domain.model.SuccessRate
 import space.be1ski.vibits.feature.habits.domain.model.findDayByDate
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.GetPeriodPostsUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
@@ -78,19 +76,11 @@ private fun rememberStatsScreenDerived(
   val range = state.range
   val activityMode = state.activityMode
 
-  val cached = rememberCachedActivityData(habitsState, range, activityMode, appMode, periodContent)
+  val weekData = rememberCachedWeekData(habitsState, range, activityMode, appMode, periodContent)
   val habitsConfigTimeline = rememberHabitsConfigTimeline(state.memos)
   val currentHabitsConfig =
     remember(habitsConfigTimeline, state.today) {
       ExtractHabitsConfigUseCase.forDate(habitsConfigTimeline, state.today)?.habits.orEmpty()
-    }
-  val todayDay =
-    remember(activityMode, currentHabitsConfig, state.memos, state.today) {
-      if (activityMode == ActivityMode.HABITS) {
-        buildHabitDay(state.today, currentHabitsConfig, ExtractDailyMemosUseCase.forDate(state.memos, state.today))
-      } else {
-        null
-      }
     }
   val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
 
@@ -104,7 +94,7 @@ private fun rememberStatsScreenDerived(
     habitsState = habitsState,
     habitsConfigTimeline = habitsConfigTimeline,
     currentHabitsConfig = currentHabitsConfig,
-    weekData = cached.weekData,
+    weekData = weekData,
     showWeekdayLegend = range is ActivityRange.Week || range is ActivityRange.Month || range is ActivityRange.Quarter,
     useCompactHeight = range !is ActivityRange.Week,
     showLast7DaysMatrix = showLast7DaysMatrix,
@@ -112,40 +102,30 @@ private fun rememberStatsScreenDerived(
     useHabitPicker =
       state.wideLayout && activityMode == ActivityMode.HABITS && currentHabitsConfig.isNotEmpty() && range !is ActivityRange.Year,
     selectedDay =
-      remember(cached.weekData.weeks, habitsState.selectedDate) {
-        habitsState.selectedDate?.let { date -> cached.weekData.findDayByDate(date) }
+      remember(weekData.weeks, habitsState.selectedDate) {
+        habitsState.selectedDate?.let { date -> weekData.findDayByDate(date) }
       },
-    todayDay = todayDay,
     today = state.today,
     timeZone = timeZone,
-    successRate = cached.successRate,
     periodPosts = remember(state.memos, range, timeZone) { GetPeriodPostsUseCase(state.memos, range, timeZone) },
     dateFormatter = dateFormatter,
   )
 }
 
-private class CachedActivityResult(
-  val weekData: ActivitySummary,
-  val successRate: SuccessRate?,
-)
-
 @Composable
-private fun rememberCachedActivityData(
+private fun rememberCachedWeekData(
   habitsState: HabitsState,
   range: ActivityRange,
   activityMode: ActivityMode,
   appMode: AppMode,
   periodContent: PeriodContent,
-): CachedActivityResult {
+): ActivitySummary {
   val cachedData = if (periodContent == PeriodContent.DATA) habitsState.getActivityData(range, activityMode, appMode) else null
   val emptyWeekData =
     remember {
       ActivitySummary(weeks = emptyList(), maxDaily = 0, maxWeekly = 0)
     }
-  return CachedActivityResult(
-    weekData = cachedData?.weekData ?: emptyWeekData,
-    successRate = cachedData?.successRate,
-  )
+  return if (cachedData == null) emptyWeekData else cachedData.weekData
 }
 
 @Composable

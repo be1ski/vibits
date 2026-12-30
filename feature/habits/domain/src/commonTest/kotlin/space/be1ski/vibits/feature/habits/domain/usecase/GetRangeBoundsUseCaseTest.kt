@@ -29,6 +29,13 @@ class GetRangeBoundsUseCaseTest {
   }
 
   @Test
+  fun `when a month has 31 or 30 or 28 days then its range ends on the last of them`() {
+    assertEquals(LocalDate(2024, Month.JANUARY, 31), GetRangeBoundsUseCase(ActivityRange.Month(2024, Month.JANUARY)).end)
+    assertEquals(LocalDate(2024, Month.APRIL, 30), GetRangeBoundsUseCase(ActivityRange.Month(2024, Month.APRIL)).end)
+    assertEquals(LocalDate(2023, Month.FEBRUARY, 28), GetRangeBoundsUseCase(ActivityRange.Month(2023, Month.FEBRUARY)).end)
+  }
+
+  @Test
   fun `when range is Quarter 1 then returns Jan-Mar`() {
     val range = ActivityRange.Quarter(2024, 1)
 

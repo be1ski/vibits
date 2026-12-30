@@ -3,18 +3,12 @@ package space.be1ski.vibits.feature.habits.domain.usecase
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
-import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.utils.date.quarterIndex
 import space.be1ski.vibits.core.utils.date.startOfWeek
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.time.Instant as KtInstant
 
 class DateCalculationsUseCaseTest {
-  private val timeZone = TimeZone.UTC
-
   @Test
   fun `when date is Monday then startOfWeek returns same date`() {
     val monday = LocalDate(2024, 1, 8)
@@ -91,48 +85,4 @@ class DateCalculationsUseCaseTest {
 
     assertEquals(2, quarterIndex(date))
   }
-
-  @Test
-  fun `when daily memos have other dates in content then returns the day the first was written`() {
-    val memos =
-      listOf(
-        createMemo("#daily 2024-03-15", KtInstant.parse("2024-01-10T10:00:00Z")),
-        createMemo("#daily 2024-01-01", KtInstant.parse("2024-01-15T10:00:00Z")),
-      )
-
-    val result = EarliestMemoDateUseCase(memos, timeZone)
-
-    assertEquals(LocalDate(2024, 1, 10), result)
-  }
-
-  @Test
-  fun `when memos have no date in content then returns earliest memo createTime`() {
-    val memos =
-      listOf(
-        createMemo("Regular content", KtInstant.parse("2024-01-10T10:00:00Z")),
-        createMemo("Another content", KtInstant.parse("2024-01-15T10:00:00Z")),
-      )
-
-    val result = EarliestMemoDateUseCase(memos, timeZone)
-
-    assertEquals(LocalDate(2024, 1, 10), result)
-  }
-
-  @Test
-  fun `when memos list is empty then returns null`() {
-    val result = EarliestMemoDateUseCase(emptyList(), timeZone)
-
-    assertNull(result)
-  }
-
-  private fun createMemo(
-    content: String,
-    createTime: KtInstant,
-  ): Memo =
-    Memo(
-      name = "memos/test",
-      content = content,
-      createTime = createTime,
-      updateTime = null,
-    )
 }
