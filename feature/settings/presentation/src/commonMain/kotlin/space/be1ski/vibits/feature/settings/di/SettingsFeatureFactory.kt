@@ -21,6 +21,7 @@ fun createSettingsFeature(
   initialState: SettingsState = SettingsState(),
 ): Feature<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification> =
   FeatureImpl(
+    name = "settings",
     initialState =
       initialState.copy(
         appMode = initialMode,
