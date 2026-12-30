@@ -1,15 +1,22 @@
 package space.be1ski.vibits.feature.settings.data
 
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import space.be1ski.vibits.core.platform.di.AppScope
 import space.be1ski.vibits.core.platform.storage.KeyValueStore
 import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_SYNC_DEBOUNCE_SECONDS
 
-interface PreferencesStore {
+internal interface PreferencesStore {
   fun load(): LocalUserPreferences
 
   fun save(preferences: LocalUserPreferences)
 }
 
-class PreferencesStoreImpl(
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+internal class PreferencesStoreImpl(
   private val store: KeyValueStore,
   private val migration: PreferencesKeyMigration = PreferencesKeyMigration(store),
 ) : PreferencesStore {
