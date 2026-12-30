@@ -25,7 +25,6 @@ import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -123,13 +122,8 @@ class WeekOnAPhoneUiTest {
     heading: DpRect,
     name: String,
   ) {
-    val layout = text.textLayout()
-    val lines = layout.multiParagraph
-    assertEquals(1, lines.lineCount, "lines of $name")
-    assertFalse(lines.didExceedMaxLines, "$name has no room for its last letters")
-    val width = lines.getLineWidth(0)
-    assertTrue(width <= layout.size.width + ROUNDING_PX, "$name is $width px wide and cut to ${layout.size}")
-    assertTrue(lines.height <= layout.size.height + ROUNDING_PX, "$name is ${lines.height} px high and cut to ${layout.size}")
+    assertEquals(1, text.textLayout().lineCount, "lines of $name")
+    text.assertNothingCut(name)
     val bounds = text.getUnclippedBoundsInRoot()
     assertTrue(bounds.left >= heading.left - SUB_PIXEL, "$name starts before its cell: $bounds in $heading")
     assertTrue(bounds.right <= heading.right + SUB_PIXEL, "$name ends after its cell: $bounds in $heading")
@@ -144,30 +138,6 @@ class WeekOnAPhoneUiTest {
 
   private companion object {
     const val LONG_NAME = "Read twenty pages of a novel before bed without any screens"
-    const val ROUNDING_PX = 0.1f
     val SUB_PIXEL = 0.1.dp
-    val LANGUAGES =
-      listOf(
-        "ar",
-        "az",
-        "be",
-        "de",
-        "en",
-        "es",
-        "fr",
-        "hi",
-        "ja",
-        "ka",
-        "kk",
-        "ky",
-        "pt",
-        "ro",
-        "ru",
-        "tg",
-        "tk",
-        "uk",
-        "uz",
-        "zh",
-      )
   }
 }

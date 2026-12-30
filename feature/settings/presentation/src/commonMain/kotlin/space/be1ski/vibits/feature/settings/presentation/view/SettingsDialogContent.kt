@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -379,6 +380,10 @@ private fun AppDetailsSection(
   }
 }
 
+// Without them the "..." of a path stands behind it in Arabic.
+private const val LEFT_TO_RIGHT_ISOLATE = '\u2066'
+private const val POP_DIRECTIONAL_ISOLATE = '\u2069'
+
 @Composable
 private fun CopyableInfoRow(
   label: String,
@@ -388,9 +393,9 @@ private fun CopyableInfoRow(
   copiedLabel: String,
   onCopy: (String) -> Unit,
 ) {
-  Row(
+  FlowRow(
     horizontalArrangement = Arrangement.spacedBy(4.dp),
-    verticalAlignment = Alignment.CenterVertically,
+    itemVerticalAlignment = Alignment.CenterVertically,
     modifier = Modifier.clickable { onCopy(value) },
   ) {
     Text(
@@ -398,12 +403,11 @@ private fun CopyableInfoRow(
         buildAnnotatedString {
           append("$label: ")
           withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-            append(displayValue)
+            append("$LEFT_TO_RIGHT_ISOLATE$displayValue$POP_DIRECTIONAL_ISOLATE")
           }
         },
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
-      maxLines = 1,
     )
     if (isCopied) {
       Text(
@@ -560,7 +564,7 @@ private fun ActionsRow(
         modifier = Modifier.padding(bottom = 4.dp),
       )
     }
-    Row(
+    FlowRow(
       horizontalArrangement = Arrangement.SpaceEvenly,
       modifier = Modifier.fillMaxWidth(),
     ) {
