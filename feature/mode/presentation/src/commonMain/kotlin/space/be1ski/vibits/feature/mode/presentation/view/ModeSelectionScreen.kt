@@ -38,7 +38,6 @@ import space.be1ski.vibits.core.elm.Feature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_cancel
-import space.be1ski.vibits.core.strings.generated.action_restore_from_keychain
 import space.be1ski.vibits.core.strings.generated.action_save
 import space.be1ski.vibits.core.strings.generated.action_use_saved
 import space.be1ski.vibits.core.strings.generated.mode_demo_desc
@@ -183,7 +182,7 @@ private fun CredentialsSetupDialog(
     onDismissRequest = { if (!state.isBusy) dispatch(ModeSelectionAction.Dialog.Dismiss) },
     modifier = Modifier.testTag(ModeSelectionTestTags.CREDENTIALS_DIALOG),
     title = { Text(stringResource(Res.string.mode_online_title)) },
-    text = { CredentialsSetupDialogContent(state = state, credentials = credentials, dispatch = dispatch) },
+    text = { CredentialsSetupDialogContent(state = state, credentials = credentials) },
     confirmButton = {
       Button(
         onClick = {
@@ -215,7 +214,6 @@ private fun CredentialsSetupDialog(
 private fun CredentialsSetupDialogContent(
   state: ModeSelectionState,
   credentials: CredentialFormFields,
-  dispatch: (ModeSelectionAction) -> Unit,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(Indent.s)) {
     CredentialFields(credentials, enabled = !state.isBusy)
@@ -227,14 +225,6 @@ private fun CredentialsSetupDialogContent(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
-    }
-    if (state.isKeychainAvailable) {
-      TextButton(
-        onClick = { dispatch(ModeSelectionAction.Keychain.Restore) },
-        enabled = !state.isBusy,
-      ) {
-        Text(stringResource(Res.string.action_restore_from_keychain))
-      }
     }
   }
 }

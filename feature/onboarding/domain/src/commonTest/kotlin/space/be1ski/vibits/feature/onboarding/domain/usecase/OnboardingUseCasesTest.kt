@@ -23,20 +23,6 @@ import kotlin.test.assertTrue
 
 class OnboardingUseCasesTest {
   @Test
-  fun `when is onboarding completed then returns correct state`() =
-    runTest {
-      val store = FakeOnboardingStore(completed = false)
-      val dataSource = HabitPresetsDataSourceImpl()
-      val memosRepository = FakeMemosRepository()
-      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
-      val useCase = IsOnboardingCompletedUseCase(repository)
-
-      val result = useCase()
-
-      assertFalse(result)
-    }
-
-  @Test
   fun `when mark onboarding completed then persists completion`() =
     runTest {
       val store = FakeOnboardingStore(completed = false)
@@ -44,11 +30,10 @@ class OnboardingUseCasesTest {
       val memosRepository = FakeMemosRepository()
       val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
       val markCompleted = MarkOnboardingCompletedUseCase(repository)
-      val isCompleted = IsOnboardingCompletedUseCase(repository)
 
       markCompleted()
 
-      assertTrue(isCompleted())
+      assertTrue(store.isOnboardingCompleted())
     }
 
   @Test

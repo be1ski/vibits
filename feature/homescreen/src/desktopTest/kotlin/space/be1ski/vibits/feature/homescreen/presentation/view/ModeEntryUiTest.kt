@@ -33,7 +33,6 @@ import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
-import space.be1ski.vibits.feature.auth.domain.usecase.LoadKeychainCredentialsUseCase
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadStoredOrConfiguredCredentialsUseCase
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
@@ -413,8 +412,6 @@ private class LiveApp(
       connectOnline = connectOnline,
       loadStoredOrConfiguredCredentials =
         LoadStoredOrConfiguredCredentialsUseCase(LoadCredentialsUseCase(fakes.credentials), localConfigProvider = { null }),
-      loadCredentials = LoadCredentialsUseCase(fakes.credentials),
-      loadKeychainCredentials = LoadKeychainCredentialsUseCase(fakes.credentials),
       saveAppMode = SaveAppModeUseCase(fakes.modes),
     )
 

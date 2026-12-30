@@ -37,7 +37,7 @@ internal val saveAndLogsReducer: Reducer<SettingsAction.SaveAndLogs, SettingsSta
             state {
               state.withoutConnection().copy(isValidating = true, validationError = null, validationId = validationId)
             }
-            command(SettingsEffect.Command.ValidateCredentials(credentials.baseUrl, credentials.token, AppMode.ONLINE, validationId))
+            command(SettingsEffect.Command.ValidateCredentials(credentials.baseUrl, credentials.token, validationId))
           }
         } else {
           state { state.withoutConnection().copy(isOpen = false) }

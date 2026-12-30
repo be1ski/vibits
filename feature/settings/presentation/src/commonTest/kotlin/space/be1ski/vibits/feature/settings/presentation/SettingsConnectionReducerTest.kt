@@ -113,7 +113,7 @@ class SettingsConnectionReducerTest {
 
         send(SettingsAction.SaveAndLogs.Save)
 
-        assertCommands(SettingsEffect.Command.ValidateCredentials(typed.baseUrl, typed.token, AppMode.ONLINE, validationId = 4))
+        assertCommands(SettingsEffect.Command.ValidateCredentials(typed.baseUrl, typed.token, validationId = 4))
       }
     }
 
@@ -235,7 +235,7 @@ class SettingsConnectionReducerTest {
         send(SettingsAction.Connection.CancelDiscard)
         send(SettingsAction.SaveAndLogs.Save)
 
-        assertCommands(SettingsEffect.Command.ValidateCredentials("https://b.example", "token-c", AppMode.ONLINE, validationId = 4))
+        assertCommands(SettingsEffect.Command.ValidateCredentials("https://b.example", "token-c", validationId = 4))
       }
     }
 

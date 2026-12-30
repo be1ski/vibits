@@ -38,8 +38,8 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class ModeSelectionConnectionUiTest {
   private val credentialsDialog =
-    ModeSelectionState(showCredentialsDialog = true, isKeychainAvailable = true, baseUrl = "https://b.example", token = "token-b")
-  private val quickEntry = ModeSelectionState(showQuickOnlineDialog = true, hasStoredCredentials = true)
+    ModeSelectionState(showCredentialsDialog = true, baseUrl = "https://b.example", token = "token-b")
+  private val quickEntry = ModeSelectionState(showQuickOnlineDialog = true)
   private val both = listOf(credentialsDialog, quickEntry)
 
   @Test
@@ -70,7 +70,7 @@ class ModeSelectionConnectionUiTest {
         { copy(isConnecting = true, showDiscardQuestion = true) },
       ).forEach { busy ->
         start(credentialsDialog.busy(), wideLayout)
-        buttonsIn(ModeSelectionTestTags.CREDENTIALS_DIALOG).assertCountEquals(3).assertAll(isNotEnabled())
+        buttonsIn(ModeSelectionTestTags.CREDENTIALS_DIALOG).assertCountEquals(2).assertAll(isNotEnabled())
         fields().assertCountEquals(2).assertAll(isNotEnabled())
 
         start(quickEntry.busy(), wideLayout)
@@ -83,7 +83,7 @@ class ModeSelectionConnectionUiTest {
   fun `when nothing runs then the buttons and fields of the dialogs are enabled`() =
     inBothLayouts { wideLayout ->
       start(credentialsDialog, wideLayout)
-      buttonsIn(ModeSelectionTestTags.CREDENTIALS_DIALOG).assertCountEquals(3).assertAll(isEnabled())
+      buttonsIn(ModeSelectionTestTags.CREDENTIALS_DIALOG).assertCountEquals(2).assertAll(isEnabled())
       fields().assertCountEquals(2).assertAll(isEnabled())
 
       start(quickEntry, wideLayout)

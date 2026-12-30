@@ -51,7 +51,6 @@ class SettingsEffectHandlerTest {
           SettingsEffect.Command.ValidateCredentials(
             baseUrl = "https://test.com",
             token = "token",
-            targetMode = AppMode.ONLINE,
             validationId = 7,
           ),
         ).toList()
@@ -74,7 +73,6 @@ class SettingsEffectHandlerTest {
           SettingsEffect.Command.ValidateCredentials(
             baseUrl = "https://test.com",
             token = "token",
-            targetMode = AppMode.ONLINE,
             validationId = 7,
           ),
         ).toList()

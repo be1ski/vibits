@@ -21,14 +21,12 @@ val modeSelectionReducer: Reducer<ModeSelectionAction, ModeSelectionState, Comma
 /** One check or connect step at a time: a result counts only while its work runs, and nothing else starts until then. */
 private fun ModeSelectionState.accepts(action: ModeSelectionAction): Boolean =
   when (action) {
-    is ModeSelectionAction.StoredCredentials,
+    is ModeSelectionAction.QuickOnline.Show,
     is ModeSelectionAction.Input,
     -> true
 
     is ModeSelectionAction.Validation.Succeeded,
     is ModeSelectionAction.Validation.Failed,
-    is ModeSelectionAction.Keychain.Loaded,
-    is ModeSelectionAction.Keychain.NotFound,
     -> isValidating
 
     is ModeSelectionAction.Connection.Connected,
@@ -46,7 +44,6 @@ private fun ModeSelectionState.accepts(action: ModeSelectionAction): Boolean =
     is ModeSelectionAction.Validation.Submit,
     is ModeSelectionAction.QuickOnline.Dismiss,
     is ModeSelectionAction.Dialog,
-    is ModeSelectionAction.Keychain.Restore,
     is ModeSelectionAction.Selection,
     -> !isBusy
   }
@@ -57,13 +54,11 @@ private val ignoringReducer: Reducer<ModeSelectionAction, ModeSelectionState, Co
 private val groupReducer: Reducer<ModeSelectionAction, ModeSelectionState, Command, Notification> =
   { action, state ->
     when (action) {
-      is ModeSelectionAction.StoredCredentials -> storedCredentialsReducer(action, state)
       is ModeSelectionAction.QuickOnline -> quickOnlineReducer(action, state)
       is ModeSelectionAction.Dialog -> dialogReducer(action, state)
       is ModeSelectionAction.Input -> inputReducer(action, state)
       is ModeSelectionAction.Validation -> validationReducer(action, state)
       is ModeSelectionAction.Connection -> connectionReducer(action, state)
       is ModeSelectionAction.Selection -> selectionReducer(action, state)
-      is ModeSelectionAction.Keychain -> keychainReducer(action, state)
     }
   }
