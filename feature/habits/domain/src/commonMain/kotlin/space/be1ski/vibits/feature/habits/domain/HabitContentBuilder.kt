@@ -94,16 +94,23 @@ fun buildHabitsConfigContentFromList(entries: List<HabitConfig>): String =
   }
 
 /**
+ * Habits of a daily memo whose date has no habit set: every tag in it, done or not.
+ */
+fun habitsFromMemo(content: String): List<HabitConfig> =
+  HABIT_TAG_REGEX
+    .findAll(MemoHeader.parse(content)?.body ?: content)
+    .map { canonicalMarkTag(it.value) }
+    .distinct()
+    .map { tag -> HabitConfig(tag = tag, label = labelFromTag(tag)) }
+    .toList()
+
+/**
  * Builds initial editor selections from a contribution day.
  */
 fun buildHabitsEditorSelections(
   day: ContributionDay,
   habitsConfig: List<HabitConfig>,
 ): Map<HabitTag, IsSelected> =
-  if (habitsConfig.isNotEmpty()) {
-    habitsConfig.associate { habit ->
-      habit.tag to (day.habitStatuses.firstOrNull { it.tag == habit.tag }?.done == true)
-    }
-  } else {
-    day.habitStatuses.associate { it.tag to it.done }
+  habitsConfig.associate { habit ->
+    habit.tag to (day.habitStatuses.firstOrNull { it.tag == habit.tag }?.done == true)
   }

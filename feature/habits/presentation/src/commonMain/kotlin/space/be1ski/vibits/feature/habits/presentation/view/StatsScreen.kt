@@ -30,9 +30,6 @@ import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
-import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.domain.model.SuccessRate
 import space.be1ski.vibits.feature.habits.domain.model.findDayByDate
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
@@ -43,7 +40,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PeriodContent
 import space.be1ski.vibits.feature.habits.presentation.state.getActivityData
 import space.be1ski.vibits.feature.habits.presentation.view.components.HabitPicker
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.habits.presentation.view.components.rememberHabitsConfigTimeline
 
 /**
  * Stats tab with activity charts.
@@ -82,12 +79,16 @@ private fun rememberStatsScreenDerived(
   val activityMode = state.activityMode
 
   val cached = rememberCachedActivityData(habitsState, range, activityMode, appMode, periodContent)
+  val habitsConfigTimeline = rememberHabitsConfigTimeline(state.memos)
   val currentHabitsConfig =
-    remember(cached.habitsConfigTimeline) {
-      cached.habitsConfigTimeline.lastOrNull()?.habits ?: emptyList()
+    remember(habitsConfigTimeline, state.today) {
+      ExtractHabitsConfigUseCase.forDate(habitsConfigTimeline, state.today)?.habits.orEmpty()
+    }
+  val todayDay =
+    remember(currentHabitsConfig, state.memos, state.today) {
+      buildHabitDay(state.today, currentHabitsConfig, ExtractDailyMemosUseCase.forDate(state.memos, state.today))
     }
   val timeZone = remember { TimeZone.currentSystemDefault() }
-  val todayData = rememberTodayData(state.memos, cached.habitsConfigTimeline, state.today)
 
   val showLast7DaysMatrix =
     activityMode == ActivityMode.HABITS &&
@@ -97,7 +98,7 @@ private fun rememberStatsScreenDerived(
   return StatsScreenDerivedState(
     state = state,
     habitsState = habitsState,
-    habitsConfigTimeline = cached.habitsConfigTimeline,
+    habitsConfigTimeline = habitsConfigTimeline,
     currentHabitsConfig = currentHabitsConfig,
     weekData = cached.weekData,
     showWeekdayLegend = range is ActivityRange.Week || range is ActivityRange.Month || range is ActivityRange.Quarter,
@@ -111,20 +112,17 @@ private fun rememberStatsScreenDerived(
       remember(cached.weekData.weeks, habitsState.selectedDate) {
         habitsState.selectedDate?.let { date -> cached.weekData.findDayByDate(date) }
       },
-    todayConfig = todayData.todayConfig,
-    todayDay = todayData.todayDay,
+    todayDay = todayDay,
     today = state.today,
     timeZone = timeZone,
     successRate = cached.successRate,
     periodPosts = remember(state.memos, range, timeZone) { GetPeriodPostsUseCase(state.memos, range, timeZone) },
     dateFormatter = dateFormatter,
-    configStartDate = remember(cached.habitsConfigTimeline) { cached.habitsConfigTimeline.firstOrNull()?.date },
   )
 }
 
 private class CachedActivityResult(
   val weekData: ActivitySummary,
-  val habitsConfigTimeline: List<HabitsConfigEntry>,
   val successRate: SuccessRate?,
 )
 
@@ -143,35 +141,8 @@ private fun rememberCachedActivityData(
     }
   return CachedActivityResult(
     weekData = cachedData?.weekData ?: emptyWeekData,
-    habitsConfigTimeline = cachedData?.configTimeline.orEmpty(),
     successRate = cachedData?.successRate,
   )
-}
-
-private class TodayData(
-  val todayConfig: List<HabitConfig>,
-  val todayDay: ContributionDay?,
-)
-
-@Composable
-private fun rememberTodayData(
-  memos: List<Memo>,
-  habitsConfigTimeline: List<HabitsConfigEntry>,
-  today: kotlinx.datetime.LocalDate,
-): TodayData {
-  val todayMemo =
-    remember(memos, today) {
-      ExtractDailyMemosUseCase.forDate(memos, today)
-    }
-  val todayConfig =
-    remember(habitsConfigTimeline, today) {
-      ExtractHabitsConfigUseCase.forDate(habitsConfigTimeline, today)?.habits.orEmpty()
-    }
-  val todayDay =
-    remember(todayConfig, todayMemo, today) {
-      buildHabitDay(date = today, habitsConfig = todayConfig, dailyMemo = todayMemo)
-    }
-  return TodayData(todayConfig = todayConfig, todayDay = todayDay)
 }
 
 @Composable

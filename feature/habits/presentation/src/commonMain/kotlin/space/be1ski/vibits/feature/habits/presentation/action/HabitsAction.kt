@@ -15,8 +15,7 @@ sealed interface HabitsAction : Action {
    */
   sealed interface Editor : HabitsAction {
     data class OpenEditor(
-      val day: ContributionDay? = null,
-      val memo: Memo? = null,
+      val day: ContributionDay,
       val config: List<HabitConfig>,
     ) : Editor
 

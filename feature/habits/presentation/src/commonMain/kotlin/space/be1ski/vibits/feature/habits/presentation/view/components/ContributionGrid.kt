@@ -105,24 +105,19 @@ fun ContributionGrid(
   dateFormatter: DateFormatter,
   onDaySelected: (ContributionDay) -> Unit,
   onClearSelection: () -> Unit,
-  onEditRequested: ((ContributionDay) -> Unit)? = null,
-  onCreateRequested: ((ContributionDay) -> Unit)? = null,
+  onOpenDay: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
   val interaction = remember { ContributionGridInteractionState() }
-  if (!state.isActiveSelection && interaction.tooltip != null) {
-    interaction.tooltip = null
-  }
   Column(modifier = modifier) {
     ContributionGridLayout(state, dateFormatter, onDaySelected, onClearSelection, interaction)
-    ContributionGridTooltip(state, interaction, onEditRequested, onCreateRequested)
+    ContributionGridTooltip(state, interaction, onOpenDay)
   }
 }
 
 private class ContributionGridInteractionState {
-  var tooltip by mutableStateOf<DayTooltip?>(null)
+  var tooltipAnchor by mutableStateOf<TooltipAnchor?>(null)
   var hoveredDate by mutableStateOf<LocalDate?>(null)
-  var suppressClear by mutableStateOf(false)
 }
 
 private data class ContributionGridLayoutState(
@@ -150,11 +145,7 @@ private fun ContributionGridLayout(
         .pointerInput(Unit) {
           detectTapGestures(
             onTap = {
-              if (interaction.suppressClear) {
-                interaction.suppressClear = false
-                return@detectTapGestures
-              }
-              interaction.tooltip = null
+              interaction.tooltipAnchor = null
               interaction.hoveredDate = null
               onClearSelection()
             },
@@ -280,8 +271,7 @@ private fun CalendarGridLayout(
               ),
             onClick = { offset ->
               onDaySelected(day)
-              interaction.tooltip = DayTooltip(day, offset)
-              interaction.suppressClear = true
+              interaction.tooltipAnchor = TooltipAnchor(day.date, offset)
             },
             onHoverChange = { hovering ->
               interaction.hoveredDate =
@@ -417,8 +407,7 @@ private fun WeekColumn(
           ),
         onClick = { offset ->
           onDaySelected(day)
-          interaction.tooltip = DayTooltip(day, offset)
-          interaction.suppressClear = true
+          interaction.tooltipAnchor = TooltipAnchor(day.date, offset)
         },
         onHoverChange = { hovering ->
           interaction.hoveredDate =
@@ -489,12 +478,12 @@ private fun ContributionGridTimelineRow(
 private fun ContributionGridTooltip(
   state: ContributionGridState,
   interaction: ContributionGridInteractionState,
-  onEditRequested: ((ContributionDay) -> Unit)?,
-  onCreateRequested: ((ContributionDay) -> Unit)?,
+  onOpenDay: (() -> Unit)?,
 ) {
-  val tooltip = interaction.tooltip ?: return
+  val anchor = interaction.tooltipAnchor ?: return
+  val day = state.selectedDay?.takeIf { state.isActiveSelection && it.date == anchor.date } ?: return
   val positionProvider =
-    remember(tooltip.offset) {
+    remember(anchor.offset) {
       object : PopupPositionProvider {
         override fun calculatePosition(
           anchorBounds: IntRect,
@@ -504,22 +493,21 @@ private fun ContributionGridTooltip(
         ): IntOffset {
           val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
           val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
-          val x = tooltip.offset.x.coerceIn(0, maxX)
-          val y = tooltip.offset.y.coerceIn(0, maxY)
+          val x = anchor.offset.x.coerceIn(0, maxX)
+          val y = anchor.offset.y.coerceIn(0, maxY)
           return IntOffset(x, y)
         }
       }
     }
   Popup(
     popupPositionProvider = positionProvider,
-    onDismissRequest = { interaction.tooltip = null },
+    onDismissRequest = { interaction.tooltipAnchor = null },
   ) {
     TooltipContent(
-      day = tooltip.day,
-      isFuture = state.today != null && tooltip.day.date > state.today,
+      day = day,
+      isFuture = state.today != null && day.date > state.today,
       demoMode = state.demoMode,
-      onEditRequested = onEditRequested,
-      onCreateRequested = onCreateRequested,
+      onOpenDay = onOpenDay,
     )
   }
 }
@@ -529,8 +517,7 @@ private fun TooltipContent(
   day: ContributionDay,
   isFuture: Boolean,
   demoMode: Boolean,
-  onEditRequested: ((ContributionDay) -> Unit)?,
-  onCreateRequested: ((ContributionDay) -> Unit)?,
+  onOpenDay: (() -> Unit)?,
 ) {
   Column(
     modifier =
@@ -546,7 +533,7 @@ private fun TooltipContent(
       }
     Text(tooltipText, style = MaterialTheme.typography.labelMedium)
     TooltipHabitStatuses(day)
-    TooltipActionButtons(day, isFuture, demoMode, onEditRequested, onCreateRequested)
+    TooltipActionButtons(day, isFuture, demoMode, onOpenDay)
   }
 }
 
@@ -567,21 +554,16 @@ private fun TooltipActionButtons(
   day: ContributionDay,
   isFuture: Boolean,
   demoMode: Boolean,
-  onEditRequested: ((ContributionDay) -> Unit)?,
-  onCreateRequested: ((ContributionDay) -> Unit)?,
+  onOpenDay: (() -> Unit)?,
 ) {
-  if (isFuture || (onEditRequested == null && onCreateRequested == null)) return
+  if (isFuture || onOpenDay == null) return
   if (day.dailyMemo != null) {
-    onEditRequested?.let { callback ->
-      TextButton(onClick = { callback(day) }) {
-        Text(stringResource(Res.string.title_edit_day))
-      }
+    TextButton(onClick = onOpenDay) {
+      Text(stringResource(Res.string.title_edit_day))
     }
   } else if (day.totalHabits > 0 && day.inRange && !demoMode) {
-    onCreateRequested?.let { callback ->
-      TextButton(onClick = { callback(day) }) {
-        Text(stringResource(Res.string.title_create_day))
-      }
+    TextButton(onClick = onOpenDay) {
+      Text(stringResource(Res.string.title_create_day))
     }
   }
 }
@@ -720,10 +702,10 @@ private fun TimelineSpans(state: TimelineRowState) {
 }
 
 /**
- * Tooltip payload for a selected day.
+ * Where the tooltip opens: the clicked [date] and the window position under its cell.
  */
-private data class DayTooltip(
-  val day: ContributionDay,
+private data class TooltipAnchor(
+  val date: LocalDate,
   val offset: IntOffset,
 )
 
