@@ -25,7 +25,7 @@ class JudgeOperationUseCaseTest {
   private val create = operation(SyncOperationType.CREATE, "text")
 
   @Test
-  fun `when the server has the name of a CREATE then it is done, whatever its text is`() {
+  fun `when the server has the name of a CREATE then it is done whatever its text is`() {
     assertEquals(Judgement.Done, judge(create, server = listOf(memo("text"))))
     assertEquals(Judgement.Done, judge(create, server = listOf(memo("another text"))))
     assertEquals(Judgement.Done, judge(create, wasTried = true, server = listOf(memo("text"))))
@@ -85,13 +85,13 @@ class JudgeOperationUseCaseTest {
   }
 
   @Test
-  fun `when the server has a third text then an UPDATE is a conflict, also when the memo ends deleted`() {
+  fun `when the server has a third text then an UPDATE is a conflict also when the memo ends deleted`() {
     assertEquals(Judgement.Conflict, judge(update("old", "new"), server = listOf(memo("theirs"))))
     assertEquals(Judgement.Conflict, judge(update("old", "new"), later = listOf(delete("new")), server = listOf(memo("theirs"))))
   }
 
   @Test
-  fun `when the server lacks the memo then an UPDATE is done if the memo ends deleted, otherwise a conflict`() {
+  fun `when the server lacks the memo then an UPDATE is done if the memo ends deleted and otherwise a conflict`() {
     val restored = listOf(delete("new"), update("new", "newer"))
 
     assertEquals(Judgement.Done, judge(update("old", "new"), later = listOf(update("new", "newer"), delete("newer"))))
@@ -102,7 +102,7 @@ class JudgeOperationUseCaseTest {
   // ========== DELETE ==========
 
   @Test
-  fun `when the memo is edited after a DELETE then the DELETE is withdrawn, whatever the server has`() {
+  fun `when the memo is edited after a DELETE then the DELETE is withdrawn whatever the server has`() {
     val later = listOf(update("old", "new"), delete("new"))
 
     listOf(emptyList(), listOf(memo("old")), listOf(memo("theirs"))).forEach { server ->
@@ -257,7 +257,7 @@ class JudgeOperationUseCaseTest {
   // ========== Operations that lack what their type needs ==========
 
   @Test
-  fun `when an operation lacks its name, its text or readable marks then it is done`() {
+  fun `when an operation lacks its name or its text or readable marks then it is done`() {
     val server = listOf(memo("old"))
     val incomplete =
       SyncOperationType.entries.map { operation(it, "text").copy(memoName = null) } +

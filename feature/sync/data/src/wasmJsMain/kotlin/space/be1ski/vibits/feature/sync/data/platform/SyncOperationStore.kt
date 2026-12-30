@@ -9,8 +9,6 @@ actual fun createSyncOperationStore(): SyncOperationStore = WasmSyncOperationSto
 
 @Suppress("TooManyFunctions")
 private class WasmSyncOperationStore : SyncOperationStore {
-  override suspend fun getPendingOperations(): List<SyncOperation> = emptyList()
-
   override suspend fun getAllOperations(): List<SyncOperation> = emptyList()
 
   override suspend fun upsertOperation(operation: SyncOperation) = Unit

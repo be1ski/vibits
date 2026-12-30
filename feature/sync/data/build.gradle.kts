@@ -22,7 +22,6 @@ kotlin {
         implementation(projects.feature.habits.domain)
         implementation(projects.feature.memos.domain)
         implementation(projects.feature.sync.domain)
-        implementation(libs.kotlinx.atomicfu)
         implementation(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.datetime)
       }

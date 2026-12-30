@@ -146,7 +146,7 @@ class MemosReducerTest {
   fun `when a memo is created before the first read ends then the read still shows all stored memos`() {
     val olderMemo = testMemo.copy(name = "memos/0", createTime = Instant.fromEpochMilliseconds(500L))
     memosReducer.test(MemosState(isOfflineMode = true)) {
-      send(MemosAction.Crud.MemoCreated(testMemo, null))
+      send(MemosAction.Crud.MemoCreated(testMemo, 1))
       send(MemosAction.Loading.CachedMemosLoaded(listOf(testMemo, olderMemo)))
 
       assertEquals(listOf(testMemo, olderMemo), state.memos)
@@ -228,7 +228,7 @@ class MemosReducerTest {
   @Test
   fun `when MemoCreated then adds memo and triggers sync`() =
     memosReducer.test(MemosState(memos = listOf(testMemo))) {
-      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "New"), null))
+      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "New"), 1))
 
       assertState { memos.size == 2 }
       assertCommands(MemosEffect.PerformSync)
@@ -240,7 +240,7 @@ class MemosReducerTest {
     memosReducer.test(MemosState(memos = listOf(testMemo, fromSync))) {
       val created = fromSync.copy(content = "created text")
 
-      send(MemosAction.Crud.MemoCreated(created, null))
+      send(MemosAction.Crud.MemoCreated(created, 1))
 
       assertState { memos.toSet() == setOf(testMemo, created) && memos.size == 2 }
       assertCommands(MemosEffect.PerformSync)
@@ -250,7 +250,7 @@ class MemosReducerTest {
   @Test
   fun `when MemoUpdated then updates memo and triggers sync`() =
     memosReducer.test(MemosState(memos = listOf(testMemo))) {
-      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), "memos/1", null))
+      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), "memos/1", 1))
 
       assertState { memos.size == 1 && memos.first().content == "Updated content" }
       assertCommands(MemosEffect.PerformSync)
@@ -261,7 +261,7 @@ class MemosReducerTest {
     val newest = testMemo.copy(name = "memos/2", createTime = Instant.fromEpochMilliseconds(3000L))
     val saved = Memo(name = "memos/gone", content = "a restored edit", createTime = Instant.fromEpochMilliseconds(2000L))
     memosReducer.test(MemosState(memos = listOf(newest, testMemo))) {
-      send(MemosAction.Crud.MemoUpdated(saved, "memos/gone", null))
+      send(MemosAction.Crud.MemoUpdated(saved, "memos/gone", 1))
 
       assertState { memos == listOf(newest, saved, testMemo) }
       assertCommands(MemosEffect.PerformSync)
@@ -276,7 +276,7 @@ class MemosReducerTest {
   fun `when an updated memo is not in the list without a server then it is there and nothing is read or sent`() {
     val saved = testMemo.copy(name = "memos/gone", content = "a restored edit", createTime = Instant.fromEpochMilliseconds(500L))
     memosReducer.test(MemosState(memos = listOf(testMemo), isOfflineMode = true)) {
-      send(MemosAction.Crud.MemoUpdated(saved, "memos/gone", null))
+      send(MemosAction.Crud.MemoUpdated(saved, "memos/gone", 1))
 
       assertState { memos == listOf(testMemo, saved) }
       assertNoEffects()
@@ -292,7 +292,7 @@ class MemosReducerTest {
       listOf(testMemo, updated.copy(content = "from a sync")),
     ).forEach { shown ->
       memosReducer.test(MemosState(memos = shown)) {
-        send(MemosAction.Crud.MemoUpdated(updated, "memos/1", null))
+        send(MemosAction.Crud.MemoUpdated(updated, "memos/1", 1))
 
         assertEquals(listOf(updated), state.memos)
       }
@@ -309,7 +309,7 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when a deleted memo has got another name then the cards of both names go, with the draft and the open editor`() {
+  fun `when a deleted memo has got another name then the cards of both names go with the draft and the open editor`() {
     val renamed = testMemo.copy(name = "memos/renamed")
     val other = testMemo.copy(name = "memos/other")
     listOf(testMemo, renamed).forEach { shown ->
@@ -327,7 +327,7 @@ class MemosReducerTest {
   @Test
   fun `when MemoCreated in offline mode then does not trigger sync`() =
     memosReducer.test(MemosState(memos = listOf(testMemo), isOfflineMode = true)) {
-      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "New"), null))
+      send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "New"), 1))
 
       assertState { memos.size == 2 }
       assertNoEffects()
@@ -1103,8 +1103,8 @@ class MemosReducerTest {
       assertEquals(1, state.remoteLoadsInFlight)
 
       listOf(
-        MemosAction.Crud.MemoCreated(testMemo.copy(name = "memos/2"), null),
-        MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), "memos/1", null),
+        MemosAction.Crud.MemoCreated(testMemo.copy(name = "memos/2"), 1),
+        MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), "memos/1", 1),
         MemosAction.Crud.MemoDeleted("memos/2", "memos/2"),
         MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null),
       ).forEach { action ->
@@ -1200,10 +1200,30 @@ class MemosReducerTest {
       assertEquals(4, state.lastRemoteRevision)
       assertEquals(0, state.remoteLoadsInFlight)
 
-      send(MemosAction.Loading.MemosLoaded(listOf(testMemo)))
+      send(MemosAction.Loading.MemosLoaded(listOf(testMemo.copy(content = "Updated content"))))
       assertEquals(5, state.memosRevision)
       assertEquals(4, state.lastRemoteRevision)
     }
+
+  @Test
+  fun `when a list brings what is shown already then the revision stays`() {
+    val olderMemo = testMemo.copy(name = "memos/0", createTime = Instant.fromEpochMilliseconds(500L))
+    val sameMemos = listOf(olderMemo, testMemo)
+    listOf(
+      MemosAction.Loading.MemosLoaded(sameMemos),
+      MemosAction.Loading.RemoteMemosLoaded(sameMemos, emptyList()),
+      MemosAction.Loading.RemoteMemosFailed(loadFailure, sameMemos, null),
+      MemosAction.Sync.SyncCompleted(sameMemos, emptyList()),
+      MemosAction.Sync.SyncFailed(syncFailure, sameMemos, null),
+    ).forEach { result ->
+      memosReducer.test(onlineState.copy(memos = listOf(testMemo, olderMemo), memosRevision = 7, remoteLoadsInFlight = 1)) {
+        send(result)
+
+        assertEquals(7, state.memosRevision, "after $result")
+        assertEquals(listOf(testMemo, olderMemo), state.memos, "after $result")
+      }
+    }
+  }
 
   @Test
   fun `when a server load fails then the data stays and the typed failure is set`() =
@@ -1462,7 +1482,7 @@ class MemosReducerTest {
   @Test
   fun `when MemoUpdated in offline mode then does not trigger sync`() =
     memosReducer.test(MemosState(memos = listOf(testMemo), isOfflineMode = true)) {
-      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), "memos/1", null))
+      send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), "memos/1", 1))
 
       assertState { memos.size == 1 && memos.first().content == "Updated content" }
       assertNoEffects()
@@ -1498,7 +1518,7 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when SyncCompleted in online mode then updates memos, clears sync state and leaves the write failure`() {
+  fun `when SyncCompleted in online mode then updates memos and clears sync state and leaves the write failure`() {
     val syncedMemos = listOf(testMemo.copy(name = "memos/synced"))
     memosReducer.test(
       MemosState(

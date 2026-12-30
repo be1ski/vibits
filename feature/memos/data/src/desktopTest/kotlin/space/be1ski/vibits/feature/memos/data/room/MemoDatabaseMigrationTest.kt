@@ -41,7 +41,7 @@ class MemoDatabaseMigrationTest {
           database.memoDao().loadAll(),
         )
         database.syncOperationDao().upsert(operation)
-        assertEquals(listOf(operation), database.syncOperationDao().getPending())
+        assertEquals(listOf(operation), database.syncOperationDao().getAll())
       } finally {
         database.close()
       }

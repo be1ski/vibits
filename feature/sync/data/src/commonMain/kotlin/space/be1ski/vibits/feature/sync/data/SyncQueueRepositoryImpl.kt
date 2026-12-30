@@ -24,8 +24,6 @@ internal class SyncQueueRepositoryImpl(
 ) : SyncQueueRepository {
   override suspend fun addOperation(operation: SyncOperation) = store.upsertOperation(operation)
 
-  override suspend fun getPendingOperations(): List<SyncOperation> = store.getPendingOperations()
-
   override suspend fun getAllOperations(): List<SyncOperation> = store.getAllOperations()
 
   override suspend fun updateStatus(

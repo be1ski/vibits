@@ -150,7 +150,7 @@ class ConflictScenarioTest {
     }
 
   @Test
-  fun `when a deleted day is in conflict, was started anew and deleted again then after Keep local no memo of the day is left`() =
+  fun `when a deleted day is in conflict and was started anew and deleted again then after Keep local no memo of the day is left`() =
     runTest {
       val (server, desktop) = deletedDayStartedAnew()
       desktop.memos.deleteMemo(

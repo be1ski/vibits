@@ -112,7 +112,7 @@ class MemosSyncEffectHandlerTest {
     )
 
   @Test
-  fun `when PerformSync ends then the action after SyncStarted carries the memos, the conflicts and the failure of the result`() =
+  fun `when PerformSync ends then the action after SyncStarted carries the memos and the conflicts and the failure of the result`() =
     runTest {
       syncResults.forEach { (result, expected) ->
         fakeSyncEngine.performSyncResult = result

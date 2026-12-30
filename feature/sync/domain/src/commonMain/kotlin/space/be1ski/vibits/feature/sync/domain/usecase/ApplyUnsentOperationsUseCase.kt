@@ -9,7 +9,7 @@ import space.be1ski.vibits.feature.sync.domain.model.unsentInEffect
 
 /**
  * Lays the unsent operations, given in queue order, over the memos: the last text of a memo decides,
- * marks change the text they find at their place in the queue.
+ * marks change the text they find at their place in the queue. The dates stay, as on the server.
  */
 object ApplyUnsentOperationsUseCase {
   operator fun invoke(
@@ -17,7 +17,7 @@ object ApplyUnsentOperationsUseCase {
     operations: List<SyncOperation>,
   ): List<Memo> {
     val view = memos.associateByTo(LinkedHashMap()) { it.name }
-    val createTimes = view.mapValuesTo(HashMap()) { it.value.createTime }
+    val firstVersions = view.toMutableMap()
 
     operations.unsentInEffect().forEach { operation ->
       val operationName = operation.memoName ?: return@forEach
@@ -27,8 +27,8 @@ object ApplyUnsentOperationsUseCase {
         content: String,
       ) {
         // A known memo can lack its create time. It must not get one here: the first created memo of a day takes the new marks.
-        if (name !in createTimes) createTimes[name] = operation.createdAt
-        view[name] = Memo(name = name, content = content, createTime = createTimes[name], updateTime = operation.createdAt)
+        val firstVersion = firstVersions.getOrPut(name) { Memo(name, content, operation.createdAt, operation.createdAt) }
+        view[name] = firstVersion.copy(content = content)
       }
 
       changesOf(operation, operationName, view.values.toList()).forEach { change ->

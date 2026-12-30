@@ -8,9 +8,6 @@ import kotlinx.coroutines.flow.Flow
 // Reads sort by rowid, the insertion order: createdAtMillis is the device clock, which can repeat or go back.
 @Dao
 interface SyncOperationDao {
-  @Query("SELECT * FROM sync_operations WHERE status = 'PENDING' ORDER BY rowid")
-  suspend fun getPending(): List<SyncOperationEntity>
-
   @Query("SELECT * FROM sync_operations ORDER BY rowid")
   suspend fun getAll(): List<SyncOperationEntity>
 
