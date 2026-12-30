@@ -74,9 +74,18 @@
     <string name="format_habits_progress">%2$d endikden %1$d ýerine ýetirildi</string>
     <string name="format_memos_db">Bellikler bazasy: %1$s</string>
     <string name="format_offline_storage">Oflaýn: %1$s</string>
+    <string name="format_month_day">%2$d %1$s</string>
+    <string name="format_month_day_year">%2$d %1$s %3$d</string>
+    <string name="format_month_year">%1$s %2$d</string>
     <string name="format_quarter_label">Ç%1$d %2$d</string>
-    <string name="format_memos_count">%1$d bellik</string>
-    <string name="format_memos_today">Şu gün %1$d bellik</string>
+    <plurals name="format_memos_count">
+        <item quantity="one">%1$d bellik</item>
+        <item quantity="other">%1$d bellik</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="one">Şu gün %1$d bellik</item>
+        <item quantity="other">Şu gün %1$d bellik</item>
+    </plurals>
     <string name="format_memos_this_week">Bu hepde %1$d bellik</string>
     <string name="format_memos_in_month">%2$s aýynda %1$d bellik</string>
     <string name="format_memos_in_quarter">%2$s çärýeginde %1$d bellik</string>
@@ -85,7 +94,10 @@
     <string name="action_hide_memos">Bellikleri gizle</string>
     <string name="action_write">Ýaz</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d endik</string>
-    <string name="format_tooltip_memos">%1$s: %2$d bellik</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="one">%1$s: %2$d bellik</item>
+        <item quantity="other">%1$s: %2$d bellik</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Yzarlamagy başlamak üçin endikler konfigurasiýasyny goşuň.</string>
@@ -130,7 +142,10 @@
     <string name="filter_regular">Adaty</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">%1$d gapma-garşylyk ýüze çykaryldy</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="one">%1$d gapma-garşylyk ýüze çykaryldy</item>
+        <item quantity="other">%1$d gapma-garşylyk ýüze çykaryldy</item>
+    </plurals>
     <string name="format_active_since">%1$s-den bäri işjeň</string>
     <string name="msg_connection_failed">Baglanşyk ýalňyşlygy</string>
     <string name="msg_edit_config_warning">Bu konfigurasiýany redaktirlemek ähli taryhy maglumatlara täsir eder. Täze endikler öňki günler üçin «tamamlanmady» diýip görkeziler.</string>
@@ -277,7 +292,10 @@
     <string name="action_sync">Sinhronizasiýa</string>
     <string name="action_keep_local">Ýerli sakla</string>
     <string name="action_keep_server">Serveri sakla</string>
-    <string name="format_pending_sync">%1$d garaşýan üýtgeşme</string>
+    <plurals name="format_pending_sync">
+        <item quantity="one">%1$d garaşýan üýtgeşme</item>
+        <item quantity="other">%1$d garaşýan üýtgeşme</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d sek</string>
     <string name="msg_sync_conflict">Ýerli üýtgeşmeleriňiz server bilen gapma-garşy. Haýsy wersiýany saklamalydygyny saýlaň.</string>
     <string name="msg_sync_failed">Sinhronizasiýa şowsuz: %1$s</string>

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.format_pending_sync
@@ -105,6 +106,9 @@ private fun dotState(
     isSyncing -> DotState(SyncColors.Syncing, stringResource(Res.string.msg_syncing))
     hasError -> DotState(SyncColors.Error, stringResource(Res.string.label_sync_failed))
     syncStatus.hasPendingOperations ->
-      DotState(SyncColors.Pending, stringResource(Res.string.format_pending_sync, syncStatus.pendingCount))
+      DotState(
+        SyncColors.Pending,
+        pluralStringResource(Res.plurals.format_pending_sync, syncStatus.pendingCount, syncStatus.pendingCount),
+      )
     else -> DotState(SyncColors.Synced, stringResource(Res.string.label_synced))
   }

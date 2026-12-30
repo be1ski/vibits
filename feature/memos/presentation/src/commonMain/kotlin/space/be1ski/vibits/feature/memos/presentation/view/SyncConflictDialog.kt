@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_cancel
@@ -48,7 +49,7 @@ fun SyncConflictDialog(
         )
         Spacer(modifier = Modifier.height(Indent.s))
         Text(
-          text = stringResource(Res.string.format_conflicts_detected, conflictCount),
+          text = pluralStringResource(Res.plurals.format_conflicts_detected, conflictCount, conflictCount),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

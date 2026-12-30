@@ -36,6 +36,8 @@ import androidx.compose.ui.window.Popup
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import space.be1ski.vibits.core.ui.date.DateFormatter
+import space.be1ski.vibits.core.utils.date.DAYS_IN_WEEK
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 
 private val WEEKLY_BAR_MAX_HEIGHT = 72.dp
@@ -57,6 +59,7 @@ private data class WeekTooltip(
 @Composable
 fun WeeklyBarChart(
   state: WeeklyBarChartState,
+  dateFormatter: DateFormatter,
   onWeekSelected: (ActivityWeek) -> Unit,
 ) {
   var tooltip by remember { mutableStateOf<WeekTooltip?>(null) }
@@ -66,7 +69,7 @@ fun WeeklyBarChart(
       onWeekSelected = onWeekSelected,
       onTooltipChange = { tooltip = it },
     )
-    WeeklyBarChartTooltip(tooltip) { tooltip = null }
+    WeeklyBarChartTooltip(tooltip, dateFormatter, state.today.year) { tooltip = null }
   }
 }
 
@@ -123,9 +126,12 @@ private fun WeeklyBarChartBars(
 @Composable
 private fun WeeklyBarChartTooltip(
   tooltip: WeekTooltip?,
+  dateFormatter: DateFormatter,
+  currentYear: Int,
   onDismiss: () -> Unit,
 ) {
   tooltip?.let { current ->
+    val start = current.week.startDate
     Popup(
       alignment = Alignment.TopStart,
       offset = current.offset,
@@ -138,7 +144,7 @@ private fun WeeklyBarChartTooltip(
             .padding(horizontal = 8.dp, vertical = 6.dp),
       ) {
         Text(
-          "${current.week.startDate} - ${current.week.startDate.plus(DatePeriod(days = 6))}",
+          dateFormatter.weekRange(start, start.plus(DatePeriod(days = DAYS_IN_WEEK - 1)), currentYear),
           style = MaterialTheme.typography.labelMedium,
         )
       }

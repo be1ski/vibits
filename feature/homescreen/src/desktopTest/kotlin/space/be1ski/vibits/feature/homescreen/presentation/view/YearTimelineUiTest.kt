@@ -221,7 +221,8 @@ class YearTimelineUiTest {
     waitForIdle()
   }
 
-  private fun monthFormatter(names: List<String>) = DateFormatter(Month.entries.zip(names).toMap(), emptyMap())
+  private fun monthFormatter(names: List<String>) =
+    DateFormatter(Month.entries.zip(names).toMap(), emptyMap(), monthDayPattern = "", monthDayYearPattern = "")
 
   private fun ComposeUiTest.startApp(vararg locals: ProvidedValue<*>) {
     val features =

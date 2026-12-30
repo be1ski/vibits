@@ -15,6 +15,8 @@ import space.be1ski.vibits.core.strings.generated.day_sun
 import space.be1ski.vibits.core.strings.generated.day_thu
 import space.be1ski.vibits.core.strings.generated.day_tue
 import space.be1ski.vibits.core.strings.generated.day_wed
+import space.be1ski.vibits.core.strings.generated.format_month_day
+import space.be1ski.vibits.core.strings.generated.format_month_day_year
 import space.be1ski.vibits.core.strings.generated.month_apr
 import space.be1ski.vibits.core.strings.generated.month_aug
 import space.be1ski.vibits.core.strings.generated.month_dec
@@ -30,98 +32,93 @@ import space.be1ski.vibits.core.strings.generated.month_sep
 
 private const val MONTH_FALLBACK_LENGTH = 3
 private const val DAY_FALLBACK_LENGTH = 2
+private const val MONTH_PLACEHOLDER = "%1\$s"
+private const val DAY_PLACEHOLDER = "%2\$d"
+private const val YEAR_PLACEHOLDER = "%3\$d"
 
 class DateFormatter(
   private val months: Map<Month, String>,
   private val days: Map<DayOfWeek, String>,
+  private val monthDayPattern: String,
+  private val monthDayYearPattern: String,
 ) {
+  private val yearComesFirst = monthDayYearPattern.startsWith(YEAR_PLACEHOLDER)
+
   fun monthShort(month: Month): String = months[month] ?: month.name.take(MONTH_FALLBACK_LENGTH)
 
   fun dayOfWeekShort(day: DayOfWeek): String = days[day] ?: day.name.take(DAY_FALLBACK_LENGTH)
 
-  fun monthInitial(month: Month): String = monthShort(month).take(1)
+  /** Japanese and Chinese months are numbers, and one digit of "10月" would name January. */
+  fun monthInitial(month: Month): String {
+    val name = monthShort(month)
+    return name.takeWhile { it.isDigit() }.ifEmpty { name.take(1) }
+  }
 
-  fun monthDay(date: LocalDate): String = "${monthShort(date.month)} ${date.day}"
+  fun monthDay(date: LocalDate): String = monthDayPattern.fill(date)
 
-  fun monthDayYear(date: LocalDate): String = "${monthShort(date.month)} ${date.day}, ${date.year}"
+  fun monthDayYear(date: LocalDate): String = monthDayYearPattern.fill(date)
 
   fun dateTime(dateTime: LocalDateTime): String {
     val hour = dateTime.hour.toString().padStart(2, '0')
     val minute = dateTime.minute.toString().padStart(2, '0')
-    return "${dateTime.date} $hour:$minute"
+    return "${monthDayYear(dateTime.date)} $hour:$minute"
   }
 
   fun compactDateTime(dateTime: LocalDateTime): String {
     val minute = dateTime.minute.toString().padStart(2, '0')
-    return "${dateTime.date.day}/${dateTime.date.month.ordinal + 1} ${dateTime.hour}:$minute"
+    return "${monthDay(dateTime.date)} ${dateTime.hour}:$minute"
   }
 
   fun weekRange(
     start: LocalDate,
     end: LocalDate,
     currentYear: Int,
-  ): String {
-    val showYear = start.year != currentYear
-    return if (!showYear) {
-      "${monthDay(start)} - ${monthDay(end)}"
-    } else if (start.year == end.year) {
-      "${monthDay(start)} - ${monthDay(end)} (${end.year})"
-    } else {
-      "${monthDay(start)}, ${start.year} – ${monthDay(end)}, ${end.year}"
+  ): String =
+    when {
+      start.year == currentYear -> "${monthDay(start)} - ${monthDay(end)}"
+      start.year != end.year -> "${monthDayYear(start)} – ${monthDayYear(end)}"
+      yearComesFirst -> "${monthDayYear(start)} - ${monthDay(end)}"
+      else -> "${monthDay(start)} - ${monthDayYear(end)}"
     }
-  }
+
+  private fun String.fill(date: LocalDate): String =
+    replace(MONTH_PLACEHOLDER, monthShort(date.month))
+      .replace(DAY_PLACEHOLDER, date.day.toString())
+      .replace(YEAR_PLACEHOLDER, date.year.toString())
 }
+
+private val monthNames =
+  mapOf(
+    Month.JANUARY to Res.string.month_jan,
+    Month.FEBRUARY to Res.string.month_feb,
+    Month.MARCH to Res.string.month_mar,
+    Month.APRIL to Res.string.month_apr,
+    Month.MAY to Res.string.month_may,
+    Month.JUNE to Res.string.month_jun,
+    Month.JULY to Res.string.month_jul,
+    Month.AUGUST to Res.string.month_aug,
+    Month.SEPTEMBER to Res.string.month_sep,
+    Month.OCTOBER to Res.string.month_oct,
+    Month.NOVEMBER to Res.string.month_nov,
+    Month.DECEMBER to Res.string.month_dec,
+  )
+
+private val dayNames =
+  mapOf(
+    DayOfWeek.MONDAY to Res.string.day_mon,
+    DayOfWeek.TUESDAY to Res.string.day_tue,
+    DayOfWeek.WEDNESDAY to Res.string.day_wed,
+    DayOfWeek.THURSDAY to Res.string.day_thu,
+    DayOfWeek.FRIDAY to Res.string.day_fri,
+    DayOfWeek.SATURDAY to Res.string.day_sat,
+    DayOfWeek.SUNDAY to Res.string.day_sun,
+  )
 
 @Composable
 fun rememberDateFormatter(): DateFormatter {
-  val jan = stringResource(Res.string.month_jan)
-  val feb = stringResource(Res.string.month_feb)
-  val mar = stringResource(Res.string.month_mar)
-  val apr = stringResource(Res.string.month_apr)
-  val may = stringResource(Res.string.month_may)
-  val jun = stringResource(Res.string.month_jun)
-  val jul = stringResource(Res.string.month_jul)
-  val aug = stringResource(Res.string.month_aug)
-  val sep = stringResource(Res.string.month_sep)
-  val oct = stringResource(Res.string.month_oct)
-  val nov = stringResource(Res.string.month_nov)
-  val dec = stringResource(Res.string.month_dec)
-
-  val mon = stringResource(Res.string.day_mon)
-  val tue = stringResource(Res.string.day_tue)
-  val wed = stringResource(Res.string.day_wed)
-  val thu = stringResource(Res.string.day_thu)
-  val fri = stringResource(Res.string.day_fri)
-  val sat = stringResource(Res.string.day_sat)
-  val sun = stringResource(Res.string.day_sun)
-
-  return remember(jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec, mon, tue, wed, thu, fri, sat, sun) {
-    DateFormatter(
-      months =
-        mapOf(
-          Month.JANUARY to jan,
-          Month.FEBRUARY to feb,
-          Month.MARCH to mar,
-          Month.APRIL to apr,
-          Month.MAY to may,
-          Month.JUNE to jun,
-          Month.JULY to jul,
-          Month.AUGUST to aug,
-          Month.SEPTEMBER to sep,
-          Month.OCTOBER to oct,
-          Month.NOVEMBER to nov,
-          Month.DECEMBER to dec,
-        ),
-      days =
-        mapOf(
-          DayOfWeek.MONDAY to mon,
-          DayOfWeek.TUESDAY to tue,
-          DayOfWeek.WEDNESDAY to wed,
-          DayOfWeek.THURSDAY to thu,
-          DayOfWeek.FRIDAY to fri,
-          DayOfWeek.SATURDAY to sat,
-          DayOfWeek.SUNDAY to sun,
-        ),
-    )
-  }
+  val months = monthNames.mapValues { (_, name) -> stringResource(name) }
+  val days = dayNames.mapValues { (_, name) -> stringResource(name) }
+  val monthDay = stringResource(Res.string.format_month_day)
+  val monthDayYear = stringResource(Res.string.format_month_day_year)
+  return remember(months, days, monthDay, monthDayYear) { DateFormatter(months, days, monthDay, monthDayYear) }
 }

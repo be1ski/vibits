@@ -74,9 +74,26 @@
     <string name="format_habits_progress">%1$d من %2$d عادات مكتملة</string>
     <string name="format_memos_db">قاعدة بيانات المذكرات: %1$s</string>
     <string name="format_offline_storage">غير متصل: %1$s</string>
+    <string name="format_month_day">%2$d %1$s</string>
+    <string name="format_month_day_year">%2$d %1$s %3$d</string>
+    <string name="format_month_year">%1$s %2$d</string>
     <string name="format_quarter_label">الربع %1$d %2$d</string>
-    <string name="format_memos_count">%1$d مذكرة</string>
-    <string name="format_memos_today">%1$d مذكرة اليوم</string>
+    <plurals name="format_memos_count">
+        <item quantity="zero">لا مذكرات</item>
+        <item quantity="one">مذكرة واحدة</item>
+        <item quantity="two">مذكرتان</item>
+        <item quantity="few">%1$d مذكرات</item>
+        <item quantity="many">%1$d مذكرة</item>
+        <item quantity="other">%1$d مذكرة</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="zero">لا مذكرات اليوم</item>
+        <item quantity="one">مذكرة واحدة اليوم</item>
+        <item quantity="two">مذكرتان اليوم</item>
+        <item quantity="few">%1$d مذكرات اليوم</item>
+        <item quantity="many">%1$d مذكرة اليوم</item>
+        <item quantity="other">%1$d مذكرة اليوم</item>
+    </plurals>
     <string name="format_memos_this_week">%1$d مذكرة هذا الأسبوع</string>
     <string name="format_memos_in_month">%1$d مذكرة في %2$s</string>
     <string name="format_memos_in_quarter">%1$d مذكرة في %2$s</string>
@@ -85,7 +102,14 @@
     <string name="action_hide_memos">إخفاء المذكرات</string>
     <string name="action_write">كتابة</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d عادات</string>
-    <string name="format_tooltip_memos">%1$s: %2$d مذكرة</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="zero">%1$s: لا مذكرات</item>
+        <item quantity="one">%1$s: مذكرة واحدة</item>
+        <item quantity="two">%1$s: مذكرتان</item>
+        <item quantity="few">%1$s: %2$d مذكرات</item>
+        <item quantity="many">%1$s: %2$d مذكرة</item>
+        <item quantity="other">%1$s: %2$d مذكرة</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">أضف مذكرة تكوين العادات للبدء في التتبع.</string>
@@ -130,7 +154,14 @@
     <string name="filter_regular">عادي</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">تم اكتشاف %1$d تعارض</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="zero">لم يتم اكتشاف أي تعارض</item>
+        <item quantity="one">تم اكتشاف تعارض واحد</item>
+        <item quantity="two">تم اكتشاف تعارضين</item>
+        <item quantity="few">تم اكتشاف %1$d تعارضات</item>
+        <item quantity="many">تم اكتشاف %1$d تعارضًا</item>
+        <item quantity="other">تم اكتشاف %1$d تعارض</item>
+    </plurals>
     <string name="format_active_since">نشط منذ %1$s</string>
     <string name="msg_connection_failed">فشل الاتصال</string>
     <string name="msg_edit_config_warning">تعديل هذا التكوين سيؤثر على جميع البيانات التاريخية. ستظهر العادات الجديدة على أنها «غير مكتملة» للأيام السابقة.</string>
@@ -277,7 +308,14 @@
     <string name="action_sync">مزامنة</string>
     <string name="action_keep_local">الاحتفاظ بالمحلي</string>
     <string name="action_keep_server">الاحتفاظ بالخادم</string>
-    <string name="format_pending_sync">%1$d تغييرات معلقة</string>
+    <plurals name="format_pending_sync">
+        <item quantity="zero">لا تغييرات معلقة</item>
+        <item quantity="one">تغيير واحد معلق</item>
+        <item quantity="two">تغييران معلقان</item>
+        <item quantity="few">%1$d تغييرات معلقة</item>
+        <item quantity="many">%1$d تغييرًا معلقًا</item>
+        <item quantity="other">%1$d تغيير معلق</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d ثانية</string>
     <string name="msg_sync_conflict">تتعارض تغييراتك المحلية مع الخادم. اختر الإصدار الذي تريد الاحتفاظ به.</string>
     <string name="msg_sync_failed">فشلت المزامنة: %1$s</string>

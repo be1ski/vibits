@@ -74,9 +74,22 @@
     <string name="format_habits_progress">Виконано %1$d з %2$d звичок</string>
     <string name="format_memos_db">База нотаток: %1$s</string>
     <string name="format_offline_storage">Офлайн: %1$s</string>
+    <string name="format_month_day">%2$d %1$s</string>
+    <string name="format_month_day_year">%2$d %1$s %3$d</string>
+    <string name="format_month_year">%1$s %2$d</string>
     <string name="format_quarter_label">К%1$d %2$d</string>
-    <string name="format_memos_count">%1$d нотаток</string>
-    <string name="format_memos_today">%1$d нотаток сьогодні</string>
+    <plurals name="format_memos_count">
+        <item quantity="one">%1$d нотатка</item>
+        <item quantity="few">%1$d нотатки</item>
+        <item quantity="many">%1$d нотаток</item>
+        <item quantity="other">%1$d нотатки</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="one">%1$d нотатка сьогодні</item>
+        <item quantity="few">%1$d нотатки сьогодні</item>
+        <item quantity="many">%1$d нотаток сьогодні</item>
+        <item quantity="other">%1$d нотатки сьогодні</item>
+    </plurals>
     <string name="format_memos_this_week">%1$d нотаток цього тижня</string>
     <string name="format_memos_in_month">%1$d нотаток за %2$s</string>
     <string name="format_memos_in_quarter">%1$d нотаток за %2$s</string>
@@ -85,7 +98,12 @@
     <string name="action_hide_memos">Сховати нотатки</string>
     <string name="action_write">Написати</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d звичок</string>
-    <string name="format_tooltip_memos">%1$s: %2$d нотаток</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="one">%1$s: %2$d нотатка</item>
+        <item quantity="few">%1$s: %2$d нотатки</item>
+        <item quantity="many">%1$s: %2$d нотаток</item>
+        <item quantity="other">%1$s: %2$d нотатки</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Додайте нотатку з конфігурацією звичок, щоб почати відстеження.</string>
@@ -129,7 +147,12 @@
     <string name="filter_regular">Звичайні</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">Виявлено конфліктів: %1$d</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="one">Виявлено конфліктів: %1$d</item>
+        <item quantity="few">Виявлено конфліктів: %1$d</item>
+        <item quantity="many">Виявлено конфліктів: %1$d</item>
+        <item quantity="other">Виявлено конфліктів: %1$d</item>
+    </plurals>
     <string name="format_active_since">Активно з %1$s</string>
     <string name="msg_connection_failed">Помилка підключення</string>
     <string name="msg_edit_config_warning">Редагування цієї конфігурації вплине на всі історичні дані. Нові звички відображатимуться як «не виконано» для минулих днів.</string>
@@ -277,7 +300,12 @@
     <string name="action_sync">Синхронізувати</string>
     <string name="action_keep_local">Залишити локальні</string>
     <string name="action_keep_server">Залишити серверні</string>
-    <string name="format_pending_sync">%1$d змін очікує синхронізації</string>
+    <plurals name="format_pending_sync">
+        <item quantity="one">%1$d зміна очікує синхронізації</item>
+        <item quantity="few">%1$d зміни очікують синхронізації</item>
+        <item quantity="many">%1$d змін очікує синхронізації</item>
+        <item quantity="other">%1$d зміни очікує синхронізації</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d сек</string>
     <string name="msg_sync_conflict">Ваші локальні зміни конфліктують із сервером. Виберіть, яку версію зберегти.</string>
     <string name="msg_sync_failed">Помилка синхронізації: %1$s</string>

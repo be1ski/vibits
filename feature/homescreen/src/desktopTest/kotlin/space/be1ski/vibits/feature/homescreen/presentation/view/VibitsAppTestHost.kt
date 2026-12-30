@@ -34,9 +34,14 @@ import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCas
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import java.util.Locale
 
-inline fun <T> withEnglishLocale(block: () -> T): T {
+inline fun <T> withEnglishLocale(block: () -> T): T = withLocale("en", block)
+
+inline fun <T> withLocale(
+  languageTag: String,
+  block: () -> T,
+): T {
   val previous = Locale.getDefault()
-  Locale.setDefault(Locale.ENGLISH)
+  Locale.setDefault(Locale.forLanguageTag(languageTag))
   try {
     return block()
   } finally {

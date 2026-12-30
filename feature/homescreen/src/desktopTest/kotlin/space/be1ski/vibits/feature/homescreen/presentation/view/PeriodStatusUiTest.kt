@@ -19,6 +19,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
@@ -113,6 +114,7 @@ class PeriodStatusUiTest {
         val appActions = (features.app as RecordingFeature).actions
         assertTrue(AppAction.UI.SetSelectedHabitTag(null) !in appActions, "recorded: $appActions")
         onNodeWithTag(StatsTestTags.SINGLE_TOGGLE_DIALOG).assertExists()
+        onNodeWithText("Remove completion for \"Exercise\" on Nov 30, 2026?").assertExists()
       }
     }
 
@@ -291,14 +293,20 @@ class PeriodStatusUiTest {
   @Test
   fun `when posts are loading then the posts loading text shows`() =
     inBothLayouts { wideLayout ->
-      startApp(postsApp(), memos(postMemos), loadingHabits(AppMode.DEMO), wideLayout)
+      val features = startApp(postsApp(), memos(postMemos), loadingHabits(AppMode.DEMO), wideLayout)
 
       onNodeWithTag(StatsTestTags.PERIOD_LOADING).assertExists()
       onNodeWithText("Loading your data").assertExists()
       onNodeWithText("Loading check-ins…").assertDoesNotExist()
       onNode(hasText("Night") and inPeriod).assertDoesNotExist()
-      onNode(hasText("memos today", substring = true) and inPeriod).assertDoesNotExist()
+      onNode(hasText("1 memo today") and inPeriod).assertDoesNotExist()
       onNode(hasText("Show memos") and inPeriod).assertDoesNotExist()
+
+      val statistics = mapOf(cache(postMemos, ActivityMode.POSTS, AppMode.DEMO))
+      (features.habits as RecordingFeature).setState(HabitsState(activityDataCache = statistics))
+      waitForIdle()
+
+      onNode(hasText("1 memo today") and inPeriod).assertExists()
     }
 
   @Test
@@ -320,6 +328,20 @@ class PeriodStatusUiTest {
 
       onNode(hasText("Night") and inPeriod).assertExists()
       onNode(hasText("Show memos") and inPeriod).assertExists()
+    }
+
+  @Test
+  fun `when posts are counted in Russian then the noun agrees with the number`() =
+    withLocale("ru") {
+      mapOf(1 to "1 воспоминание", 2 to "2 воспоминания", 5 to "5 воспоминаний").forEach { (count, text) ->
+        runCompactUiTest {
+          val posts = List(count) { noonUtcMemo("memos/p$it", "Прогулка", today) }
+          val habitsState = HabitsState(activityDataCache = mapOf(cache(posts, ActivityMode.POSTS, AppMode.DEMO)))
+          startApp(postsApp(), memos(posts), habitsState, wideLayout = false)
+
+          onNode(hasText(text) and inPeriod).assertExists()
+        }
+      }
     }
 
   // endregion

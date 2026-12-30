@@ -172,14 +172,14 @@ class OpenDayUiTest {
   fun `when the statistics are updated then the open tooltip shows the new marks`() =
     runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), memos) {
       selectDay("17")
-      onNodeWithText("2026-11-17: 1/2 habits").assertExists()
+      onNodeWithText("Nov 17, 2026: 1/2 habits").assertExists()
 
       val saved = gymOnTuesday.copy(content = "#habits/daily 2026-11-17\n\n#habits/gym\n#habits/read\n")
       showMemos(listOf(gymAndRead, readAndWater, saved))
       habits.setState(habitsState.copy(activityDataCache = mapOf(statistics(listOf(gymAndRead, readAndWater, saved)))))
       waitForIdle()
 
-      onNodeWithText("2026-11-17: 2/2 habits").assertExists()
+      onNodeWithText("Nov 17, 2026: 2/2 habits").assertExists()
     }
 
   @Test
@@ -241,7 +241,7 @@ class OpenDayUiTest {
     runApp(app(Screen.HABITS, TimeRangeTab.MONTHS, october), memos + beforeFirstConfig) {
       selectDay("21")
 
-      onNodeWithText("2026-10-21: 0 memos").assertExists()
+      onNodeWithText("Oct 21, 2026: 0 memos").assertExists()
       onNodeWithText("Edit day").assertDoesNotExist()
       onNodeWithText("Create day").assertDoesNotExist()
     }
@@ -251,7 +251,7 @@ class OpenDayUiTest {
     runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), listOf(gymOnTuesday), statisticsMemos = listOf(gymAndRead, gymOnTuesday)) {
       selectDay("19")
 
-      onNodeWithText("2026-11-19: 0/2 habits").assertExists()
+      onNodeWithText("Nov 19, 2026: 0/2 habits").assertExists()
       onNodeWithText("Create day").assertDoesNotExist()
       onNodeWithText("Edit day").assertDoesNotExist()
     }
@@ -303,7 +303,7 @@ class OpenDayUiTest {
   fun `when a day with two memos is opened in the calendar then the marks of both open and Delete removes the older memo`() =
     runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), listOf(readOnTuesday) + memos) {
       selectDay("17")
-      onNodeWithText("2026-11-17: 2/2 habits").assertExists()
+      onNodeWithText("Nov 17, 2026: 2/2 habits").assertExists()
       onNodeWithText("Edit day").performClick()
       applyHabitsActions()
 
