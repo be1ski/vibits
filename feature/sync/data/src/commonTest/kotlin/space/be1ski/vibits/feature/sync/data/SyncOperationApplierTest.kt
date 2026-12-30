@@ -2,13 +2,13 @@ package space.be1ski.vibits.feature.sync.data
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
-import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
-import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
+import space.be1ski.vibits.feature.sync.domain.model.DayMarks
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
@@ -17,358 +17,90 @@ import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
-import kotlin.time.Clock
+import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Instant
 
 class SyncOperationApplierTest {
-  private val credentials = Credentials(baseUrl = "https://memos.example.com", token = "test-token")
+  private val stored = memo("memos/1", "old")
+  private val storedToo = memo("memos/2", "old too")
+  private val server = FakeMemosServer(stored, storedToo)
+  private val queue = FakeSyncQueueRepository()
+  private val cache = FakeMemoCache(server.memos.toList())
+  private val withoutRetries = RetryConfig(maxRetries = 0)
+  private val withRetries = RetryConfig(maxRetries = 3, initialDelay = 1.milliseconds, maxDelay = 10.milliseconds)
+  private val create = SyncOperation(id = "op-create", type = SyncOperationType.CREATE, memoName = "memos/new", content = "new")
+  private val update =
+    SyncOperation(id = "op-update", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "edited", baseContent = "old")
+  private val delete = SyncOperation(id = "op-delete", type = SyncOperationType.DELETE, memoName = "memos/2", baseContent = "old too")
+  private val marks =
+    SyncOperation(
+      id = "op-marks",
+      type = SyncOperationType.MARKS,
+      memoName = "memos/day",
+      content = DayMarks(DAY, mapOf("#habits/a" to true)).toContent(),
+    )
 
-  private fun createApplier(
-    remoteSource: FakeMemosRemoteSource = FakeMemosRemoteSource(),
-    cache: MemoCache = FakeMemoCache(),
-  ): Triple<SyncOperationApplier, FakeSyncQueueRepository, FakeMemosRemoteSource> =
-    createApplierWithRetry(RetryConfig(maxRetries = 0), remoteSource, cache)
-
-  private fun createApplierWithRetry(
-    retryConfig: RetryConfig,
-    remoteSource: FakeMemosRemoteSource = FakeMemosRemoteSource(),
-    cache: MemoCache = FakeMemoCache(),
-  ): Triple<SyncOperationApplier, FakeSyncQueueRepository, FakeMemosRemoteSource> {
-    val fakeQueue = FakeSyncQueueRepository()
-    val localStore = SyncLocalStore(cache, fakeQueue, LocalWrites(FakeLocalTransaction), generation = 0)
-    val applier = SyncOperationApplier(remoteSource, credentials, fakeQueue, localStore, retryConfig)
-    return Triple(applier, fakeQueue, remoteSource)
+  private suspend fun apply(
+    vararg operations: SyncOperation,
+    retryConfig: RetryConfig = withoutRetries,
+    cache: MemoCache = this.cache,
+    queue: SyncQueueRepository = this.queue,
+    reloadServerMemos: suspend () -> List<Memo> = { server.memos.toList() },
+  ): PassResult {
+    operations.forEach { queue.addOperation(it) }
+    val localStore = SyncLocalStore(cache, queue, LocalWrites(FakeLocalTransaction), generation = 0)
+    return SyncOperationApplier(server, Credentials("https://memos.example.com", "test-token"), localStore, reloadServerMemos, retryConfig)
+      .applyOperations(operations.toList(), server.memos.toList())
   }
 
-  // ========== CREATE Operation Tests ==========
+  private fun statuses() = queue.operations.map { it.status }
+
+  // ========== Requests ==========
 
   @Test
-  fun `when applyOperations with CREATE then calls createMemo`() =
-    runTest {
-      val (applier, fakeQueue, remoteSource) = createApplier()
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.CREATE,
-          memoName = "memos/new",
-          content = "new content",
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      applier.applyOperations(listOf(operation))
-
-      assertEquals(1, remoteSource.createCalls)
-    }
-
-  @Test
-  fun `when CREATE operation succeeds then status becomes SYNCED`() =
-    runTest {
-      val (applier, fakeQueue, _) = createApplier()
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.CREATE,
-          memoName = "memos/new",
-          content = "new content",
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      applier.applyOperations(listOf(operation))
-
-      assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
-    }
-
-  @Test
-  fun `when CREATE operation has null content then skips and marks as SYNCED`() =
-    runTest {
-      val (applier, fakeQueue, remoteSource) = createApplier()
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.CREATE,
-          memoName = "memos/new",
-          content = null,
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      applier.applyOperations(listOf(operation))
-
-      assertEquals(0, remoteSource.createCalls)
-      assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
-    }
-
-  @Test
-  fun `when CREATE operation has no name then it is not sent`() =
-    runTest {
-      val cache = FakeMemoCache()
-      val (applier, fakeQueue, remoteSource) = createApplier(cache = cache)
-      val operation = SyncOperation(id = "op-1", type = SyncOperationType.CREATE, memoName = null, content = "new content")
-      fakeQueue.operations.add(operation)
-
-      applier.applyOperations(listOf(operation))
-
-      assertEquals(0, remoteSource.createCalls)
-      assertEquals(emptyList(), cache.readMemos())
-      assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
-    }
-
-  // ========== UPDATE Operation Tests ==========
-
-  @Test
-  fun `when applyOperations with UPDATE then calls updateMemo`() =
-    runTest {
-      val (applier, fakeQueue, remoteSource) = createApplier()
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.UPDATE,
-          memoName = "memos/1",
-          content = "updated content",
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      applier.applyOperations(listOf(operation))
-
-      assertEquals(1, remoteSource.updateCalls)
-    }
-
-  @Test
-  fun `when UPDATE operation succeeds then status becomes SYNCED`() =
-    runTest {
-      val (applier, fakeQueue, _) = createApplier()
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.UPDATE,
-          memoName = "memos/1",
-          content = "updated content",
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      applier.applyOperations(listOf(operation))
-
-      assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
-    }
-
-  @Test
-  fun `when UPDATE operation has null name then skips and marks as SYNCED`() =
-    runTest {
-      val (applier, fakeQueue, remoteSource) = createApplier()
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.UPDATE,
-          memoName = null,
-          content = "updated content",
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      applier.applyOperations(listOf(operation))
-
-      assertEquals(0, remoteSource.updateCalls)
-      assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
-    }
-
-  @Test
-  fun `when UPDATE operation has null content then skips and marks as SYNCED`() =
-    runTest {
-      val (applier, fakeQueue, remoteSource) = createApplier()
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.UPDATE,
-          memoName = "memos/1",
-          content = null,
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      applier.applyOperations(listOf(operation))
-
-      assertEquals(0, remoteSource.updateCalls)
-      assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
-    }
-
-  @Test
-  fun `when an operation is skipped then the cache stays as it is`() =
+  fun `when an operation lacks what its type needs then it is SYNCED without a request and the cache stays`() =
     runTest {
       listOf(
-        SyncOperation(id = "op-1", type = SyncOperationType.CREATE, memoName = "memos/2", content = null),
-        SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = null),
+        create.copy(content = null),
+        create.copy(memoName = null),
+        update.copy(content = null),
+        update.copy(memoName = null),
+        delete.copy(memoName = null),
+        marks.copy(content = "unreadable"),
       ).forEach { operation ->
-        val cachedMemos = listOf(Memo(name = "memos/2", content = "stored too"), Memo(name = "memos/1", content = "stored"))
-        val cache = FakeMemoCache(cachedMemos)
-        val (applier, fakeQueue, _) = createApplier(cache = cache)
-        fakeQueue.operations.add(operation)
+        queue.operations.clear()
 
-        applier.applyOperations(listOf(operation))
+        assertNull(apply(operation).failure, "$operation")
 
-        assertEquals(cachedMemos, cache.readMemos(), "$operation")
-        assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status, "$operation")
+        assertEquals(emptyList(), server.triedWrites, "$operation")
+        assertEquals(listOf(stored, storedToo), cache.readMemos(), "$operation")
+        assertEquals(listOf(SyncOperationStatus.SYNCED), statuses(), "$operation")
       }
     }
 
-  // ========== DELETE Operation Tests ==========
-
   @Test
-  fun `when applyOperations with DELETE then calls deleteMemo`() =
+  fun `when marks cannot be read then the log names the operation`() =
     runTest {
-      val (applier, fakeQueue, remoteSource) = createApplier()
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.DELETE,
-          memoName = "memos/1",
-          content = null,
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
+      apply(marks.copy(id = "op-unreadable-marks", content = "unreadable"))
 
-      applier.applyOperations(listOf(operation))
-
-      assertEquals(1, remoteSource.deleteCalls)
-    }
-
-  @Test
-  fun `when DELETE operation succeeds then status becomes SYNCED`() =
-    runTest {
-      val (applier, fakeQueue, _) = createApplier()
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.DELETE,
-          memoName = "memos/1",
-          content = null,
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      applier.applyOperations(listOf(operation))
-
-      assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
-    }
-
-  @Test
-  fun `when DELETE operation has null name then skips and marks as SYNCED`() =
-    runTest {
-      val (applier, fakeQueue, remoteSource) = createApplier()
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.DELETE,
-          memoName = null,
-          content = null,
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      applier.applyOperations(listOf(operation))
-
-      assertEquals(0, remoteSource.deleteCalls)
-      assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
-    }
-
-  // ========== Error Handling Tests ==========
-
-  @Test
-  fun `when operation fails then status becomes PENDING and exception is rethrown`() =
-    runTest {
-      val remoteSource = FakeMemosRemoteSource(shouldFail = true)
-      val (applier, fakeQueue, _) = createApplier(remoteSource)
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.CREATE,
-          memoName = "memos/new",
-          content = "content",
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      var exceptionThrown = false
-      try {
-        applier.applyOperations(listOf(operation))
-      } catch (e: Exception) {
-        exceptionThrown = true
-      }
-
-      assertTrue(exceptionThrown)
-      assertEquals(SyncOperationStatus.PENDING, fakeQueue.operations.single().status)
-    }
-
-  @Test
-  fun `when applyOperations with multiple operations then processes all in order`() =
-    runTest {
-      val (applier, fakeQueue, remoteSource) = createApplier()
-      val operations =
-        listOf(
-          SyncOperation(
-            id = "op-1",
-            type = SyncOperationType.CREATE,
-            memoName = "memos/new",
-            content = "content 1",
-            createdAt = Clock.System.now(),
-            status = SyncOperationStatus.PENDING,
-          ),
-          SyncOperation(
-            id = "op-2",
-            type = SyncOperationType.UPDATE,
-            memoName = "memos/1",
-            content = "content 2",
-            createdAt = Clock.System.now(),
-            status = SyncOperationStatus.PENDING,
-          ),
-          SyncOperation(
-            id = "op-3",
-            type = SyncOperationType.DELETE,
-            memoName = "memos/2",
-            content = null,
-            createdAt = Clock.System.now(),
-            status = SyncOperationStatus.PENDING,
-          ),
-        )
-      operations.forEach { fakeQueue.operations.add(it) }
-
-      applier.applyOperations(operations)
-
-      assertEquals(1, remoteSource.createCalls)
-      assertEquals(1, remoteSource.updateCalls)
-      assertEquals(1, remoteSource.deleteCalls)
+      val entry = Log.logs.first { "op-unreadable-marks" in it.message }
+      assertEquals("Dropped marks that cannot be read: op-unreadable-marks", entry.message)
     }
 
   @Test
   fun `when an operation is sent then its status is IN_PROGRESS`() =
     runTest {
-      val remoteSource = FakeMemosRemoteSource()
-      val (applier, fakeQueue, _) = createApplier(remoteSource)
-      val operation = SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "content")
-      fakeQueue.operations.add(operation)
-      var statusDuringRequest: SyncOperationStatus? = null
-      remoteSource.beforeRequest = { statusDuringRequest = fakeQueue.operations.single().status }
+      val statusesDuringRequest = mutableListOf<SyncOperationStatus>()
+      server.writeFailure = {
+        statusesDuringRequest += statuses()
+        null
+      }
 
-      applier.applyOperations(listOf(operation))
+      apply(update)
 
-      assertEquals(SyncOperationStatus.IN_PROGRESS, statusDuringRequest)
-      assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
+      assertEquals(listOf(SyncOperationStatus.IN_PROGRESS), statusesDuringRequest)
+      assertEquals(listOf(SyncOperationStatus.SYNCED), statuses())
     }
 
   @Test
@@ -378,207 +110,187 @@ class SyncOperationApplierTest {
         object : MemoCache by FakeMemoCache() {
           override suspend fun upsertMemo(memo: Memo): Unit = throw IllegalStateException("disk full")
         }
-      val retryConfig = RetryConfig(maxRetries = 3, initialDelay = 1.milliseconds, maxDelay = 10.milliseconds)
-      val (applier, fakeQueue, remoteSource) = createApplierWithRetry(retryConfig, cache = brokenCache)
-      val operation = SyncOperation(id = "op-1", type = SyncOperationType.CREATE, memoName = "memos/new", content = "content")
-      fakeQueue.operations.add(operation)
 
-      val failure = assertFailsWith<IllegalStateException> { applier.applyOperations(listOf(operation)) }
+      val result = apply(create, retryConfig = withRetries, cache = brokenCache)
 
-      assertEquals("disk full", failure.message)
-      assertEquals(1, remoteSource.createCalls)
-      assertEquals(SyncOperationStatus.IN_PROGRESS, fakeQueue.operations.single().status)
+      assertEquals("disk full", result.failure?.message)
+      assertEquals(listOf("CREATE new"), server.triedWrites)
+      assertEquals(listOf(SyncOperationStatus.IN_PROGRESS), statuses())
     }
 
-  // ========== Retry Tests ==========
+  // ========== Retries ==========
 
   @Test
-  fun `when operation fails and retries succeed then status becomes SYNCED`() =
+  fun `when a retry succeeds then the operation is SYNCED`() =
     runTest {
-      val remoteSource = FakeMemosRemoteSource(failUntilCall = 2)
-      val retryConfig = RetryConfig(maxRetries = 2, initialDelay = 1.milliseconds, maxDelay = 10.milliseconds)
-      val (applier, fakeQueue, _) = createApplierWithRetry(retryConfig, remoteSource)
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.CREATE,
-          memoName = "memos/new",
-          content = "content",
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
+      listOf(1, 3).forEach { failures ->
+        queue.operations.clear()
+        server.triedWrites.clear()
+        server.memos.removeAll { it.name == "memos/new" }
+        server.writeFailure = { if (server.triedWrites.size <= failures) RuntimeException("offline") else null }
 
-      applier.applyOperations(listOf(operation))
+        assertNull(apply(create, retryConfig = withRetries).failure)
 
-      assertEquals(2, remoteSource.createCalls)
-      assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
-    }
-
-  @Test
-  fun `when operation fails all retries then status becomes PENDING`() =
-    runTest {
-      val remoteSource = FakeMemosRemoteSource(shouldFail = true)
-      val retryConfig = RetryConfig(maxRetries = 2, initialDelay = 1.milliseconds, maxDelay = 10.milliseconds)
-      val (applier, fakeQueue, _) = createApplierWithRetry(retryConfig, remoteSource)
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.CREATE,
-          memoName = "memos/new",
-          content = "content",
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      var exceptionThrown = false
-      try {
-        applier.applyOperations(listOf(operation))
-      } catch (e: Exception) {
-        exceptionThrown = true
+        assertEquals(failures + 1, server.triedWrites.size)
+        assertEquals(listOf(SyncOperationStatus.SYNCED), statuses())
       }
-
-      assertTrue(exceptionThrown)
-      assertEquals(3, remoteSource.createCalls) // Initial + 2 retries
-      assertEquals(SyncOperationStatus.PENDING, fakeQueue.operations.single().status)
     }
 
   @Test
-  fun `when operation succeeds on third retry then makes expected number of calls`() =
+  fun `when every try fails then the failure is in the result, the operation is PENDING and the next one is not sent`() =
     runTest {
-      val remoteSource = FakeMemosRemoteSource(failUntilCall = 3)
-      val retryConfig = RetryConfig(maxRetries = 3, initialDelay = 1.milliseconds, maxDelay = 10.milliseconds)
-      val (applier, fakeQueue, _) = createApplierWithRetry(retryConfig, remoteSource)
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.CREATE,
-          memoName = "memos/new",
-          content = "content",
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
+      listOf(withoutRetries to 1, withRetries to 4).forEach { (retryConfig, tries) ->
+        queue.operations.clear()
+        server.triedWrites.clear()
+        server.writeFailure = { RuntimeException("offline") }
 
-      applier.applyOperations(listOf(operation))
+        val result = apply(create, update, retryConfig = retryConfig)
 
-      assertEquals(3, remoteSource.createCalls)
-      assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
-    }
-
-  @Test
-  fun `when retry config has zero retries then fails immediately without retry`() =
-    runTest {
-      val remoteSource = FakeMemosRemoteSource(shouldFail = true)
-      val retryConfig = RetryConfig(maxRetries = 0, initialDelay = 1.milliseconds, maxDelay = 10.milliseconds)
-      val (applier, fakeQueue, _) = createApplierWithRetry(retryConfig, remoteSource)
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.CREATE,
-          memoName = "memos/new",
-          content = "content",
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      var exceptionThrown = false
-      try {
-        applier.applyOperations(listOf(operation))
-      } catch (e: Exception) {
-        exceptionThrown = true
+        assertEquals("offline", result.failure?.message)
+        assertEquals(emptyList(), result.conflicts)
+        assertEquals(List(tries) { "CREATE new" }, server.triedWrites)
+        assertEquals(listOf(SyncOperationStatus.PENDING, SyncOperationStatus.PENDING), statuses())
       }
-
-      assertTrue(exceptionThrown)
-      assertEquals(1, remoteSource.createCalls)
-      assertEquals(SyncOperationStatus.PENDING, fakeQueue.operations.single().status)
     }
+
+  @Test
+  fun `when the first operation cannot be judged then the result has no conflicts`() =
+    runTest {
+      val unreadableQueue =
+        object : SyncQueueRepository by FakeSyncQueueRepository() {
+          override suspend fun getAllOperations(): List<SyncOperation> = throw IllegalStateException("disk I/O error")
+        }
+
+      val result = apply(create, queue = unreadableQueue)
+
+      assertNull(result.conflicts)
+      assertEquals("disk I/O error", result.failure?.message)
+    }
+
+  // ========== Rejections ==========
 
   @Test
   fun `when server rejects the operation then status becomes FAILED`() =
     runTest {
-      listOf(400, 403, 404, 413).forEach { statusCode ->
-        assertEquals(SyncOperationStatus.FAILED, statusAfterHttpError(SyncOperationType.UPDATE, statusCode), "UPDATE, HTTP $statusCode")
-      }
-      listOf(400, 403, 409, 413).forEach { statusCode ->
-        assertEquals(SyncOperationStatus.FAILED, statusAfterHttpError(SyncOperationType.CREATE, statusCode), "CREATE, HTTP $statusCode")
-      }
+      listOf(400, 403, 404, 413).forEach { assertStatusAfterHttpError(SyncOperationStatus.FAILED, update, it) }
+      listOf(400, 403, 409, 413).forEach { assertStatusAfterHttpError(SyncOperationStatus.FAILED, create, it) }
+      listOf(400, 403, 404, 413).forEach { assertStatusAfterHttpError(SyncOperationStatus.FAILED, delete, it) }
+      listOf(400, 403, 409, 413).forEach { assertStatusAfterHttpError(SyncOperationStatus.FAILED, marks, it) }
     }
 
   @Test
   fun `when server cannot take the operation now then status becomes PENDING`() =
     runTest {
-      listOf(SyncOperationType.CREATE, SyncOperationType.UPDATE).forEach { type ->
-        listOf(302, 401, 408, 429, 500, 503).forEach { statusCode ->
-          assertEquals(SyncOperationStatus.PENDING, statusAfterHttpError(type, statusCode), "$type, HTTP $statusCode")
-        }
+      listOf(create, update, delete, marks).forEach { operation ->
+        listOf(302, 401, 408, 429, 500, 503).forEach { assertStatusAfterHttpError(SyncOperationStatus.PENDING, operation, it) }
       }
     }
 
-  private suspend fun statusAfterHttpError(
-    type: SyncOperationType,
+  private suspend fun assertStatusAfterHttpError(
+    expected: SyncOperationStatus,
+    operation: SyncOperation,
     statusCode: Int,
-  ): SyncOperationStatus? {
-    val (applier, fakeQueue, _) = createApplier(FakeMemosRemoteSource(exceptionToThrow = MemosHttpException(statusCode)))
-    val operation = SyncOperation(id = "op-1", type = type, memoName = "memos/1", content = "content")
-    fakeQueue.operations.add(operation)
+  ) {
+    queue.operations.clear()
+    server.writeFailure = { MemosHttpException(statusCode) }
 
-    assertFailsWith<MemosHttpException> { applier.applyOperations(listOf(operation)) }
+    val failure = assertIs<MemosHttpException>(apply(operation).failure, "$operation, HTTP $statusCode")
 
-    return fakeQueue.operations.single().status
+    assertEquals(statusCode, failure.statusCode)
+    assertEquals(listOf(expected), statuses(), "$operation, HTTP $statusCode")
   }
 
   @Test
-  fun `when the server rejects the operation and the cache cannot be read then the failure of the request is thrown`() =
+  fun `when marks are rejected then the day stays in the cache as the user sees it`() =
+    runTest {
+      val day = dailyMemo("b")
+      val otherDay = marks.copy(id = "op-other-day", content = DayMarks(NEXT_DAY, mapOf("#habits/a" to true)).toContent())
+      server.memos += day
+      cache.upsertMemo(day)
+      server.writeFailure = { MemosHttpException(400) }
+
+      apply(marks)
+      apply(otherDay)
+
+      assertEquals(listOf(SyncOperationStatus.FAILED, SyncOperationStatus.FAILED), statuses())
+      val texts = cache.readMemos().textsByName()
+      assertEquals(dailyText("ba"), texts["memos/daily"])
+      assertEquals(dailyText("a", NEXT_DAY), texts["memos/day"])
+    }
+
+  @Test
+  fun `when marks that empty the day are rejected then its memo leaves the cache`() =
+    runTest {
+      val day = dailyMemo("a")
+      server.memos += day
+      cache.upsertMemo(day)
+      server.writeFailure = { MemosHttpException(400) }
+
+      apply(marks.copy(content = DayMarks(DAY, mapOf("#habits/a" to false)).toContent()))
+
+      assertEquals(listOf("DELETE memos/daily"), server.triedWrites)
+      assertEquals(listOf(SyncOperationStatus.FAILED), statuses())
+      assertEquals(setOf("memos/1", "memos/2"), cache.readMemos().map { it.name }.toSet())
+    }
+
+  @Test
+  fun `when the name of marks is taken and the server refuses the new list then they are PENDING, not rejected`() =
+    runTest {
+      server.archived += memo("memos/day", "archived")
+
+      val result = apply(marks, reloadServerMemos = { throw MemosHttpException(403) })
+
+      assertEquals(403, assertIs<MemosHttpException>(result.failure).statusCode)
+      assertEquals(listOf(marks), queue.operations.toList())
+    }
+
+  @Test
+  fun `when the server rejects the operation and the cache cannot be read then the failure of the request is in the result`() =
     runTest {
       val unreadableCache =
         object : MemoCache by FakeMemoCache() {
           override suspend fun readMemos(): List<Memo> = throw IllegalStateException("disk I/O error")
         }
+      server.writeFailure = { MemosHttpException(400) }
 
-      val failure = assertFailsWith<MemosHttpException> { applyUpdateAnswered(400, unreadableCache, FakeSyncQueueRepository()) }
+      val failure = assertIs<MemosHttpException>(apply(update, cache = unreadableCache).failure)
 
       assertEquals(400, failure.statusCode)
       assertEquals(listOf("disk I/O error"), failure.suppressedExceptions.map { it.message })
     }
 
   @Test
-  fun `when the request fails and the operation cannot be put back then the failure of the request is thrown`() =
+  fun `when the request fails and the operation cannot be put back then the failure of the request is in the result`() =
     runTest {
+      server.writeFailure = { MemosHttpException(503) }
+
       val failure =
-        assertFailsWith<MemosHttpException> {
-          applyUpdateAnswered(503, FakeMemoCache(), QueueWithoutWayBack(IllegalStateException("disk I/O error")))
-        }
+        assertIs<MemosHttpException>(apply(update, queue = QueueWithoutWayBack(IllegalStateException("disk I/O error"))).failure)
 
       assertEquals(503, failure.statusCode)
       assertEquals(listOf("disk I/O error"), failure.suppressedExceptions.map { it.message })
     }
 
+  // ========== Cancellation ==========
+
   @Test
   fun `when the sync is cancelled while the operation is put back then CancellationException propagates`() =
     runTest {
-      assertFailsWith<CancellationException> {
-        applyUpdateAnswered(503, FakeMemoCache(), QueueWithoutWayBack(CancellationException("cancelled")))
-      }
+      server.writeFailure = { MemosHttpException(503) }
+
+      assertFailsWith<CancellationException> { apply(update, queue = QueueWithoutWayBack(CancellationException("cancelled"))) }
     }
 
-  private suspend fun applyUpdateAnswered(
-    statusCode: Int,
-    cache: MemoCache,
-    queue: SyncQueueRepository,
-  ) {
-    val operation = SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "content")
-    queue.addOperation(operation)
-    SyncOperationApplier(
-      memosRemoteSource = FakeMemosRemoteSource(exceptionToThrow = MemosHttpException(statusCode)),
-      credentials = credentials,
-      syncQueue = queue,
-      localStore = SyncLocalStore(cache, queue, LocalWrites(FakeLocalTransaction), generation = 0),
-      retryConfig = RetryConfig(maxRetries = 0),
-    ).applyOperations(listOf(operation))
-  }
+  @Test
+  fun `when the request is cancelled then CancellationException propagates without a retry and without FAILED status`() =
+    runTest {
+      server.writeFailure = { CancellationException("cancelled") }
+
+      assertFailsWith<CancellationException> { apply(create, retryConfig = withRetries) }
+
+      assertEquals(listOf("CREATE new"), server.triedWrites)
+      assertEquals(listOf(SyncOperationStatus.IN_PROGRESS), statuses())
+    }
 
   private class QueueWithoutWayBack(
     private val failure: Exception,
@@ -588,96 +300,6 @@ class SyncOperationApplierTest {
       status: SyncOperationStatus,
     ) {
       if (status == SyncOperationStatus.PENDING) throw failure
-    }
-  }
-
-  // ========== Cancellation Tests ==========
-
-  @Test
-  fun `when operation cancelled then CancellationException propagates without FAILED status`() =
-    runTest {
-      val remoteSource = FakeMemosRemoteSource(exceptionToThrow = CancellationException("cancelled"))
-      val retryConfig = RetryConfig(maxRetries = 3, initialDelay = 1.milliseconds, maxDelay = 10.milliseconds)
-      val (applier, fakeQueue, _) = createApplierWithRetry(retryConfig, remoteSource)
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.CREATE,
-          memoName = "memos/new",
-          content = "content",
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      assertFailsWith<CancellationException> {
-        applier.applyOperations(listOf(operation))
-      }
-
-      // Should not be marked as FAILED — cancellation exits immediately
-      assertEquals(SyncOperationStatus.IN_PROGRESS, fakeQueue.operations.single().status)
-      // Only one attempt — no retries on cancellation
-      assertEquals(1, remoteSource.createCalls)
-    }
-
-  // ========== Helper Classes ==========
-
-  private class FakeMemosRemoteSource(
-    private val shouldFail: Boolean = false,
-    private val failUntilCall: Int = 0,
-    private val exceptionToThrow: Exception? = null,
-  ) : MemosRemoteSource {
-    var createCalls = 0
-      private set
-    var updateCalls = 0
-      private set
-    var deleteCalls = 0
-      private set
-    private var totalCalls = 0
-    var beforeRequest: () -> Unit = {}
-
-    private fun checkFail() {
-      beforeRequest()
-      totalCalls++
-      exceptionToThrow?.let { throw it }
-      if (shouldFail || totalCalls < failUntilCall) {
-        throw RuntimeException("Remote source error")
-      }
-    }
-
-    override suspend fun listMemos(
-      credentials: Credentials,
-      pageSize: Int,
-      pageToken: String?,
-    ): MemosPage = MemosPage(memos = emptyList(), nextPageToken = null)
-
-    override suspend fun createMemo(
-      credentials: Credentials,
-      name: String,
-      content: String,
-      createdAt: Instant,
-    ): Memo {
-      createCalls++
-      checkFail()
-      return Memo(name = name, content = content)
-    }
-
-    override suspend fun updateMemo(
-      credentials: Credentials,
-      name: String,
-      content: String,
-    ): Memo {
-      updateCalls++
-      checkFail()
-      return Memo(name = name, content = content)
-    }
-
-    override suspend fun deleteMemo(
-      credentials: Credentials,
-      name: String,
-    ) {
-      deleteCalls++
-      checkFail()
     }
   }
 }

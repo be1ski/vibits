@@ -78,9 +78,11 @@ class HabitsMemoEffectHandler(
 
   private fun handleUpdateMemo(effect: HabitsEffect.UpdateMemo): Flow<HabitsAction> =
     actions {
-      Log.d(TAG, "Updating habit memo: ${effect.name}")
-      runSuspendCatching { memosRepository.updateMemo(effect.name, effect.content) }
-        .onSuccess { memo -> emit(HabitsAction.Response.MemoUpdated(memo)) }
+      Log.d(TAG, "Updating habit memo: ${effect.openedMemo.name}")
+      runSuspendCatching {
+        val presentMemo = memosRepository.cachedMemos().find { it.name == effect.openedMemo.name }
+        memosRepository.updateMemo(presentMemo ?: effect.openedMemo, effect.content)
+      }.onSuccess { memo -> emit(HabitsAction.Response.MemoUpdated(memo)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to update habit memo", error)
           emit(HabitsAction.Response.MemoOperationFailed(error.message ?: "Failed to update memo"))
@@ -89,9 +91,9 @@ class HabitsMemoEffectHandler(
 
   private fun handleDeleteMemo(effect: HabitsEffect.DeleteMemo): Flow<HabitsAction> =
     actions {
-      Log.d(TAG, "Deleting habit memo: ${effect.name}")
-      runSuspendCatching { memosRepository.deleteMemo(effect.name) }
-        .onSuccess { emit(HabitsAction.Response.MemoDeleted(effect.name)) }
+      Log.d(TAG, "Deleting habit memo: ${effect.memo.name}")
+      runSuspendCatching { memosRepository.deleteMemo(effect.memo) }
+        .onSuccess { name -> emit(HabitsAction.Response.MemoDeleted(name)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to delete habit memo", error)
           emit(HabitsAction.Response.MemoOperationFailed(error.message ?: "Failed to delete memo"))
@@ -101,7 +103,7 @@ class HabitsMemoEffectHandler(
   private fun handleSaveConfig(effect: HabitsEffect.SaveConfig): Flow<HabitsAction> =
     actions {
       Log.d(TAG, "Saving config memo (dedup)")
-      when (val result = saveHabitsConfigMemo(effect.content)) {
+      when (val result = saveHabitsConfigMemo(effect.content, effect.openedMemo)) {
         is SaveConfigMemoResult.Created -> {
           Log.d(TAG, "Config memo created: ${result.memo.name}")
           emit(HabitsAction.Response.MemoCreated(result.memo))

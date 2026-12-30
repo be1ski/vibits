@@ -5,6 +5,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
+import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
@@ -155,7 +156,7 @@ class OnboardingEffectHandlerTest {
       setupHandler =
         OnboardingSetupEffectHandler(
           createFirstHabit = CreateFirstHabitUseCase(CreateMemoUseCase(memosRepository)),
-          createFirstCheckIn = CreateFirstCheckInUseCase(memosRepository, CreateMemoUseCase(memosRepository)),
+          createFirstCheckIn = CreateFirstCheckInUseCase(memosRepository, SaveDailyHabitMemoUseCase(memosRepository) { _, _, _ -> null }),
         ),
       completionHandler =
         OnboardingCompletionEffectHandler(

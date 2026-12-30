@@ -13,18 +13,27 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import space.be1ski.vibits.feature.habits.domain.model.DailyMemoChange
 import space.be1ski.vibits.feature.memos.data.room.MemoDatabase
 import space.be1ski.vibits.feature.memos.data.room.MemoDatabaseConstructor
 import space.be1ski.vibits.feature.memos.data.room.RoomMemoCache
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
+import space.be1ski.vibits.feature.sync.data.Claim
+import space.be1ski.vibits.feature.sync.data.DAY
 import space.be1ski.vibits.feature.sync.data.FakeMemosServer
 import space.be1ski.vibits.feature.sync.data.LocalWrites
 import space.be1ski.vibits.feature.sync.data.OfflineFirstMemosRepository
 import space.be1ski.vibits.feature.sync.data.SyncDevice
 import space.be1ski.vibits.feature.sync.data.SyncLocalStore
 import space.be1ski.vibits.feature.sync.data.SyncQueueRepositoryImpl
+import space.be1ski.vibits.feature.sync.data.dailyText
+import space.be1ski.vibits.feature.sync.data.mark
+import space.be1ski.vibits.feature.sync.data.settledMemos
+import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
+import space.be1ski.vibits.feature.sync.domain.model.DayMarks
+import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
@@ -37,6 +46,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -70,8 +80,9 @@ class RoomTransactionTest {
       queue.addOperation(update.copy(id = "op-2", memoName = "memos/2"))
       val before = tables()
       failOn("DELETE ON sync_operations WHEN OLD.id = 'op-2'")
+      val questions = listOf(question(update), question(update.copy(id = "op-2", memoName = "memos/2")))
 
-      val result = assertWriteRefused(engine(server).forceServerSync(setOf("op-1", "op-2")))
+      val result = assertWriteRefused(engine(server).resolveConflicts(questions, ConflictChoice.KEEP_SERVER))
 
       assertNull(result.memos)
       assertEquals(before, tables())
@@ -85,7 +96,7 @@ class RoomTransactionTest {
       storeEditedMemo()
       failOn("INSERT ON memos WHEN NEW.name = 'memos/web'")
 
-      val result = assertWriteRefused(engine(server).forceServerSync(setOf("op-1")))
+      val result = assertWriteRefused(engine(server).resolveConflicts(listOf(question(update)), ConflictChoice.KEEP_SERVER))
 
       assertEquals(listOf(stored), result.memos)
       assertEquals(listOf(stored) to emptyList(), tables())
@@ -93,22 +104,66 @@ class RoomTransactionTest {
     }
 
   @Test
-  fun `when the last write of Keep local fails then the queue and the cache stay as they were and nothing is sent`() =
+  fun `when the last write of Keep local for a missing memo fails then nothing is changed or sent and the next sync asks again`() =
     runTest {
       val server = FakeMemosServer(webMemo)
       storeEditedMemo()
+      queue.addOperation(update.copy(id = "op-rejected", status = SyncOperationStatus.FAILED))
+      val questions = assertIs<SyncResult.Success>(engine(server).performSync()).conflicts
+      assertEquals(listOf(update), questions.map { it.operation })
       val before = tables()
-      failOn("INSERT ON memos WHEN NEW.name = 'memos/web'")
+      failOn("DELETE ON sync_operations WHEN OLD.id = 'op-rejected'")
 
-      val result = assertWriteRefused(engine(server).forceLocalSync())
+      val result = assertWriteRefused(engine(server).resolveConflicts(questions, ConflictChoice.KEEP_LOCAL))
 
       assertNull(result.memos)
       assertEquals(before, tables())
-      assertEquals(emptyList(), server.acceptedWrites)
+      stopFailing()
+      assertEquals(questions, assertIs<SyncResult.Success>(engine(server).performSync()).conflicts)
+      assertEquals(emptyList(), server.triedWrites)
     }
 
   @Test
-  fun `when an accepted operation cannot be stored then both tables stay as before it and the next sync sends it again`() =
+  fun `when the new name of marks cannot be stored for the edit behind them then both keep the old one and the next sync sends both`() =
+    runTest {
+      val server = FakeMemosServer()
+      server.archived += Memo("memos/day", "archived", createTime = june, updateTime = june)
+      val marks =
+        SyncOperation(
+          "op-marks",
+          SyncOperationType.MARKS,
+          "memos/day",
+          DayMarks(DAY, mapOf("#habits/a" to true)).toContent(),
+          createdAt = july,
+        )
+      val edit =
+        SyncOperation(
+          "op-edit",
+          SyncOperationType.UPDATE,
+          "memos/day",
+          dailyText("a") + "note",
+          baseContent = dailyText("a"),
+          createdAt = july,
+        )
+      cache.upsertMemo(Memo("memos/day", dailyText("a"), createTime = july, updateTime = july))
+      queue.addOperation(marks)
+      queue.addOperation(edit)
+      val before = tables()
+      failOn("INSERT ON sync_operations WHEN NEW.id = 'op-edit'")
+
+      assertWriteRefused(engine(server).performSync())
+
+      assertEquals(before.first to listOf(marks.copy(status = SyncOperationStatus.IN_PROGRESS), edit), tables())
+      stopFailing()
+      val memo = engine(server).performSync().settledMemos().single()
+      assertEquals(dailyText("a") + "note", memo.content)
+      assertNotEquals("memos/day", memo.name)
+      assertEquals(listOf(memo) to emptyList(), tables())
+      assertEquals(listOf(memo), server.memos.toList())
+    }
+
+  @Test
+  fun `when an accepted operation cannot be stored then both tables stay as before it and the next sync settles it without a request`() =
     runTest {
       val server = FakeMemosServer(stored)
       val engine = engine(server)
@@ -124,9 +179,9 @@ class RoomTransactionTest {
       assertEquals(beforeCompletion, tables())
       assertEquals(listOf("UPDATE memos/1 Local text"), server.acceptedWrites)
 
-      database.useWriterConnection { it.execSQL("DROP TRIGGER failure") }
-      assertIs<SyncResult.Success>(engine.performSync())
-      assertEquals(listOf("UPDATE memos/1 Local text", "UPDATE memos/1 Local text"), server.acceptedWrites)
+      stopFailing()
+      engine.performSync().settledMemos()
+      assertEquals(listOf("UPDATE memos/1 Local text"), server.triedWrites)
       assertEquals(listOf(stored.copy(content = "Local text")) to emptyList(), tables())
     }
 
@@ -141,16 +196,16 @@ class RoomTransactionTest {
 
       assertEquals(listOf(SyncOperationStatus.IN_PROGRESS), queue.getAllOperations().map { it.status })
       assertEquals(listOf("CREATE New note"), server.acceptedWrites)
-      database.useWriterConnection { it.execSQL("DROP TRIGGER failure") }
+      stopFailing()
       database.close()
       database = openDatabase()
 
-      val result = assertIs<SyncResult.Success>(engine(server).performSync())
+      val memos = engine(server).performSync().settledMemos()
 
-      assertEquals(listOf(note.name to "New note"), result.syncedMemos.map { it.name to it.content })
+      assertEquals(listOf(note.name to "New note"), memos.map { it.name to it.content })
       assertEquals(listOf(note.name to "New note"), server.memos.map { it.name to it.content })
       assertEquals(listOf("CREATE New note"), server.acceptedWrites)
-      assertEquals(result.syncedMemos to emptyList(), tables())
+      assertEquals(memos to emptyList(), tables())
     }
 
   @Test
@@ -159,18 +214,18 @@ class RoomTransactionTest {
       val server = FakeMemosServer()
       val repository = OfflineFirstMemosRepository(cache, queue, localWrites)
       val note = repository.createMemoLocally("New note")
-      repository.updateMemoLocally(note.name, "Edited")
+      queue.addOperation(SyncOperation("op-edit", SyncOperationType.UPDATE, note.name, "Edited", note.content, createdAt = august))
       server.writeFailure = { MemosHttpException(400) }
       assertIs<SyncResult.Error>(engine(server).performSync())
       assertEquals(listOf("Edited"), cache.readMemos().map { it.content })
-      val conflict = assertIs<SyncResult.Conflict>(engine(server).performSync()).conflicts.single()
+      val questions = assertIs<SyncResult.Success>(engine(server).performSync()).conflicts
       var duringRequest: List<Memo>? = null
       server.beforeListReturns = {
         duringRequest = repository.getCachedMemos()
         throw RuntimeException("connection lost")
       }
 
-      val result = assertIs<SyncResult.Error>(engine(server).forceServerSync(setOf(conflict.operation.id)))
+      val result = assertIs<SyncResult.Error>(engine(server).resolveConflicts(questions, ConflictChoice.KEEP_SERVER))
 
       assertEquals<List<Memo>?>(emptyList(), duringRequest)
       assertEquals<List<Memo>?>(emptyList(), result.memos)
@@ -195,13 +250,14 @@ class RoomTransactionTest {
       val repository = OfflineFirstMemosRepository(cacheWithGate, queue, localWrites)
       val localStore = SyncLocalStore(cacheWithGate, queue, localWrites, generation = 0)
       storeEditedMemo()
+      val sentUpdate = Claim.Send(update, DailyMemoChange.Update("memos/1", "Local text"))
       val outsideOperation = SyncOperation(id = "op-outside", type = SyncOperationType.DELETE, memoName = "memos/2", createdAt = august)
 
       // A scope of its own: a transaction cannot be cancelled, so after a deadlock the test would wait for its children forever.
       val operations = CoroutineScope(Dispatchers.Default)
       withContext(Dispatchers.Default) {
         withTimeout(10.seconds) {
-          val completion = operations.async { localStore.completeOperation(update, stored.copy(content = "Local text")) }
+          val completion = operations.async { localStore.completeRequest(sentUpdate, stored.copy(content = "Local text")) }
           insideTransaction.await()
           val outsideWrite = operations.async { queue.addOperation(outsideOperation) }
           val localChange = operations.async { repository.createMemoLocally("New note") }
@@ -242,6 +298,11 @@ class RoomTransactionTest {
     assertContains(error.exception?.message.orEmpty(), "write refused")
     return error
   }
+
+  private fun question(operation: SyncOperation) =
+    SyncConflict(operation, setOf(operation.id), localMemo = null, serverMemo = stored.copy(content = "Web text", updateTime = august))
+
+  private suspend fun stopFailing() = database.useWriterConnection { it.execSQL("DROP TRIGGER failure") }
 
   private suspend fun failOn(write: String) {
     database.useWriterConnection {

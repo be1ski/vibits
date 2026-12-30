@@ -192,7 +192,7 @@ class PrewarmTriggerUiTest {
             HabitsDependencies(
               memosRepository = repository,
               buildActivityDataUseCase = BuildActivityDataUseCase(BuildDayDataUseCase()),
-              saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository),
+              saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository) { _, _, _ -> null },
               saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(repository),
             ),
             onRefresh = { memos.setState(before.copy(memos = listOf(config, saved), memosRevision = 2)) },

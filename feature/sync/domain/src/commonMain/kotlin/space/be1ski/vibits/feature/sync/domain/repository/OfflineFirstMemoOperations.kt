@@ -1,5 +1,9 @@
 package space.be1ski.vibits.feature.sync.domain.repository
 
+import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.feature.habits.domain.model.HabitTag
+import space.be1ski.vibits.feature.habits.domain.model.IsSelected
+import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 /**
@@ -14,18 +18,33 @@ interface OfflineFirstMemoOperations {
   suspend fun createMemoLocally(content: String): Memo
 
   /**
-   * Queues a new text of a memo for sync.
-   * Returns the memo as [getCachedMemos] has it with this change.
+   * Queues a new text of a memo for sync, together with the text the change was made on.
+   * @param memo as the caller saw it
+   * Returns the memo as [getCachedMemos] has it with this change. A sync can have given it another name than [memo] has.
    */
   suspend fun updateMemoLocally(
-    name: String,
+    memo: Memo,
     content: String,
   ): Memo
 
   /**
-   * Queues the deletion of a memo for sync.
+   * Queues the deletion of a memo for sync, together with the text the user deletes. Marks that wait for its day stay queued.
+   * @param memo as the caller saw it
+   * @return the name of the deleted memo. A sync can have given it another one than [memo] has
    */
-  suspend fun deleteMemoLocally(name: String)
+  suspend fun deleteMemoLocally(memo: Memo): String
+
+  /**
+   * Queues habit marks of a day for sync, but only those that [getCachedMemos] does not show yet.
+   * Marks that wait already take them in, unless a later change would hide them.
+   * @return one result for each memo of [getCachedMemos] that they change. Only [SaveDailyMemoResult.DeleteNotConfirmed],
+   * and nothing queued, when one of these memos would go and the user has not agreed to that
+   */
+  suspend fun queueMarks(
+    date: LocalDate,
+    marks: Map<HabitTag, IsSelected>,
+    isDeleteConfirmed: Boolean,
+  ): List<SaveDailyMemoResult>
 
   /**
    * Returns the cached server memos with the unsent changes laid over them.

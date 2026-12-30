@@ -1,16 +1,15 @@
 package space.be1ski.vibits.feature.sync.domain.test
 
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
+import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
+import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 
 class FakeSyncEngine : SyncEngine {
-  var performSyncResult: SyncResult = SyncResult.Success(emptyList())
-  var forceLocalSyncResult: SyncResult = SyncResult.Success(emptyList())
-  var forceServerSyncResult: SyncResult = SyncResult.Success(emptyList())
+  var performSyncResult: SyncResult = SyncResult.Success(emptyList(), emptyList())
+  var resolveConflictsResult: SyncResult = SyncResult.Success(emptyList(), emptyList())
   var performSyncCallCount: Int = 0
-  var forceLocalSyncCallCount: Int = 0
-  var forceServerSyncCallCount: Int = 0
-  var forceServerSyncOperationIds: Set<String>? = null
+  val answers = mutableListOf<Pair<List<SyncConflict>, ConflictChoice>>()
   override var isSyncing: Boolean = false
 
   override suspend fun performSync(): SyncResult {
@@ -18,14 +17,11 @@ class FakeSyncEngine : SyncEngine {
     return performSyncResult
   }
 
-  override suspend fun forceLocalSync(): SyncResult {
-    forceLocalSyncCallCount += 1
-    return forceLocalSyncResult
-  }
-
-  override suspend fun forceServerSync(operationIds: Set<String>): SyncResult {
-    forceServerSyncCallCount += 1
-    forceServerSyncOperationIds = operationIds
-    return forceServerSyncResult
+  override suspend fun resolveConflicts(
+    conflicts: List<SyncConflict>,
+    choice: ConflictChoice,
+  ): SyncResult {
+    answers += conflicts to choice
+    return resolveConflictsResult
   }
 }

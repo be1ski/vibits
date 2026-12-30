@@ -25,7 +25,6 @@ import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.presentation.view.FeedTestTags
 import space.be1ski.vibits.feature.onboarding.presentation.action.OnboardingAction
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
-import space.be1ski.vibits.feature.sync.domain.model.ConflictType
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
@@ -56,11 +55,11 @@ class ModeEntryUiTest {
     val conflict =
       SyncConflict(
         operation = SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "local"),
+        operationIds = setOf("op-1"),
         localMemo = null,
         serverMemo = null,
-        conflictType = ConflictType.SERVER_NEWER,
       )
-    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Conflict(listOf(conflict), listOf(note)) }) { app ->
+    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Success(listOf(note), listOf(conflict)) }) { app ->
       openFeed(app)
 
       onNodeWithTag(FeedTestTags.SYNC_CONFLICT_DIALOG).assertIsDisplayed()
@@ -88,7 +87,7 @@ class ModeEntryUiTest {
 
   @Test
   fun `when the same account takes a new token in Online then its memos stay on the screen during the one sync`() =
-    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Success(listOf(note)) }) { app ->
+    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Success(listOf(note), conflicts = emptyList()) }) { app ->
       openFeed(app)
       val sync = CompletableDeferred<Unit>()
       app.fakes.syncGate = sync
@@ -107,11 +106,12 @@ class ModeEntryUiTest {
 
   @Test
   fun `when another account connects in Online then the old memos leave the screen before its one sync ends`() =
-    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Success(listOf(note)) }) { app ->
+    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Success(listOf(note), conflicts = emptyList()) }) { app ->
       openFeed(app)
       onNodeWithText("a note to see").assertExists()
       app.fakes.user = ServerUser("users/bob", createTime = null)
-      app.fakes.engine.performSyncResult = SyncResult.Success(listOf(Memo(name = "memos/2", content = "a note of the new account")))
+      app.fakes.engine.performSyncResult =
+        SyncResult.Success(listOf(Memo(name = "memos/2", content = "a note of the new account")), conflicts = emptyList())
       val sync = CompletableDeferred<Unit>()
       app.fakes.syncGate = sync
 
@@ -190,13 +190,13 @@ class ModeEntryUiTest {
       AppMode.ONLINE,
       prepare = {
         repository.cachedMemosError = IllegalStateException("the database cannot be read")
-        engine.performSyncResult = SyncResult.Error("HTTP 503", MemosHttpException(503), memos = null)
+        engine.performSyncResult = SyncResult.Error("HTTP 503", MemosHttpException(503), memos = null, conflicts = null)
       },
     ) { app ->
       assertEquals(listOf("read", "sync token-1"), app.fakes.calls)
       onNodeWithTag(AppShellTestTags.FIRST_LOAD_FAILURE).assertExists()
 
-      app.fakes.engine.performSyncResult = SyncResult.Success(listOf(note))
+      app.fakes.engine.performSyncResult = SyncResult.Success(listOf(note), emptyList())
       onNodeWithText("Retry").performClick()
       openFeed(app)
 

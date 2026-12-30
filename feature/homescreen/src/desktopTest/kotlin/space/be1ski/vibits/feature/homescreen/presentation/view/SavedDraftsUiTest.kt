@@ -131,7 +131,7 @@ class SavedDraftsUiTest {
     screen.fakes.credentials.save(next)
     screen.fakes.accounts.save(OnlineAccount(next.baseUrl, nextUser))
     screen.fakes.repository.cachedMemosResult = listOf(otherNote)
-    screen.fakes.engine.performSyncResult = SyncResult.Success(listOf(otherNote))
+    screen.fakes.engine.performSyncResult = SyncResult.Success(listOf(otherNote), conflicts = emptyList())
 
     startNewProcess(screen, saved)
 
@@ -344,14 +344,14 @@ class SavedDraftsUiTest {
     draftsTest(AppMode.ONLINE) { screen ->
       typeNewMemo(screen, "a half written memo")
       screen.fakes.repository.cachedMemosResult = emptyList()
-      screen.fakes.engine.performSyncResult = SyncResult.Error("no answer", exception = null, memos = null)
+      screen.fakes.engine.performSyncResult = SyncResult.Error("no answer", exception = null, memos = null, conflicts = null)
 
       startNewProcess(screen, save(screen))
 
       onNodeWithTag(AppShellTestTags.FIRST_LOAD_FAILURE).assertExists()
       onNode(editor).assertDoesNotExist()
 
-      screen.fakes.engine.performSyncResult = SyncResult.Success(listOf(note))
+      screen.fakes.engine.performSyncResult = SyncResult.Success(listOf(note), conflicts = emptyList())
       onNodeWithText("Retry").performClick()
       waitForIdle()
 

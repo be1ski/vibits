@@ -27,7 +27,7 @@ internal val configDeleteReducer: Reducer<HabitsAction.ConfigDelete, HabitsState
             isLoading = true,
           )
         }
-        command(HabitsEffect.DeleteMemo(existingMemo.name))
+        command(HabitsEffect.DeleteMemo(existingMemo))
       }
 
       is HabitsAction.ConfigDelete.CancelDeleteConfig -> {

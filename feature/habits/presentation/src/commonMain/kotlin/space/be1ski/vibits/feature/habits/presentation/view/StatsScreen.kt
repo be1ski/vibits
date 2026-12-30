@@ -104,6 +104,7 @@ private fun rememberStatsScreenDerived(
     habitsState = habitsState,
     habitsConfigTimeline = habitsConfigTimeline,
     currentHabitsConfig = currentHabitsConfig,
+    todayConfigMemo = ExtractHabitsConfigUseCase.memoOf(habitsConfigTimeline, state.today),
     weekData = cached.weekData,
     showWeekdayLegend = range is ActivityRange.Week || range is ActivityRange.Month || range is ActivityRange.Quarter,
     useCompactHeight = range !is ActivityRange.Week,

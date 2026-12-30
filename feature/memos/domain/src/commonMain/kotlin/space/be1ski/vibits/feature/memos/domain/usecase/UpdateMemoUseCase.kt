@@ -9,7 +9,7 @@ class UpdateMemoUseCase(
   private val memosRepository: MemosRepository,
 ) {
   suspend operator fun invoke(
-    name: String,
+    memo: Memo,
     content: String,
-  ): Memo = memosRepository.updateMemo(name, content)
+  ): Memo = memosRepository.updateMemo(memo, content)
 }

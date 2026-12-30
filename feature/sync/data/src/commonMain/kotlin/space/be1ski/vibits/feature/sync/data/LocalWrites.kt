@@ -22,6 +22,9 @@ class LocalWrites(
   // The credentials cannot tell it: a renewed token of the same account leaves the data and the running sync valid.
   private var generation = 0
 
+  // The screen has the old name of a memo until the sync ends, an open editor even longer.
+  private val newNames = mutableMapOf<String, String>()
+
   suspend operator fun <R> invoke(block: suspend () -> R): R = mutex.withLock { transaction(block) }
 
   /**
@@ -52,6 +55,27 @@ class LocalWrites(
       transaction(block)
     }
 
+  /** Called inside a write. If that is rolled back, the memo is still known by its old name. */
+  fun rememberNewName(
+    oldName: String,
+    newName: String,
+  ) {
+    newNames[oldName] = newName
+  }
+
+  /**
+   * Called inside a write.
+   * @param isKnown whether the cache or the queue has a memo of the name
+   * @return the first known one of [name] and the names its memo got later, or the last of them
+   */
+  fun presentName(
+    name: String,
+    isKnown: (String) -> Boolean,
+  ): String {
+    val names = generateSequence(name) { newNames[it] }
+    return names.firstOrNull(isKnown) ?: names.last()
+  }
+
   private fun checkGeneration(expected: Int) = check(generation == expected) { "The online data was cleared during the sync" }
 
   /**
@@ -68,6 +92,7 @@ class LocalWrites(
       val isCleared = transaction(block)
       if (isCleared) {
         generation += 1
+        newNames.clear()
         afterwards()
       }
       isCleared

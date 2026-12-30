@@ -33,7 +33,7 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadSyncDebounceDurationUseCase
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
-import space.be1ski.vibits.feature.sync.domain.model.ConflictType
+import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
@@ -64,9 +64,9 @@ class MemosFeatureTest {
   private val conflict =
     SyncConflict(
       operation = SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "local"),
+      operationIds = setOf("op-1"),
       localMemo = null,
       serverMemo = null,
-      conflictType = ConflictType.SERVER_NEWER,
     )
 
   /** A call of the repository or the engine takes its result at once and returns when the gate it found is open. */
@@ -78,7 +78,7 @@ class MemosFeatureTest {
       val feature = launchFeature()
       feature.send(MemosAction.Sync.StartSync)
       runCurrent()
-      syncEngine.performSyncResult = SyncResult.Conflict(listOf(conflict), memos = emptyList())
+      syncEngine.performSyncResult = SyncResult.Success(emptyList(), listOf(conflict))
 
       feature.send(MemosAction.Loading.LoadMemos)
       runCurrent()
@@ -127,30 +127,33 @@ class MemosFeatureTest {
 
   @Test
   fun `when a load ends in a conflict after the change to Demo then nothing changes`() =
-    assertDroppedInDemo(MemosAction.Loading.LoadMemos, syncResult = SyncResult.Conflict(listOf(conflict), memos = listOf(privateMemo)))
+    assertDroppedInDemo(MemosAction.Loading.LoadMemos, syncResult = SyncResult.Success(listOf(privateMemo), listOf(conflict)))
 
   @Test
   fun `when a sync ends after the change to Demo then nothing changes`() = assertDroppedInDemo(MemosAction.Sync.StartSync)
 
   @Test
-  fun `when a create ends after the change to Demo then nothing changes`() =
-    assertDroppedInDemo(MemosAction.Crud.CreateMemo("private note"))
+  fun `when a create ends after the change to Demo then nothing changes`() = assertDroppedInDemo(*confirmedNewNote("private note"))
 
   @Test
   fun `when an update ends after the change to Demo then nothing changes`() =
-    assertDroppedInDemo(MemosAction.Crud.UpdateMemo("memos/1", "private note"))
+    assertDroppedInDemo(
+      MemosAction.EditDialog.ShowEditDialog(memo),
+      MemosAction.EditDialog.UpdateEditContent("private note"),
+      MemosAction.EditDialog.ConfirmEditDialog,
+    )
 
   @Test
-  fun `when a delete ends after the change to Demo then nothing changes`() = assertDroppedInDemo(MemosAction.Crud.DeleteMemo("memos/1"))
+  fun `when a delete ends after the change to Demo then nothing changes`() = assertDroppedInDemo(MemosAction.Crud.DeleteMemo(privateMemo))
 
   @Test
   fun `when a create fails after the change to Demo then nothing changes`() =
-    assertDroppedInDemo(MemosAction.Crud.CreateMemo("private note"), createResult = Result.failure(IllegalStateException("disk I/O error")))
+    assertDroppedInDemo(*confirmedNewNote("private note"), createResult = Result.failure(IllegalStateException("disk I/O error")))
 
   private fun assertDroppedInDemo(
-    action: MemosAction,
+    vararg actions: MemosAction,
     createResult: Result<Memo> = Result.success(privateMemo.copy(name = "memos/2")),
-    syncResult: SyncResult = SyncResult.Success(listOf(privateMemo)),
+    syncResult: SyncResult = SyncResult.Success(listOf(privateMemo), emptyList()),
   ) = runTest {
     memosRepository.cachedMemosResult = listOf(privateMemo)
     memosRepository.createMemoResult = createResult
@@ -158,7 +161,7 @@ class MemosFeatureTest {
     syncEngine.performSyncResult = syncResult
     val feature = launchFeature()
     val onlineGate = closeGate()
-    feature.send(action)
+    actions.forEach { feature.send(it) }
     waitForDebounce()
 
     gate = CompletableDeferred(Unit)
@@ -199,18 +202,28 @@ class MemosFeatureTest {
 
   @Test
   fun `when a create of A ends after the list of B has loaded then the note is not shown and no sync follows`() =
-    assertDroppedAfterTokenChange(MemosAction.Crud.CreateMemo("private note"))
+    assertDroppedAfterTokenChange(*confirmedNewNote("private note"))
+
+  @Test
+  fun `when an edit of A ends after the list of B has loaded then the memo is not shown and no sync follows`() {
+    memosRepository.updateMemoResult = Result.success(privateMemo.copy(content = "private text"))
+    assertDroppedAfterTokenChange(
+      MemosAction.EditDialog.ShowEditDialog(privateMemo),
+      MemosAction.EditDialog.UpdateEditContent("private text"),
+      MemosAction.EditDialog.ConfirmEditDialog,
+    )
+  }
 
   @Test
   fun `when another account connects in Online then the old memos are gone at once and a failed load leaves the list empty`() =
     runTest {
       memosRepository.cachedMemosResult = listOf(privateMemo)
-      syncEngine.performSyncResult = SyncResult.Success(listOf(privateMemo))
+      syncEngine.performSyncResult = SyncResult.Success(listOf(privateMemo), conflicts = emptyList())
       val feature = launchFeature()
       assertEquals(listOf(privateMemo), feature.state.value.memos)
 
       memosRepository.cachedMemosResult = emptyList()
-      syncEngine.performSyncResult = SyncResult.Error("connection lost", exception = null, memos = null)
+      syncEngine.performSyncResult = SyncResult.Error("connection lost", exception = null, memos = null, conflicts = null)
       val gateOfRead = closeGate()
       feature.send(MemosAction.Credentials.UpdateBaseUrl("https://b.example"))
       feature.send(MemosAction.Credentials.UpdateToken("token-b"))
@@ -254,41 +267,42 @@ class MemosFeatureTest {
   fun `when a load of A fails after the list of B has loaded then no failure is shown`() =
     assertDroppedAfterTokenChange(
       MemosAction.Loading.LoadMemos,
-      syncResult = SyncResult.Error("connection lost", exception = null, memos = null),
+      syncResult = SyncResult.Error("connection lost", exception = null, memos = null, conflicts = null),
     )
 
   @Test
-  fun `when a keep-local sync of A fails after the list of B has loaded then the list of B stays and no failure is shown`() =
+  fun `when a sync with an answer fails for A after the list of B has loaded then the list of B stays and no failure is shown`() =
     assertDroppedAfterTokenChange(
-      MemosAction.Sync.ResolveKeepLocal,
-      assertRunning = { assertEquals(1, syncEngine.forceLocalSyncCallCount) },
+      MemosAction.Sync.ResolveConflicts(listOf(conflict), ConflictChoice.KEEP_LOCAL),
+      syncResult = SyncResult.Error("connection lost", exception = null, memos = listOf(privateMemo), conflicts = null),
+      assertRunning = { assertEquals(1, syncEngine.answers.size) },
     )
 
   @Test
-  fun `when a keep-server sync of A ends in a conflict after the list of B has loaded then the list of B stays and no dialog opens`() =
+  fun `when a sync with an answer finds a conflict for A after the list of B has loaded then the list of B stays and no dialog opens`() =
     assertDroppedAfterTokenChange(
-      MemosAction.Sync.ResolveKeepServer(setOf("op-1")),
-      assertRunning = { assertEquals(1, syncEngine.forceServerSyncCallCount) },
+      MemosAction.Sync.ResolveConflicts(listOf(conflict), ConflictChoice.KEEP_SERVER),
+      syncResult = SyncResult.Success(listOf(privateMemo), listOf(conflict)),
+      assertRunning = { assertEquals(1, syncEngine.answers.size) },
     )
 
   private fun assertDroppedAfterTokenChange(
-    action: MemosAction,
-    syncResult: SyncResult = SyncResult.Success(listOf(privateMemo)),
+    vararg actions: MemosAction,
+    syncResult: SyncResult = SyncResult.Success(listOf(privateMemo), emptyList()),
     assertRunning: () -> Unit = {},
   ) = runTest {
     memosRepository.cachedMemosResult = listOf(privateMemo)
     memosRepository.createMemoResult = Result.success(privateMemo.copy(name = "memos/2"))
     syncEngine.performSyncResult = syncResult
-    syncEngine.forceLocalSyncResult = SyncResult.Error("connection lost", exception = null, memos = listOf(privateMemo))
-    syncEngine.forceServerSyncResult = SyncResult.Conflict(listOf(conflict), memos = listOf(privateMemo))
+    syncEngine.resolveConflictsResult = syncResult
     val feature = launchFeature()
     val gateOfA = closeGate()
-    feature.send(action)
+    actions.forEach { feature.send(it) }
     waitForDebounce()
     assertRunning()
 
     gate = CompletableDeferred(Unit)
-    syncEngine.performSyncResult = SyncResult.Success(listOf(memoOfB))
+    syncEngine.performSyncResult = SyncResult.Success(listOf(memoOfB), emptyList())
     feature.send(MemosAction.Credentials.UpdateToken("token-b"))
     feature.send(MemosAction.Loading.LoadMemos)
     waitForDebounce()
@@ -342,11 +356,15 @@ class MemosFeatureTest {
       assertEquals(1, memosRepository.createMemoCalls)
     }
 
-  private fun Feature<MemosAction, MemosState, MemosEffect, Nothing>.confirmNewNote(text: String) {
-    send(MemosAction.CreateDialog.ShowCreateDialog)
-    send(MemosAction.CreateDialog.UpdateCreateContent(text))
-    send(MemosAction.CreateDialog.ConfirmCreateDialog)
-  }
+  private fun Feature<MemosAction, MemosState, MemosEffect, Nothing>.confirmNewNote(text: String) =
+    confirmedNewNote(text).forEach { send(it) }
+
+  private fun confirmedNewNote(text: String): Array<MemosAction> =
+    arrayOf(
+      MemosAction.CreateDialog.ShowCreateDialog,
+      MemosAction.CreateDialog.UpdateCreateContent(text),
+      MemosAction.CreateDialog.ConfirmCreateDialog,
+    )
 
   // endregion
 
@@ -383,7 +401,7 @@ class MemosFeatureTest {
   fun `when neither the mode nor the account changes then a waiting sync runs and shows its result`() =
     runTest {
       val feature = launchFeature()
-      syncEngine.performSyncResult = SyncResult.Success(listOf(memo))
+      syncEngine.performSyncResult = SyncResult.Success(listOf(memo), emptyList())
       val syncGate = closeGate()
 
       feature.send(MemosAction.Sync.StartSync)
@@ -430,7 +448,7 @@ class MemosFeatureTest {
         val feature = launchFeature(AppMode.OFFLINE) { if (isBroken) observeBroken() else flowOf(status) }
 
         isBroken = false
-        feature.send(MemosAction.Crud.CreateMemo(failure))
+        feature.confirmNewNote(failure)
         advanceTimeBy(9.seconds)
         assertEquals(
           listOf(failure),
@@ -476,8 +494,7 @@ class MemosFeatureTest {
       memosRepository.updateMemoCalls,
       memosRepository.deleteMemoCalls,
       syncEngine.performSyncCallCount,
-      syncEngine.forceLocalSyncCallCount,
-      syncEngine.forceServerSyncCallCount,
+      syncEngine.answers.size,
     )
 
   private inner class GatedMemosRepository : MemosRepository {
@@ -486,21 +503,22 @@ class MemosFeatureTest {
     override suspend fun cachedMemos(): List<Memo> = behindGate { memosRepository.cachedMemos() }
 
     override suspend fun updateMemo(
-      name: String,
+      memo: Memo,
       content: String,
-    ): Memo = behindGate { memosRepository.updateMemo(name, content) }
+    ): Memo = behindGate { memosRepository.updateMemo(memo, content) }
 
     override suspend fun createMemo(content: String): Memo = behindGate { memosRepository.createMemo(content) }
 
-    override suspend fun deleteMemo(name: String) = behindGate { memosRepository.deleteMemo(name) }
+    override suspend fun deleteMemo(memo: Memo) = behindGate { memosRepository.deleteMemo(memo) }
   }
 
   private inner class GatedSyncEngine : SyncEngine by syncEngine {
     override suspend fun performSync(): SyncResult = behindGate { syncEngine.performSync() }
 
-    override suspend fun forceLocalSync(): SyncResult = behindGate { syncEngine.forceLocalSync() }
-
-    override suspend fun forceServerSync(operationIds: Set<String>): SyncResult = behindGate { syncEngine.forceServerSync(operationIds) }
+    override suspend fun resolveConflicts(
+      conflicts: List<SyncConflict>,
+      choice: ConflictChoice,
+    ): SyncResult = behindGate { syncEngine.resolveConflicts(conflicts, choice) }
   }
 
   private class ObservedSyncQueue(

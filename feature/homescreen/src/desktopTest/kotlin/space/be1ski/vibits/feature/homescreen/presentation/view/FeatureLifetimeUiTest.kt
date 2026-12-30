@@ -458,7 +458,7 @@ class FeatureLifetimeUiTest {
   private fun ComposeUiTest.connectAnotherAccountInSettings(screen: TestScreen) {
     screen.fakes.user = ServerUser("users/bob", createTime = null)
     screen.fakes.engine.performSyncResult =
-      SyncResult.Success(listOf(noonMemo("memos/2", "a note of the new account", today, timeZone)))
+      SyncResult.Success(listOf(noonMemo("memos/2", "a note of the new account", today, timeZone)), conflicts = emptyList())
     connectInSettings(screen)
   }
 
@@ -541,7 +541,7 @@ class FeatureLifetimeUiTest {
     runWideUiTest {
       val fakes = AppFakes(mode, account, onboardingCompleted)
       fakes.repository.cachedMemosResult = storedMemos
-      fakes.engine.performSyncResult = SyncResult.Success(serverMemos)
+      fakes.engine.performSyncResult = SyncResult.Success(serverMemos, conflicts = emptyList())
       val screen = TestScreen(TestFeaturesGraph(fakes))
       try {
         setContent {

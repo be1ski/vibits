@@ -494,7 +494,7 @@ class OpenDayUiTest {
   @Test
   fun `when either of two memos of a date is clicked then the marks of both open and Delete removes the clicked one`() =
     runApp(app(Screen.FEED), memos + readOnTuesday) {
-      listOf("Gym" to "memos/d17", "Read" to "memos/d17-2").forEach { (card, memoName) ->
+      listOf("Gym" to memos.first { it.name == "memos/d17" }, "Read" to readOnTuesday).forEach { (card, memo) ->
         onNode(hasClickAction() and hasText("1/2") and hasText(card)).performClick()
         applyHabitsActions()
 
@@ -502,7 +502,7 @@ class OpenDayUiTest {
         habitsReducer.test(habitsState) {
           send(HabitsAction.Editor.RequestDelete)
           send(HabitsAction.Editor.ConfirmDelete)
-          assertCommands(HabitsEffect.DeleteMemo(memoName))
+          assertCommands(HabitsEffect.DeleteMemo(memo))
         }
         habits.send(HabitsAction.Editor.CloseEditor)
         applyHabitsActions()
@@ -521,7 +521,7 @@ class OpenDayUiTest {
       habitsReducer.test(habitsState) {
         send(HabitsAction.Editor.RequestDelete)
         send(HabitsAction.Editor.ConfirmDelete)
-        assertCommands(HabitsEffect.DeleteMemo("memos/d17"))
+        assertCommands(HabitsEffect.DeleteMemo(memos.first { it.name == "memos/d17" }))
       }
     }
 
@@ -570,6 +570,7 @@ class OpenDayUiTest {
 
       val opened = habits.actions.filterIsInstance<HabitsAction.Config.OpenConfigDialog>().single()
       assertEquals(listOf("#habits/read", "#habits/water", "#habits/sleep"), opened.currentConfig.map { it.tag })
+      assertEquals(null, opened.todayConfigMemo, "the list is of the 18th")
     }
   }
 
@@ -585,6 +586,39 @@ class OpenDayUiTest {
 
       val opened = habits.actions.filterIsInstance<HabitsAction.Config.OpenConfigDialog>().single()
       assertEquals(listOf("#habits/read"), opened.currentConfig.map { it.tag })
+      assertEquals(readToday, opened.todayConfigMemo)
+    }
+  }
+
+  @Test
+  fun `when the settings open from the sidebar then they have the config memo of today`() {
+    val readToday = memo("memos/c20", "#habits/config\n\nRead | #habits/read", friday)
+    runApp(app(Screen.HABITS, TimeRangeTab.WEEKS), listOf(readAndWater, readToday), wideLayout = true) {
+      onNodeWithContentDescription("Habits config").performClick()
+
+      assertEquals(
+        readToday,
+        habits.actions
+          .filterIsInstance<HabitsAction.Config.OpenConfigDialog>()
+          .single()
+          .todayConfigMemo,
+      )
+    }
+  }
+
+  @Test
+  fun `when all habits were removed today then the settings have the empty config memo of today`() {
+    val emptyToday = memo("memos/c20", "#habits/config\n\n", friday)
+    runApp(app(Screen.HABITS, TimeRangeTab.WEEKS), listOf(readAndWater, emptyToday)) {
+      onNodeWithText("Configure habits").performClick()
+
+      assertEquals(
+        emptyToday,
+        habits.actions
+          .filterIsInstance<HabitsAction.Config.OpenConfigDialog>()
+          .single()
+          .todayConfigMemo,
+      )
     }
   }
 
@@ -610,10 +644,11 @@ class OpenDayUiTest {
     appState: AppState,
     memos: List<Memo>,
     statisticsMemos: List<Memo> = memos,
+    wideLayout: Boolean = false,
     block: AppRobot.() -> Unit,
   ) = withEnglishLocale {
     runCompactUiTest {
-      AppRobot(this, appState, memos, statisticsMemos).block()
+      AppRobot(this, appState, memos, statisticsMemos, wideLayout).block()
     }
   }
 
@@ -623,6 +658,7 @@ class OpenDayUiTest {
     private val appState: AppState,
     memos: List<Memo>,
     statisticsMemos: List<Memo>,
+    wideLayout: Boolean,
   ) : ComposeUiTest by ui {
     private val features =
       testFeatures(
@@ -636,7 +672,7 @@ class OpenDayUiTest {
     val memosFeature = features.memos as RecordingFeature
 
     init {
-      setVibitsAppForTest(features, today = { friday }, clock = { friday }, wideLayout = false)
+      setVibitsAppForTest(features, today = { friday }, clock = { friday }, wideLayout = wideLayout)
       waitForIdle()
     }
 

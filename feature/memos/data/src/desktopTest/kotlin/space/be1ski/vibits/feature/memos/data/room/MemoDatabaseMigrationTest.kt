@@ -31,6 +31,7 @@ class MemoDatabaseMigrationTest {
           content = "Changed",
           createdAtMillis = 1_800_000_000_000,
           status = "PENDING",
+          baseContent = "Old memo",
         )
 
       val database = openMemoDatabase(file)

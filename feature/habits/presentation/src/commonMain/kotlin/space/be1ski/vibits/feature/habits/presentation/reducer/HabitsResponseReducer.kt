@@ -31,8 +31,8 @@ internal val responseReducer: Reducer<HabitsAction.Response, HabitsState, Habits
       }
 
       is HabitsAction.Response.DeleteNotConfirmed -> {
-        // The answer may be late: by now another day can be open, other marks clicked, or Delete pressed.
-        val isSameSave = state.editorDay?.date == action.date && state.clickedMarks() == action.marks
+        // The answer may be late: by now another day can be open, other marks changed, or Delete pressed.
+        val isSameSave = state.editorDay?.date == action.date && state.changedMarks() == action.marks
         val canAsk = isSameSave && state.deleteConfirmation == null
         state {
           state.copy(
@@ -53,7 +53,8 @@ internal val responseReducer: Reducer<HabitsAction.Response, HabitsState, Habits
     }
   }
 
-private fun HabitsState.resetAfterSave() = resetAfterOperation().copy(showConfigDialog = false, editingHabits = emptyList())
+private fun HabitsState.resetAfterSave() =
+  resetAfterOperation().copy(showConfigDialog = false, editingHabits = emptyList(), todayConfigMemo = null)
 
 private fun HabitsState.resetAfterOperation() = clearEditor().resetToggle().copy(isLoading = false)
 

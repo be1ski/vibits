@@ -11,4 +11,5 @@ data class SyncOperationEntity(
   val content: String?,
   val createdAtMillis: Long,
   val status: String,
+  val baseContent: String?,
 )

@@ -24,3 +24,13 @@ val MIGRATION_1_2 =
       )
     }
   }
+
+/**
+ * Migration from version 3 to 4: an operation can hold the text it was made on. The waiting ones have none.
+ */
+val MIGRATION_3_4 =
+  object : Migration(startVersion = 3, endVersion = 4) {
+    override fun migrate(connection: SQLiteConnection) {
+      connection.execSQL("ALTER TABLE sync_operations ADD COLUMN baseContent TEXT")
+    }
+  }

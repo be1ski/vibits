@@ -99,7 +99,7 @@ class HabitsPrewarmFeatureTest {
           memoHandler =
             HabitsMemoEffectHandler(
               memosRepository = repository,
-              saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository),
+              saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository) { _, _, _ -> null },
               saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(repository),
             ),
           refreshHandler = HabitsRefreshEffectHandler(onRefresh = onRefresh),

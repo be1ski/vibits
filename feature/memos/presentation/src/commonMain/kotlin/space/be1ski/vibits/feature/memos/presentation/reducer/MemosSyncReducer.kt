@@ -5,6 +5,7 @@ import space.be1ski.vibits.core.elm.reducer
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 
 /**
  * Reducer for sync-related actions.
@@ -28,50 +29,44 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
 
       is MemosAction.Sync.SyncCompleted -> {
         state {
-          state.withMemos(action.memos).copy(
+          state.withMemos(action.memos).withConflicts(action.conflicts, isLoad = false).copy(
             isSyncing = false,
-            syncConflicts = emptyList(),
-            showConflictDialog = false,
-            serverFailure = null,
-          )
-        }
-      }
-
-      is MemosAction.Sync.SyncConflictDetected -> {
-        state {
-          state.withMemos(action.memos).copy(
-            isSyncing = false,
-            syncConflicts = action.conflicts,
-            showConflictDialog = true,
             serverFailure = null,
           )
         }
       }
 
       is MemosAction.Sync.SyncFailed -> {
-        state { state.withMemos(action.memos).copy(isSyncing = false, serverFailure = action.failure) }
+        state {
+          state
+            .withMemos(action.memos)
+            .withConflicts(action.conflicts, isLoad = false)
+            .copy(isSyncing = false, serverFailure = action.failure)
+        }
       }
 
       is MemosAction.Sync.SyncStatusUpdated -> {
         state { state.copy(syncStatus = action.status) }
       }
 
-      is MemosAction.Sync.ResolveKeepLocal -> {
-        state { state.copy(isSyncing = true, showConflictDialog = false) }
-        command(MemosEffect.ForceLocalSync)
-      }
-
-      is MemosAction.Sync.ResolveKeepServer -> {
-        state { state.copy(isSyncing = true, showConflictDialog = false) }
-        command(MemosEffect.ForceServerSync(action.operationIds))
+      is MemosAction.Sync.ResolveConflicts -> {
+        val answeredNames = action.conflicts.memoNames()
+        state {
+          state.copy(
+            isSyncing = true,
+            syncConflicts = state.syncConflicts.filterNot { it.operation.memoName in answeredNames },
+            showConflictDialog = false,
+          )
+        }
+        command(MemosEffect.ResolveConflicts(action.conflicts, action.choice))
       }
 
       is MemosAction.Sync.DismissConflictDialog -> {
         state { state.copy(showConflictDialog = false) }
       }
 
-      is MemosAction.Sync.ShowSyncLogDialog -> {
-        state { state.copy(showSyncLogDialog = true) }
+      is MemosAction.Sync.SyncStatusClicked -> {
+        state { if (state.hasSyncConflicts) state.copy(showConflictDialog = true) else state.copy(showSyncLogDialog = true) }
       }
 
       is MemosAction.Sync.DismissSyncLogDialog -> {
@@ -79,3 +74,21 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
       }
     }
   }
+
+/**
+ * A question the user has closed opens again only with a load; another memo opens the dialog at once.
+ * Null, from a sync that ended before it judged a change, leaves the questions as they are.
+ */
+internal fun MemosState.withConflicts(
+  conflicts: List<SyncConflict>?,
+  isLoad: Boolean,
+): MemosState {
+  if (conflicts == null) return this
+  val hasNewMemo = (conflicts.memoNames() - syncConflicts.memoNames()).isNotEmpty()
+  return copy(
+    syncConflicts = conflicts,
+    showConflictDialog = conflicts.isNotEmpty() && (isLoad || showConflictDialog || hasNewMemo),
+  )
+}
+
+private fun List<SyncConflict>.memoNames(): Set<String?> = map { it.operation.memoName }.toSet()

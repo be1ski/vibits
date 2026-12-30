@@ -11,60 +11,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class HabitContentBuilderTest {
-  // buildDailyContent tests
-
-  @Test
-  fun `when selections have done habits then includes them`() {
-    val date = LocalDate(2024, 1, 15)
-    val config =
-      listOf(
-        HabitConfig("#habits/exercise", "Exercise"),
-        HabitConfig("#habits/reading", "Reading"),
-      )
-    val selections =
-      mapOf(
-        "#habits/exercise" to true,
-        "#habits/reading" to false,
-      )
-
-    val result = buildDailyContent(date, config, selections)
-
-    assertTrue(result.contains("#habits/daily 2024-01-15"))
-    assertTrue(result.contains("#habits/exercise"))
-    assertTrue(!result.contains("#habits/reading"))
-  }
-
-  @Test
-  fun `when no habits selected then only has header`() {
-    val date = LocalDate(2024, 1, 15)
-    val config = listOf(HabitConfig("#habits/exercise", "Exercise"))
-    val selections = mapOf("#habits/exercise" to false)
-
-    val result = buildDailyContent(date, config, selections)
-
-    assertEquals("#habits/daily 2024-01-15\n\n", result)
-  }
-
-  @Test
-  fun `when all habits selected then includes all`() {
-    val date = LocalDate(2024, 1, 15)
-    val config =
-      listOf(
-        HabitConfig("#habits/exercise", "Exercise"),
-        HabitConfig("#habits/reading", "Reading"),
-      )
-    val selections =
-      mapOf(
-        "#habits/exercise" to true,
-        "#habits/reading" to true,
-      )
-
-    val result = buildDailyContent(date, config, selections)
-
-    assertTrue(result.contains("#habits/exercise"))
-    assertTrue(result.contains("#habits/reading"))
-  }
-
   // setHabitMarks tests
 
   @Test

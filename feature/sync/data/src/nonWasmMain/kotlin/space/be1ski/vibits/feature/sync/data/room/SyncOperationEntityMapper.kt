@@ -13,6 +13,7 @@ object SyncOperationEntityMapper {
       type = SyncOperationType.valueOf(entity.type),
       memoName = entity.memoName,
       content = entity.content,
+      baseContent = entity.baseContent,
       createdAt = Instant.fromEpochMilliseconds(entity.createdAtMillis),
       status = SyncOperationStatus.valueOf(entity.status),
     )
@@ -25,5 +26,6 @@ object SyncOperationEntityMapper {
       content = operation.content,
       createdAtMillis = operation.createdAt.toEpochMilliseconds(),
       status = operation.status.name,
+      baseContent = operation.baseContent,
     )
 }

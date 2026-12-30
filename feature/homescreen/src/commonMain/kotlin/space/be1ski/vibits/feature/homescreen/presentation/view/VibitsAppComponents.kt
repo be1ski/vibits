@@ -31,6 +31,7 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.view.SyncConflictDialog
 import space.be1ski.vibits.feature.memos.presentation.view.SyncDot
 import space.be1ski.vibits.feature.memos.presentation.view.SyncLogDialog
+import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
 
 @Composable
 internal fun MemosHeader(
@@ -50,7 +51,7 @@ internal fun MemosHeader(
           syncStatus = memosState.syncStatus,
           isSyncing = memosState.isSyncing,
           hasError = memosState.hasSyncError,
-          onClick = { dispatchMemos(MemosAction.Sync.ShowSyncLogDialog) },
+          onClick = { dispatchMemos(MemosAction.Sync.SyncStatusClicked) },
         )
       }
       TextButton(onClick = onSettingsClick) {
@@ -73,10 +74,8 @@ internal fun SyncDialogs(
   if (memosState.showConflictDialog) {
     SyncConflictDialog(
       conflictCount = memosState.syncConflicts.size,
-      onKeepLocal = { dispatchMemos(MemosAction.Sync.ResolveKeepLocal) },
-      onKeepServer = {
-        dispatchMemos(MemosAction.Sync.ResolveKeepServer(memosState.syncConflicts.map { it.operation.id }.toSet()))
-      },
+      onKeepLocal = { dispatchMemos(MemosAction.Sync.ResolveConflicts(memosState.syncConflicts, ConflictChoice.KEEP_LOCAL)) },
+      onKeepServer = { dispatchMemos(MemosAction.Sync.ResolveConflicts(memosState.syncConflicts, ConflictChoice.KEEP_SERVER)) },
       onDismiss = { dispatchMemos(MemosAction.Sync.DismissConflictDialog) },
     )
   }

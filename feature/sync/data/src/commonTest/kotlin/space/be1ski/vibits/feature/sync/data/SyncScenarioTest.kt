@@ -6,7 +6,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
-import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
@@ -33,23 +32,21 @@ private const val BAD_REQUEST = 400
 private const val ATTEMPTS_PER_SYNC = 4
 
 class SyncScenarioTest {
-  private val day = LocalDate(2026, 12, 30)
-
   @Test
   fun `when a mark is queued offline then after a start the next mark builds on it and the server gets all marks`() =
     runTest {
       val server = FakeMemosServer(dailyMemo("a"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       server.listFailure = { RuntimeException("offline") }
       device.mark("b")
       assertIs<SyncResult.Error>(device.engine.performSync())
 
       server.listFailure = { null }
       val restarted = device.restarted()
-      assertIs<SyncResult.Success>(restarted.engine.performSync())
+      restarted.syncedMemos()
       restarted.mark("c")
-      assertIs<SyncResult.Success>(restarted.engine.performSync())
+      restarted.syncedMemos()
 
       assertEquals(listOf("abc"), server.memos.marks())
     }
@@ -65,9 +62,9 @@ class SyncScenarioTest {
 
       server.listFailure = { null }
       val restarted = device.restarted()
-      assertIs<SyncResult.Success>(restarted.engine.performSync())
+      restarted.syncedMemos()
       restarted.mark("b")
-      assertIs<SyncResult.Success>(restarted.engine.performSync())
+      restarted.syncedMemos()
 
       assertEquals(listOf("ab"), server.memos.marks())
     }
@@ -76,42 +73,16 @@ class SyncScenarioTest {
   fun `when a note is created offline then after a start one sync sends it once and the next sync adds nothing`() =
     runTest {
       val server = FakeMemosServer()
-      val attempts = server.recordAttempts()
       val device = SyncDevice(server)
       device.memos.createMemo("offline note")
 
       val restarted = device.restarted()
-      assertIs<SyncResult.Success>(restarted.engine.performSync())
-      assertEquals(listOf("CREATE offline note"), attempts)
+      restarted.syncedMemos()
+      assertEquals(listOf("CREATE offline note"), server.triedWrites)
 
-      assertIs<SyncResult.Success>(restarted.engine.performSync())
-      assertEquals(listOf("CREATE offline note"), attempts)
+      restarted.syncedMemos()
+      assertEquals(listOf("CREATE offline note"), server.triedWrites)
       assertEquals(listOf("offline note"), server.memos.map { it.content })
-    }
-
-  @Test
-  fun `when a day has two daily memos then every mark goes to the older one and the other stays as it was`() =
-    runTest {
-      val older = memo("memos/1", "#habits/daily $day\n\n#habits/a\n")
-      val server =
-        FakeMemosServer(
-          older.copy(updateTime = SERVER_TIME + 2.minutes),
-          older.copy(name = "memos/2", createTime = SERVER_TIME + 1.minutes, updateTime = SERVER_TIME + 1.minutes),
-        )
-      val device = SyncDevice(server)
-      device.engine.performSync()
-
-      device.mark("b")
-      device.mark("c")
-      val expected =
-        mapOf(
-          "memos/1" to "#habits/daily $day\n\n#habits/a\n#habits/b\n#habits/c\n",
-          "memos/2" to "#habits/daily $day\n\n#habits/a\n",
-        )
-      assertEquals(expected, device.memos.cachedMemos().textsByName())
-      assertIs<SyncResult.Success>(device.engine.performSync())
-
-      assertEquals(expected, server.memos.textsByName())
     }
 
   @Test
@@ -119,18 +90,18 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(dailyMemo("a"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.mark("b")
       server.beforeUpdateReturns = { device.mark("c") }
 
-      val result = assertIs<SyncResult.Success>(device.engine.performSync())
+      val result = device.syncedMemos()
 
-      assertEquals(listOf("abc"), result.syncedMemos.marks())
+      assertEquals(listOf("abc"), result.marks())
       assertEquals(listOf("abc"), device.memos.cachedMemos().marks())
       assertEquals(listOf("ab"), server.memos.marks())
       assertEquals(1, device.queue.getPendingOperations().size)
 
-      assertIs<SyncResult.Success>(device.engine.performSync())
+      device.syncedMemos()
       assertEquals(listOf("abc"), server.memos.marks())
     }
 
@@ -142,9 +113,9 @@ class SyncScenarioTest {
       device.memos.createMemo("first")
       server.beforeCreateReturns = { device.memos.createMemo("second") }
 
-      val result = assertIs<SyncResult.Success>(device.engine.performSync())
+      val result = device.syncedMemos()
 
-      assertEquals(setOf("first", "second"), result.syncedMemos.texts())
+      assertEquals(setOf("first", "second"), result.texts())
     }
 
   @Test
@@ -152,16 +123,16 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.memos.deleteMemo("memos/1")
       server.writeFailure = { RuntimeException("offline") }
       assertIs<SyncResult.Error>(device.engine.performSync())
       assertEquals(emptyList(), device.memos.cachedMemos())
 
       server.writeFailure = { null }
-      val result = assertIs<SyncResult.Success>(device.engine.performSync())
+      val result = device.syncedMemos()
 
-      assertEquals(emptyList(), result.syncedMemos)
+      assertEquals(emptyList(), result)
       assertEquals(emptyList(), server.memos.toList())
     }
 
@@ -170,34 +141,32 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       server.beforeListReturns = { device.memos.updateMemo("memos/1", "edited") }
 
-      val result = assertIs<SyncResult.Success>(device.engine.performSync())
+      val result = device.syncedMemos()
 
-      assertEquals(setOf("edited"), result.syncedMemos.texts())
+      assertEquals(setOf("edited"), result.texts())
       assertEquals(setOf("edited"), server.memos.texts())
     }
 
   @Test
-  fun `when notes are changed during the second fetch then the changes are in the result and stay queued`() =
+  fun `when notes are changed while another one is sent then the changes are in the result and stay queued`() =
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.memos.createMemo("sent")
       server.beforeCreateReturns = {
-        server.beforeListReturns = {
-          device.memos.updateMemo("memos/1", "edited")
-          device.memos.createMemo("late")
-        }
+        device.memos.updateMemo("memos/1", "edited")
+        device.memos.createMemo("late")
       }
 
-      val result = assertIs<SyncResult.Success>(device.engine.performSync())
+      val result = device.syncedMemos()
 
-      assertEquals(setOf("edited", "sent", "late"), result.syncedMemos.texts())
+      assertEquals(setOf("edited", "sent", "late"), result.texts())
       assertEquals(listOf("edited", "late"), device.queue.getPendingOperations().map { it.content })
-      device.engine.performSync()
+      device.syncedMemos()
       assertEquals(setOf("edited", "sent", "late"), server.memos.texts())
     }
 
@@ -215,7 +184,7 @@ class SyncScenarioTest {
       device.mark("c")
 
       server.listFailure = { null }
-      assertIs<SyncResult.Success>(device.engine.performSync())
+      device.syncedMemos()
       assertEquals(listOf("abc"), server.memos.marks())
     }
 
@@ -224,7 +193,7 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       val sent = device.memos.createMemo("sent")
       device.memos.updateMemo("memos/1", "edited")
       server.memos += memo("memos/web", "from the web")
@@ -240,21 +209,22 @@ class SyncScenarioTest {
     }
 
   @Test
-  fun `when all operations are accepted and the second fetch fails then the view has them and the unsent change`() =
+  fun `when all operations are accepted then the view has them and the unsent change without a second list`() =
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       val sent = device.memos.createMemo("sent")
       device.memos.updateMemo("memos/1", "edited")
       server.memos += memo("memos/web", "from the web")
       server.beforeUpdateReturns = { device.memos.updateMemo("memos/web", "unsent change") }
-      server.listFailure = { RuntimeException("connection lost").takeIf { server.acceptedWrites.isNotEmpty() } }
+      val fetchesBefore = server.fetches
 
-      val result = assertIs<SyncResult.Error>(device.engine.performSync())
+      val result = device.syncedMemos()
 
       val expected = mapOf(sent.name to "sent", "memos/1" to "edited", "memos/web" to "unsent change")
-      assertEquals(expected, result.memos?.textsByName())
+      assertEquals(1, server.fetches - fetchesBefore)
+      assertEquals(expected, result.textsByName())
       assertEquals(expected, device.memos.cachedMemos().textsByName())
       assertEquals(listOf("unsent change"), device.queue.getPendingOperations().map { it.content })
     }
@@ -264,12 +234,12 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.memos.updateMemo("memos/1", "local text")
       server.memos.clear()
       server.memos += listOf(editedInTheWeb("memos/1", "web text"), memo("memos/web", "from the web"))
 
-      val result = assertIs<SyncResult.Conflict>(device.engine.performSync())
+      val result = assertIs<SyncResult.Success>(device.engine.performSync())
 
       val expected = mapOf("memos/1" to "local text", "memos/web" to "from the web")
       assertEquals(expected, result.memos.textsByName())
@@ -283,14 +253,14 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.memos.updateMemo("memos/1", "local text")
       server.memos.clear()
       server.memos += memo("memos/web", "from the web")
-      assertIs<SyncResult.Conflict>(device.engine.performSync())
+      val questions = device.questions()
       server.writeFailure = { RuntimeException("connection lost") }
 
-      val result = assertIs<SyncResult.Error>(device.engine.forceLocalSync())
+      val result = assertIs<SyncResult.Error>(device.keepLocal(questions))
 
       assertEquals(listOf("from the web", "local text"), result.memos?.map { it.content }?.sorted())
       assertEquals(
@@ -307,13 +277,13 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.memos.updateMemo("memos/1", "local text")
       server.memos.clear()
 
-      val result = assertIs<SyncResult.Success>(device.keepServer())
+      val result = device.keepServer(device.questions()).settledMemos()
 
-      assertEquals(emptyList(), result.syncedMemos)
+      assertEquals(emptyList(), result)
       assertEquals(emptyList(), device.memos.cachedMemos())
       assertEquals(emptyList(), device.queue.getAllOperations())
     }
@@ -324,21 +294,21 @@ class SyncScenarioTest {
       val longAgo = Instant.parse("2026-02-01T00:00:00Z")
       val server = FakeMemosServer(memo("memos/1", "note").copy(createTime = longAgo))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.memos.updateMemo("memos/1", "local text")
       server.memos.clear()
 
-      val conflict = assertIs<SyncResult.Conflict>(device.engine.performSync())
-      assertEquals(listOf(longAgo), conflict.memos.map { it.createTime })
+      val asked = assertIs<SyncResult.Success>(device.engine.performSync())
+      assertEquals(listOf(longAgo), asked.memos.map { it.createTime })
 
       server.writeFailure = { RuntimeException("connection lost") }
-      val error = assertIs<SyncResult.Error>(device.engine.forceLocalSync())
+      val error = assertIs<SyncResult.Error>(device.keepLocal(asked.conflicts))
       assertEquals(listOf(longAgo), error.memos?.map { it.createTime })
       assertEquals(listOf(longAgo), device.memos.cachedMemos().map { it.createTime })
 
       server.writeFailure = { null }
-      val success = assertIs<SyncResult.Success>(device.engine.performSync())
-      assertEquals(listOf("local text" to longAgo), success.syncedMemos.map { it.content to it.createTime })
+      val success = device.syncedMemos()
+      assertEquals(listOf("local text" to longAgo), success.map { it.content to it.createTime })
       assertEquals(listOf(longAgo), device.memos.cachedMemos().map { it.createTime })
       assertEquals(listOf(longAgo), server.memos.map { it.createTime })
       assertEquals(listOf(longAgo), SyncDevice(server).syncedMemos().map { it.createTime })
@@ -352,7 +322,7 @@ class SyncScenarioTest {
       val conflicting = device.changeDailyMemoOnBothSides(server, SyncOperationType.DELETE, content = null, serverMarks = "ab")
       server.beforeListReturns = { device.mark("c") }
 
-      assertIs<SyncResult.Success>(device.engine.forceServerSync(conflicting))
+      device.keepServer(conflicting).settledMemos()
 
       assertEquals(listOf("abc"), server.memos.marks())
       assertEquals(listOf("abc"), device.memos.cachedMemos().marks())
@@ -367,7 +337,7 @@ class SyncScenarioTest {
       val conflicting = device.changeDailyMemoOnBothSides(server, SyncOperationType.UPDATE, dailyMemo("ab").content, serverMarks = "ad")
       server.beforeListReturns = { device.mark("c") }
 
-      assertIs<SyncResult.Success>(device.engine.forceServerSync(conflicting))
+      device.keepServer(conflicting).settledMemos()
 
       assertEquals(listOf("acd"), server.memos.marks())
       assertEquals(listOf("acd"), device.memos.cachedMemos().marks())
@@ -381,7 +351,7 @@ class SyncScenarioTest {
       val conflicting = device.changeDailyMemoOnBothSides(server, SyncOperationType.UPDATE, dailyMemo("ab").content, serverMarks = "ad")
       server.listFailure = { RuntimeException("offline") }
 
-      val result = assertIs<SyncResult.Error>(device.engine.forceServerSync(conflicting))
+      val result = assertIs<SyncResult.Error>(device.keepServer(conflicting))
 
       assertEquals(server.memos.toList(), result.memos)
       assertEquals(server.memos.toList(), device.memos.cachedMemos())
@@ -389,7 +359,7 @@ class SyncScenarioTest {
       assertEquals(emptyList(), server.acceptedWrites)
 
       server.listFailure = { null }
-      assertEquals(listOf("ad"), assertIs<SyncResult.Success>(device.engine.performSync()).syncedMemos.marks())
+      assertEquals(listOf("ad"), device.syncedMemos().marks())
     }
 
   @Test
@@ -403,13 +373,13 @@ class SyncScenarioTest {
         throw RuntimeException("connection lost")
       }
 
-      val result = assertIs<SyncResult.Error>(device.engine.forceServerSync(conflicting))
+      val result = assertIs<SyncResult.Error>(device.keepServer(conflicting))
 
       assertEquals(listOf("acd"), result.memos?.marks())
       assertEquals(listOf("acd"), device.memos.cachedMemos().marks())
       assertEquals(emptyList(), server.acceptedWrites)
 
-      assertIs<SyncResult.Success>(device.engine.performSync())
+      device.syncedMemos()
       assertEquals(listOf("acd"), server.memos.marks())
     }
 
@@ -418,34 +388,34 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.memos.deleteMemo("memos/1")
-      device.memos.updateMemo("memos/1", "edited")
+      device.memos.updateMemo(memo("memos/1", "note"), "edited")
       server.memos.clear()
-      assertIs<SyncResult.Conflict>(device.engine.performSync())
 
-      val result = assertIs<SyncResult.Success>(device.engine.forceLocalSync())
+      val result = device.keepLocal(device.questions()).settledMemos()
 
       assertEquals(listOf("CREATE edited"), server.acceptedWrites)
-      assertEquals(listOf("edited"), result.syncedMemos.map { it.content })
+      assertEquals(listOf("edited"), result.map { it.content })
     }
 
   @Test
-  fun `when a memo missing on the server was edited and then deleted then Keep local for another memo only deletes it`() =
+  fun `when a memo missing on the server was edited and then deleted then only another memo asks and Keep local sends that one`() =
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"), memo("memos/2", "conflicting"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.memos.updateMemo("memos/1", "edited")
       device.memos.deleteMemo("memos/1")
       device.memos.updateMemo("memos/2", "kept text")
       server.memos.clear()
-      assertEquals(listOf("memos/2"), device.conflicts().map { it.operation.memoName })
+      val questions = device.questions()
+      assertEquals(listOf("memos/2"), questions.map { it.operation.memoName })
 
-      val result = assertIs<SyncResult.Success>(device.engine.forceLocalSync())
+      val result = device.keepLocal(questions).settledMemos()
 
-      assertEquals(listOf("DELETE memos/1", "CREATE kept text"), server.acceptedWrites)
-      assertEquals(listOf("kept text"), result.syncedMemos.map { it.content })
+      assertEquals(listOf("CREATE kept text"), server.acceptedWrites)
+      assertEquals(listOf("kept text"), result.map { it.content })
       assertEquals(listOf("kept text"), device.cache.readMemos().map { it.content })
       assertEquals(emptyList(), device.queue.getAllOperations())
     }
@@ -455,14 +425,14 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.memos.deleteMemo("memos/1")
-      device.memos.updateMemo("memos/1", "edited")
+      device.memos.updateMemo(memo("memos/1", "note"), "edited")
 
-      val result = assertIs<SyncResult.Success>(device.engine.performSync())
+      val result = device.syncedMemos()
 
       assertEquals(listOf("UPDATE memos/1 edited"), server.acceptedWrites)
-      assertEquals(mapOf("memos/1" to "edited"), result.syncedMemos.textsByName())
+      assertEquals(mapOf("memos/1" to "edited"), result.textsByName())
     }
 
   @Test
@@ -470,33 +440,26 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.memos.createMemo("another")
       device.memos.deleteMemo("memos/1")
-      server.beforeCreateReturns = { device.memos.updateMemo("memos/1", "edited") }
+      server.beforeCreateReturns = { device.memos.updateMemo(memo("memos/1", "note"), "edited") }
 
-      val result = assertIs<SyncResult.Success>(device.engine.performSync())
+      val result = device.syncedMemos()
       assertEquals(listOf("CREATE another"), server.acceptedWrites)
-      assertEquals(setOf("another", "edited"), result.syncedMemos.texts())
+      assertEquals(setOf("another", "edited"), result.texts())
 
-      assertIs<SyncResult.Success>(device.engine.performSync())
+      device.syncedMemos()
       assertEquals(listOf("CREATE another", "UPDATE memos/1 edited"), server.acceptedWrites)
     }
 
   @Test
   fun `when a memo is edited while its DELETE waits for a retry then the DELETE is not sent again and the next operation is`() =
-    assertNotSentAgainAfterAnEdit { deleteMemo(it) }
-
-  @Test
-  fun `when a memo is edited while its UPDATE waits for a retry then the UPDATE is not sent again and the next operation is`() =
-    assertNotSentAgainAfterAnEdit { updateMemo(it, "first edit") }
-
-  private fun assertNotSentAgainAfterAnEdit(change: suspend MemosRepository.(String) -> Unit) =
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
-      device.memos.change("memos/1")
+      device.syncedMemos()
+      device.memos.deleteMemo("memos/1")
       device.memos.createMemo("next")
       var attempts = 0
       server.writeFailure = { write ->
@@ -505,16 +468,19 @@ class SyncScenarioTest {
       launch {
         delay(100.milliseconds)
         assertEquals(1, attempts)
-        device.memos.updateMemo("memos/1", "last edit")
+        device.memos.updateMemo(memo("memos/1", "note"), "last edit")
       }
 
-      val result = device.engine.performSync()
+      assertEquals(setOf("last edit", "next"), device.syncedMemos().texts())
 
       assertEquals(1, attempts)
-      assertIs<SyncResult.Success>(result)
       assertEquals(listOf("CREATE next"), server.acceptedWrites)
       assertEquals(listOf("last edit"), device.queue.getAllOperations().map { it.content })
-      assertEquals(setOf("last edit", "next"), result.syncedMemos.texts())
+
+      server.writeFailure = { null }
+      assertEquals(setOf("last edit", "next"), device.syncedMemos().texts())
+      assertEquals(setOf("last edit", "next"), server.memos.texts())
+      assertEquals(emptyList(), device.queue.getAllOperations())
     }
 
   @Test
@@ -526,14 +492,14 @@ class SyncScenarioTest {
       val waiting = device.memos.createMemo("second")
       server.beforeCreateReturns = { device.memos.updateMemo(waiting.name, "second, edited") }
 
-      val result = assertIs<SyncResult.Success>(device.engine.performSync())
+      val result = device.syncedMemos()
 
       assertEquals(listOf("CREATE first", "CREATE second"), server.acceptedWrites)
-      assertEquals(setOf("first", "second, edited"), result.syncedMemos.texts())
+      assertEquals(setOf("first", "second, edited"), result.texts())
       assertEquals(setOf("first", "second, edited"), device.memos.cachedMemos().texts())
       assertEquals(listOf("second, edited"), device.queue.getPendingOperations().map { it.content })
 
-      assertIs<SyncResult.Success>(device.engine.performSync())
+      device.syncedMemos()
 
       assertEquals(listOf("CREATE first", "CREATE second", "UPDATE ${waiting.name} second, edited"), server.acceptedWrites)
       assertEquals(setOf("first", "second, edited"), server.memos.texts())
@@ -549,26 +515,27 @@ class SyncScenarioTest {
       val waiting = device.memos.createMemo("second")
       server.beforeCreateReturns = { device.memos.deleteMemo(waiting.name) }
 
-      val result = assertIs<SyncResult.Success>(device.engine.performSync())
+      val result = device.syncedMemos()
 
       assertEquals(listOf("CREATE first"), server.acceptedWrites)
-      assertEquals(setOf("first"), result.syncedMemos.texts())
+      assertEquals(setOf("first"), result.texts())
     }
 
   @Test
-  fun `when Keep local re-created a missing memo and the second fetch fails then there is one card with the last text`() =
+  fun `when Keep local re-created a missing memo and the edit behind it fails then there is one card with the last text`() =
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.memos.updateMemo("memos/1", "first text")
       device.memos.updateMemo("memos/1", "last text")
       server.memos.clear()
-      assertIs<SyncResult.Conflict>(device.engine.performSync())
-      server.listFailure = { RuntimeException("connection lost").takeIf { server.acceptedWrites.isNotEmpty() } }
+      val questions = device.questions()
+      server.writeFailure = { write -> RuntimeException("connection lost").takeIf { write.startsWith("UPDATE") } }
 
-      val result = assertIs<SyncResult.Error>(device.engine.forceLocalSync())
+      val result = assertIs<SyncResult.Error>(device.keepLocal(questions))
 
+      assertEquals(listOf("CREATE first text"), server.acceptedWrites)
       assertEquals(listOf("last text"), result.memos?.map { it.content })
       assertEquals(result.memos, device.memos.cachedMemos())
     }
@@ -578,14 +545,15 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
-      device.queue.addOperation(operation("op-delete", SyncOperationType.DELETE, "memos/1", null))
-      device.queue.addOperation(operation("op-update", SyncOperationType.UPDATE, "memos/1", "local text"))
+      device.syncedMemos()
+      device.memos.deleteMemo("memos/1")
+      device.memos.updateMemo(memo("memos/1", "note"), "local text")
+      server.memos[0] = editedInTheWeb("memos/1", "web text")
 
-      val result = assertIs<SyncResult.Success>(device.engine.forceServerSync(setOf("op-update")))
+      val result = device.keepServer(device.questions()).settledMemos()
 
       assertEquals(emptyList(), server.acceptedWrites)
-      assertEquals(mapOf("memos/1" to "note"), result.syncedMemos.textsByName())
+      assertEquals(mapOf("memos/1" to "web text"), result.textsByName())
       assertEquals(emptyList(), device.queue.getAllOperations())
     }
 
@@ -595,11 +563,11 @@ class SyncScenarioTest {
       listOf(emptyList(), listOf(memo("memos/1", "note"))).forEach { cachedMemos ->
         val server = FakeMemosServer()
         val device = SyncDevice(server, FakeMemoCache(cachedMemos))
-        device.memos.updateMemo("memos/1", "edited")
+        device.memos.updateMemo(memo("memos/1", "note"), "edited")
 
-        val result = assertIs<SyncResult.Success>(device.keepServer())
+        val result = device.keepServer(device.questions()).settledMemos()
 
-        assertEquals(emptyList(), result.syncedMemos)
+        assertEquals(emptyList(), result)
         assertEquals(emptyList(), device.memos.cachedMemos())
         assertEquals(emptyList(), server.acceptedWrites)
       }
@@ -610,7 +578,7 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       lateinit var send: Deferred<SyncResult>
       server.beforeListReturns = {
         device.memos.updateMemo("memos/1", "edited")
@@ -618,10 +586,10 @@ class SyncScenarioTest {
         yield()
       }
 
-      val load = assertIs<SyncResult.Success>(device.engine.performSync())
+      val load = device.syncedMemos()
 
-      assertEquals(setOf("edited"), load.syncedMemos.texts())
-      assertEquals(setOf("edited"), assertIs<SyncResult.Success>(send.await()).syncedMemos.texts())
+      assertEquals(setOf("edited"), load.texts())
+      assertEquals(setOf("edited"), send.await().settledMemos().texts())
       assertEquals(setOf("edited"), device.memos.cachedMemos().texts())
       assertEquals(listOf("UPDATE memos/1 edited"), server.acceptedWrites)
     }
@@ -631,7 +599,7 @@ class SyncScenarioTest {
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val device = SyncDevice(server)
-      device.engine.performSync()
+      device.syncedMemos()
       device.memos.updateMemo("memos/1", "rejected text")
       server.writeFailure = { MemosHttpException(BAD_REQUEST) }
 
@@ -639,7 +607,7 @@ class SyncScenarioTest {
       assertEquals(setOf("rejected text"), result.memos?.texts())
       assertEquals(setOf("rejected text"), device.memos.cachedMemos().texts())
 
-      assertEquals(setOf("note"), assertIs<SyncResult.Success>(device.engine.performSync()).syncedMemos.texts())
+      assertEquals(setOf("note"), device.syncedMemos().texts())
     }
 
   @Test
@@ -695,9 +663,9 @@ class SyncScenarioTest {
       val rejected = device.createRejectedNote(server)
       device.memos.updateMemo(rejected.name, "edited")
 
-      val result = assertIs<SyncResult.Success>(device.keepServer())
+      val result = device.keepServer(device.questions()).settledMemos()
 
-      assertEquals(setOf("note"), result.syncedMemos.texts())
+      assertEquals(setOf("note"), result.texts())
       assertEquals(setOf("note"), device.cache.readMemos().texts())
       assertEquals(emptyList(), device.queue.getAllOperations())
       assertEquals(emptyList(), server.acceptedWrites)
@@ -710,11 +678,10 @@ class SyncScenarioTest {
       val device = SyncDevice(server)
       val rejected = device.createRejectedNote(server)
       device.memos.updateMemo(rejected.name, "edited")
-      assertIs<SyncResult.Conflict>(device.engine.performSync())
 
-      val result = assertIs<SyncResult.Success>(device.engine.forceLocalSync())
+      val result = device.keepLocal(device.questions()).settledMemos()
 
-      assertEquals(listOf("edited", "note"), result.syncedMemos.map { it.content }.sorted())
+      assertEquals(listOf("edited", "note"), result.map { it.content }.sorted())
       assertEquals(listOf("edited", "note"), device.syncedMemos().map { it.content }.sorted())
       assertEquals(listOf("CREATE edited"), server.acceptedWrites)
       assertEquals(emptyList(), device.queue.getAllOperations())
@@ -734,10 +701,10 @@ class SyncScenarioTest {
       assertEquals(listOf(SyncOperationStatus.FAILED), device.queue.getAllOperations().map { it.status })
       device.memos.updateMemo(note.name, "edited here")
       server.memos[0] = editedInTheWeb(note.name, "edited in the web")
-      val conflicting = device.conflictingOperations()
+      val conflicting = device.questions()
       server.listFailure = { RuntimeException("offline") }
 
-      val result = assertIs<SyncResult.Error>(device.engine.forceServerSync(conflicting))
+      val result = assertIs<SyncResult.Error>(device.keepServer(conflicting))
 
       assertEquals(server.memos.toList(), result.memos)
       assertEquals(server.memos.toList(), device.cache.readMemos())
@@ -784,7 +751,7 @@ class SyncScenarioTest {
       val opened = device.memos.createMemo("note")
       device.syncedMemos()
 
-      device.memos.updateMemo(opened.name, "saved in the editor")
+      device.memos.updateMemo(opened, "saved in the editor")
 
       assertEquals(listOf("saved in the editor"), device.memos.cachedMemos().map { it.content })
       assertEquals(listOf("saved in the editor"), device.syncedMemos().map { it.content })
@@ -799,7 +766,7 @@ class SyncScenarioTest {
       val opened = device.memos.createMemo("note")
       device.syncedMemos()
 
-      device.memos.deleteMemo(opened.name)
+      device.memos.deleteMemo(opened)
 
       assertEquals(emptyList(), device.memos.cachedMemos())
       assertEquals(emptyList(), device.syncedMemos())
@@ -818,6 +785,7 @@ class SyncScenarioTest {
 
       assertEquals(listOf("CREATE note"), server.acceptedWrites)
       assertEquals(listOf("note"), server.memos.map { it.content })
+      assertEquals(listOf("note"), device.cache.readMemos().map { it.content })
       assertEquals(emptyList(), device.queue.getAllOperations())
     }
 
@@ -872,25 +840,7 @@ class SyncScenarioTest {
     }
 
   @Test
-  fun `when the answer to a CREATE is lost and the second fetch of the sync fails then the view has the text of this device`() =
-    runTest {
-      val server = FakeMemosServer()
-      val device = SyncDevice(server)
-      device.memos.createMemo("note")
-      server.beforeCreateReturns = { throw RuntimeException("answer lost") }
-      server.failSecondFetch()
-
-      val result = assertIs<SyncResult.Error>(device.engine.performSync())
-
-      assertEquals("connection lost", result.exception?.message)
-      assertEquals(listOf(SyncOperationStatus.SYNCED), device.queue.getAllOperations().map { it.status })
-      assertEquals(listOf("note"), device.cache.readMemos().map { it.content })
-      assertEquals(listOf("note"), result.memos?.map { it.content })
-      assertEquals(listOf("CREATE note"), server.acceptedWrites)
-    }
-
-  @Test
-  fun `when another device changed a memo whose CREATE got no answer then the view has its text although the second fetch fails`() =
+  fun `when another device changed a memo whose CREATE got no answer then the view has its text`() =
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)
@@ -899,11 +849,8 @@ class SyncScenarioTest {
       val other = SyncDevice(server)
       other.memos.updateMemo(other.syncedMemos().single().name, "from the other device")
       other.syncedMemos()
-      server.failSecondFetch()
 
-      val result = assertIs<SyncResult.Error>(device.engine.performSync())
-
-      assertEquals(listOf("from the other device"), result.memos?.map { it.content })
+      assertEquals(listOf("from the other device"), device.syncedMemos().map { it.content })
       assertEquals(listOf("from the other device"), device.memos.cachedMemos().map { it.content })
       assertEquals(listOf("from the other device"), server.memos.map { it.content })
     }
@@ -927,21 +874,6 @@ class SyncScenarioTest {
       server.writeFailure = { null }
       assertEquals(listOf("edited"), device.syncedMemos().map { it.content })
       assertEquals(listOf("edited"), server.memos.map { it.content })
-    }
-
-  @Test
-  fun `when a note is created and deleted offline then only a DELETE is sent`() =
-    runTest {
-      val server = FakeMemosServer()
-      val device = SyncDevice(server)
-      val note = device.memos.createMemo("note")
-      device.memos.deleteMemo(note.name)
-      assertEquals(emptyList(), device.memos.cachedMemos())
-
-      assertEquals(emptyList(), device.syncedMemos())
-
-      assertEquals(listOf("DELETE ${note.name}"), server.acceptedWrites)
-      assertEquals(emptyList(), device.queue.getAllOperations())
     }
 
   @Test
@@ -1013,15 +945,16 @@ class SyncScenarioTest {
       val new = device.memos.createMemo("new")
       device.memos.updateMemo(new.name, "new, edited")
       server.memos.clear()
-      assertEquals(listOf("memos/1"), device.conflicts().map { it.operation.memoName })
+      val questions = device.questions()
+      assertEquals(listOf("memos/1"), questions.map { it.operation.memoName })
 
-      val result = assertIs<SyncResult.Success>(device.engine.forceLocalSync())
+      val result = device.keepLocal(questions).settledMemos()
 
-      assertEquals("new, edited", result.syncedMemos.textsByName()[new.name])
-      val recreated = result.syncedMemos.single { it.name != new.name }
+      assertEquals("new, edited", result.textsByName()[new.name])
+      val recreated = result.single { it.name != new.name }
       assertEquals("local text", recreated.content)
       assertNotEquals("memos/1", recreated.name)
-      assertEquals(result.syncedMemos.toSet(), server.memos.toSet())
+      assertEquals(result.toSet(), server.memos.toSet())
       assertEquals(emptyList(), device.queue.getAllOperations())
     }
 
@@ -1034,11 +967,10 @@ class SyncScenarioTest {
       device.memos.updateMemo("memos/1", "local text")
       server.archived += server.memos
       server.memos.clear()
-      assertIs<SyncResult.Conflict>(device.engine.performSync())
 
-      val result = assertIs<SyncResult.Success>(device.engine.forceLocalSync())
+      val result = device.keepLocal(device.questions()).settledMemos()
 
-      assertEquals(listOf("local text"), result.syncedMemos.map { it.content })
+      assertEquals(listOf("local text"), result.map { it.content })
       assertEquals(listOf("local text"), server.memos.map { it.content })
       assertEquals(listOf("note"), server.archived.map { it.content })
       assertEquals(emptyList(), device.queue.getAllOperations())
@@ -1060,9 +992,9 @@ class SyncScenarioTest {
         RuntimeException("offline")
       }
 
-      val result = assertIs<SyncResult.Success>(device.keepServer())
+      val result = device.keepServer(device.questions()).settledMemos()
 
-      assertEquals(listOf("text C"), result.syncedMemos.map { it.content })
+      assertEquals(listOf("text C"), result.map { it.content })
       assertEquals(listOf("text C"), device.memos.cachedMemos().map { it.content })
       assertEquals(emptyList(), requests)
       assertEquals(emptyList(), device.queue.getAllOperations())
@@ -1079,12 +1011,12 @@ class SyncScenarioTest {
       device.queue.addOperation(operation("op-2", SyncOperationType.UPDATE, "memos/1", "here, 11:00").copy(createdAt = ten + 1.hours))
       server.memos[0] = memo("memos/1", "web, 10:30").copy(updateTime = ten + 30.minutes)
 
-      val conflict = device.conflicts().single()
+      val questions = device.questions()
 
-      assertEquals("here, 11:00" to "web, 10:30", conflict.localMemo?.content to conflict.serverMemo?.content)
+      assertEquals(listOf("here, 10:00" to "web, 10:30"), questions.map { it.localMemo?.content to it.serverMemo?.content })
       assertEquals(emptyList(), server.acceptedWrites)
 
-      assertEquals(listOf("web, 10:30"), assertIs<SyncResult.Success>(device.keepServer()).syncedMemos.map { it.content })
+      assertEquals(listOf("web, 10:30"), device.keepServer(questions).settledMemos().map { it.content })
       assertEquals(emptyList(), device.queue.getAllOperations())
     }
 
@@ -1092,46 +1024,18 @@ class SyncScenarioTest {
   fun `when a clearing is refused while a CREATE waits for its answer then the CREATE is acknowledged and not sent again`() =
     runTest {
       val server = FakeMemosServer()
-      val attempts = server.recordAttempts()
       val device = SyncDevice(server)
       device.memos.createMemo("note")
       server.beforeCreateReturns = { assertFalse(device.offlineFirst.clearOnlineDataIfSent(afterwards = {})) }
 
-      assertEquals(setOf("note"), assertIs<SyncResult.Success>(device.engine.performSync()).syncedMemos.texts())
-      assertEquals(listOf("CREATE note"), attempts)
+      assertEquals(setOf("note"), device.syncedMemos().texts())
+      assertEquals(listOf("CREATE note"), server.triedWrites)
       assertEquals(emptyList(), device.queue.getAllOperations())
-      assertIs<SyncResult.Success>(device.engine.performSync())
+      device.syncedMemos()
 
-      assertEquals(listOf("CREATE note"), attempts)
+      assertEquals(listOf("CREATE note"), server.triedWrites)
       assertEquals(setOf("note"), device.memos.cachedMemos().texts())
     }
-
-  /** Every write the server is asked for, also one it refuses or has stored already. */
-  private fun FakeMemosServer.recordAttempts(): List<String> {
-    val attempts = mutableListOf<String>()
-    writeFailure = { write ->
-      attempts += write
-      null
-    }
-    return attempts
-  }
-
-  /** The server stores the memo, the answer does not arrive, and the retries do not reach the server. */
-  private suspend fun SyncDevice.loseAnswerAndEndSync(server: FakeMemosServer) {
-    server.beforeCreateReturns = {
-      server.writeFailure = { RuntimeException("offline") }
-      throw RuntimeException("answer lost")
-    }
-    assertIs<SyncResult.Error>(engine.performSync())
-    val create = queue.getAllOperations().single()
-    assertEquals(SyncOperationType.CREATE to SyncOperationStatus.PENDING, create.type to create.status)
-    assertEquals(1, server.memos.size)
-    server.writeFailure = { null }
-  }
-
-  private fun FakeMemosServer.failSecondFetch() {
-    beforeListReturns = { listFailure = { RuntimeException("connection lost") } }
-  }
 
   /** The server has refused the note, and its card is shown. */
   private suspend fun SyncDevice.createRejectedNote(server: FakeMemosServer): Memo {
@@ -1144,41 +1048,20 @@ class SyncScenarioTest {
     return note
   }
 
-  private suspend fun SyncDevice.syncedMemos(): List<Memo> = assertIs<SyncResult.Success>(engine.performSync()).syncedMemos
-
-  /** The choice "Keep server" for every conflict the sync finds. */
-  private suspend fun SyncDevice.keepServer(): SyncResult = engine.forceServerSync(conflictingOperations())
-
-  private suspend fun SyncDevice.conflictingOperations(): Set<String> = conflicts().map { it.operation.id }.toSet()
-
-  private suspend fun SyncDevice.conflicts(): List<SyncConflict> = assertIs<SyncResult.Conflict>(engine.performSync()).conflicts
-
-  /** Changed here two hours ago and in the web an hour ago, so a mark made now is newer than both. */
+  /** Changed here two hours ago by an older version of the app and in the web an hour ago. */
   private suspend fun SyncDevice.changeDailyMemoOnBothSides(
     server: FakeMemosServer,
     type: SyncOperationType,
     content: String?,
     serverMarks: String,
-  ): Set<String> {
+  ): List<SyncConflict> {
     engine.performSync()
     val now = Clock.System.now()
     queue.addOperation(operation("op-1", type, "memos/daily", content).copy(createdAt = now - 2.hours))
     server.memos.clear()
     server.memos += dailyMemo(serverMarks).copy(updateTime = now - 1.hours)
-    return conflictingOperations()
+    return questions()
   }
-
-  private suspend fun SyncDevice.mark(habit: String) = habits(day, mapOf("#habits/$habit" to true), isDeleteConfirmed = false)
-
-  private suspend fun SyncDevice.unmark(habit: String) = habits(day, mapOf("#habits/$habit" to false), isDeleteConfirmed = true)
-
-  private fun dailyMemo(marks: String) =
-    memo("memos/daily", "#habits/daily $day\n\n" + marks.toList().joinToString("\n") { "#habits/$it" } + "\n")
-
-  private fun memo(
-    name: String,
-    content: String,
-  ) = Memo(name, content, createTime = SERVER_TIME, updateTime = SERVER_TIME)
 
   private fun editedInTheWeb(
     name: String,
@@ -1191,20 +1074,4 @@ class SyncScenarioTest {
     name: String,
     content: String?,
   ) = SyncOperation(id = id, type = type, memoName = name, content = content)
-
-  /** The marks of every daily memo, "ab" for the habits a and b. */
-  private fun List<Memo>.marks(): List<String> =
-    filter { it.content.startsWith("#habits/daily") }.map { memo ->
-      memo.content
-        .lines()
-        .drop(1)
-        .filter { it.isNotBlank() }
-        .map { it.removePrefix("#habits/") }
-        .sorted()
-        .joinToString("")
-    }
-
-  private fun List<Memo>.texts(): Set<String> = map { it.content }.toSet()
-
-  private fun List<Memo>.textsByName(): Map<String, String> = associate { it.name to it.content }
 }
