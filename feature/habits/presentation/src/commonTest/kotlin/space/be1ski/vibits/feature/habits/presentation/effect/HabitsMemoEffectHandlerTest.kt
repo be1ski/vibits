@@ -6,11 +6,12 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.atStartOfDayIn
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
+import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
 import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -20,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 
 class HabitsMemoEffectHandlerTest {
   private val date = LocalDate(2026, 1, 30)
@@ -160,7 +162,7 @@ class HabitsMemoEffectHandlerTest {
   ): HabitsEffect.Memo {
     val steps =
       listOf(
-        HabitsAction.Editor.OpenEditor(memo = memo, config = listOf(HabitConfig("#habits/gym", "Gym"))),
+        assertNotNull(openDayAction(emptyList(), date, DailyMemo(memo.name, memo.content))),
         HabitsAction.Editor.ToggleHabit("#habits/gym", false),
         origin,
       )
@@ -337,7 +339,9 @@ class HabitsMemoEffectHandlerTest {
   @Test
   fun `when SaveConfig with today config existing then emits MemoUpdated`() =
     runTest {
-      val timeZone = kotlinx.datetime.TimeZone.currentSystemDefault()
+      val timeZone =
+        kotlinx.datetime.TimeZoneContext.System
+          .currentTimeZone()
       val todayInstant =
         space.be1ski.vibits.core.platform.date
           .currentLocalDate()

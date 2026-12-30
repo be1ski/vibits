@@ -5,6 +5,7 @@ import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
+import space.be1ski.vibits.feature.habits.domain.usecase.contentAfterHeader
 import space.be1ski.vibits.feature.memos.domain.model.MemoHeader
 import space.be1ski.vibits.feature.memos.domain.model.PostTags
 
@@ -40,7 +41,7 @@ private fun removeTags(
   content: String,
   tags: Set<HabitTag>,
 ): String {
-  val body = MemoHeader.parse(content)?.body ?: content
+  val body = contentAfterHeader(content)
   val lines =
     body.split('\n').mapNotNull { line ->
       val edited = HABIT_TAG_REGEX.replace(line) { if (canonicalMarkTag(it.value) in tags) "" else it.value }
@@ -94,16 +95,23 @@ fun buildHabitsConfigContentFromList(entries: List<HabitConfig>): String =
   }
 
 /**
+ * Habits of a daily memo whose date has no habit set: every tag in it, done or not.
+ */
+fun habitsFromMemo(content: String): List<HabitConfig> =
+  HABIT_TAG_REGEX
+    .findAll(contentAfterHeader(content))
+    .map { canonicalMarkTag(it.value) }
+    .distinct()
+    .map { tag -> HabitConfig(tag = tag, label = labelFromTag(tag)) }
+    .toList()
+
+/**
  * Builds initial editor selections from a contribution day.
  */
 fun buildHabitsEditorSelections(
   day: ContributionDay,
   habitsConfig: List<HabitConfig>,
 ): Map<HabitTag, IsSelected> =
-  if (habitsConfig.isNotEmpty()) {
-    habitsConfig.associate { habit ->
-      habit.tag to (day.habitStatuses.firstOrNull { it.tag == habit.tag }?.done == true)
-    }
-  } else {
-    day.habitStatuses.associate { it.tag to it.done }
+  habitsConfig.associate { habit ->
+    habit.tag to (day.habitStatuses.firstOrNull { it.tag == habit.tag }?.done == true)
   }

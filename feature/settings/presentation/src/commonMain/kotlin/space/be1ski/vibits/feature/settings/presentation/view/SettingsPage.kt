@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,7 +18,6 @@ import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_cancel
-import space.be1ski.vibits.core.strings.generated.action_save
 import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.utils.logging.Log
@@ -36,6 +34,7 @@ fun SettingsPage(
   exportService: ExportService,
   testLogs: List<LogEntry>? = null,
 ) {
+  val credentials = rememberSettingsCredentials(state, dispatch)
   Box(
     modifier = modifier.testTag(SettingsTestTags.SETTINGS_PAGE),
     contentAlignment = Alignment.Center,
@@ -51,7 +50,7 @@ fun SettingsPage(
         text = stringResource(Res.string.nav_settings),
         style = MaterialTheme.typography.headlineMedium,
       )
-      SettingsFormContent(state = state, dispatch = dispatch, exportService = exportService)
+      SettingsFormContent(state = state, credentials = credentials, dispatch = dispatch, exportService = exportService)
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Indent.s, Alignment.End),
@@ -59,9 +58,7 @@ fun SettingsPage(
         TextButton(onClick = { dispatch(SettingsAction.Dialog.Dismiss) }) {
           Text(stringResource(Res.string.action_cancel))
         }
-        Button(onClick = { dispatch(SettingsAction.SaveAndLogs.Save) }) {
-          Text(stringResource(Res.string.action_save))
-        }
+        SettingsSaveButton(credentials, dispatch)
       }
     }
   }

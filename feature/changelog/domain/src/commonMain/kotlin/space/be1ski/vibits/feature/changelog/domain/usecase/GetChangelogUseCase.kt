@@ -23,7 +23,7 @@ class GetChangelogUseCase(
 
   private fun resolveLastSeenVersion(currentVersion: String): String? =
     when {
-      currentVersion == "web" || currentVersion == "dev" -> {
+      currentVersion.startsWith("web") || currentVersion == "dev" -> {
         Log.d(TAG, "Skipping changelog for version: $currentVersion")
         null
       }

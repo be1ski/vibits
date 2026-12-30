@@ -6,7 +6,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -199,7 +199,7 @@ class SaveDailyHabitMemoUseCaseTest {
   // ========== Config memo with a habit tag starting with "daily" ==========
 
   private val configCreateTime = Instant.parse("2026-11-29T12:00:00Z")
-  private val configDate = configCreateTime.toLocalDateTime(TimeZone.currentSystemDefault()).date
+  private val configDate = configCreateTime.toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date
   private val dailyWalkConfigContent =
     "#habits/config\n\nDaily walk | #habits/daily_walk | #4CAF50\nExercise | #habits/exercise | #2196F3\n"
 

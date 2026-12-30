@@ -30,6 +30,9 @@ kotlin {
     commonTest {
       dependencies {
         implementation(projects.feature.auth.domain.testing)
+        implementation(projects.feature.habits.domain)
+        implementation(projects.feature.memos.domain.testing)
+        implementation(projects.feature.sync.domain.testing)
       }
     }
 

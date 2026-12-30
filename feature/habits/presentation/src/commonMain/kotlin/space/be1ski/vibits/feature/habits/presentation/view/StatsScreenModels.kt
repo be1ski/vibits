@@ -58,13 +58,10 @@ internal data class StatsScreenDerivedState(
   val useHabitPicker: Boolean,
   val fitYearGridsToPixels: Boolean,
   val selectedDay: ContributionDay?,
-  val todayConfig: List<HabitConfig>,
   val todayDay: ContributionDay?,
   val today: LocalDate,
   val timeZone: TimeZone,
   val successRate: SuccessRate?,
   val periodPosts: List<Memo>,
   val dateFormatter: DateFormatter,
-  /** Date when habits were first configured (null if no config). */
-  val configStartDate: LocalDate? = null,
 )

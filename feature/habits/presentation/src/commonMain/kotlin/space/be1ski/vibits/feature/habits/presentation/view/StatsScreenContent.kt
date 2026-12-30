@@ -78,12 +78,15 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.findDayByDate
 import space.be1ski.vibits.feature.habits.domain.model.forHabit
 import space.be1ski.vibits.feature.habits.domain.model.lastSevenDays
+import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.FilterPostsUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
+import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
 import space.be1ski.vibits.feature.habits.presentation.view.components.ChartDimens
 import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGrid
 import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGridState
@@ -102,9 +105,8 @@ internal fun StatsInfoCard(
 ) {
   val state = derived.state
   val isHabitsMode = state.activityMode == ActivityMode.HABITS
-  val hasTodayConfig = derived.todayConfig.isNotEmpty()
 
-  if (!isHabitsMode || !hasTodayConfig || state.wideLayout) return
+  if (!isHabitsMode || derived.currentHabitsConfig.isEmpty() || state.wideLayout) return
 
   val todayStatuses = derived.todayDay?.habitStatuses.orEmpty()
   val todayDone = todayStatuses.count { it.done }
@@ -492,22 +494,15 @@ internal fun StatsMainChart(
     return
   }
 
-  val onDaySelected = rememberOnDaySelected(dispatch, state, derived)
-  val onClearSelection = remember(dispatch) { { dispatch(HabitsAction.Selection.ClearSelection) } }
-  val onEditRequested =
-    remember(dispatch, derived.habitsConfigTimeline) {
-      { day: ContributionDay ->
-        val config = ExtractHabitsConfigUseCase.forDate(derived.habitsConfigTimeline, day.date)?.habits.orEmpty()
-        dispatch(HabitsAction.Editor.OpenEditor(day = day, config = config))
-      }
-    }
-
   if (derived.showLast7DaysMatrix) {
     StatsMainChartMatrix(derived, dispatch)
   } else {
-    StatsMainChartGrid(derived, onDaySelected, onClearSelection, onEditRequested)
+    StatsMainChartGrid(derived, dispatch)
   }
 }
+
+private fun StatsScreenDerivedState.openDayAction(date: LocalDate): HabitsAction.Editor.OpenEditor? =
+  openDayAction(habitsConfigTimeline, date, ExtractDailyMemosUseCase.forDate(state.memos, date))
 
 @Composable
 private fun rememberOnDaySelected(
@@ -535,32 +530,47 @@ private fun StatsMainChartMatrix(
   derived: StatsScreenDerivedState,
   dispatch: (HabitsAction) -> Unit,
 ) {
-  val onSingleHabitToggle =
-    remember(dispatch, derived.currentHabitsConfig) {
-      { day: ContributionDay, habitTag: String, habitLabel: String ->
-        dispatch(HabitsAction.SingleToggle.RequestSingleHabitToggle(day, habitTag, habitLabel, derived.currentHabitsConfig))
+  val onHabitClick =
+    remember(dispatch, derived.habitsConfigTimeline, derived.state.memos) {
+      { date: LocalDate, habit: HabitConfig ->
+        derived.openDayAction(date)?.let { (day, config) ->
+          dispatch(HabitsAction.SingleToggle.RequestSingleHabitToggle(day, habit.tag, habit.label, config))
+        }
+        Unit
+      }
+    }
+  val days = remember(derived.weekData) { derived.weekData.lastSevenDays() }
+  val activeTags =
+    remember(days, derived.habitsConfigTimeline) {
+      days.filter { it.isClickable }.associate { day ->
+        val habitSet = ExtractHabitsConfigUseCase.forDate(derived.habitsConfigTimeline, day.date)?.habits.orEmpty()
+        day.date to habitSet.map { it.tag }.toSet()
       }
     }
   LastSevenDaysMatrix(
-    days = derived.weekData.lastSevenDays(),
+    days = days,
+    activeTags = activeTags,
     habits = derived.currentHabitsConfig,
     compactHeight = derived.useCompactHeight,
     demoMode = derived.state.demoMode,
     formatter = derived.dateFormatter,
     today = derived.today,
-    onHabitClick = onSingleHabitToggle,
+    onHabitClick = onHabitClick,
   )
 }
 
 @Composable
 private fun StatsMainChartGrid(
   derived: StatsScreenDerivedState,
-  onDaySelected: (ContributionDay) -> Unit,
-  onClearSelection: () -> Unit,
-  onEditRequested: (ContributionDay) -> Unit,
+  dispatch: (HabitsAction) -> Unit,
 ) {
   val state = derived.state
   val habitsState = derived.habitsState
+  val onDaySelected = rememberOnDaySelected(dispatch, state, derived)
+  val onClearSelection = remember(dispatch) { { dispatch(HabitsAction.Selection.ClearSelection) } }
+  val selectedDay = if (habitsState.activeSelectionId == "main") derived.selectedDay else null
+  val openSelectedDay =
+    remember(selectedDay?.date, derived.habitsConfigTimeline, state.memos) { selectedDay?.let { derived.openDayAction(it.date) } }
   val chartScrollState = rememberScrollState()
   val showTimeline = state.range is ActivityRange.Quarter || state.range is ActivityRange.Year
   val useCalendarLayout = state.range is ActivityRange.Month
@@ -569,7 +579,7 @@ private fun StatsMainChartGrid(
       ContributionGridState(
         weekData = derived.weekData,
         range = state.range,
-        selectedDay = if (habitsState.activeSelectionId == "main") derived.selectedDay else null,
+        selectedDay = selectedDay,
         selectedWeekStart =
           if (state.activityMode == ActivityMode.POSTS) habitsState.selectedWeek?.startDate else null,
         isActiveSelection = habitsState.activeSelectionId == "main",
@@ -586,8 +596,7 @@ private fun StatsMainChartGrid(
     dateFormatter = derived.dateFormatter,
     onDaySelected = onDaySelected,
     onClearSelection = onClearSelection,
-    onEditRequested = onEditRequested,
-    onCreateRequested = onEditRequested,
+    onOpenDay = openSelectedDay?.let { action -> { dispatch(action) } },
     modifier = Modifier.testTag(StatsTestTags.SUMMARY_MAP),
   )
 }
@@ -736,39 +745,6 @@ internal fun StatsSelectedHabitChart(
       { day: ContributionDay -> dispatch(HabitsAction.Selection.SelectDay(day, selectionId)) }
     }
   val onClearSelection = remember(dispatch) { { dispatch(HabitsAction.Selection.ClearSelection) } }
-
-  Box(Modifier.testTag(StatsTestTags.SELECTED_HABIT_CHART)) {
-    if (derived.showLast7DaysMatrix) {
-      val onSingleHabitToggle =
-        remember(dispatch, derived.currentHabitsConfig) {
-          { day: ContributionDay, habitTag: String, habitLabel: String ->
-            dispatch(
-              HabitsAction.SingleToggle.RequestSingleHabitToggle(day, habitTag, habitLabel, derived.currentHabitsConfig),
-            )
-          }
-        }
-      SingleHabitWeekStrip(
-        days = derived.weekData.lastSevenDays(),
-        habit = habit,
-        compactHeight = derived.useCompactHeight,
-        demoMode = derived.state.demoMode,
-        formatter = derived.dateFormatter,
-        onHabitClick = onSingleHabitToggle,
-      )
-    } else {
-      SelectedHabitGrid(derived, habit, selectionId, onDaySelected, onClearSelection)
-    }
-  }
-}
-
-@Composable
-private fun SelectedHabitGrid(
-  derived: StatsScreenDerivedState,
-  habit: HabitConfig,
-  selectionId: String,
-  onDaySelected: (ContributionDay) -> Unit,
-  onClearSelection: () -> Unit,
-) {
   val habitsState = derived.habitsState
   val habitWeekData =
     remember(derived.weekData, habit) {
@@ -807,127 +783,21 @@ private fun SelectedHabitGrid(
     dateFormatter = derived.dateFormatter,
     onDaySelected = onDaySelected,
     onClearSelection = onClearSelection,
+    modifier = Modifier.testTag(StatsTestTags.SELECTED_HABIT_CHART),
   )
-}
-
-@Composable
-private fun SingleHabitWeekStrip(
-  days: List<ContributionDay>,
-  habit: HabitConfig,
-  compactHeight: Boolean,
-  demoMode: Boolean,
-  formatter: DateFormatter,
-  onHabitClick: (day: ContributionDay, habitTag: String, habitLabel: String) -> Unit,
-) {
-  if (days.isEmpty()) return
-
-  BoxWithConstraints {
-    val labelWidth = HABIT_LABEL_WIDTH
-    val spacing = ChartDimens.spacing(compactHeight)
-    val availableWidth = (maxWidth - labelWidth - spacing).coerceAtLeast(0.dp)
-    val layout =
-      calculateLayout(
-        maxWidth = availableWidth,
-        columns = days.size.coerceAtLeast(1),
-        minColumnSize = ChartDimens.minCell(compactHeight),
-        spacing = spacing,
-      )
-    val cellWidth = layout.columnSize
-    val cellHeight = cellWidth.coerceAtMost(MAX_MATRIX_CELL_HEIGHT_DP.dp)
-
-    Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-      Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
-        Spacer(modifier = Modifier.width(labelWidth))
-        days.forEach { day ->
-          Box(
-            modifier = Modifier.size(width = cellWidth, height = cellHeight),
-            contentAlignment = Alignment.Center,
-          ) {
-            Text(formatter.dayOfWeekShort(day.date.dayOfWeek), style = MaterialTheme.typography.labelSmall)
-          }
-        }
-      }
-      SingleHabitRow(
-        days = days,
-        habit = habit,
-        demoMode = demoMode,
-        dimensions = HabitRowDimensions(cellWidth, cellHeight, labelWidth, spacing),
-        onHabitClick = onHabitClick,
-      )
-      Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
-        Spacer(modifier = Modifier.width(labelWidth))
-        days.forEach { day ->
-          Box(
-            modifier = Modifier.size(width = cellWidth, height = cellHeight),
-            contentAlignment = Alignment.Center,
-          ) {
-            Text(day.date.day.toString(), style = MaterialTheme.typography.labelSmall)
-          }
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun SingleHabitRow(
-  days: List<ContributionDay>,
-  habit: HabitConfig,
-  demoMode: Boolean,
-  dimensions: HabitRowDimensions,
-  onHabitClick: (day: ContributionDay, habitTag: String, habitLabel: String) -> Unit,
-) {
-  val pendingColor = AppColors.inactiveCell.resolve()
-  Row(
-    horizontalArrangement = Arrangement.spacedBy(dimensions.spacing),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(
-      text = habit.localizedLabel(demoMode),
-      style = MaterialTheme.typography.bodySmall,
-      modifier = Modifier.width(dimensions.labelWidth),
-    )
-    days.forEach { day ->
-      val done = day.habitStatuses.firstOrNull { status -> status.tag == habit.tag }?.done == true
-      val alpha = if (!day.isClickable) DISABLED_CELL_ALPHA else 1f
-      val targetColor =
-        if (done) {
-          androidx.compose.ui.graphics
-            .Color(habit.color.argb)
-        } else {
-          pendingColor
-        }
-      val cellColor by animateColorAsState(
-        targetValue = targetColor.copy(alpha = alpha),
-        animationSpec = tween(durationMillis = MATRIX_CELL_FILL_MS),
-      )
-      Box(
-        modifier =
-          Modifier
-            .size(width = dimensions.cellWidth, height = dimensions.cellHeight)
-            .background(cellColor, shape = MaterialTheme.shapes.extraSmall)
-            .then(
-              if (day.isClickable) {
-                Modifier.clickable { onHabitClick(day, habit.tag, habit.label) }
-              } else {
-                Modifier
-              },
-            ),
-      )
-    }
-  }
 }
 
 @Suppress("LongMethod")
 @Composable
 private fun LastSevenDaysMatrix(
   days: List<ContributionDay>,
+  activeTags: Map<LocalDate, Set<HabitTag>>,
   habits: List<HabitConfig>,
   compactHeight: Boolean,
   demoMode: Boolean,
   formatter: DateFormatter,
   today: LocalDate,
-  onHabitClick: (day: ContributionDay, habitTag: String, habitLabel: String) -> Unit = { _, _, _ -> },
+  onHabitClick: (LocalDate, HabitConfig) -> Unit,
 ) {
   if (days.isEmpty() || habits.isEmpty()) {
     return
@@ -980,7 +850,8 @@ private fun LastSevenDaysMatrix(
           )
           days.forEach { day ->
             val done = day.habitStatuses.firstOrNull { status -> status.tag == habit.tag }?.done == true
-            val alpha = if (!day.isClickable) DISABLED_CELL_ALPHA else 1f
+            val isActive = habit.tag in activeTags[day.date].orEmpty()
+            val alpha = if (isActive) 1f else DISABLED_CELL_ALPHA
             val targetColor =
               if (done) {
                 androidx.compose.ui.graphics
@@ -998,8 +869,8 @@ private fun LastSevenDaysMatrix(
                   .size(width = cellWidth, height = cellHeight)
                   .background(cellColor, shape = MaterialTheme.shapes.extraSmall)
                   .then(
-                    if (day.isClickable) {
-                      Modifier.clickable { onHabitClick(day, habit.tag, habit.label) }
+                    if (isActive) {
+                      Modifier.clickable { onHabitClick(day.date, habit) }
                     } else {
                       Modifier
                     },

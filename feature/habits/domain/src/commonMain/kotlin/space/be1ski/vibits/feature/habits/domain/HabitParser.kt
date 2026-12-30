@@ -4,6 +4,7 @@ import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
+import space.be1ski.vibits.feature.habits.domain.usecase.contentAfterHeader
 import space.be1ski.vibits.feature.memos.domain.model.MemoHeader
 import space.be1ski.vibits.feature.memos.domain.model.PostTags
 import space.be1ski.vibits.feature.memos.domain.model.stripHabitPrefixes
@@ -142,7 +143,7 @@ fun extractCompletedHabits(
  * every tag that is not on an unchecked checkbox, in the canonical PostTags.HABITS_PREFIX format.
  */
 fun extractDoneHabitTags(content: String): Set<String> {
-  val body = MemoHeader.parse(content)?.body ?: content
+  val body = contentAfterHeader(content)
   return body
     .lineSequence()
     .filterNot { UNCHECKED_CHECKBOX_REGEX.containsMatchIn(it) }

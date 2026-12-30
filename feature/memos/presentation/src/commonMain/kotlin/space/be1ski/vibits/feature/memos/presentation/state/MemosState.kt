@@ -23,15 +23,19 @@ data class MemosState(
   val lastWriteAttemptId: Int = 0,
   // Create dialog
   val showCreateDialog: Boolean = false,
+  val createDialogOpeningId: Int = 0,
   val createDialogContent: String = "",
   val createDialogAttemptId: Int? = null,
   val createDialogFailed: Boolean = false,
   // Edit dialog
   val showEditDialog: Boolean = false,
+  val editDialogOpeningId: Int = 0,
   val editDialogContent: String = "",
   val editDialogMemo: Memo? = null,
   val editDialogAttemptId: Int? = null,
   val editDialogFailed: Boolean = false,
+  // Texts of closed edit dialogs by memo name; the text of an open dialog is in editDialogContent only
+  val editDrafts: Map<String, EditDraft> = emptyMap(),
   // Sync state
   val syncStatus: SyncStatus = SyncStatus(),
   val isSyncing: Boolean = false,

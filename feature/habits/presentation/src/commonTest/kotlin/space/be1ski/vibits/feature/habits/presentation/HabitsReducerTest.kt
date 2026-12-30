@@ -27,7 +27,6 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.time.Instant
 
 class HabitsReducerTest {
   private val testDay =
@@ -99,49 +98,6 @@ class HabitsReducerTest {
       send(HabitsAction.Editor.OpenEditor(day = dayWithMemo, config = testConfig))
 
       assertState { editorExisting?.name == "memos/1" }
-    }
-
-  @Test
-  fun `when OpenEditor with memo parameter then constructs day from memo`() =
-    habitsReducer.test(HabitsState()) {
-      val dailyMemo =
-        Memo(
-          name = "memos/daily-123",
-          content = "#habits/daily 2024-01-15\n- [x] #habits/exercise\n- [ ] #habits/reading",
-          createTime = null,
-          updateTime = null,
-        )
-
-      send(HabitsAction.Editor.OpenEditor(memo = dailyMemo, config = testConfig))
-
-      assertState { editorDay?.date == LocalDate(2024, 1, 15) }
-      assertState { editorExisting?.name == "memos/daily-123" }
-      assertState { editorConfig == testConfig }
-    }
-
-  @Test
-  fun `when OpenEditor with undated daily memo then does nothing`() =
-    habitsReducer.test(HabitsState()) {
-      val note =
-        Memo(
-          name = "memos/note",
-          content = "#daily Met Ann, long talk",
-          createTime = Instant.parse("2024-01-15T12:00:00Z"),
-        )
-
-      send(HabitsAction.Editor.OpenEditor(memo = note, config = testConfig))
-
-      assertState { !isEditorOpen }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when OpenEditor with neither day nor memo then does nothing`() =
-    habitsReducer.test(HabitsState()) {
-      send(HabitsAction.Editor.OpenEditor(config = testConfig))
-
-      assertState { editorDay == null }
-      assertNoEffects()
     }
 
   @Test

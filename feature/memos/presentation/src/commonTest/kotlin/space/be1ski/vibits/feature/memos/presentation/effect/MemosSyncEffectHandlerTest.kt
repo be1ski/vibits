@@ -87,7 +87,7 @@ class MemosSyncEffectHandlerTest {
           serverMemo = testMemo,
           conflictType = ConflictType.BOTH_MODIFIED,
         )
-      fakeSyncEngine.performSyncResult = SyncResult.Conflict(listOf(conflict))
+      fakeSyncEngine.performSyncResult = SyncResult.Conflict(listOf(conflict), memos = listOf(testMemo))
 
       val actions = handler(MemosEffect.PerformSync).toList()
 
@@ -100,7 +100,7 @@ class MemosSyncEffectHandlerTest {
   @Test
   fun `when PerformSync fails then emits SyncStarted and SyncFailed`() =
     runTest {
-      fakeSyncEngine.performSyncResult = SyncResult.Error("Network error")
+      fakeSyncEngine.performSyncResult = SyncResult.Error("Network error", exception = null, memos = null)
 
       val actions = handler(MemosEffect.PerformSync).toList()
 
@@ -113,7 +113,7 @@ class MemosSyncEffectHandlerTest {
   @Test
   fun `when PerformSync gets an http error then SyncFailed carries the status`() =
     runTest {
-      fakeSyncEngine.performSyncResult = SyncResult.Error("HTTP 503", MemosHttpException(503))
+      fakeSyncEngine.performSyncResult = SyncResult.Error("HTTP 503", MemosHttpException(503), memos = null)
 
       val actions = handler(MemosEffect.PerformSync).toList()
 
@@ -147,7 +147,7 @@ class MemosSyncEffectHandlerTest {
   @Test
   fun `when ForceLocalSync fails then emits cached memos and SyncFailed`() =
     runTest {
-      fakeSyncEngine.forceLocalSyncResult = SyncResult.Error("Error")
+      fakeSyncEngine.forceLocalSyncResult = SyncResult.Error("Error", exception = null, memos = null)
 
       val actions = handler(MemosEffect.ForceLocalSync).toList()
 
@@ -163,7 +163,7 @@ class MemosSyncEffectHandlerTest {
   @Test
   fun `when ForceLocalSync returns conflict then emits SyncFailed`() =
     runTest {
-      fakeSyncEngine.forceLocalSyncResult = SyncResult.Conflict(emptyList())
+      fakeSyncEngine.forceLocalSyncResult = SyncResult.Conflict(emptyList(), memos = emptyList())
 
       val actions = handler(MemosEffect.ForceLocalSync).toList()
 
@@ -203,7 +203,7 @@ class MemosSyncEffectHandlerTest {
   @Test
   fun `when ForceServerSync fails then emits cached memos and SyncFailed retried as a regular sync`() =
     runTest {
-      fakeSyncEngine.forceServerSyncResult = SyncResult.Error("Error")
+      fakeSyncEngine.forceServerSyncResult = SyncResult.Error("Error", exception = null, memos = null)
 
       val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
@@ -220,7 +220,7 @@ class MemosSyncEffectHandlerTest {
   fun `when ForceServerSync fails and the cache cannot be read then logs a warning and emits SyncFailed`() =
     runTest {
       fakeMemosRepository.cachedMemosError = IllegalStateException("handler-test cache read failure")
-      fakeSyncEngine.forceServerSyncResult = SyncResult.Error("Error")
+      fakeSyncEngine.forceServerSyncResult = SyncResult.Error("Error", exception = null, memos = null)
 
       val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
@@ -244,7 +244,7 @@ class MemosSyncEffectHandlerTest {
             conflictType = ConflictType.SERVER_NEWER,
           ),
         )
-      fakeSyncEngine.forceServerSyncResult = SyncResult.Conflict(conflicts)
+      fakeSyncEngine.forceServerSyncResult = SyncResult.Conflict(conflicts, memos = listOf(testMemo))
 
       val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 

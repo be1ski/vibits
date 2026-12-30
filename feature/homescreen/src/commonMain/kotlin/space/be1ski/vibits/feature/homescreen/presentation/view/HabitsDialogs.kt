@@ -127,24 +127,14 @@ private fun HabitEditorPage(
       modifier = Modifier.weight(1f).fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(Indent.xs),
     ) {
-      if (habitsState.editorConfig.isNotEmpty()) {
-        items(habitsState.editorConfig, key = { it.tag }) { habit ->
-          val tag = habit.tag
-          val done = habitsState.editorSelections[tag] == true
-          HabitEditorRow(
-            label = habit.localizedLabel(demoMode),
-            checked = done,
-            onToggle = { dispatch(HabitsAction.Editor.ToggleHabit(tag, !done)) },
-          )
-        }
-      } else {
-        items(habitsState.editorSelections.entries.toList(), key = { it.key }) { (tag, done) ->
-          HabitEditorRow(
-            label = tag,
-            checked = done,
-            onToggle = { dispatch(HabitsAction.Editor.ToggleHabit(tag, !done)) },
-          )
-        }
+      items(habitsState.editorConfig, key = { it.tag }) { habit ->
+        val tag = habit.tag
+        val done = habitsState.editorSelections[tag] == true
+        HabitEditorRow(
+          label = habit.localizedLabel(demoMode),
+          checked = done,
+          onToggle = { dispatch(HabitsAction.Editor.ToggleHabit(tag, !done)) },
+        )
       }
     }
 

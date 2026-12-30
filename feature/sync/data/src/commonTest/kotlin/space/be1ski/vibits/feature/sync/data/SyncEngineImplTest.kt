@@ -1,8 +1,6 @@
 package space.be1ski.vibits.feature.sync.data
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.repository.CredentialsRepository
@@ -12,22 +10,25 @@ import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
+import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
-import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
+import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
 
 class SyncEngineImplTest {
+  private val localWrites = LocalWrites(FakeLocalTransaction)
   private val localEditedMemo = Memo(name = "memos/1", content = "local content")
   private val localNewMemo = Memo(name = "local_123_456", content = "new memo")
   private val newerServerMemo =
@@ -81,23 +82,24 @@ class SyncEngineImplTest {
     initialCachedMemos: List<Memo> = emptyList(),
     pendingOperations: List<SyncOperation> = emptyList(),
   ): Triple<SyncEngineImpl, FakeMemoCache, FakeSyncQueueRepository> {
-    val credentialsRepository = FakeCredentialsRepository(credentials)
     val syncQueue = FakeSyncQueueRepository()
-    pendingOperations.forEach { syncQueue.operations.add(it) }
-
-    val memoCache = FakeMemoCache(initialCachedMemos.toMutableList())
-    val offlineFirstRepository = OfflineFirstMemosRepository(memoCache, syncQueue)
-
-    val syncEngine =
-      SyncEngineImpl(
-        memosRemoteSource = remoteSource,
-        credentialsRepository = credentialsRepository,
-        syncQueue = syncQueue,
-        offlineFirstRepository = offlineFirstRepository,
-      )
-
-    return Triple(syncEngine, memoCache, syncQueue)
+    syncQueue.operations += pendingOperations
+    val memoCache = FakeMemoCache(initialCachedMemos)
+    return Triple(createEngine(FakeCredentialsRepository(credentials), remoteSource, memoCache, syncQueue), memoCache, syncQueue)
   }
+
+  private fun createEngine(
+    credentialsRepository: CredentialsRepository,
+    remoteSource: FakeMemosRemoteSource,
+    memoCache: MemoCache,
+    syncQueue: SyncQueueRepository,
+  ) = SyncEngineImpl(
+    memosRemoteSource = remoteSource,
+    credentialsRepository = credentialsRepository,
+    syncQueue = syncQueue,
+    localStore = SyncLocalStore(memoCache, syncQueue, localWrites),
+    offlineFirstRepository = OfflineFirstMemosRepository(memoCache, syncQueue, localWrites),
+  )
 
   // ========== performSync Tests ==========
 
@@ -199,7 +201,7 @@ class SyncEngineImplTest {
     }
 
   @Test
-  fun `when performSync resets IN_PROGRESS operations to PENDING`() =
+  fun `when an operation was interrupted IN_PROGRESS then every kind of sync sends it`() =
     runTest {
       val inProgressOp =
         SyncOperation(
@@ -210,17 +212,21 @@ class SyncEngineImplTest {
           createdAt = Clock.System.now(),
           status = SyncOperationStatus.IN_PROGRESS,
         )
-      val serverMemo = Memo(name = "memos/1", content = "server")
-      val remoteSource = FakeMemosRemoteSource(memos = listOf(serverMemo))
-      val (engine, _, syncQueue) =
-        createEngine(
-          remoteSource = remoteSource,
-          pendingOperations = listOf(inProgressOp),
+      val syncs =
+        listOf<suspend SyncEngineImpl.() -> SyncResult>(
+          { performSync() },
+          { forceServerSync(emptySet()) },
+          { forceLocalSync() },
         )
+      syncs.forEach { sync ->
+        val remoteSource = FakeMemosRemoteSource(memos = listOf(Memo(name = "memos/1", content = "server")))
+        val (engine, _, syncQueue) = createEngine(remoteSource = remoteSource, pendingOperations = listOf(inProgressOp))
 
-      engine.performSync()
+        assertIs<SyncResult.Success>(engine.sync())
 
-      assertTrue(syncQueue.resetInProgressCalls > 0)
+        assertEquals(1, remoteSource.updateCalls)
+        assertEquals(emptyList(), syncQueue.operations.toList())
+      }
     }
 
   @Test
@@ -257,7 +263,7 @@ class SyncEngineImplTest {
         )
 
       assertIs<SyncResult.Error>(engine.performSync())
-      OfflineFirstMemosRepository(memoCache, syncQueue).deleteMemoLocally("local_123_456")
+      OfflineFirstMemosRepository(memoCache, syncQueue, localWrites).deleteMemoLocally("local_123_456")
       remoteSource.failWrites = false
       val result = engine.performSync()
 
@@ -356,10 +362,10 @@ class SyncEngineImplTest {
     }
 
   @Test
-  fun `when forceServerSync ends in Conflict then cache holds the server version of dropped memos`() =
+  fun `when forceServerSync ends in Conflict then its memos hold the server version of dropped memos`() =
     runTest {
       val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo, newerServerMemo2, newerServerMemo3))
-      val (engine, cache, _) =
+      val (engine, _, _) =
         createEngine(
           remoteSource = remoteSource,
           initialCachedMemos = listOf(localEditedMemo, localMemo4),
@@ -371,15 +377,15 @@ class SyncEngineImplTest {
       assertIs<SyncResult.Conflict>(result)
       assertEquals(
         mapOf("memos/1" to "server content", "memos/3" to "server content 3"),
-        cache.readMemos().associate { it.name to it.content },
+        result.memos.associate { it.name to it.content },
       )
     }
 
   @Test
-  fun `when forceServerSync ends in Error then cache holds the server version of dropped memos`() =
+  fun `when forceServerSync ends in Error then its memos hold the server version of dropped memos`() =
     runTest {
       val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo), failWrites = true)
-      val (engine, cache, _) =
+      val (engine, _, _) =
         createEngine(
           remoteSource = remoteSource,
           initialCachedMemos = listOf(localEditedMemo, localMemo4, localNewMemo),
@@ -391,7 +397,7 @@ class SyncEngineImplTest {
       assertIs<SyncResult.Error>(result)
       assertEquals(
         mapOf("memos/1" to "server content", "local_123_456" to "new memo"),
-        cache.readMemos().associate { it.name to it.content },
+        result.memos?.associate { it.name to it.content },
       )
     }
 
@@ -407,7 +413,7 @@ class SyncEngineImplTest {
           createdAt = Instant.parse("2024-01-03T00:00:00Z"),
         )
       val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo), failWrites = true)
-      val (engine, cache, syncQueue) =
+      val (engine, _, syncQueue) =
         createEngine(
           remoteSource = remoteSource,
           initialCachedMemos = listOf(Memo(name = "memos/1", content = "later local content")),
@@ -417,12 +423,12 @@ class SyncEngineImplTest {
       val result = engine.forceServerSync(setOf("op-conflict"))
 
       assertIs<SyncResult.Error>(result)
-      assertEquals(listOf("later local content"), cache.readMemos().map { it.content })
+      assertEquals(listOf("later local content"), result.memos?.map { it.content })
       assertEquals(listOf("op-later"), syncQueue.operations.map { it.id })
     }
 
   @Test
-  fun `when forceServerSync cannot fetch server memos then keeps every pending operation`() =
+  fun `when forceServerSync cannot fetch server memos then keeps every operation outside the choice`() =
     runTest {
       val remoteSource = FakeMemosRemoteSource(shouldFail = true)
       val (engine, _, syncQueue) =
@@ -435,7 +441,7 @@ class SyncEngineImplTest {
       val result = engine.forceServerSync(setOf("op-conflict"))
 
       assertIs<SyncResult.Error>(result)
-      assertEquals(listOf("op-conflict", "op-create"), syncQueue.operations.map { it.id })
+      assertEquals(listOf("op-create"), syncQueue.operations.map { it.id })
     }
 
   @Test
@@ -603,24 +609,6 @@ class SyncEngineImplTest {
     }
 
   @Test
-  fun `when the queue returns the local delete before the update then forceLocalSync does not create the memo again`() =
-    runTest {
-      val remoteSource = FakeMemosRemoteSource()
-      val localDelete = SyncOperation(id = "op-delete", type = SyncOperationType.DELETE, memoName = "memos/4")
-      val (engine, _, syncQueue) =
-        createEngine(
-          remoteSource = remoteSource,
-          pendingOperations = listOf(localDelete, serverDeletedUpdate),
-        )
-
-      val result = engine.forceLocalSync()
-
-      assertIs<SyncResult.Success>(result)
-      assertEquals(0, remoteSource.createCalls)
-      assertEquals(emptyList(), syncQueue.operations.toList())
-    }
-
-  @Test
   fun `when a new memo with an update queued after its CREATE was sent is deleted then forceLocalSync creates nothing`() =
     runTest {
       val remoteSource = FakeMemosRemoteSource()
@@ -633,7 +621,7 @@ class SyncEngineImplTest {
           pendingOperations = listOf(updateAfterCreate),
         )
 
-      OfflineFirstMemosRepository(memoCache, syncQueue).deleteMemoLocally("local_123_456")
+      OfflineFirstMemosRepository(memoCache, syncQueue, localWrites).deleteMemoLocally("local_123_456")
       val result = engine.forceLocalSync()
 
       assertIs<SyncResult.Success>(result)
@@ -654,7 +642,7 @@ class SyncEngineImplTest {
           pendingOperations = listOf(unrelatedCreate, olderUpdate),
         )
 
-      OfflineFirstMemosRepository(memoCache, syncQueue).updateMemoLocally("local_123_456", "third text")
+      OfflineFirstMemosRepository(memoCache, syncQueue, localWrites).updateMemoLocally("local_123_456", "third text")
       val result = engine.forceLocalSync()
 
       assertIs<SyncResult.Success>(result)
@@ -674,15 +662,14 @@ class SyncEngineImplTest {
           pendingOperations = listOf(serverDeletedUpdate),
         )
 
-      assertIs<SyncResult.Error>(engine.forceLocalSync())
+      val memo = assertIs<SyncResult.Error>(engine.forceLocalSync()).memos?.single()
 
-      val cachedMemo = cache.readMemos().single()
       val operation = syncQueue.operations.single()
-      assertEquals("local content 4", cachedMemo.content)
+      assertEquals("local content 4", memo?.content)
       assertEquals(SyncOperationType.CREATE, operation.type)
       assertEquals(SyncOperationStatus.PENDING, operation.status)
       assertEquals("local content 4", operation.content)
-      assertEquals(cachedMemo.name, operation.memoName)
+      assertEquals(memo?.name, operation.memoName)
 
       remoteSource.failWrites = false
       val result = engine.performSync()
@@ -833,54 +820,116 @@ class SyncEngineImplTest {
   // ========== Local Storage Failure Tests ==========
 
   @Test
-  fun `when credentials cannot be read then performSync returns Error`() =
-    runTest {
-      val result = createEngineWithUnreadableCredentials().performSync()
-
-      assertEquals("keychain locked", assertIs<SyncResult.Error>(result).exception?.message)
-    }
+  fun `when credentials cannot be read then performSync returns Error`() = assertUnreadableCredentialsEndInError { performSync() }
 
   @Test
   fun `when credentials cannot be read then forceServerSync returns Error`() =
-    runTest {
-      val result = createEngineWithUnreadableCredentials().forceServerSync(emptySet())
-
-      assertEquals("keychain locked", assertIs<SyncResult.Error>(result).exception?.message)
-    }
+    assertUnreadableCredentialsEndInError { forceServerSync(setOf("op-conflict")) }
 
   @Test
-  fun `when credentials cannot be read then forceLocalSync returns Error`() =
-    runTest {
-      val result = createEngineWithUnreadableCredentials().forceLocalSync()
+  fun `when credentials cannot be read then forceLocalSync returns Error`() = assertUnreadableCredentialsEndInError { forceLocalSync() }
 
-      assertEquals("keychain locked", assertIs<SyncResult.Error>(result).exception?.message)
+  @Test
+  fun `when there are no credentials then nothing is written`() =
+    runTest {
+      val interruptedUpdate = conflictingUpdate.copy(status = SyncOperationStatus.IN_PROGRESS)
+      val (engine, cache, syncQueue) =
+        createEngine(
+          credentials = Credentials(baseUrl = "", token = ""),
+          initialCachedMemos = listOf(localEditedMemo),
+          pendingOperations = listOf(interruptedUpdate),
+        )
+
+      assertIs<SyncResult.NoCredentials>(engine.forceServerSync(setOf("op-conflict")))
+
+      assertEquals(listOf(localEditedMemo), cache.readMemos())
+      assertEquals(listOf(interruptedUpdate), syncQueue.operations.toList())
     }
 
   @Test
   fun `when interrupted operations cannot be reset then performSync returns Error`() =
     runTest {
-      val (engine, _, syncQueue) = createEngine()
       val failure = IllegalStateException("disk I/O error")
-      syncQueue.resetInProgressFailure = failure
+      val memoCache = FakeMemoCache(listOf(localEditedMemo))
+      val syncQueue = FakeSyncQueueRepository()
+      val brokenQueue =
+        object : SyncQueueRepository by syncQueue {
+          override suspend fun resetInProgressToPending() = throw failure
+        }
+      val interruptedUpdate = conflictingUpdate.copy(status = SyncOperationStatus.IN_PROGRESS)
+      syncQueue.operations += interruptedUpdate
 
-      val result = engine.performSync()
+      val result = createEngine(filledCredentials(), FakeMemosRemoteSource(), memoCache, brokenQueue).performSync()
 
-      assertEquals(SyncResult.Error("Sync could not start", failure), result)
+      assertEquals(SyncResult.Error("disk I/O error", failure, memos = null), result)
+      assertEquals(listOf(localEditedMemo), memoCache.readMemos())
+      assertEquals(listOf(interruptedUpdate), syncQueue.operations.toList())
     }
 
-  private fun createEngineWithUnreadableCredentials(): SyncEngineImpl {
-    val unreadableCredentials =
-      object : CredentialsRepository by FakeCredentialsRepository() {
-        override fun load(): Credentials = error("keychain locked")
-      }
-    val syncQueue = FakeSyncQueueRepository()
-    return SyncEngineImpl(
-      memosRemoteSource = FakeMemosRemoteSource(),
-      credentialsRepository = unreadableCredentials,
-      syncQueue = syncQueue,
-      offlineFirstRepository = OfflineFirstMemosRepository(FakeMemoCache(), syncQueue),
-    )
-  }
+  @Test
+  fun `when the queue cannot be read after the fetch then only the reset is stored and Error has no memos`() =
+    runTest {
+      val failure = IllegalStateException("disk I/O error")
+      val memoCache = FakeMemoCache(listOf(localEditedMemo))
+      val syncQueue = FakeSyncQueueRepository()
+      val unreadableQueue =
+        object : SyncQueueRepository by syncQueue {
+          override suspend fun getPendingOperations(): List<SyncOperation> = throw failure
+
+          override suspend fun getAllOperations(): List<SyncOperation> = throw failure
+        }
+      syncQueue.operations += conflictingUpdate.copy(status = SyncOperationStatus.IN_PROGRESS)
+      val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo))
+
+      val result = createEngine(filledCredentials(), remoteSource, memoCache, unreadableQueue).performSync()
+
+      assertEquals(SyncResult.Error("disk I/O error", failure, memos = null), result)
+      assertEquals(listOf(localEditedMemo), memoCache.readMemos())
+      assertEquals(listOf(conflictingUpdate), syncQueue.operations.toList())
+      assertEquals(0, remoteSource.updateCalls)
+    }
+
+  @Test
+  fun `when the memos cannot be read after a failed request then Error has no memos and the first exception`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource(failWrites = true)
+      val cache = FakeMemoCache()
+      val cacheBrokenByTheRequest =
+        object : MemoCache by cache {
+          override suspend fun readMemos(): List<Memo> =
+            if (remoteSource.createCalls == 0) cache.readMemos() else throw IllegalStateException("disk I/O error")
+        }
+      val syncQueue = FakeSyncQueueRepository()
+      syncQueue.operations += unrelatedCreate
+
+      val result = createEngine(filledCredentials(), remoteSource, cacheBrokenByTheRequest, syncQueue).performSync()
+
+      assertIs<SyncResult.Error>(result)
+      assertEquals("Remote source error", result.exception?.message)
+      assertNull(result.memos)
+    }
+
+  private fun filledCredentials() = FakeCredentialsRepository(Credentials(baseUrl = "https://memos.example.com", token = "test-token"))
+
+  private fun assertUnreadableCredentialsEndInError(sync: suspend SyncEngineImpl.() -> SyncResult) =
+    runTest {
+      val unreadableCredentials =
+        object : CredentialsRepository by FakeCredentialsRepository() {
+          override fun load(): Credentials = error("keychain locked")
+        }
+      val memoCache = FakeMemoCache(listOf(localEditedMemo))
+      val syncQueue = FakeSyncQueueRepository()
+      val interruptedUpdate = conflictingUpdate.copy(status = SyncOperationStatus.IN_PROGRESS)
+      syncQueue.operations += interruptedUpdate
+
+      val result = createEngine(unreadableCredentials, FakeMemosRemoteSource(), memoCache, syncQueue).sync()
+
+      assertIs<SyncResult.Error>(result)
+      assertEquals("keychain locked", result.exception?.message)
+      assertNull(result.memos)
+      assertEquals(listOf(localEditedMemo), memoCache.readMemos())
+      assertEquals(listOf(interruptedUpdate), syncQueue.operations.toList())
+    }
 
   // ========== Cancellation Tests ==========
 
@@ -925,23 +974,93 @@ class SyncEngineImplTest {
   @Test
   fun `when performSync with pagination then fetches all pages`() =
     runTest {
-      val page1 = listOf(Memo(name = "memos/1", content = "page1"))
-      val page2 = listOf(Memo(name = "memos/2", content = "page2"))
-      val remoteSource = FakeMemosRemoteSource(pages = listOf(page1, page2))
+      val remoteSource = FakeMemosRemoteSource(pages = listOf(page("memos/1", next = "A"), page("memos/2", next = null)))
       val (engine, _, _) = createEngine(remoteSource = remoteSource)
 
       val result = engine.performSync()
 
       assertIs<SyncResult.Success>(result)
-      assertEquals(2, remoteSource.listCalls)
-      assertEquals(2, result.syncedMemos.size)
+      assertEquals(listOf(null, "A"), remoteSource.requestedTokens)
+      assertEquals(listOf("memos/1", "memos/2"), result.syncedMemos.map { it.name })
     }
+
+  @Test
+  fun `when the server repeats a page token then performSync returns Error and keeps the cache and the queue`() =
+    runTest {
+      val remoteSource =
+        FakeMemosRemoteSource(
+          pages = listOf(page("memos/1", next = "A"), page("memos/2", next = "B"), page("memos/3", next = "A")),
+        )
+      val interruptedCreate = unrelatedCreate.copy(status = SyncOperationStatus.IN_PROGRESS)
+      val (engine, cache, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localEditedMemo),
+          pendingOperations = listOf(interruptedCreate),
+        )
+
+      val result = engine.performSync()
+
+      assertEquals("The server repeated a page token", assertIs<SyncResult.Error>(result).message)
+      assertEquals(listOf(null, "A", "B"), remoteSource.requestedTokens)
+      assertEquals(listOf(localEditedMemo), cache.readMemos())
+      assertEquals(listOf(unrelatedCreate), syncQueue.operations.toList())
+    }
+
+  @Test
+  fun `when the server repeats a page token after the changes were sent then performSync returns Error`() =
+    runTest {
+      val remoteSource =
+        FakeMemosRemoteSource(
+          pages =
+            listOf(page("memos/1", next = null)) +
+              listOf(page("memos/1", next = "A"), page("memos/2", next = "B"), page("memos/3", next = "A")),
+        )
+      val (engine, cache, _) = createEngine(remoteSource = remoteSource, pendingOperations = listOf(unrelatedCreate))
+
+      val result = engine.performSync()
+
+      assertEquals("The server repeated a page token", assertIs<SyncResult.Error>(result).message)
+      assertEquals(listOf(null, null, "A", "B"), remoteSource.requestedTokens)
+      assertEquals(1, remoteSource.createCalls)
+      assertTrue(Memo(name = "memos/new-1", content = "new memo") in cache.readMemos())
+    }
+
+  @Test
+  fun `when a page has no memos but a new token then performSync requests the next page`() =
+    runTest {
+      val remoteSource =
+        FakeMemosRemoteSource(
+          pages = listOf(MemosPage(memos = emptyList(), nextPageToken = "A"), page("memos/2", next = null)),
+        )
+      val (engine, _, _) = createEngine(remoteSource = remoteSource)
+
+      val result = engine.performSync()
+
+      assertEquals(listOf("memos/2"), assertIs<SyncResult.Success>(result).syncedMemos.map { it.name })
+    }
+
+  @Test
+  fun `when both fetches of a sync get the same page tokens then performSync succeeds`() =
+    runTest {
+      val twoPages = listOf(page("memos/1", next = "A"), page("memos/2", next = null))
+      val remoteSource = FakeMemosRemoteSource(pages = twoPages + twoPages)
+      val (engine, _, _) = createEngine(remoteSource = remoteSource, pendingOperations = listOf(unrelatedCreate))
+
+      assertIs<SyncResult.Success>(engine.performSync())
+      assertEquals(listOf(null, "A", null, "A"), remoteSource.requestedTokens)
+    }
+
+  private fun page(
+    name: String,
+    next: String?,
+  ) = MemosPage(memos = listOf(Memo(name = name, content = "content")), nextPageToken = next)
 
   // ========== Fake Implementations ==========
 
   private class FakeMemosRemoteSource(
     memos: List<Memo> = emptyList(),
-    private val pages: List<List<Memo>>? = null,
+    private val pages: List<MemosPage>? = null,
     private val shouldFail: Boolean = false,
     var failWrites: Boolean = false,
     private val exceptionToThrow: Exception? = null,
@@ -953,26 +1072,17 @@ class SyncEngineImplTest {
       private set
     var deleteCalls = 0
       private set
-    var listCalls = 0
-      private set
-    private var pageIndex = 0
+    val requestedTokens = mutableListOf<String?>()
 
     override suspend fun listMemos(
       pageSize: Int,
       pageToken: String?,
     ): MemosPage {
-      listCalls++
+      requestedTokens += pageToken
       exceptionToThrow?.let { throw it }
       if (shouldFail) throw RuntimeException("Remote source error")
 
-      if (pages != null) {
-        val currentPage = pages[pageIndex]
-        pageIndex++
-        val nextToken = if (pageIndex < pages.size) "page-$pageIndex" else null
-        return MemosPage(memos = currentPage, nextPageToken = nextToken)
-      }
-
-      return MemosPage(memos = serverMemos.toList(), nextPageToken = null)
+      return if (pages == null) MemosPage(memos = serverMemos.toList(), nextPageToken = null) else pages[requestedTokens.lastIndex]
     }
 
     override suspend fun createMemo(content: String): Memo {
@@ -998,122 +1108,5 @@ class SyncEngineImplTest {
       if (shouldFail || failWrites) throw RuntimeException("Remote source error")
       serverMemos.removeAll { it.name == name }
     }
-  }
-
-  private class FakeMemoCache(
-    private val memos: MutableList<Memo> = mutableListOf(),
-  ) : MemoCache {
-    var replaceCalls = 0
-      private set
-
-    override suspend fun readMemos(): List<Memo> = memos.toList()
-
-    override suspend fun replaceMemos(memos: List<Memo>) {
-      replaceCalls++
-      this.memos.clear()
-      this.memos.addAll(memos)
-    }
-
-    override suspend fun upsertMemo(memo: Memo) {
-      val index = memos.indexOfFirst { it.name == memo.name }
-      if (index >= 0) {
-        memos[index] = memo
-      } else {
-        memos.add(memo)
-      }
-    }
-
-    override suspend fun deleteMemo(name: String) {
-      memos.removeAll { it.name == name }
-    }
-
-    override suspend fun clear() {
-      memos.clear()
-    }
-  }
-
-  private class FakeSyncQueueRepository : SyncQueueRepository {
-    val operations = mutableListOf<SyncOperation>()
-    var resetInProgressCalls = 0
-      private set
-    var resetInProgressFailure: Exception? = null
-
-    override suspend fun addOperation(operation: SyncOperation) {
-      operations.add(operation)
-    }
-
-    override suspend fun getPendingOperations(): List<SyncOperation> = operations.filter { it.status == SyncOperationStatus.PENDING }
-
-    override suspend fun getAllOperations(): List<SyncOperation> = operations.toList()
-
-    override suspend fun updateStatus(
-      id: String,
-      status: SyncOperationStatus,
-    ) {
-      val index = operations.indexOfFirst { it.id == id }
-      if (index >= 0) {
-        operations[index] = operations[index].copy(status = status)
-      }
-    }
-
-    override suspend fun updateMemoName(
-      id: String,
-      memoName: String,
-    ) {
-      val index = operations.indexOfFirst { it.id == id }
-      if (index >= 0) {
-        operations[index] = operations[index].copy(memoName = memoName)
-      }
-    }
-
-    override suspend fun updateContent(
-      id: String,
-      content: String,
-    ): Boolean {
-      val index = operations.indexOfFirst { it.id == id && it.status == SyncOperationStatus.PENDING }
-      if (index >= 0) {
-        operations[index] = operations[index].copy(content = content)
-        return true
-      }
-      return false
-    }
-
-    override suspend fun removeOperation(id: String) {
-      operations.removeAll { it.id == id }
-    }
-
-    override suspend fun clearOperations(syncedOnly: Boolean) {
-      if (syncedOnly) {
-        operations.removeAll { it.status == SyncOperationStatus.SYNCED }
-      } else {
-        operations.clear()
-      }
-    }
-
-    override suspend fun resetInProgressToPending() {
-      resetInProgressCalls++
-      resetInProgressFailure?.let { throw it }
-      operations.replaceAll { op ->
-        if (op.status == SyncOperationStatus.IN_PROGRESS) {
-          op.copy(status = SyncOperationStatus.PENDING)
-        } else {
-          op
-        }
-      }
-    }
-
-    override fun observeSyncStatus(): Flow<SyncStatus> =
-      flowOf(
-        SyncStatus(
-          pendingCount = operations.count { it.status == SyncOperationStatus.PENDING },
-          failedCount = operations.count { it.status == SyncOperationStatus.FAILED },
-        ),
-      )
-
-    override suspend fun getSyncStatus(): SyncStatus =
-      SyncStatus(
-        pendingCount = operations.count { it.status == SyncOperationStatus.PENDING },
-        failedCount = operations.count { it.status == SyncOperationStatus.FAILED },
-      )
   }
 }
