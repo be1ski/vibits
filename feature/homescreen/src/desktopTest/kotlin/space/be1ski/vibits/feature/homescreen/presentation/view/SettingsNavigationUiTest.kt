@@ -223,8 +223,7 @@ class SettingsNavigationUiTest {
     selectedScreen: Screen,
     memosState: MemosState,
   ): AppFeatures {
-    val appState =
-      AppState(appMode = AppMode.ONLINE, selectedScreen = selectedScreen, periodStartDate = periodStartDate, autoLoaded = true)
+    val appState = AppState(appMode = AppMode.ONLINE, selectedScreen = selectedScreen, periodStartDate = periodStartDate)
     val saved = UserPreferences(TimeRangeTab.WEEKS, AppLanguage.RUSSIAN, AppTheme.DARK, 25.seconds)
     val features =
       AppFeatures(

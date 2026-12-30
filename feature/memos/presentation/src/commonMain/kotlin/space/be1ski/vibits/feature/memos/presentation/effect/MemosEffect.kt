@@ -18,9 +18,9 @@ sealed interface MemosEffect {
 
   data object LoadCachedMemos : Load
 
-  data object LoadRemoteMemos : Load
+  data object LoadLocalMemos : Load
 
-  /** Refresh memos from cache, always updating state. */
+  /** Refresh memos from cache, also when memos are already shown. */
   data object RefreshMemos : Load
 
   data class CreateMemo(
@@ -38,6 +38,8 @@ sealed interface MemosEffect {
     val name: String,
   ) : Write
 
+  data object LoadRemoteMemos : Sync
+
   data object PerformSync : Sync
 
   /** Sync without the debounce delay, for an explicit Retry. */
@@ -50,8 +52,6 @@ sealed interface MemosEffect {
   data class ForceServerSync(
     val operationIds: Set<String>,
   ) : Sync
-
-  data object LoadSyncStatus : Sync
 
   data object ObserveSyncStatus : Sync
 }

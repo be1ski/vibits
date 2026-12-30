@@ -54,7 +54,7 @@ class SettingsResetUiTest {
   private val resetConfirmation =
     SettingsState(isOpen = true, appMode = AppMode.ONLINE, showResetConfirmation = true, hasUnsentChanges = true)
   private val runningReset = resetConfirmation.copy(isResetting = true)
-  private val appState = AppState(appMode = AppMode.ONLINE, periodStartDate = LocalDate(2026, 11, 30), autoLoaded = true)
+  private val appState = AppState(appMode = AppMode.ONLINE, periodStartDate = LocalDate(2026, 11, 30))
 
   @Test
   fun `when the unsent changes check has not answered then only Cancel is enabled`() =

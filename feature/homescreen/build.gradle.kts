@@ -69,6 +69,8 @@ kotlin {
         implementation(projects.core.ui.testing)
         implementation(projects.feature.auth.domain.testing)
         implementation(projects.feature.memos.domain.testing)
+        implementation(projects.feature.mode.domain.testing)
+        implementation(projects.feature.onboarding.domain.testing)
         implementation(projects.feature.sync.domain.testing)
       }
     }

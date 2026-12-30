@@ -67,6 +67,4 @@ class FakeSyncQueueRepository : SyncQueueRepository {
   }
 
   override fun observeSyncStatus(): Flow<SyncStatus> = flowOf(syncStatus)
-
-  override suspend fun getSyncStatus(): SyncStatus = syncStatus
 }

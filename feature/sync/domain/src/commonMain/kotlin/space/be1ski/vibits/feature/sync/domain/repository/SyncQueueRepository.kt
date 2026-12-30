@@ -7,8 +7,6 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 
 interface SyncStatusProvider {
   fun observeSyncStatus(): Flow<SyncStatus>
-
-  suspend fun getSyncStatus(): SyncStatus
 }
 
 interface SyncQueueRepository : SyncStatusProvider {

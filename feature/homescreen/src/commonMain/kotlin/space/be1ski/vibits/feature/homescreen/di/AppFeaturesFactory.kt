@@ -2,11 +2,10 @@ package space.be1ski.vibits.feature.homescreen.di
 
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
+import space.be1ski.vibits.core.platform.app.AppDetails
 import space.be1ski.vibits.core.platform.date.currentLocalDate
-import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
-import space.be1ski.vibits.feature.homescreen.domain.usecase.LoadAppDetailsUseCase
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.memos.di.MemosDependencies
 import space.be1ski.vibits.feature.memos.di.createMemosFeature
@@ -26,16 +25,17 @@ import space.be1ski.vibits.feature.settings.domain.usecase.SavePostsTimeRangeTab
 class AppFeaturesFactory(
   private val loadPreferences: LoadPreferencesUseCase,
   private val loadAppMode: LoadAppModeUseCase,
-  private val loadAppDetails: LoadAppDetailsUseCase,
   private val savePostsTimeRangeTab: SavePostsTimeRangeTabUseCase,
   private val memosDependencies: MemosDependencies,
   private val habitsDependencies: HabitsDependencies,
   private val settingsDependencies: SettingsDependencies,
 ) {
-  fun create(scope: CoroutineScope): AppFeatures {
+  fun create(
+    scope: CoroutineScope,
+    appDetails: AppDetails,
+  ): AppFeatures {
     val initialPrefs = loadPreferences()
     val initialMode = loadAppMode()
-    val appDetails = loadAppDetails()
 
     val appFeature =
       createAppFeature(
@@ -45,11 +45,10 @@ class AppFeaturesFactory(
         initialPrefs = initialPrefs,
       )
 
-    val skipCredentials = initialMode == AppMode.OFFLINE || initialMode == AppMode.DEMO
     val memosFeature =
       createMemosFeature(
         dependencies = memosDependencies,
-        isOfflineMode = skipCredentials,
+        appMode = initialMode,
       )
 
     val habitsFeature =

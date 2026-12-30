@@ -336,7 +336,6 @@ class AppScreenshotTest {
     selectedScreen = Screen.HABITS,
     habitsTimeRangeTab = tab,
     periodStartDate = periodStartDate,
-    autoLoaded = true,
   )
 
   private fun postsAppState(
@@ -347,7 +346,6 @@ class AppScreenshotTest {
     selectedScreen = Screen.STATS,
     postsTimeRangeTab = tab,
     periodStartDate = periodStartDate,
-    autoLoaded = true,
   )
 
   private fun feedAppState() =
@@ -355,7 +353,6 @@ class AppScreenshotTest {
       appMode = AppMode.DEMO,
       selectedScreen = Screen.FEED,
       periodStartDate = LocalDate(2024, 12, 9),
-      autoLoaded = true,
     )
 
   private fun habitsStateWithCache(
