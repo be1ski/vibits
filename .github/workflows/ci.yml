@@ -43,7 +43,7 @@ jobs:
         run: keytool -genkeypair -keystore release.keystore -storepass changeit -alias vibits -keyalg RSA -dname CN=ci
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Run checks
         run: xvfb-run ./gradlew checkJvm
@@ -55,7 +55,7 @@ jobs:
         run: ./gradlew koverXmlReport
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: build/reports/kover/report.xml
@@ -77,7 +77,7 @@ jobs:
 
       - name: Visual regression test
         if: always()
-        uses: reg-viz/reg-actions@v4
+        uses: reg-viz/reg-actions@cdaf9c9d2409528a2f16db4637466a08b11fc21d # v4.0.1
         with:
           github-token: "${{ secrets.GITHUB_TOKEN }}"
           image-directory-path: "./build/ui-screenshots"
@@ -101,7 +101,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Run iOS checks
         run: ./gradlew checkIos
@@ -128,7 +128,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Install cwebp
         run: sudo apt-get install -y webp

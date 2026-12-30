@@ -136,7 +136,7 @@ jobs:
           zip -r "Vibits-${APP_VERSION#v}-screenshots.zip" ui-screenshots/
 
       - name: Upload screenshots to Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ needs.resolve-version.outputs.version }}
           files: Vibits-*-screenshots.zip
@@ -162,7 +162,7 @@ jobs:
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.keystore
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Build Release APK
         env:
@@ -189,7 +189,7 @@ jobs:
              app/android/build/outputs/apk/release/Vibits-${APP_VERSION#v}.apk
 
       - name: Upload APK to Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ needs.resolve-version.outputs.version }}
           files: app/android/build/outputs/apk/release/Vibits-*.apk
@@ -221,7 +221,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Build DMG
         env:
@@ -229,7 +229,7 @@ jobs:
         run: ./gradlew :app:desktop:packageDmg -PappVersion=${APP_VERSION#v}
 
       - name: Upload DMG to Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ needs.resolve-version.outputs.version }}
           files: app/desktop/build/compose/binaries/main/dmg/*.dmg
@@ -305,7 +305,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Build MSI
         shell: bash
@@ -314,7 +314,7 @@ jobs:
         run: ./gradlew :app:desktop:packageMsi -PappVersion=${APP_VERSION#v}
 
       - name: Upload MSI to Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ needs.resolve-version.outputs.version }}
           files: app/desktop/build/compose/binaries/main/msi/*.msi
@@ -337,7 +337,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Build Web Distribution
         env:
@@ -352,7 +352,7 @@ jobs:
           tar -czf Vibits-${APP_VERSION#v}-web.tar.gz productionExecutable
 
       - name: Upload Web to Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ needs.resolve-version.outputs.version }}
           files: app/web/build/dist/wasmJs/Vibits-*-web.tar.gz
