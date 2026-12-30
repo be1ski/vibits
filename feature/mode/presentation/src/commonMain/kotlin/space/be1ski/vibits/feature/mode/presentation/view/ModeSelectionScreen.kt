@@ -59,8 +59,10 @@ import space.be1ski.vibits.core.strings.generated.msg_connection_failed_hint
 import space.be1ski.vibits.core.strings.generated.msg_credentials_stored_locally
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.form.CredentialFields
+import space.be1ski.vibits.core.ui.form.CredentialFormFields
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.core.ui.form.credentialValidationErrorMessage
+import space.be1ski.vibits.core.ui.form.rememberCredentialFormFields
 import space.be1ski.vibits.core.ui.theme.LocalWideLayout
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect
@@ -163,13 +165,27 @@ private fun CredentialsSetupDialog(
   state: ModeSelectionState,
   dispatch: (ModeSelectionAction) -> Unit,
 ) {
+  val credentials =
+    rememberCredentialFormFields(
+      baseUrl = state.baseUrl,
+      token = state.token,
+      fillId = state.credentialsFillId,
+      onBaseUrlChange = { dispatch(ModeSelectionAction.Input.UpdateBaseUrl(it)) },
+      onTokenChange = { dispatch(ModeSelectionAction.Input.UpdateToken(it)) },
+    )
   AlertDialog(
     onDismissRequest = { if (!state.isValidating) dispatch(ModeSelectionAction.Dialog.Dismiss) },
     modifier = Modifier.testTag(ModeSelectionTestTags.CREDENTIALS_DIALOG),
     title = { Text(stringResource(Res.string.mode_online_title)) },
-    text = { CredentialsSetupDialogContent(state = state, dispatch = dispatch) },
+    text = { CredentialsSetupDialogContent(state = state, credentials = credentials, dispatch = dispatch) },
     confirmButton = {
-      Button(onClick = { dispatch(ModeSelectionAction.Validation.Submit) }, enabled = !state.isValidating) {
+      Button(
+        onClick = {
+          credentials.flush()
+          dispatch(ModeSelectionAction.Validation.Submit)
+        },
+        enabled = !state.isValidating,
+      ) {
         if (state.isValidating) {
           CircularProgressIndicator(
             modifier = Modifier.size(16.dp),
@@ -192,16 +208,11 @@ private fun CredentialsSetupDialog(
 @Composable
 private fun CredentialsSetupDialogContent(
   state: ModeSelectionState,
+  credentials: CredentialFormFields,
   dispatch: (ModeSelectionAction) -> Unit,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(Indent.s)) {
-    CredentialFields(
-      baseUrl = state.baseUrl,
-      token = state.token,
-      onBaseUrlChange = { dispatch(ModeSelectionAction.Input.UpdateBaseUrl(it)) },
-      onTokenChange = { dispatch(ModeSelectionAction.Input.UpdateToken(it)) },
-      enabled = !state.isValidating,
-    )
+    CredentialFields(credentials, enabled = !state.isValidating)
     if (state.error != null) {
       Text(
         text = credentialValidationErrorMessage(state.error),

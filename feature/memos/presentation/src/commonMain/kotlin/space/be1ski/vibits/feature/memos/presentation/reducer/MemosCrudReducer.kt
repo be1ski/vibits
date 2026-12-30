@@ -63,7 +63,16 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
 
       is MemosAction.Crud.MemoDeleted -> {
         val updatedMemos = sortedMemos(state.memos.filterNot { it.name == action.name })
-        state { state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1, isLoading = false) }
+        state {
+          val deleted =
+            state.copy(
+              memos = updatedMemos,
+              memosRevision = state.memosRevision + 1,
+              isLoading = false,
+              editDrafts = state.editDrafts - action.name,
+            )
+          if (state.editDialogMemo?.name == action.name) deleted.withEditDialogClosed() else deleted
+        }
         // Trigger sync to push local changes to server in online mode
         if (!state.isOfflineMode) {
           command(MemosEffect.PerformSync)

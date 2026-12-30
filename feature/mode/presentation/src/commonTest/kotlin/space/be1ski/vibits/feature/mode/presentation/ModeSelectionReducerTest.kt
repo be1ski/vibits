@@ -125,6 +125,7 @@ class ModeSelectionReducerTest {
         isValidating = true,
       ),
     ) {
+      send(ModeSelectionAction.Validation.Submit)
       send(ModeSelectionAction.Validation.Succeeded)
 
       assertState {
@@ -150,11 +151,60 @@ class ModeSelectionReducerTest {
         isValidating = true,
       ),
     ) {
+      send(ModeSelectionAction.Validation.Submit)
       send(ModeSelectionAction.Validation.Succeeded)
 
       val effect = assertHasCommand<Command.SaveCredentials>()
       assertEquals("https://api.com", effect.baseUrl)
       assertEquals("token123", effect.token)
+    }
+
+  @Test
+  fun `when the token changes after Submit then the checked credentials are saved`() =
+    modeSelectionReducer.test(ModeSelectionState(baseUrl = " https://api.com ", token = "checked")) {
+      send(ModeSelectionAction.Validation.Submit)
+      send(ModeSelectionAction.Input.UpdateToken("unchecked"))
+      send(ModeSelectionAction.Validation.Succeeded)
+
+      assertEquals(Command.SaveCredentials("https://api.com", "checked"), assertHasCommand<Command.SaveCredentials>())
+    }
+
+  @Test
+  fun `when the dialog is cancelled during a check then its success does not save the credentials`() =
+    modeSelectionReducer.test(ModeSelectionState(baseUrl = "https://api.com", token = "cancelled")) {
+      send(ModeSelectionAction.Validation.Submit)
+      send(ModeSelectionAction.Dialog.Dismiss)
+      send(ModeSelectionAction.Validation.Succeeded)
+
+      assertCommands(Command.SaveMode(AppMode.ONLINE))
+    }
+
+  @Test
+  fun `when stored credentials are used after a failed check then nothing is saved over them`() =
+    modeSelectionReducer.test(ModeSelectionState(baseUrl = "https://api.com", token = "wrong")) {
+      send(ModeSelectionAction.Validation.Submit)
+      send(ModeSelectionAction.Validation.Failed)
+      send(ModeSelectionAction.QuickOnline.UseStoredCredentials)
+      send(ModeSelectionAction.Validation.Succeeded)
+
+      assertCommands(Command.SaveMode(AppMode.ONLINE))
+    }
+
+  @Test
+  fun `when credentials change other than by typing then the fields are told to take them`() =
+    modeSelectionReducer.test(ModeSelectionState()) {
+      send(ModeSelectionAction.Keychain.Loaded(baseUrl = "https://api.com", token = "saved"))
+      assertState { credentialsFillId == 1 }
+
+      send(ModeSelectionAction.Input.UpdateBaseUrl("https://typed.com"))
+      send(ModeSelectionAction.Input.UpdateToken("typed"))
+      assertState { credentialsFillId == 1 }
+
+      send(ModeSelectionAction.Dialog.Dismiss)
+      assertState { credentialsFillId == 2 }
+
+      send(ModeSelectionAction.Validation.Succeeded)
+      assertState { credentialsFillId == 3 }
     }
 
   @Test
