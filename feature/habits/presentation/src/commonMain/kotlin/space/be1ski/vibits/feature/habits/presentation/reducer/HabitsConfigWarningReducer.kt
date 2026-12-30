@@ -2,7 +2,6 @@ package space.be1ski.vibits.feature.habits.presentation.reducer
 
 import space.be1ski.vibits.core.elm.Reducer
 import space.be1ski.vibits.core.elm.reducer
-import space.be1ski.vibits.feature.habits.domain.buildHabitsConfigContentFromList
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
@@ -14,43 +13,22 @@ internal val configWarningReducer: Reducer<HabitsAction.ConfigWarning, HabitsSta
   reducer { action, state ->
     when (action) {
       is HabitsAction.ConfigWarning.DismissEditConfigWarning -> {
-        state {
-          state.copy(
-            showEditConfigWarning = false,
-            showConfigDialog = false,
-            editingHabits = emptyList(),
-            editingConfigMemo = null,
-            pendingConfigEdit = emptyList(),
-            pendingConfigMemo = null,
-          )
-        }
+        state { state.copy(showEditConfigWarning = false) }
       }
 
       is HabitsAction.ConfigWarning.ConfirmEditExistingConfig -> {
-        val content = buildHabitsConfigContentFromList(state.pendingConfigEdit)
         val existingMemo = state.editingConfigMemo ?: return@reducer
-        state {
-          state.copy(
-            showEditConfigWarning = false,
-            isLoading = true,
-            pendingConfigEdit = emptyList(),
-            pendingConfigMemo = null,
-          )
-        }
-        command(HabitsEffect.UpdateMemo(existingMemo, content))
+        if (!state.showEditConfigWarning) return@reducer
+        val saveId = state.lastSaveId + 1
+        state { state.withRunningSave(saveId).copy(showEditConfigWarning = false) }
+        command(HabitsEffect.UpdateMemo(existingMemo, state.configContent(), saveId))
       }
 
       is HabitsAction.ConfigWarning.CreateNewConfigInstead -> {
-        val content = buildHabitsConfigContentFromList(state.pendingConfigEdit)
-        state {
-          state.copy(
-            showEditConfigWarning = false,
-            isLoading = true,
-            pendingConfigEdit = emptyList(),
-            pendingConfigMemo = null,
-          )
-        }
-        command(HabitsEffect.CreateMemo(content))
+        if (!state.showEditConfigWarning) return@reducer
+        val saveId = state.lastSaveId + 1
+        state { state.withRunningSave(saveId).copy(showEditConfigWarning = false) }
+        command(HabitsEffect.CreateMemo(state.configContent(), saveId))
       }
     }
   }

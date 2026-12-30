@@ -7,11 +7,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -25,6 +27,7 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
+import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
@@ -154,14 +157,39 @@ class PrewarmTriggerUiTest {
     }
 
   @Test
-  fun `when a mark is saved then one prewarm is requested and only once the new memos arrive`() =
-    runCompactUiTest {
-      val features = startShell(finished) { sunday }
-      val saved = Memo(name = "memos/1", content = "#habits/daily 2026-11-29\n\n#habits/exercise\n#habits/water")
+  fun `when a mark is saved then its dialog closes and one prewarm is requested only once the new memos arrive`() =
+    assertOnePrewarmAfterAnswer(
+      finished.copy(
+        singleToggleDay =
+          ContributionDay(
+            date = sunday,
+            count = 0,
+            totalHabits = 1,
+            completionRatio = 0f,
+            habitStatuses = emptyList(),
+            dailyMemos = emptyList(),
+            inRange = true,
+          ),
+        singleToggleHabitTag = "#habits/water",
+        lastSaveId = 1,
+        runningSaveId = 1,
+      ),
+    )
 
-      (features.habits as RecordingFeature).setState(habitsReducer(HabitsAction.Response.MemoUpdated(saved), finished).state)
+  @Test
+  fun `when a mark is saved after its dialog was closed then one prewarm is requested only once the new memos arrive`() =
+    assertOnePrewarmAfterAnswer(finished.copy(lastSaveId = 1))
+
+  private fun assertOnePrewarmAfterAnswer(waiting: HabitsState) =
+    runCompactUiTest {
+      val features = startShell(waiting) { sunday }
+      val saved = Memo(name = "memos/1", content = "#habits/daily 2026-11-29\n\n#habits/exercise\n#habits/water")
+      onAllNodesWithTag(StatsTestTags.SINGLE_TOGGLE_DIALOG).assertCountEquals(if (waiting.isSaving) 1 else 0)
+
+      (features.habits as RecordingFeature).setState(habitsReducer(HabitsAction.Response.MemoSaved(saveId = 1), waiting).state)
       waitForIdle()
 
+      onNodeWithTag(StatsTestTags.SINGLE_TOGGLE_DIALOG).assertDoesNotExist()
       assertEquals(emptyList(), features.prewarmRequests())
 
       (features.memos as RecordingFeature).setState(memosState.copy(memos = listOf(saved), memosRevision = 4))

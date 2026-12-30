@@ -67,12 +67,18 @@ fun HabitsConfigDialog(
     onDismissRequest = { dispatch(HabitsAction.Config.CloseConfigDialog) },
     modifier = Modifier.testTag(StatsTestTags.HABITS_CONFIG_DIALOG),
     title = { Text(stringResource(Res.string.label_habits_config)) },
-    text = { HabitsConfigDialogContent(habitsState, demoMode, dispatch) },
+    text = {
+      Column {
+        HabitsConfigDialogContent(habitsState, demoMode, dispatch, Modifier.weight(1f, fill = false))
+        HabitsDialogErrorText(habitsState.dialogError)
+      }
+    },
     confirmButton = {
       Row(horizontalArrangement = Arrangement.spacedBy(Indent.xs)) {
         if (habitsState.editingConfigMemo != null) {
           TextButton(
             onClick = { dispatch(HabitsAction.ConfigDelete.RequestDeleteConfig) },
+            enabled = !habitsState.isSaving,
             colors =
               ButtonDefaults.textButtonColors(
                 contentColor = MaterialTheme.colorScheme.error,
@@ -81,7 +87,7 @@ fun HabitsConfigDialog(
             Text(stringResource(Res.string.action_delete))
           }
         }
-        Button(onClick = { dispatch(HabitsAction.Config.SaveConfigDialog) }) {
+        Button(onClick = { dispatch(HabitsAction.Config.SaveConfigDialog) }, enabled = !habitsState.isSaving) {
           Text(stringResource(Res.string.action_save))
         }
       }
@@ -129,15 +135,17 @@ private fun HabitsConfigDialogContent(
   habitsState: HabitsState,
   demoMode: Boolean,
   dispatch: (HabitsAction) -> Unit,
+  modifier: Modifier,
 ) {
   Column(
     verticalArrangement = Arrangement.spacedBy(Indent.s),
-    modifier = Modifier.verticalScroll(rememberScrollState()),
+    modifier = modifier.verticalScroll(rememberScrollState()),
   ) {
     habitsState.editingHabits.forEach { habit ->
       HabitConfigItem(
         habit = habit,
         demoMode = demoMode,
+        isSaving = habitsState.isSaving,
         onLabelChange = { dispatch(HabitsAction.Config.UpdateHabitLabel(habit.id, it)) },
         onColorChange = { dispatch(HabitsAction.Config.UpdateHabitColor(habit.id, it)) },
         onDelete = { dispatch(HabitsAction.Config.DeleteHabit(habit.id)) },
@@ -146,6 +154,7 @@ private fun HabitsConfigDialogContent(
 
     TextButton(
       onClick = { dispatch(HabitsAction.Config.AddHabit) },
+      enabled = !habitsState.isSaving,
       modifier = Modifier.fillMaxWidth(),
     ) {
       Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -159,6 +168,7 @@ private fun HabitsConfigDialogContent(
 private fun HabitConfigItem(
   habit: EditableHabit,
   demoMode: Boolean,
+  isSaving: Boolean,
   onLabelChange: (String) -> Unit,
   onColorChange: (HabitColor) -> Unit,
   onDelete: () -> Unit,
@@ -174,6 +184,7 @@ private fun HabitConfigItem(
       HabitLabelEditor(
         habit = habit,
         demoMode = demoMode,
+        isSaving = isSaving,
         onLabelChange = onLabelChange,
         onDelete = onDelete,
       )
@@ -187,6 +198,7 @@ private fun HabitConfigItem(
           ColorCircle(
             color = color,
             isSelected = habit.color == color,
+            enabled = !isSaving,
             onClick = { if (!isDemoHabit) onColorChange(color) },
           )
         }
@@ -199,6 +211,7 @@ private fun HabitConfigItem(
 private fun HabitLabelEditor(
   habit: EditableHabit,
   demoMode: Boolean,
+  isSaving: Boolean,
   onLabelChange: (String) -> Unit,
   onDelete: () -> Unit,
 ) {
@@ -224,8 +237,9 @@ private fun HabitLabelEditor(
       placeholder = { Text(stringResource(Res.string.hint_habit_name)) },
       singleLine = true,
       enabled = !isDemoHabit,
+      readOnly = isSaving,
     )
-    IconButton(onClick = onDelete) {
+    IconButton(onClick = onDelete, enabled = !isSaving) {
       Icon(
         Icons.Filled.Delete,
         contentDescription = stringResource(Res.string.action_cancel),
@@ -239,6 +253,7 @@ private fun HabitLabelEditor(
 private fun ColorCircle(
   color: HabitColor,
   isSelected: Boolean,
+  enabled: Boolean,
   onClick: () -> Unit,
 ) {
   val borderColor =
@@ -255,6 +270,6 @@ private fun ColorCircle(
         .clip(CircleShape)
         .background(Color(color.argb))
         .border(SELECTED_BORDER_WIDTH, borderColor, CircleShape)
-        .clickable(onClick = onClick),
+        .clickable(enabled = enabled, onClick = onClick),
   )
 }

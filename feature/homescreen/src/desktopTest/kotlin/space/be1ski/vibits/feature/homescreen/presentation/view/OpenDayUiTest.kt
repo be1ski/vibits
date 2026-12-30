@@ -123,7 +123,9 @@ class OpenDayUiTest {
       onNodeWithText("Mark as not done?").assertExists()
       habitsReducer.test(habitsState) {
         send(HabitsAction.SingleToggle.ConfirmSingleHabitToggle)
-        assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/read" to false), isDeleteConfirmed = true))
+        assertCommands(
+          HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/read" to false), isDeleteConfirmed = true, saveId = 1),
+        )
       }
     }
   }
@@ -149,7 +151,9 @@ class OpenDayUiTest {
       onNodeWithText("Mark as done?").assertExists()
       habitsReducer.test(habitsState) {
         send(HabitsAction.SingleToggle.ConfirmSingleHabitToggle)
-        assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/water" to true), isDeleteConfirmed = true))
+        assertCommands(
+          HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/water" to true), isDeleteConfirmed = true, saveId = 1),
+        )
       }
     }
   }
@@ -340,9 +344,13 @@ class OpenDayUiTest {
       applyHabitsActions()
       assertEquals(mapOf("#habits/gym" to true, "#habits/read" to false), habitsState.editorSelections)
 
+      onNode(hasText("Read") and inEditor).performClick()
+      onNode(hasText("Update") and inEditor).performClick()
+      applyHabitsActions()
+
       val saved = gymOnTuesday.copy(content = "#habits/daily 2026-11-17\n\n#habits/gym\n#habits/read\n")
       showMemos(listOf(gymAndRead, readAndWater, saved))
-      habits.send(HabitsAction.Response.MemoUpdated(saved))
+      habits.send(HabitsAction.Response.MemoSaved(saveId = 1))
       applyHabitsActions()
       onNodeWithTag(AppShellTestTags.HABIT_EDITOR_DIALOG).assertDoesNotExist()
       onNodeWithText("Edit day").performClick()
@@ -535,7 +543,7 @@ class OpenDayUiTest {
         habitsReducer.test(habitsState) {
           send(HabitsAction.Editor.RequestDelete)
           send(HabitsAction.Editor.ConfirmDelete)
-          assertCommands(HabitsEffect.DeleteMemo(memo))
+          assertCommands(HabitsEffect.DeleteMemo(memo, saveId = 1))
         }
         habits.send(HabitsAction.Editor.CloseEditor)
         applyHabitsActions()
@@ -554,7 +562,7 @@ class OpenDayUiTest {
       habitsReducer.test(habitsState) {
         send(HabitsAction.Editor.RequestDelete)
         send(HabitsAction.Editor.ConfirmDelete)
-        assertCommands(HabitsEffect.DeleteMemo(memos.first { it.name == "memos/d17" }))
+        assertCommands(HabitsEffect.DeleteMemo(memos.first { it.name == "memos/d17" }, saveId = 1))
       }
     }
 
