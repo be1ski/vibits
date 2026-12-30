@@ -15,6 +15,9 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
     }
     when (action) {
       is SettingsAction.Dialog.Open -> {
+        if (state.isOpen) {
+          return@reducer
+        }
         state {
           state.copy(
             isOpen = true,

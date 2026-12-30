@@ -57,8 +57,6 @@ internal fun VibitsApp(
     appState = appState,
     memosState = memosState,
     settingsState = settingsState,
-    currentLanguage = config.appLanguage,
-    currentTheme = config.appTheme,
   )
 
   val wideLayout = LocalWideLayout.current
@@ -113,9 +111,6 @@ private fun VibitsAppShell(
       memosState = memosState,
       habitsState = habitsState,
       settingsState = settingsState,
-      currentLanguage = config.appLanguage,
-      currentTheme = config.appTheme,
-      syncDebounceSeconds = settingsState.selectedSyncDebounceSeconds,
       exportService = config.exportService,
       testLogs = testLogs,
       updateAvailability = updateState.availability,
@@ -131,9 +126,6 @@ private fun VibitsAppShell(
       appState = appState,
       memosState = memosState,
       habitsState = habitsState,
-      currentLanguage = config.appLanguage,
-      currentTheme = config.appTheme,
-      syncDebounceSeconds = settingsState.selectedSyncDebounceSeconds,
       today = today,
       clock = clock,
     )
