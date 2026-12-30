@@ -90,7 +90,7 @@ class SettingsReducerTest {
   }
 
   @Test
-  fun `when Close then closes dialog`() =
+  fun `when Dismiss then closes dialog`() =
     settingsReducer.test(
       SettingsState(
         isOpen = true,
@@ -98,18 +98,9 @@ class SettingsReducerTest {
         validationError = CredentialValidationError.CONNECTION_FAILED,
       ),
     ) {
-      send(SettingsAction.Dialog.Close)
-
-      assertState { !isOpen && !showLogsDialog && validationError == null }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when Dismiss then closes dialog`() =
-    settingsReducer.test(SettingsState(isOpen = true)) {
       send(SettingsAction.Dialog.Dismiss)
 
-      assertState { !isOpen }
+      assertState { !isOpen && !showLogsDialog && validationError == null }
       assertNoEffects()
     }
 
@@ -347,7 +338,6 @@ class SettingsReducerTest {
     listOf(
       SettingsAction.Reset.CancelReset,
       SettingsAction.Dialog.Dismiss,
-      SettingsAction.Dialog.Close,
       openSettings,
     ).forEach { action ->
       settingsReducer.test(runningReset) {

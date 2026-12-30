@@ -18,9 +18,5 @@ internal val credentialsReducer: Reducer<MemosAction.Credentials, MemosState, Me
         val current = if (action.value == state.token) state else state.withNewLoadGeneration()
         state { current.copy(token = action.value, writeFailure = null) }
       }
-
-      is MemosAction.Credentials.CredentialsLoaded -> {
-        state { state.copy(baseUrl = action.baseUrl, token = action.token) }
-      }
     }
   }

@@ -192,7 +192,6 @@ class SettingsConnectionReducerTest {
   fun `when anything but text or a result comes while connecting then nothing changes`() =
     listOf(
       open,
-      SettingsAction.Dialog.Close,
       SettingsAction.Dialog.Dismiss,
       SettingsAction.Input.SelectMode(AppMode.OFFLINE),
       SettingsAction.Input.SelectLanguage(AppLanguage.RUSSIAN),
@@ -246,7 +245,6 @@ class SettingsConnectionReducerTest {
       SettingsAction.Input.UpdateToken("token-c"),
       SettingsAction.Input.SelectMode(AppMode.OFFLINE),
       SettingsAction.Dialog.Dismiss,
-      SettingsAction.Dialog.Close,
       SettingsAction.SaveAndLogs.Save,
       SettingsAction.Reset.RequestReset,
     ).forEach { action -> assertQuestionGone(asking, action) }
