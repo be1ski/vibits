@@ -4,6 +4,7 @@ import space.be1ski.vibits.core.elm.Reducer
 import space.be1ski.vibits.core.elm.reducer
 import space.be1ski.vibits.feature.onboarding.presentation.action.OnboardingAction
 import space.be1ski.vibits.feature.onboarding.presentation.effect.OnboardingEffect
+import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingError
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingStep
 
@@ -11,7 +12,7 @@ internal val habitReducer: Reducer<OnboardingAction.Habit, OnboardingState, Onbo
   reducer { action, state ->
     when (action) {
       is OnboardingAction.Habit.UpdateHabitName -> {
-        state { state.copy(habitName = action.name, creationError = null) }
+        state { state.copy(habitName = action.name, error = null) }
       }
 
       is OnboardingAction.Habit.UpdateHabitColor -> {
@@ -19,8 +20,9 @@ internal val habitReducer: Reducer<OnboardingAction.Habit, OnboardingState, Onbo
       }
 
       is OnboardingAction.Habit.CreateHabit -> {
+        if (state.isCreatingHabit || state.habitCreated) return@reducer
         if (state.habitName.isNotBlank()) {
-          state { state.copy(isCreatingHabit = true, creationError = null) }
+          state { state.copy(isCreatingHabit = true, error = null) }
           command(
             OnboardingEffect.Command.CreateFirstHabit(
               state.habitName,
@@ -29,7 +31,7 @@ internal val habitReducer: Reducer<OnboardingAction.Habit, OnboardingState, Onbo
             ),
           )
         } else {
-          state { state.copy(creationError = "habit_name_required") }
+          state { state.copy(error = OnboardingError.HabitNameRequired) }
         }
       }
 
@@ -47,7 +49,7 @@ internal val habitReducer: Reducer<OnboardingAction.Habit, OnboardingState, Onbo
         state {
           state.copy(
             isCreatingHabit = false,
-            creationError = action.error,
+            error = OnboardingError.SaveFailed,
           )
         }
       }

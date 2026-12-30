@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import space.be1ski.vibits.core.ui.test.captureAllVariants
 import space.be1ski.vibits.core.utils.habits.DemoHabit
 import space.be1ski.vibits.feature.onboarding.domain.model.HabitPreset
+import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingError
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingStep
 import kotlin.test.Test
@@ -35,6 +36,24 @@ class OnboardingScreenshotTest {
             currentStep = OnboardingStep.ChoosePreset,
             presets = testPresets,
             selectedPresetId = "exercise",
+          ),
+        onAction = {},
+      )
+    }
+
+  @Test
+  fun `when a preset habit cannot be saved then captures preset step with the error`() =
+    captureAllVariants(
+      "onboarding_choose_preset_error",
+      assertions = { onNodeWithTag(OnboardingTestTags.CHOOSE_PRESET_ERROR).assertIsDisplayed() },
+    ) {
+      OnboardingScreen(
+        state =
+          OnboardingState(
+            currentStep = OnboardingStep.ChoosePreset,
+            presets = testPresets,
+            selectedPresetId = "exercise",
+            error = OnboardingError.SaveFailed,
           ),
         onAction = {},
       )
@@ -71,7 +90,7 @@ class OnboardingScreenshotTest {
             presets = testPresets,
             selectedPresetId = "exercise",
             habitName = "",
-            creationError = "habit_name_required",
+            error = OnboardingError.HabitNameRequired,
           ),
         onAction = {},
       )
@@ -84,5 +103,17 @@ class OnboardingScreenshotTest {
       assertions = { onNodeWithTag(OnboardingTestTags.SUCCESS_SCREEN).assertIsDisplayed() },
     ) {
       OnboardingScreen(state = OnboardingState(currentStep = OnboardingStep.Success), onAction = {})
+    }
+
+  @Test
+  fun `when the check-in cannot be saved then captures success screen with the error`() =
+    captureAllVariants(
+      "onboarding_success_error",
+      assertions = { onNodeWithTag(OnboardingTestTags.SUCCESS_ERROR).assertIsDisplayed() },
+    ) {
+      OnboardingScreen(
+        state = OnboardingState(currentStep = OnboardingStep.Success, error = OnboardingError.SaveFailed),
+        onAction = {},
+      )
     }
 }

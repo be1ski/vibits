@@ -78,33 +78,7 @@ class OnboardingEffectHandlerTest {
           ),
         ).toList()
 
-      assertEquals(1, actions.size)
-      assertTrue(actions[0] is OnboardingAction.Habit.HabitCreationFailed)
-      val failed = actions[0] as OnboardingAction.Habit.HabitCreationFailed
-      assertEquals("Network error", failed.error)
-    }
-
-  @Test
-  fun `when CreateFirstHabit fails with null message then emits Unknown error`() =
-    runTest {
-      val memosRepo =
-        FakeMemosRepository().apply {
-          createMemoResult = Result.failure(RuntimeException())
-        }
-      val handler = createHandler(memosRepository = memosRepo)
-
-      val actions =
-        handler(
-          OnboardingEffect.Command.CreateFirstHabit(
-            name = "Exercise",
-            presetId = "custom",
-            color = DefaultHabitColor,
-          ),
-        ).toList()
-
-      assertEquals(1, actions.size)
-      val failed = actions[0] as OnboardingAction.Habit.HabitCreationFailed
-      assertEquals("Unknown error", failed.error)
+      assertEquals(listOf<OnboardingAction>(OnboardingAction.Habit.HabitCreationFailed), actions)
     }
 
   @Test
@@ -140,14 +114,32 @@ class OnboardingEffectHandlerTest {
     }
 
   @Test
-  fun `when MarkFirstCheckIn fails then emits no actions`() =
+  fun `when the check-in write fails then emits FirstCheckInFailed and the retry emits FirstCheckInCreated`() =
     runTest {
-      val memosRepo = FakeMemosRepository().apply { cachedMemosResult = emptyList() }
+      val memosRepo =
+        FakeMemosRepository().apply {
+          cachedMemosResult =
+            listOf(
+              Memo(
+                name = "memos/1",
+                content = "#habits/config\nWater | #habits/water",
+                createTime = LocalDate(2026, 1, 28).atStartOfDayIn(TimeZone.UTC),
+              ),
+            )
+          createMemoResult = Result.failure(Exception("Disk is full"))
+        }
       val handler = createHandler(memosRepository = memosRepo)
 
-      val actions = handler(OnboardingEffect.Command.MarkFirstCheckIn).toList()
+      val failed = handler(OnboardingEffect.Command.MarkFirstCheckIn).toList()
 
-      assertTrue(actions.isEmpty())
+      assertEquals(listOf<OnboardingAction>(OnboardingAction.Completion.FirstCheckInFailed), failed)
+      assertEquals(1, memosRepo.createMemoCalls)
+
+      memosRepo.createMemoResult = Result.success(Memo("memos/2", "daily"))
+      val retried = handler(OnboardingEffect.Command.MarkFirstCheckIn).toList()
+
+      assertEquals(listOf<OnboardingAction>(OnboardingAction.Completion.FirstCheckInCreated), retried)
+      assertEquals(2, memosRepo.createMemoCalls)
     }
 
   private fun createHandler(memosRepository: FakeMemosRepository = FakeMemosRepository()): OnboardingEffectHandler {
