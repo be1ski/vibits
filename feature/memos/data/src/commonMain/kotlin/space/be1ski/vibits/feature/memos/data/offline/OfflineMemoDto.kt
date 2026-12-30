@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.memos.data.offline
 
+import kotlinx.serialization.Required
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -13,5 +14,5 @@ data class OfflineMemoDto(
 
 @Serializable
 data class OfflineMemosFileDto(
-  val memos: List<OfflineMemoDto> = emptyList(),
+  @Required val memos: List<OfflineMemoDto> = emptyList(),
 )
