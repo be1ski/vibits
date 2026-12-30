@@ -15,10 +15,8 @@
     <string name="action_delete">Удалить</string>
     <string name="action_details">Подробнее</string>
     <string name="action_discard_and_switch">Удалить и переключиться</string>
-    <string name="action_add_first_habit">Добавить первую привычку</string>
     <string name="action_edit_anyway">Редактировать всё равно</string>
     <string name="action_go_to_dashboard">Перейти на главный экран</string>
-    <string name="action_hide_details">Скрыть подробности привычки</string>
     <string name="action_mark_first_checkin">Сделать первую отметку</string>
     <string name="action_maybe_later">Позже</string>
     <string name="action_next">Далее</string>
@@ -29,7 +27,6 @@
     <string name="action_reset_settings_only">Сбросить только настройки</string>
     <string name="action_reset_with_memos">Сбросить всё (включая воспоминания)</string>
     <string name="action_save">Сохранить</string>
-    <string name="action_show_details">Показать подробности привычки</string>
     <string name="action_start_tracking">Начать отслеживание</string>
     <string name="action_track">Отметить</string>
     <string name="action_track_today">Отметить сегодня</string>
@@ -75,12 +72,7 @@
         <item quantity="other">Обнаружено конфликтов: %1$d</item>
     </plurals>
     <string name="format_active_since">Активно с %1$s</string>
-    <string name="format_app_version">Версия: %1$s</string>
-    <string name="format_credentials">Учётные данные: %1$s</string>
-    <string name="format_environment">Окружение: %1$s</string>
     <string name="format_habits_progress">Привычек выполнено: %1$d из %2$d</string>
-    <string name="format_memos_db">База воспоминаний: %1$s</string>
-    <string name="format_offline_storage">Офлайн: %1$s</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d привычек</string>
     <plurals name="format_tooltip_memos">
         <item quantity="one">%1$s: %2$d воспоминание</item>
@@ -104,29 +96,21 @@
         <item quantity="many">%1$d воспоминаний сегодня</item>
         <item quantity="other">%1$d воспоминания сегодня</item>
     </plurals>
-    <string name="format_memos_this_week">%1$d воспоминаний за неделю</string>
-    <string name="format_memos_in_month">%1$d воспоминаний в %2$s</string>
-    <string name="format_memos_in_quarter">%1$d воспоминаний в %2$s</string>
-    <string name="format_memos_in_year">%1$d воспоминаний в %2$d</string>
     <string name="action_show_memos">Показать воспоминания</string>
     <string name="action_hide_memos">Скрыть воспоминания</string>
-    <string name="action_write">Записать</string>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Добавьте воспоминание с конфигурацией привычек, чтобы начать отслеживание.</string>
     <string name="hint_base_url">https://memos.example.com</string>
     <string name="hint_habit_name">Например: утренняя зарядка</string>
-    <string name="hint_habits_config">Зарядка | #habits/gym\nЧтение | #habits/reading</string>
     <string name="hint_write_memo">Запишите воспоминание...</string>
 
     <!-- Labels -->
     <string name="label_access_token">Токен доступа</string>
-    <string name="label_activity">Активность</string>
     <string name="label_all_habits">Все</string>
     <string name="label_app_mode">Режим приложения</string>
     <string name="label_base_url">Адрес сервера</string>
     <string name="label_credentials">Учётные данные</string>
-    <string name="label_demo_mode">Демо-режим</string>
     <string name="label_environment">Окружение</string>
     <string name="label_habits_config">Конфигурация привычек</string>
     <string name="label_habit_color">Цвет привычки</string>
@@ -137,7 +121,6 @@
     <string name="label_post_filter">Фильтр воспоминаний</string>
     <string name="label_selected">Выбрано</string>
     <string name="label_storage">Хранилище</string>
-    <string name="label_success_rate">Процент выполнения</string>
     <string name="label_summary">Сводка</string>
     <string name="label_sync_debounce">Интервал автосинхронизации</string>
     <string name="label_time_day">День</string>
@@ -165,7 +148,6 @@
     <string name="msg_delete_day_warning">Удалить этот день? Запись с отметками будет безвозвратно удалена из воспоминаний.</string>
     <string name="msg_edit_config_warning">Изменение этой конфигурации повлияет на все исторические данные. Для прошлых дней новые привычки будут показаны как «не выполнено».</string>
     <string name="msg_edit_config_warning_detail">Рекомендуется создать новую конфигурацию. Исторические данные сохранят старую конфигурацию, а новые — будут использовать новую.</string>
-    <string name="msg_empty_state_no_habits">Создайте привычку, чтобы начать офлайн-отслеживание.</string>
     <string name="msg_fill_all_fields">Заполните все поля</string>
     <string name="msg_habit_name_required">Укажите название привычки</string>
     <string name="msg_habit_setup">Придумайте понятное название для привычки.</string>
@@ -173,8 +155,6 @@
     <string name="msg_no_habits_tracked">Нет отмеченных привычек</string>
     <string name="msg_no_habits_yet">Привычек пока нет.</string>
     <string name="msg_no_logs">Логов пока нет.</string>
-    <string name="msg_no_memos_yet">За этот период воспоминаний нет.</string>
-    <string name="msg_reset_confirm">Сбросить приложение? Все данные будут удалены.</string>
     <string name="msg_reset_choose_option">Выберите вариант сброса:</string>
     <string name="msg_reset_unsent_changes">Изменения, которые ещё не отправлены на сервер, пропадут.</string>
     <string name="msg_reset_failed">Не удалось выполнить сброс. Попробуйте ещё раз.</string>
@@ -242,18 +222,10 @@
     <string name="nav_memos">Воспоминания</string>
     <string name="nav_settings">Настройки</string>
 
-    <!-- Privacy -->
-    <string name="privacy_hidden_content">Скрытый контент</string>
-    <string name="privacy_hidden_habit">Скрытая привычка</string>
-
     <!-- Time periods -->
-    <string name="time_month">Месяц</string>
     <string name="time_months">Месяцы</string>
-    <string name="time_quarter">Квартал</string>
     <string name="time_quarters">Кварталы</string>
-    <string name="time_week">Неделя</string>
     <string name="time_weeks">Недели</string>
-    <string name="time_year">Год</string>
     <string name="time_years">Годы</string>
 
     <!-- Titles -->
@@ -267,7 +239,6 @@
     <string name="title_edit_config_warning">Редактировать существующую конфигурацию?</string>
     <string name="title_edit_day">Изменить отметки</string>
     <string name="title_edit_memo">Редактировать воспоминание</string>
-    <string name="title_empty_state_no_habits">Привычек пока нет</string>
     <string name="title_habit_setup">Настройте привычку</string>
     <string name="title_logs">Логи (%1$d)</string>
     <string name="title_sync_logs">Логи синхронизации (%1$d)</string>
@@ -299,7 +270,6 @@
     <string name="title_state_loading">Загрузка данных</string>
 
     <!-- Sync state panel -->
-    <string name="action_sync">Синхронизировать</string>
     <string name="action_keep_local">Оставить локальную</string>
     <string name="action_keep_server">Оставить серверную</string>
     <plurals name="format_pending_sync">
@@ -310,7 +280,6 @@
     </plurals>
     <string name="format_sync_debounce_seconds">%1$d с</string>
     <string name="msg_sync_conflict">Локальные изменения конфликтуют с сервером. Выберите, какую версию оставить.</string>
-    <string name="msg_sync_failed">Ошибка синхронизации: %1$s</string>
     <string name="msg_syncing">Синхронизация...</string>
     <string name="label_sync_failed">Ошибка синхронизации</string>
     <string name="label_synced">Синхронизировано</string>

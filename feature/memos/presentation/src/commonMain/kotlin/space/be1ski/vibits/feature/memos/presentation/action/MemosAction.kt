@@ -19,8 +19,6 @@ sealed interface MemosAction : Action {
       val value: String,
     ) : Credentials
 
-    data object EditCredentials : Credentials
-
     data class CredentialsLoaded(
       val baseUrl: String,
       val token: String,
@@ -29,8 +27,6 @@ sealed interface MemosAction : Action {
 
   sealed interface Loading : MemosAction {
     data object LoadMemos : Loading
-
-    data object LoadCachedMemos : Loading
 
     /** Refresh memos from cache, also when memos are already shown (used after local changes). */
     data object RefreshMemos : Loading

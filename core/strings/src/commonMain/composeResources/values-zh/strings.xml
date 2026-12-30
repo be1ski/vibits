@@ -16,9 +16,7 @@
     <string name="action_delete">删除</string>
     <string name="action_details">详情</string>
     <string name="action_discard_and_switch">放弃并切换</string>
-    <string name="action_add_first_habit">添加第一个习惯</string>
     <string name="action_go_to_dashboard">前往仪表板</string>
-    <string name="action_hide_details">隐藏详情</string>
     <string name="action_mark_first_checkin">标记第一次打卡</string>
     <string name="action_maybe_later">稍后再说</string>
     <string name="action_next">下一个</string>
@@ -29,7 +27,6 @@
     <string name="action_reset_settings_only">仅重置设置</string>
     <string name="action_reset_with_memos">重置所有内容（包括回忆）</string>
     <string name="action_save">保存</string>
-    <string name="action_show_details">显示详情</string>
     <string name="action_start_tracking">开始记录</string>
     <string name="action_track">记录</string>
     <string name="action_track_today">今日记录</string>
@@ -68,12 +65,7 @@
     <string name="month_dec">12月</string>
 
     <!-- Format strings -->
-    <string name="format_app_version">版本: %1$s</string>
-    <string name="format_credentials">凭证: %1$s</string>
-    <string name="format_environment">环境: %1$s</string>
     <string name="format_habits_progress">已完成 %1$d / %2$d 个习惯</string>
-    <string name="format_memos_db">备忘数据库: %1$s</string>
-    <string name="format_offline_storage">离线: %1$s</string>
     <string name="format_month_day">%1$s%2$d日</string>
     <string name="format_month_day_year">%3$d年%1$s%2$d日</string>
     <string name="format_month_year">%2$d年%1$s</string>
@@ -84,13 +76,8 @@
     <plurals name="format_memos_today">
         <item quantity="other">今天 %1$d 条备忘</item>
     </plurals>
-    <string name="format_memos_this_week">本周 %1$d 条备忘</string>
-    <string name="format_memos_in_month">%2$s %1$d 条备忘</string>
-    <string name="format_memos_in_quarter">%2$s %1$d 条备忘</string>
-    <string name="format_memos_in_year">%2$d年 %1$d 条备忘</string>
     <string name="action_show_memos">显示备忘</string>
     <string name="action_hide_memos">隐藏备忘</string>
-    <string name="action_write">写</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d 习惯</string>
     <plurals name="format_tooltip_memos">
         <item quantity="other">%1$s: %2$d 条备忘</item>
@@ -100,17 +87,14 @@
     <string name="hint_add_habits_config">添加习惯配置备忘以开始跟踪。</string>
     <string name="hint_base_url">https://memos.example.com</string>
     <string name="hint_habit_name">例如，晨练</string>
-    <string name="hint_habits_config">健身 | #habits/gym\n阅读 | #habits/reading</string>
     <string name="hint_write_memo">写一条备忘...</string>
 
     <!-- Labels -->
     <string name="label_access_token">访问令牌</string>
-    <string name="label_activity">活动</string>
     <string name="label_all_habits">全部</string>
     <string name="label_app_mode">应用模式</string>
     <string name="label_base_url">服务器地址</string>
     <string name="label_credentials">凭证</string>
-    <string name="label_demo_mode">演示模式</string>
     <string name="label_environment">环境</string>
     <string name="label_habits_config">习惯配置</string>
     <string name="label_habit_color">习惯颜色</string>
@@ -121,7 +105,6 @@
     <string name="label_post_filter">筛选</string>
     <string name="label_selected">已选择</string>
     <string name="label_storage">存储</string>
-    <string name="label_success_rate">成功率</string>
     <string name="label_summary">汇总</string>
     <string name="label_sync_debounce">自动同步延迟</string>
     <string name="label_theme">主题</string>
@@ -154,7 +137,6 @@
     <string name="msg_save_failed">无法保存。请重试。</string>
     <string name="msg_delete_day_confirm">未选择任何习惯。该日记录将被删除。</string>
     <string name="msg_delete_day_warning">您确定要删除这一天的条目吗？这将永久删除您备忘录中的跟踪帖子。</string>
-    <string name="msg_empty_state_no_habits">创建习惯以开始离线记录。</string>
     <string name="msg_fill_all_fields">请填写所有字段</string>
     <string name="msg_habit_name_required">习惯名称为必填项</string>
     <string name="msg_habit_setup">为您的习惯起一个有意义的名称。</string>
@@ -162,8 +144,6 @@
     <string name="msg_no_habits_tracked">未记录任何习惯</string>
     <string name="msg_no_habits_yet">尚未配置任何习惯。</string>
     <string name="msg_no_logs">暂无日志</string>
-    <string name="msg_no_memos_yet">该时期暂无备忘。</string>
-    <string name="msg_reset_confirm">确定要重置应用吗？所有数据将被清除。</string>
     <string name="msg_reset_choose_option">选择重置选项：</string>
     <string name="msg_reset_unsent_changes">尚未发送到服务器的更改将会丢失。</string>
     <string name="msg_reset_failed">无法重置。请重试。</string>
@@ -230,18 +210,10 @@
     <string name="nav_memos">备忘</string>
     <string name="nav_settings">设置</string>
 
-    <!-- Privacy -->
-    <string name="privacy_hidden_content">隐藏内容</string>
-    <string name="privacy_hidden_habit">隐藏的习惯</string>
-
     <!-- Time periods -->
-    <string name="time_month">月</string>
     <string name="time_months">月份</string>
-    <string name="time_quarter">季度</string>
     <string name="time_quarters">季度</string>
-    <string name="time_week">周</string>
     <string name="time_weeks">周</string>
-    <string name="time_year">年</string>
     <string name="time_years">年</string>
 
     <!-- Titles -->
@@ -255,7 +227,6 @@
     <string name="title_edit_config_warning">编辑现有配置？</string>
     <string name="title_edit_day">编辑日记录</string>
     <string name="title_edit_memo">编辑备忘</string>
-    <string name="title_empty_state_no_habits">暂无习惯</string>
     <string name="title_habit_setup">设置您的习惯</string>
     <string name="title_logs">日志 (%1$d)</string>
     <string name="title_sync_logs">同步日志 (%1$d)</string>
@@ -287,7 +258,6 @@
     <string name="title_state_loading">正在加载数据</string>
 
     <!-- Sync -->
-    <string name="action_sync">同步</string>
     <string name="action_keep_local">保留本地</string>
     <string name="action_keep_server">保留服务器</string>
     <plurals name="format_pending_sync">
@@ -295,7 +265,6 @@
     </plurals>
     <string name="format_sync_debounce_seconds">%1$d 秒</string>
     <string name="msg_sync_conflict">您的本地更改与服务器冲突。请选择保留哪个版本。</string>
-    <string name="msg_sync_failed">同步失败：%1$s</string>
     <string name="msg_syncing">同步中...</string>
     <string name="label_sync_failed">同步失败</string>
     <string name="label_synced">已同步</string>

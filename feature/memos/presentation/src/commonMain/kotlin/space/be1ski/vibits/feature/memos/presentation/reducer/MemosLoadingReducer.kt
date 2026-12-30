@@ -25,10 +25,6 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
         }
       }
 
-      is MemosAction.Loading.LoadCachedMemos -> {
-        command(MemosEffect.LoadCachedMemos)
-      }
-
       is MemosAction.Loading.RefreshMemos -> {
         command(MemosEffect.RefreshMemos)
       }

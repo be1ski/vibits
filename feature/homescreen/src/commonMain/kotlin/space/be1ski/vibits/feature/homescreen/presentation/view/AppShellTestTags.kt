@@ -8,7 +8,6 @@ object AppShellTestTags {
   const val BOTTOM_NAV_HABITS = "app_nav_habits"
   const val BOTTOM_NAV_STATS = "app_nav_stats"
   const val BOTTOM_NAV_FEED = "app_nav_feed"
-  const val FAB = "app_fab"
   const val HABIT_EDITOR_DIALOG = "app_habit_editor_dialog"
   const val SIDEBAR_NAV_HABITS = "desktop_nav_habits"
   const val SIDEBAR_NAV_STATS = "desktop_nav_stats"

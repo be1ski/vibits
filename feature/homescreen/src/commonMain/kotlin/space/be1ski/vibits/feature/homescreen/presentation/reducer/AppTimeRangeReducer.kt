@@ -13,19 +13,6 @@ import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 internal val timeRangeReducer: Reducer<AppAction.TimeRange, AppState, AppEffect, Nothing> =
   reducer { action, state ->
     when (action) {
-      is AppAction.TimeRange.SetHabitsTab -> {
-        state { state.copy(habitsTimeRangeTab = action.tab) }
-      }
-
-      is AppAction.TimeRange.SetPostsTab -> {
-        state { state.copy(postsTimeRangeTab = action.tab) }
-        command(AppEffect.SavePostsTimeRangeTab(action.tab))
-      }
-
-      is AppAction.TimeRange.SetPeriodStartDate -> {
-        state { state.copy(periodStartDate = action.date) }
-      }
-
       is AppAction.TimeRange.SetActivityRange -> {
         state { state.copy(periodStartDate = GetActivityRangeStartDateUseCase(action.range)) }
       }

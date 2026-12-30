@@ -19,11 +19,6 @@ internal val credentialsReducer: Reducer<MemosAction.Credentials, MemosState, Me
         state { current.copy(token = action.value, writeFailure = null) }
       }
 
-      is MemosAction.Credentials.EditCredentials -> {
-        state { state.copy(credentialsMode = true, writeFailure = null) }
-        command(MemosEffect.LoadCredentials)
-      }
-
       is MemosAction.Credentials.CredentialsLoaded -> {
         state { state.copy(baseUrl = action.baseUrl, token = action.token) }
       }

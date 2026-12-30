@@ -16,9 +16,7 @@
     <string name="action_delete">Видалити</string>
     <string name="action_details">Деталі</string>
     <string name="action_discard_and_switch">Видалити й переключитися</string>
-    <string name="action_add_first_habit">Додати першу звичку</string>
     <string name="action_go_to_dashboard">Перейти до панелі</string>
-    <string name="action_hide_details">Сховати деталі</string>
     <string name="action_mark_first_checkin">Відмітити першу запис</string>
     <string name="action_maybe_later">Можливо пізніше</string>
     <string name="action_next">Далі</string>
@@ -29,7 +27,6 @@
     <string name="action_reset_settings_only">Скинути лише налаштування</string>
     <string name="action_reset_with_memos">Скинути все (включно зі спогадами)</string>
     <string name="action_save">Зберегти</string>
-    <string name="action_show_details">Показати деталі</string>
     <string name="action_start_tracking">Почати відстеження</string>
     <string name="action_track">Відмітити</string>
     <string name="action_track_today">Відмітити сьогодні</string>
@@ -68,12 +65,7 @@
     <string name="month_dec">Гру</string>
 
     <!-- Format strings -->
-    <string name="format_app_version">Версія: %1$s</string>
-    <string name="format_credentials">Облікові дані: %1$s</string>
-    <string name="format_environment">Середовище: %1$s</string>
     <string name="format_habits_progress">Виконано %1$d з %2$d звичок</string>
-    <string name="format_memos_db">База нотаток: %1$s</string>
-    <string name="format_offline_storage">Офлайн: %1$s</string>
     <string name="format_month_day">%2$d %1$s</string>
     <string name="format_month_day_year">%2$d %1$s %3$d</string>
     <string name="format_month_year">%1$s %2$d</string>
@@ -90,13 +82,8 @@
         <item quantity="many">%1$d нотаток сьогодні</item>
         <item quantity="other">%1$d нотатки сьогодні</item>
     </plurals>
-    <string name="format_memos_this_week">%1$d нотаток цього тижня</string>
-    <string name="format_memos_in_month">%1$d нотаток за %2$s</string>
-    <string name="format_memos_in_quarter">%1$d нотаток за %2$s</string>
-    <string name="format_memos_in_year">%1$d нотаток за %2$d</string>
     <string name="action_show_memos">Показати нотатки</string>
     <string name="action_hide_memos">Сховати нотатки</string>
-    <string name="action_write">Написати</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d звичок</string>
     <plurals name="format_tooltip_memos">
         <item quantity="one">%1$s: %2$d нотатка</item>
@@ -109,17 +96,14 @@
     <string name="hint_add_habits_config">Додайте нотатку з конфігурацією звичок, щоб почати відстеження.</string>
     <string name="hint_base_url">https://memos.example.com</string>
     <string name="hint_habit_name">напр., Ранкова зарядка</string>
-    <string name="hint_habits_config">Гімнастика | #habits/gym\nЧитання | #habits/reading</string>
     <string name="hint_write_memo">Напишіть нотатку...</string>
 
     <!-- Labels -->
     <string name="label_access_token">Токен доступу</string>
-    <string name="label_activity">Активність</string>
     <string name="label_all_habits">Всі</string>
     <string name="label_app_mode">Режим додатку</string>
     <string name="label_base_url">Base URL</string>
     <string name="label_credentials">Облікові дані</string>
-    <string name="label_demo_mode">Демо-режим</string>
     <string name="label_environment">Середовище</string>
     <string name="label_habits_config">Конфігурація звичок</string>
     <string name="label_habit_color">Колір звички</string>
@@ -130,7 +114,6 @@
     <string name="label_post_filter">Фільтр</string>
     <string name="label_selected">Обрано</string>
     <string name="label_storage">Сховище</string>
-    <string name="label_success_rate">Успішність</string>
     <string name="label_summary">Зведення</string>
     <string name="label_sync_debounce">Затримка автосинхронізації</string>
     <string name="label_time_day">День</string>
@@ -165,7 +148,6 @@
     <string name="msg_save_failed">Не вдалося зберегти. Спробуйте знову.</string>
     <string name="msg_delete_day_confirm">Звички не обрано. Запис за цей день буде видалено.</string>
     <string name="msg_delete_day_warning">Ви впевнені, що хочете видалити запис за цей день? Пост з відмітками буде видалено з ваших нотаток назавжди.</string>
-    <string name="msg_empty_state_no_habits">Створіть звичку, щоб почати відстеження в офлайн-режимі.</string>
     <string name="msg_fill_all_fields">Заповніть усі поля</string>
     <string name="msg_habit_name_required">Назва звички обов'язкова</string>
     <string name="msg_habit_setup">Придумайте значущу назву для вашої звички.</string>
@@ -173,8 +155,6 @@
     <string name="msg_no_habits_tracked">Звички не відстежені</string>
     <string name="msg_no_habits_yet">Звички ще не налаштовано.</string>
     <string name="msg_no_logs">Логів поки немає</string>
-    <string name="msg_no_memos_yet">Немає нотаток за цей період.</string>
-    <string name="msg_reset_confirm">Ви впевнені, що хочете скинути додаток? Усі дані буде видалено.</string>
     <string name="msg_reset_choose_option">Оберіть варіант скидання:</string>
     <string name="msg_reset_unsent_changes">Зміни, які ще не надіслано на сервер, буде втрачено.</string>
     <string name="msg_reset_failed">Не вдалося виконати скидання. Спробуйте знову.</string>
@@ -242,18 +222,10 @@
     <string name="nav_memos">Нотатки</string>
     <string name="nav_settings">Налаштування</string>
 
-    <!-- Privacy -->
-    <string name="privacy_hidden_content">Прихований вміст</string>
-    <string name="privacy_hidden_habit">Прихована звичка</string>
-
     <!-- Time periods -->
-    <string name="time_month">Місяць</string>
     <string name="time_months">Місяці</string>
-    <string name="time_quarter">Квартал</string>
     <string name="time_quarters">Квартали</string>
-    <string name="time_week">Тиждень</string>
     <string name="time_weeks">Тижні</string>
-    <string name="time_year">Рік</string>
     <string name="time_years">Роки</string>
 
     <!-- Titles -->
@@ -267,7 +239,6 @@
     <string name="title_edit_config_warning">Редагувати наявну конфігурацію?</string>
     <string name="title_edit_day">Редагувати день</string>
     <string name="title_edit_memo">Редагувати нотатку</string>
-    <string name="title_empty_state_no_habits">Звичок поки немає</string>
     <string name="title_habit_setup">Налаштуйте вашу звичку</string>
     <string name="title_logs">Логи (%1$d)</string>
     <string name="title_sync_logs">Логи синхронізації (%1$d)</string>
@@ -299,7 +270,6 @@
     <string name="title_state_loading">Завантаження даних</string>
 
     <!-- Sync -->
-    <string name="action_sync">Синхронізувати</string>
     <string name="action_keep_local">Залишити локальні</string>
     <string name="action_keep_server">Залишити серверні</string>
     <plurals name="format_pending_sync">
@@ -310,7 +280,6 @@
     </plurals>
     <string name="format_sync_debounce_seconds">%1$d сек</string>
     <string name="msg_sync_conflict">Ваші локальні зміни конфліктують із сервером. Виберіть, яку версію зберегти.</string>
-    <string name="msg_sync_failed">Помилка синхронізації: %1$s</string>
     <string name="msg_syncing">Синхронізація...</string>
     <string name="label_sync_failed">Помилка синхронізації</string>
     <string name="label_synced">Синхронізовано</string>
