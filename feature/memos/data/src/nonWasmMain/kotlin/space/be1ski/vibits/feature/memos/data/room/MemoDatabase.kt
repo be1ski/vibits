@@ -9,7 +9,7 @@ import space.be1ski.vibits.feature.memos.data.room.sync.SyncOperationEntity
 @Database(
   entities = [MemoEntity::class, SyncOperationEntity::class],
   version = 2,
-  exportSchema = false,
+  exportSchema = true,
 )
 @ConstructedBy(MemoDatabaseConstructor::class)
 abstract class MemoDatabase : RoomDatabase() {
@@ -17,3 +17,7 @@ abstract class MemoDatabase : RoomDatabase() {
 
   abstract fun syncOperationDao(): SyncOperationDao
 }
+
+val memoDatabase: MemoDatabase by lazy { memoDatabaseBuilder().buildWithMigrations() }
+
+internal fun RoomDatabase.Builder<MemoDatabase>.buildWithMigrations(): MemoDatabase = addMigrations(MIGRATION_1_2).build()
