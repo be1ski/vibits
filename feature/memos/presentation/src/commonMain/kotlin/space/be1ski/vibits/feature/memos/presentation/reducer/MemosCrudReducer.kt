@@ -10,17 +10,15 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
   reducer { action, state ->
     when (action) {
       is MemosAction.Crud.CreateMemo -> {
-        state { state.copy(isLoading = true) }
         command(MemosEffect.CreateMemo(action.content, null))
       }
 
       is MemosAction.Crud.UpdateMemo -> {
-        state { state.copy(isLoading = true) }
         command(MemosEffect.UpdateMemo(action.name, action.content, null))
       }
 
       is MemosAction.Crud.DeleteMemo -> {
-        state { state.copy(isLoading = true) }
+        state { state.copy(writeFailure = null) }
         command(MemosEffect.DeleteMemo(action.name))
       }
 
@@ -28,7 +26,7 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
         // A sync that ended after the local write may already have brought the memo.
         val updatedMemos = sortedMemos(state.memos.filterNot { it.name == action.memo.name } + action.memo)
         state {
-          val created = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1, isLoading = false)
+          val created = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1)
           if (state.createDialogAttemptId.isSameAttempt(action.attemptId)) {
             created.copy(showCreateDialog = false, createDialogContent = "", createDialogAttemptId = null)
           } else {
@@ -54,7 +52,7 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
             },
           )
         state {
-          val updated = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1, isLoading = false)
+          val updated = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1)
           if (state.editDialogAttemptId.isSameAttempt(action.attemptId)) {
             updated.copy(showEditDialog = false, editDialogContent = "", editDialogMemo = null, editDialogAttemptId = null)
           } else {
@@ -76,7 +74,6 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
             state.copy(
               memos = updatedMemos,
               memosRevision = state.memosRevision + 1,
-              isLoading = false,
               editDrafts = state.editDrafts - action.name,
             )
           if (state.editDialogMemo?.name == action.name) deleted.withEditDialogClosed() else deleted
@@ -91,10 +88,10 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
         state {
           when {
             state.createDialogAttemptId.isSameAttempt(action.attemptId) ->
-              state.copy(isLoading = false, createDialogAttemptId = null, createDialogFailed = true)
+              state.copy(createDialogAttemptId = null, createDialogFailed = true)
             state.editDialogAttemptId.isSameAttempt(action.attemptId) ->
-              state.copy(isLoading = false, editDialogAttemptId = null, editDialogFailed = true)
-            else -> state.copy(isLoading = false, errorMessage = action.error)
+              state.copy(editDialogAttemptId = null, editDialogFailed = true)
+            else -> state.copy(writeFailure = action.failure)
           }
         }
       }

@@ -11,16 +11,16 @@ internal val credentialsReducer: Reducer<MemosAction.Credentials, MemosState, Me
     when (action) {
       is MemosAction.Credentials.UpdateBaseUrl -> {
         val current = if (action.value == state.baseUrl) state else state.withNewLoadGeneration()
-        state { current.copy(baseUrl = action.value, errorMessage = null) }
+        state { current.copy(baseUrl = action.value, writeFailure = null) }
       }
 
       is MemosAction.Credentials.UpdateToken -> {
         val current = if (action.value == state.token) state else state.withNewLoadGeneration()
-        state { current.copy(token = action.value, errorMessage = null) }
+        state { current.copy(token = action.value, writeFailure = null) }
       }
 
       is MemosAction.Credentials.EditCredentials -> {
-        state { state.copy(credentialsMode = true, errorMessage = null) }
+        state { state.copy(credentialsMode = true, writeFailure = null) }
         command(MemosEffect.LoadCredentials)
       }
 

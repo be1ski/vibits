@@ -150,7 +150,7 @@ class MemoDraftsSnapshotTest {
   fun `when the texts are saved during a write then the editors come back editable`() {
     val saving =
       MemosState(
-        isLoading = true,
+        remoteLoadsInFlight = 1,
         lastWriteAttemptId = 4,
         showCreateDialog = true,
         createDialogContent = "new text",

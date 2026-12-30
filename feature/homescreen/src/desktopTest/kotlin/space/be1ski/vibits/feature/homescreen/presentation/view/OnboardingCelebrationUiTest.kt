@@ -57,7 +57,7 @@ class OnboardingCelebrationUiTest {
           }
         }
       }
-      waitForCelebration(timeoutMillis = 5000)
+      waitForCelebration(timeoutMillis = LOTTIE_LOAD_TIMEOUT_MS)
       mainClock.advanceTimeBy(10_000)
       assertFalse(isCelebrating())
 

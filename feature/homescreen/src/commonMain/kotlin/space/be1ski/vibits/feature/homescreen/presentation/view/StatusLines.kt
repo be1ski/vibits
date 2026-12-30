@@ -19,6 +19,8 @@ import space.be1ski.vibits.core.strings.generated.action_retry
 import space.be1ski.vibits.core.strings.generated.format_server_failure_http
 import space.be1ski.vibits.core.strings.generated.msg_checkins_calc_failed
 import space.be1ski.vibits.core.strings.generated.msg_fill_all_fields
+import space.be1ski.vibits.core.strings.generated.msg_memo_delete_failed
+import space.be1ski.vibits.core.strings.generated.msg_memo_save_failed
 import space.be1ski.vibits.core.strings.generated.msg_refreshing
 import space.be1ski.vibits.core.strings.generated.msg_server_failure
 import space.be1ski.vibits.core.strings.generated.msg_showing_last_loaded_data
@@ -27,6 +29,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.StatusLine
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
+import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
 
 @Composable
 internal fun StatusLines(
@@ -35,7 +38,7 @@ internal fun StatusLines(
   dispatchMemos: (MemosAction) -> Unit,
 ) {
   val errorText =
-    memosState.errorMessage
+    memosState.writeFailure?.let { writeFailureText(it) }
       ?: if (memosState.credentialsMode && memosState.needsCredentials) stringResource(Res.string.msg_fill_all_fields) else null
   errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
   memosState.serverFailure?.let {
@@ -64,6 +67,13 @@ internal fun StatusLines(
     }
   }
 }
+
+@Composable
+private fun writeFailureText(writeFailure: WriteFailure): String =
+  when (writeFailure) {
+    WriteFailure.SAVE -> stringResource(Res.string.msg_memo_save_failed)
+    WriteFailure.DELETE -> stringResource(Res.string.msg_memo_delete_failed)
+  }
 
 @Composable
 private fun ServerFailureLine(

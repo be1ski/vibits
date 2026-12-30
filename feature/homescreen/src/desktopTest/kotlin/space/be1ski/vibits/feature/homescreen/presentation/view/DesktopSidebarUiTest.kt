@@ -12,6 +12,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.core.elm.test.test
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.test.setThemedContent
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
@@ -27,6 +31,8 @@ import space.be1ski.vibits.feature.habits.presentation.view.buildHabitDay
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -90,6 +96,19 @@ class DesktopSidebarUiTest {
     assertEquals(1, clicks)
   }
 
+  @Test
+  fun `when a memo is saved during a load then Refresh stays disabled until the load ends`() {
+    val memo = Memo(name = "memos/1", content = "Buy milk")
+    memosReducer.test(MemosState(baseUrl = "https://memos.example", token = "token-1")) {
+      send(MemosAction.Loading.LoadMemos)
+      send(MemosAction.Crud.MemoCreated(memo, attemptId = null))
+      sidebarTest(memosState = state) { onNodeWithContentDescription("Refresh").assertIsNotEnabled() }
+
+      send(MemosAction.Loading.RemoteMemosLoaded(listOf(memo), conflicts = emptyList()))
+      sidebarTest(memosState = state) { onNodeWithContentDescription("Refresh").assertIsEnabled() }
+    }
+  }
+
   private fun itemHeights(windowHeight: Dp): Map<String, Int> {
     val items =
       choices + listOf(AppShellTestTags.SIDEBAR_UPDATE_PILL, AppShellTestTags.SIDEBAR_TRACK_TODAY, AppShellTestTags.SIDEBAR_NEW_MEMO)
@@ -110,6 +129,7 @@ class DesktopSidebarUiTest {
 
   private fun sidebarTest(
     selectedScreen: Screen? = Screen.HABITS,
+    memosState: MemosState = MemosState(),
     upgradeState: UpgradeState = UpgradeState.IDLE,
     windowHeight: Dp = 700.dp,
     onSettingsClick: () -> Unit = {},
@@ -122,7 +142,7 @@ class DesktopSidebarUiTest {
             selectedScreen = selectedScreen,
             settingsOpen = selectedScreen == null,
             todayHabits = todayHabits,
-            memosState = MemosState(),
+            memosState = memosState,
             onAppAction = {},
             dispatchMemos = {},
             callbacks = SidebarCallbacks({}, {}, {}, {}, {}, {}, onSettingsClick, {}, {}),

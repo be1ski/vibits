@@ -50,7 +50,7 @@ internal val editDialogReducer: Reducer<MemosAction.EditDialog, MemosState, Memo
         if (memo != null && content.isNotBlank() && !state.editDialogSaving) {
           val attemptId = state.lastWriteAttemptId + 1
           state {
-            state.copy(lastWriteAttemptId = attemptId, editDialogAttemptId = attemptId, editDialogFailed = false, isLoading = true)
+            state.copy(lastWriteAttemptId = attemptId, editDialogAttemptId = attemptId, editDialogFailed = false, writeFailure = null)
           }
           command(MemosEffect.UpdateMemo(memo.name, content, attemptId))
         }

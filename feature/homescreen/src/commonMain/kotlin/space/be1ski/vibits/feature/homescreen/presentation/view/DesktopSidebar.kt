@@ -252,7 +252,7 @@ private fun SidebarHeader(
         onClick = { dispatchMemos(MemosAction.Sync.ShowSyncLogDialog) },
       )
     }
-    val isRefreshing = memosState.isLoading || memosState.isSyncing
+    val isRefreshing = memosState.hasRequestInFlight
     val rotationAngle =
       if (isRefreshing) {
         rememberInfiniteTransition().animateFloat(

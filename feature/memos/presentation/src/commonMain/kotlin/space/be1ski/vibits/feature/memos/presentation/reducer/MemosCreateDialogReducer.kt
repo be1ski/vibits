@@ -36,7 +36,7 @@ internal val createDialogReducer: Reducer<MemosAction.CreateDialog, MemosState, 
         if (state.showCreateDialog && content.isNotBlank() && !state.createDialogSaving) {
           val attemptId = state.lastWriteAttemptId + 1
           state {
-            state.copy(lastWriteAttemptId = attemptId, createDialogAttemptId = attemptId, createDialogFailed = false, isLoading = true)
+            state.copy(lastWriteAttemptId = attemptId, createDialogAttemptId = attemptId, createDialogFailed = false, writeFailure = null)
           }
           command(MemosEffect.CreateMemo(content, attemptId))
         }
