@@ -53,6 +53,7 @@ class MemosSyncEffectHandler(
       }
 
       Log.d(TAG, "Performing sync")
+      // Before the engine is called: an outdated command ends at its report.
       emit(MemosAction.Sync.SyncStarted)
       when (val result = syncEngine.performSync()) {
         is SyncResult.Success -> {
@@ -84,8 +85,8 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Force local sync error: ${result.message}")
-          emitCachedMemos()
           emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.FORCE_LOCAL_SYNC)))
+          emitCachedMemos()
         }
         is SyncResult.Conflict -> {
           // Shouldn't happen with force sync
@@ -107,13 +108,13 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Force server sync error: ${result.message}")
-          emitCachedMemos()
           emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.SYNC)))
+          emitCachedMemos()
         }
         is SyncResult.Conflict -> {
           Log.w(TAG, "Force server sync conflicts: ${result.conflicts.size}")
-          emitCachedMemos()
           emit(MemosAction.Sync.SyncConflictDetected(result.conflicts))
+          emitCachedMemos()
         }
         is SyncResult.NoCredentials -> {
           emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))
@@ -121,6 +122,7 @@ class MemosSyncEffectHandler(
       }
     }
 
+  // After the result: an outdated command ends at its report and does not read the memos of another mode.
   private suspend fun FlowCollector<MemosAction>.emitCachedMemos() {
     runSuspendCatching { loadCachedMemos() }
       .onSuccess { memos -> emit(MemosAction.Sync.CachedMemosReloaded(memos)) }

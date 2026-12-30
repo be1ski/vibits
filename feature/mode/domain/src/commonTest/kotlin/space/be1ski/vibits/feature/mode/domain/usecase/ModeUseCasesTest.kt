@@ -9,6 +9,7 @@ import space.be1ski.vibits.feature.memos.domain.test.FakeMemoStorageManager
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
 import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
 import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,7 +58,7 @@ class ResetAppUseCaseTest {
     credentialsRepository: FakeCredentialsRepository = FakeCredentialsRepository(),
     preferencesRepository: FakePreferencesRepository = FakePreferencesRepository(),
     onboardingStore: FakeOnboardingStore = FakeOnboardingStore(),
-    offlineFirstMemoOperations: FakeOfflineFirstMemoOperations = FakeOfflineFirstMemoOperations(),
+    offlineFirstMemoOperations: OfflineFirstMemoOperations = FakeOfflineFirstMemoOperations(),
   ) = ResetAppUseCase(appModeRepository, credentialsRepository, preferencesRepository, onboardingStore, offlineFirstMemoOperations)
 
   @Test
@@ -96,6 +97,27 @@ class ResetAppUseCaseTest {
       assertEquals(credentials, credentialsRepository.stored)
       assertEquals(0, preferencesRepository.saveCalls)
       assertTrue(onboardingStore.isOnboardingCompleted())
+    }
+
+  @Test
+  fun `when invoke then the credentials are cleared as a part of clearing the online data`() =
+    runTest {
+      val credentials = Credentials(baseUrl = "https://example.com", token = "token")
+      val credentialsRepository = FakeCredentialsRepository(initial = credentials)
+      val storedAroundTheStep = mutableListOf<Credentials>()
+      val offlineFirstMemoOperations =
+        object : OfflineFirstMemoOperations by FakeOfflineFirstMemoOperations() {
+          override suspend fun clearOnlineData(afterwards: () -> Unit) {
+            storedAroundTheStep += credentialsRepository.stored
+            afterwards()
+            storedAroundTheStep += credentialsRepository.stored
+          }
+        }
+      val useCase = createUseCase(credentialsRepository = credentialsRepository, offlineFirstMemoOperations = offlineFirstMemoOperations)
+
+      useCase()
+
+      assertEquals(listOf(credentials, Credentials(baseUrl = "", token = "")), storedAroundTheStep.toList())
     }
 
   @Test

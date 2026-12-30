@@ -11,19 +11,20 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MemosRemoteSourceImplTest {
+  private val credentials = Credentials("https://example.com", "token")
+
   @Test
   fun `when listMemos then returns mapped domain memos`() =
     runTest {
       val source = createSource("""{"memos":[{"name":"memos/1","content":"Hello"}]}""")
 
-      val page = source.listMemos(50, null)
+      val page = source.listMemos(credentials, 50, null)
 
       assertEquals(1, page.memos.size)
       assertEquals("memos/1", page.memos[0].name)
@@ -35,7 +36,7 @@ class MemosRemoteSourceImplTest {
     runTest {
       val source = createSource("""{"memos":[],"nextPageToken":"page2"}""")
 
-      val page = source.listMemos(50, null)
+      val page = source.listMemos(credentials, 50, null)
 
       assertEquals("page2", page.nextPageToken)
     }
@@ -45,7 +46,7 @@ class MemosRemoteSourceImplTest {
     runTest {
       val source = createSource("""{"memos":[],"nextPageToken":""}""")
 
-      val page = source.listMemos(50, null)
+      val page = source.listMemos(credentials, 50, null)
 
       assertNull(page.nextPageToken)
     }
@@ -55,7 +56,7 @@ class MemosRemoteSourceImplTest {
     runTest {
       val source = createSource("""{"name":"memos/2","content":"Created"}""")
 
-      val memo = source.createMemo("Created")
+      val memo = source.createMemo(credentials, "Created")
 
       assertEquals("memos/2", memo.name)
       assertEquals("Created", memo.content)
@@ -66,7 +67,7 @@ class MemosRemoteSourceImplTest {
     runTest {
       val source = createSource("""{"name":"memos/1","content":"Updated"}""")
 
-      val memo = source.updateMemo("memos/1", "Updated")
+      val memo = source.updateMemo(credentials, "memos/1", "Updated")
 
       assertEquals("memos/1", memo.name)
       assertEquals("Updated", memo.content)
@@ -77,7 +78,38 @@ class MemosRemoteSourceImplTest {
     runTest {
       val source = createSource("")
 
-      source.deleteMemo("memos/1")
+      source.deleteMemo(credentials, "memos/1")
+    }
+
+  @Test
+  fun `when a request is made then it goes to the given address with the given token`() =
+    runTest {
+      val requests = mutableListOf<Pair<String, String?>>()
+      val client =
+        HttpClient(
+          MockEngine { request ->
+            requests += request.url.host to request.headers[HttpHeaders.Authorization]
+            respond("{}", headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+          },
+        ) {
+          install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+      val source = MemosRemoteSourceImpl(MemosApi(client))
+
+      source.listMemos(Credentials(" https://list.example.com ", " token-list "), 50, null)
+      source.createMemo(Credentials("https://create.example.com", "token-create"), "Created")
+      source.updateMemo(Credentials("https://update.example.com", "token-update"), "memos/1", "Updated")
+      source.deleteMemo(Credentials("https://delete.example.com", "token-delete"), "memos/1")
+
+      assertEquals(
+        listOf<Pair<String, String?>>(
+          "list.example.com" to "Bearer token-list",
+          "create.example.com" to "Bearer token-create",
+          "update.example.com" to "Bearer token-update",
+          "delete.example.com" to "Bearer token-delete",
+        ),
+        requests.toList(),
+      )
     }
 
   @Test
@@ -88,14 +120,11 @@ class MemosRemoteSourceImplTest {
           install(ContentNegotiation) { json() }
         }
       val source =
-        MemosRemoteSourceImpl(
-          memosApi = MemosApi(client),
-          credentialsRepository = FakeCredentialsRepository(Credentials("https://example.com", "token")),
-        )
+        MemosRemoteSourceImpl(MemosApi(client))
 
       val error =
         kotlin.test.assertFailsWith<RuntimeException> {
-          source.listMemos(50, null)
+          source.listMemos(credentials, 50, null)
         }
 
       assertEquals("Network error", error.message)
@@ -104,20 +133,17 @@ class MemosRemoteSourceImplTest {
   @Test
   fun `when credentials are empty then throws`() =
     runTest {
-      val source = createSource("""{"memos":[]}""", Credentials("", ""))
+      val source = createSource("""{"memos":[]}""")
 
       val error =
         kotlin.test.assertFailsWith<IllegalStateException> {
-          source.listMemos(50, null)
+          source.listMemos(Credentials("", ""), 50, null)
         }
 
       assertTrue(error.message!!.contains("required"))
     }
 
-  private fun createSource(
-    responseBody: String,
-    credentials: Credentials = Credentials("https://example.com", "token"),
-  ): MemosRemoteSourceImpl {
+  private fun createSource(responseBody: String): MemosRemoteSourceImpl {
     val client =
       HttpClient(
         MockEngine {
@@ -131,9 +157,6 @@ class MemosRemoteSourceImplTest {
           json(Json { ignoreUnknownKeys = true })
         }
       }
-    return MemosRemoteSourceImpl(
-      memosApi = MemosApi(client),
-      credentialsRepository = FakeCredentialsRepository(credentials),
-    )
+    return MemosRemoteSourceImpl(MemosApi(client))
   }
 }

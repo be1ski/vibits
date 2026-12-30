@@ -108,9 +108,9 @@ class MemosLoadEffectHandlerTest {
     runTest {
       val handler = createHandler(listMemosResult = Result.success(listOf(testMemo)))
 
-      val actions = handler(MemosEffect.LoadRemoteMemos(3)).toList()
+      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), 3)), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo))), actions)
     }
 
   @Test
@@ -118,9 +118,9 @@ class MemosLoadEffectHandlerTest {
     runTest {
       val handler = createHandler(listMemosResult = Result.success(emptyList()))
 
-      val actions = handler(MemosEffect.LoadRemoteMemos(3)).toList()
+      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(emptyList(), 3)), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(emptyList())), actions)
     }
 
   @Test
@@ -128,9 +128,9 @@ class MemosLoadEffectHandlerTest {
     runTest {
       val handler = createHandler(listMemosResult = Result.failure(MemosHttpException(503)))
 
-      val actions = handler(MemosEffect.LoadRemoteMemos(3)).toList()
+      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(503, ServerFailure.Retry.LOAD), 3)), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(503, ServerFailure.Retry.LOAD))), actions)
     }
 
   @Test
@@ -138,9 +138,9 @@ class MemosLoadEffectHandlerTest {
     runTest {
       val handler = createHandler(listMemosResult = Result.failure(IllegalStateException("boom")))
 
-      val actions = handler(MemosEffect.LoadRemoteMemos(3)).toList()
+      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD), 3)), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD))), actions)
     }
 
   // ========== RefreshMemos Tests ==========
@@ -212,7 +212,7 @@ class MemosLoadEffectHandlerTest {
       val handler = createHandler(listMemosResult = Result.failure(CancellationException("cancelled")))
 
       assertFailsWith<CancellationException> {
-        handler(MemosEffect.LoadRemoteMemos(3)).toList()
+        handler(MemosEffect.LoadRemoteMemos).toList()
       }
     }
 
@@ -225,7 +225,7 @@ class MemosLoadEffectHandlerTest {
       val handler = createHandler(cachedMemos = memos, listMemosResult = Result.success(memos))
 
       val cachedActions = handler(MemosEffect.LoadCachedMemos).toList()
-      val remoteActions = handler(MemosEffect.LoadRemoteMemos(3)).toList()
+      val remoteActions = handler(MemosEffect.LoadRemoteMemos).toList()
       val refreshActions = handler(MemosEffect.RefreshMemos).toList()
 
       assertIs<MemosAction.Loading.CachedMemosLoaded>(cachedActions[0])

@@ -27,8 +27,9 @@ class FakeOfflineFirstMemoOperations : OfflineFirstMemoOperations {
 
   override suspend fun hasUnsentChanges(): Boolean = hasUnsentChangesResult.getOrThrow()
 
-  override suspend fun clearOnlineData() {
+  override suspend fun clearOnlineData(afterwards: () -> Unit) {
     clearOnlineDataFailure?.let { throw it }
     cachedMemos.clear()
+    afterwards()
   }
 }

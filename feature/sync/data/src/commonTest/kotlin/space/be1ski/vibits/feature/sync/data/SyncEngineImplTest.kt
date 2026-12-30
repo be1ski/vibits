@@ -96,8 +96,9 @@ class SyncEngineImplTest {
   ) = SyncEngineImpl(
     memosRemoteSource = remoteSource,
     credentialsRepository = credentialsRepository,
+    memoCache = memoCache,
     syncQueue = syncQueue,
-    localStore = SyncLocalStore(memoCache, syncQueue, localWrites),
+    localWrites = localWrites,
     offlineFirstRepository = OfflineFirstMemosRepository(memoCache, syncQueue, localWrites),
   )
 
@@ -1075,6 +1076,7 @@ class SyncEngineImplTest {
     val requestedTokens = mutableListOf<String?>()
 
     override suspend fun listMemos(
+      credentials: Credentials,
       pageSize: Int,
       pageToken: String?,
     ): MemosPage {
@@ -1085,13 +1087,17 @@ class SyncEngineImplTest {
       return if (pages == null) MemosPage(memos = serverMemos.toList(), nextPageToken = null) else pages[requestedTokens.lastIndex]
     }
 
-    override suspend fun createMemo(content: String): Memo {
+    override suspend fun createMemo(
+      credentials: Credentials,
+      content: String,
+    ): Memo {
       createCalls++
       if (shouldFail || failWrites) throw RuntimeException("Remote source error")
       return Memo(name = "memos/new-1", content = content).also { serverMemos += it }
     }
 
     override suspend fun updateMemo(
+      credentials: Credentials,
       name: String,
       content: String,
     ): Memo {
@@ -1103,7 +1109,10 @@ class SyncEngineImplTest {
       }
     }
 
-    override suspend fun deleteMemo(name: String) {
+    override suspend fun deleteMemo(
+      credentials: Credentials,
+      name: String,
+    ) {
       deleteCalls++
       if (shouldFail || failWrites) throw RuntimeException("Remote source error")
       serverMemos.removeAll { it.name == name }
