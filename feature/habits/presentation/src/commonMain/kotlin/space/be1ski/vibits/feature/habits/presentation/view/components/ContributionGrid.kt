@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import kotlinx.datetime.DayOfWeek
@@ -88,9 +90,10 @@ internal object ChartDimens {
 private const val LEGEND_WIDTH_DP = 26
 private const val COMPACT_SPACING_DP = 1
 private const val REGULAR_SPACING_DP = 2
-private const val COMPACT_CELL_DP = 7
+private const val COMPACT_CELL_DP = 4
 private const val REGULAR_CELL_DP = 10
 private const val MAX_CALENDAR_CELL_HEIGHT_DP = 44
+private const val MIN_MONTH_NAME_SP = 8
 
 private const val HABIT_COLOR_LIGHT_RATIO = 0.3f
 private const val CELL_BORDER_ANIMATION_MS = 140
@@ -125,7 +128,6 @@ private data class ContributionGridLayoutState(
   val cellHeight: Dp,
   val spacing: Dp,
   val legendWidth: Dp,
-  val legendSpacing: Dp,
   val timelineLabels: List<String>,
   val headerLabels: List<String> = emptyList(),
 )
@@ -153,9 +155,9 @@ private fun ContributionGridLayout(
         },
   ) {
     if (state.calendarLayout) {
-      CalendarGridLayout(state, onDaySelected, interaction, maxWidth)
+      CalendarGridLayout(state, onDaySelected, interaction, constraints.maxWidth)
     } else {
-      ContributionGridContent(state, dateFormatter, onDaySelected, interaction, maxWidth)
+      ContributionGridContent(state, dateFormatter, onDaySelected, interaction, constraints.maxWidth)
     }
   }
 }
@@ -166,7 +168,7 @@ private fun ContributionGridContent(
   dateFormatter: DateFormatter,
   onDaySelected: (ContributionDay) -> Unit,
   interaction: ContributionGridInteractionState,
-  maxWidth: Dp,
+  widthPx: Int,
 ) {
   val columns =
     state.weekData.weeks.size
@@ -174,19 +176,7 @@ private fun ContributionGridContent(
   val spacing = ChartDimens.spacing(state.compactHeight)
   val minCell = ChartDimens.minCell(state.compactHeight)
   val legendWidth = if (state.showWeekdayLegend) ChartDimens.legendWidth else 0.dp
-  val legendSpacing = if (state.showWeekdayLegend) spacing else 0.dp
-  val availableWidth = (maxWidth - legendWidth - legendSpacing).coerceAtLeast(0.dp)
-  val layout =
-    if (state.fitColumnsToPixels) {
-      calculatePixelLayout(availableWidth, columns, minCell, spacing, LocalDensity.current)
-    } else {
-      calculateLayout(
-        availableWidth,
-        columns,
-        minColumnSize = minCell,
-        spacing = spacing,
-      )
-    }
+  val layout = LocalDensity.current.calculateLayout(widthPx, columns, minCell, spacing, legendWidth)
   val timelineLabels =
     remember(state.weekData.weeks, state.range, dateFormatter) {
       if (state.showTimeline) buildTimelineLabels(state.weekData.weeks, state.range, dateFormatter) else emptyList()
@@ -209,7 +199,6 @@ private fun ContributionGridContent(
       cellHeight = cellHeight,
       spacing = layout.spacing,
       legendWidth = legendWidth,
-      legendSpacing = legendSpacing,
       timelineLabels = timelineLabels,
       headerLabels = headerLabels,
     )
@@ -226,17 +215,11 @@ private fun CalendarGridLayout(
   state: ContributionGridState,
   onDaySelected: (ContributionDay) -> Unit,
   interaction: ContributionGridInteractionState,
-  maxWidth: Dp,
+  widthPx: Int,
 ) {
   val spacing = ChartDimens.spacing(state.compactHeight)
   val minCell = ChartDimens.minCell(state.compactHeight)
-  val layout =
-    calculateLayout(
-      maxWidth,
-      DAYS_IN_WEEK,
-      minColumnSize = minCell,
-      spacing = spacing,
-    )
+  val layout = LocalDensity.current.calculateLayout(widthPx, DAYS_IN_WEEK, minCell, spacing, labelWidth = 0.dp)
   val cellSize = layout.columnSize
   val cellHeight = cellSize.coerceAtMost(MAX_CALENDAR_CELL_HEIGHT_DP.dp)
 
@@ -440,7 +423,6 @@ private fun ContributionGridHeaderRow(
         contentWidth = layout.contentWidth,
         spacing = layoutState.spacing,
         legendWidth = layoutState.legendWidth,
-        legendSpacing = layoutState.legendSpacing,
         useScroll = layout.useScroll,
         scrollState = state.scrollState,
         spanLabels = false,
@@ -466,7 +448,6 @@ private fun ContributionGridTimelineRow(
         contentWidth = layout.contentWidth,
         spacing = layoutState.spacing,
         legendWidth = layoutState.legendWidth,
-        legendSpacing = layoutState.legendSpacing,
         useScroll = layout.useScroll,
         scrollState = state.scrollState,
         spanLabels = state.range is ActivityRange.Year,
@@ -623,7 +604,6 @@ private data class TimelineRowState(
   val contentWidth: Dp,
   val spacing: Dp,
   val legendWidth: Dp,
-  val legendSpacing: Dp,
   val useScroll: Boolean,
   val scrollState: ScrollState,
   val spanLabels: Boolean,
@@ -636,7 +616,7 @@ private fun TimelineRow(state: TimelineRowState) {
     horizontalArrangement = Arrangement.spacedBy(state.spacing),
   ) {
     if (state.legendWidth > 0.dp) {
-      Spacer(modifier = Modifier.width(state.legendWidth + state.legendSpacing))
+      Spacer(modifier = Modifier.width(state.legendWidth))
     }
     Row(
       modifier =
@@ -649,10 +629,11 @@ private fun TimelineRow(state: TimelineRowState) {
       if (state.spanLabels) {
         TimelineSpans(state)
       } else {
-        state.labels.forEach { label ->
+        state.labels.forEachIndexed { index, label ->
           Box(
             modifier =
               Modifier
+                .testTag(ContributionGridTestTags.label(index))
                 .width(state.cellSize)
                 .height(state.cellHeight + 4.dp),
             contentAlignment = Alignment.Center,
@@ -672,28 +653,27 @@ private fun TimelineRow(state: TimelineRowState) {
 }
 
 /**
- * Span widths are summed from rounded px, the way the weeks row places its cells and gaps,
- * so every label starts exactly on its week.
+ * [calculateLayout] gives cells and gaps in whole pixels, so every label starts exactly on its week.
  */
 @Composable
 private fun TimelineSpans(state: TimelineRowState) {
-  val density = LocalDensity.current
-  val cellPx = with(density) { state.cellSize.roundToPx() }
-  val spacingPx = with(density) { state.spacing.roundToPx() }
   val minHeight = Modifier.heightIn(min = state.cellHeight + Indent.x3s)
+  val style = MaterialTheme.typography.labelSmall
+  val autoSize = TextAutoSize.StepBased(minFontSize = MIN_MONTH_NAME_SP.sp, maxFontSize = style.fontSize)
   val starts = state.labels.indices.filter { state.labels[it].isNotBlank() }
   repeat(starts.firstOrNull() ?: state.labels.size) {
     Spacer(modifier = Modifier.width(state.cellSize))
   }
   starts.forEachIndexed { position, start ->
     val columns = (starts.getOrNull(position + 1) ?: state.labels.size) - start
-    val spanWidth = with(density) { (columns * cellPx + (columns - 1) * spacingPx).toDp() }
+    val spanWidth = state.cellSize * columns + state.spacing * (columns - 1)
     Box(modifier = minHeight.width(spanWidth), contentAlignment = Alignment.CenterStart) {
       Text(
         state.labels[start],
         modifier = Modifier.testTag(ContributionGridTestTags.label(start)),
-        style = MaterialTheme.typography.labelSmall,
+        style = style,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        autoSize = autoSize,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )

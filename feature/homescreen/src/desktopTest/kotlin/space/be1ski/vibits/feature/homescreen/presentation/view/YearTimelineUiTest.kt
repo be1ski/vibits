@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -48,6 +49,7 @@ import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -80,7 +82,7 @@ class YearTimelineUiTest {
   @Test
   fun `when the year grid scrolls then every month label stays over its week`() =
     withEnglishLocale {
-      runDesktopComposeUiTest(width = 360, height = 800) {
+      runDesktopComposeUiTest(width = 280, height = 800) {
         startApp()
         val leftBefore = summary(ContributionGridTestTags.week(firstWeek)).getUnclippedBoundsInRoot().left
 
@@ -100,7 +102,7 @@ class YearTimelineUiTest {
     val previous = Locale.getDefault()
     Locale.setDefault(Locale.forLanguageTag("ar"))
     try {
-      runDesktopComposeUiTest(width = 360, height = 800) {
+      runDesktopComposeUiTest(width = 280, height = 800) {
         startApp(LocalLayoutDirection provides LayoutDirection.Rtl)
         val firstRightBefore = summary(ContributionGridTestTags.week(firstWeek)).getUnclippedBoundsInRoot().right
         val lastRight = summary(ContributionGridTestTags.week(lastWeek)).getUnclippedBoundsInRoot().right
@@ -121,7 +123,7 @@ class YearTimelineUiTest {
   @Test
   fun `when the density is fractional then labels still sit on their weeks`() =
     withEnglishLocale {
-      runDesktopComposeUiTest(width = 360, height = 800) {
+      runDesktopComposeUiTest(width = 735, height = 2100) {
         startApp(LocalDensity provides Density(FRACTIONAL_DENSITY))
 
         assertLabelsOnWeeks(rtl = false, toleranceDp = HALF_PX / FRACTIONAL_DENSITY)
@@ -158,24 +160,63 @@ class YearTimelineUiTest {
       }
     }
 
-  private fun ComposeUiTest.setYearGrid(formatter: () -> DateFormatter) {
+  @Test
+  fun `when a month name is a little too wide for its span then it is whole in a smaller font`() =
+    withEnglishLocale {
+      runDesktopComposeUiTest(width = PHONE_GRID_PX, height = 800) {
+        setPhoneYearGrid(englishMonths.map { if (it == "Feb") "Févr." else it })
+
+        val layout = onNodeWithTag(ContributionGridTestTags.label(4)).textLayout()
+        assertEquals("Févr.", layout.layoutInput.text.text)
+        assertEquals(69, layout.layoutInput.constraints.maxWidth, "a span of 4 weeks")
+        assertTrue(layout.widthAtNormalSize() > 69f, "the name fits at the normal size: ${layout.widthAtNormalSize()} px")
+        assertFalse(layout.isLineEllipsized(0), "the name is cut")
+        assertTrue(layout.textWidth() <= 69f, "the name is ${layout.textWidth()} px wide")
+      }
+    }
+
+  @Test
+  fun `when a month name fits its span then it keeps the normal font size`() =
+    withEnglishLocale {
+      runDesktopComposeUiTest(width = PHONE_GRID_PX, height = 800) {
+        setPhoneYearGrid(englishMonths.map { "Jul" })
+
+        anchors.forEach { (index, _) ->
+          val layout = onNodeWithTag(ContributionGridTestTags.label(index)).textLayout()
+          assertFalse(layout.isLineEllipsized(0), "label $index is cut")
+          assertEquals(layout.widthAtNormalSize(), layout.textWidth(), "width of label $index")
+        }
+      }
+    }
+
+  private fun ComposeUiTest.setPhoneYearGrid(names: List<String>) =
+    setYearGrid(compactHeight = true, density = Density(3f)) { monthFormatter(names) }
+
+  private fun ComposeUiTest.setYearGrid(
+    compactHeight: Boolean = false,
+    density: Density = Density(1f),
+    formatter: () -> DateFormatter,
+  ) {
     val weekData = yearCache().second.weekData
     setContent {
-      ContributionGrid(
-        state =
-          ContributionGridState(
-            weekData = weekData,
-            range = year,
-            selectedDay = null,
-            selectedWeekStart = null,
-            isActiveSelection = false,
-            scrollState = rememberScrollState(),
-            showTimeline = true,
-          ),
-        dateFormatter = formatter(),
-        onDaySelected = {},
-        onClearSelection = {},
-      )
+      CompositionLocalProvider(LocalDensity provides density) {
+        ContributionGrid(
+          state =
+            ContributionGridState(
+              weekData = weekData,
+              range = year,
+              selectedDay = null,
+              selectedWeekStart = null,
+              isActiveSelection = false,
+              scrollState = rememberScrollState(),
+              compactHeight = compactHeight,
+              showTimeline = true,
+            ),
+          dateFormatter = formatter(),
+          onDaySelected = {},
+          onClearSelection = {},
+        )
+      }
     }
     waitForIdle()
   }
@@ -248,8 +289,17 @@ class YearTimelineUiTest {
     return results.single()
   }
 
+  private fun TextLayoutResult.textWidth(): Float = multiParagraph.intrinsics.maxIntrinsicWidth
+
+  /** The style in the semantics is the requested one: it does not tell the font size the auto size has chosen. */
+  private fun TextLayoutResult.widthAtNormalSize(): Float =
+    with(layoutInput) { TextMeasurer(fontFamilyResolver, defaultLocaleList, density, layoutDirection).measure(text, style).textWidth() }
+
   private companion object {
-    const val FRACTIONAL_DENSITY = 1.5f
+    const val FRACTIONAL_DENSITY = 2.625f
     const val HALF_PX = 0.5f
+
+    /** The year grid of a phone 360 dp wide at density 3, without the 16 dp paddings of the screen. */
+    const val PHONE_GRID_PX = 984
   }
 }
