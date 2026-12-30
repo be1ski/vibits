@@ -70,6 +70,6 @@ internal class MemosFeature(
 
 private fun MemosEffect.boundTo(state: MemosState): Bound<MemosEffect> =
   when (this) {
-    is MemosEffect.Credentials, MemosEffect.ObserveSyncStatus -> Bound(this, generation = null)
+    MemosEffect.ObserveSyncStatus -> Bound(this, generation = null)
     is MemosEffect.Load, is MemosEffect.Write, is MemosEffect.Sync -> Bound(this, state.loadGeneration)
   }

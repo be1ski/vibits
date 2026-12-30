@@ -5,7 +5,6 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.auth.domain.model.isFilled
 import space.be1ski.vibits.feature.memos.presentation.MemosFeature
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.effect.MemosCredentialsEffectHandler
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffectHandler
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosLoadEffectHandler
@@ -35,10 +34,6 @@ fun createMemosFeature(
     initialState = savedDrafts?.let { emptyState.restoreDrafts(it, account?.user) } ?: emptyState,
     effectHandler =
       MemosEffectHandler(
-        credentialsHandler =
-          MemosCredentialsEffectHandler(
-            loadCredentials = dependencies.loadCredentials,
-          ),
         loadHandler =
           MemosLoadEffectHandler(
             loadMemos = dependencies.loadMemos,

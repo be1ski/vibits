@@ -62,15 +62,6 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when CredentialsLoaded then updates baseUrl and token`() =
-    memosReducer.test(MemosState()) {
-      send(MemosAction.Credentials.CredentialsLoaded("https://api.com", "token123"))
-
-      assertState { baseUrl == "https://api.com" && token == "token123" }
-      assertNoEffects()
-    }
-
-  @Test
   fun `when LoadMemos without credentials then opens the credentials form and clears the write failure`() =
     memosReducer.test(MemosState(baseUrl = "", token = "", writeFailure = WriteFailure.DELETE)) {
       send(MemosAction.Loading.LoadMemos)

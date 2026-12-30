@@ -21,8 +21,6 @@ sealed interface SettingsAction : Action {
       val syncDebounceSeconds: Int,
     ) : Dialog
 
-    data object Close : Dialog
-
     data object Dismiss : Dialog
   }
 
