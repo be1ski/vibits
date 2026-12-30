@@ -17,18 +17,6 @@ sealed interface AppAction : Action {
 
   /** Time range and date-related actions. */
   sealed interface TimeRange : AppAction {
-    data class SetHabitsTab(
-      val tab: TimeRangeTab,
-    ) : TimeRange
-
-    data class SetPostsTab(
-      val tab: TimeRangeTab,
-    ) : TimeRange
-
-    data class SetPeriodStartDate(
-      val date: LocalDate,
-    ) : TimeRange
-
     data class SetActivityRange(
       val range: ActivityRange,
     ) : TimeRange

@@ -16,9 +16,7 @@
     <string name="action_delete">Выдаліць</string>
     <string name="action_details">Падрабязнасці</string>
     <string name="action_discard_and_switch">Выдаліць і пераключыцца</string>
-    <string name="action_add_first_habit">Дадаць першую звычку</string>
     <string name="action_go_to_dashboard">Перайсці да панэлі</string>
-    <string name="action_hide_details">Схаваць дэталі</string>
     <string name="action_mark_first_checkin">Адзначыць першы запіс</string>
     <string name="action_maybe_later">Магчыма пазней</string>
     <string name="action_next">Далей</string>
@@ -29,7 +27,6 @@
     <string name="action_reset_settings_only">Скінуць толькі налады</string>
     <string name="action_reset_with_memos">Скінуць усё (уключна з успамінамі)</string>
     <string name="action_save">Захаваць</string>
-    <string name="action_show_details">Паказаць дэталі</string>
     <string name="action_start_tracking">Пачаць адсочванне</string>
     <string name="action_track">Адзначыць</string>
     <string name="action_track_today">Адзначыць сёння</string>
@@ -68,12 +65,7 @@
     <string name="month_dec">Сне</string>
 
     <!-- Format strings -->
-    <string name="format_app_version">Версія: %1$s</string>
-    <string name="format_credentials">Уліковыя даныя: %1$s</string>
-    <string name="format_environment">Асяроддзе: %1$s</string>
     <string name="format_habits_progress">Выканана %1$d з %2$d звычак</string>
-    <string name="format_memos_db">База нататак: %1$s</string>
-    <string name="format_offline_storage">Афлайн: %1$s</string>
     <string name="format_month_day">%2$d %1$s</string>
     <string name="format_month_day_year">%2$d %1$s %3$d</string>
     <string name="format_month_year">%1$s %2$d</string>
@@ -90,13 +82,8 @@
         <item quantity="many">%1$d нататак сёння</item>
         <item quantity="other">%1$d нататкі сёння</item>
     </plurals>
-    <string name="format_memos_this_week">%1$d нататак за тыдзень</string>
-    <string name="format_memos_in_month">%1$d нататак за %2$s</string>
-    <string name="format_memos_in_quarter">%1$d нататак за %2$s</string>
-    <string name="format_memos_in_year">%1$d нататак за %2$d</string>
     <string name="action_show_memos">Паказаць нататкі</string>
     <string name="action_hide_memos">Схаваць нататкі</string>
-    <string name="action_write">Напісаць</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d звычак</string>
     <plurals name="format_tooltip_memos">
         <item quantity="one">%1$s: %2$d нататка</item>
@@ -109,17 +96,14 @@
     <string name="hint_add_habits_config">Дадайце нататку з канфігурацыяй звычак, каб пачаць адсочванне.</string>
     <string name="hint_base_url">https://memos.example.com</string>
     <string name="hint_habit_name">напрыклад, Ранішняя зарадка</string>
-    <string name="hint_habits_config">Гімнастыка | #habits/gym\nЧытанне | #habits/reading</string>
     <string name="hint_write_memo">Напішыце нататку...</string>
 
     <!-- Labels -->
     <string name="label_access_token">Токен доступу</string>
-    <string name="label_activity">Актыўнасць</string>
     <string name="label_all_habits">Усе</string>
     <string name="label_app_mode">Рэжым праграмы</string>
     <string name="label_base_url">Base URL</string>
     <string name="label_credentials">Уліковыя даныя</string>
-    <string name="label_demo_mode">Дэма-рэжым</string>
     <string name="label_environment">Асяроддзе</string>
     <string name="label_habits_config">Канфігурацыя звычак</string>
     <string name="label_habit_color">Колер звычкі</string>
@@ -130,7 +114,6 @@
     <string name="label_post_filter">Фільтр</string>
     <string name="label_selected">Выбрана</string>
     <string name="label_storage">Сховішча</string>
-    <string name="label_success_rate">Паспяховасць</string>
     <string name="label_summary">Зводка</string>
     <string name="label_sync_debounce">Затрымка аўтасінхранізацыі</string>
     <string name="label_time_day">Дзень</string>
@@ -165,7 +148,6 @@
     <string name="msg_save_failed">Не ўдалося захаваць. Паспрабуйце зноў.</string>
     <string name="msg_delete_day_confirm">Звычкі не абраны. Запіс за гэты дзень будзе выдалены.</string>
     <string name="msg_delete_day_warning">Вы ўпэўнены, што жадаеце выдаліць запіс за гэты дзень? Допіс з адзнакамі будзе выдалены з вашых нататак назаўсёды.</string>
-    <string name="msg_empty_state_no_habits">Стварыце звычку, каб пачаць адсочванне ў афлайн-рэжыме.</string>
     <string name="msg_fill_all_fields">Запоўніце ўсе палі</string>
     <string name="msg_habit_name_required">Назва звычкі абавязковая</string>
     <string name="msg_habit_setup">Прыдумайце значную назву для вашай звычкі.</string>
@@ -173,8 +155,6 @@
     <string name="msg_no_habits_tracked">Звычкі не адсочаны</string>
     <string name="msg_no_habits_yet">Звычкі яшчэ не наладжаны.</string>
     <string name="msg_no_logs">Логаў пакуль няма</string>
-    <string name="msg_no_memos_yet">Няма нататак за гэты перыяд.</string>
-    <string name="msg_reset_confirm">Вы ўпэўнены, што хочаце скінуць праграму? Усе даныя будуць выдалены.</string>
     <string name="msg_reset_choose_option">Абярыце варыянт скіду:</string>
     <string name="msg_reset_unsent_changes">Змены, якія яшчэ не адпраўлены на сервер, прападуць.</string>
     <string name="msg_reset_failed">Не ўдалося скінуць. Паспрабуйце зноў.</string>
@@ -242,18 +222,10 @@
     <string name="nav_memos">Нататкі</string>
     <string name="nav_settings">Налады</string>
 
-    <!-- Privacy -->
-    <string name="privacy_hidden_content">Схаваны змест</string>
-    <string name="privacy_hidden_habit">Схаваная звычка</string>
-
     <!-- Time periods -->
-    <string name="time_month">Месяц</string>
     <string name="time_months">Месяцы</string>
-    <string name="time_quarter">Квартал</string>
     <string name="time_quarters">Кварталы</string>
-    <string name="time_week">Тыдзень</string>
     <string name="time_weeks">Тыдні</string>
-    <string name="time_year">Год</string>
     <string name="time_years">Гады</string>
 
     <!-- Titles -->
@@ -267,7 +239,6 @@
     <string name="title_edit_config_warning">Рэдагаваць існуючую канфігурацыю?</string>
     <string name="title_edit_day">Рэдагаваць дзень</string>
     <string name="title_edit_memo">Рэдагаваць нататку</string>
-    <string name="title_empty_state_no_habits">Звычак пакуль няма</string>
     <string name="title_habit_setup">Наладзьце вашу звычку</string>
     <string name="title_logs">Логі (%1$d)</string>
     <string name="title_sync_logs">Логі сінхранізацыі (%1$d)</string>
@@ -299,7 +270,6 @@
     <string name="title_state_loading">Загрузка даных</string>
 
     <!-- Sync -->
-    <string name="action_sync">Сінхранізаваць</string>
     <string name="action_keep_local">Пакінуць лакальныя</string>
     <string name="action_keep_server">Пакінуць серверныя</string>
     <plurals name="format_pending_sync">
@@ -310,7 +280,6 @@
     </plurals>
     <string name="format_sync_debounce_seconds">%1$d сек</string>
     <string name="msg_sync_conflict">Вашы лакальныя змены канфліктуюць з серверам. Выберыце, якую версію захаваць.</string>
-    <string name="msg_sync_failed">Памылка сінхранізацыі: %1$s</string>
     <string name="msg_syncing">Сінхранізацыя...</string>
     <string name="label_sync_failed">Памылка сінхранізацыі</string>
     <string name="label_synced">Сінхранізавана</string>

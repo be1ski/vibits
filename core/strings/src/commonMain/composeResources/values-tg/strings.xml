@@ -1,6 +1,5 @@
 <resources>
     <!-- Actions -->
-    <string name="action_add_first_habit">Одати аввалро илова кунед</string>
     <string name="action_back">Бозгашт</string>
     <string name="action_cancel">Бекор кардан</string>
     <string name="action_changelog_dismiss">OK</string>
@@ -17,7 +16,6 @@
     <string name="action_delete">Нест кардан</string>
     <string name="action_details">Тафсилот</string>
     <string name="action_discard_and_switch">Нест кардан ва иваз кардан</string>
-    <string name="action_hide_details">Пинҳон кардани тафсилот</string>
     <string name="action_mark_first_checkin">Аввалин қайдро гузоштан</string>
     <string name="action_maybe_later">Баъдтар</string>
     <string name="action_next">Навбатӣ</string>
@@ -28,7 +26,6 @@
     <string name="action_reset_settings_only">Танҳо танзимотро барқарор кардан</string>
     <string name="action_reset_with_memos">Ҳамаро барқарор кардан (хотираҳоро низ)</string>
     <string name="action_save">Захира кардан</string>
-    <string name="action_show_details">Нишон додани тафсилот</string>
     <string name="action_start_tracking">Назоратро оғоз кардан</string>
     <string name="action_track">Қайд кардан</string>
     <string name="action_track_today">Имрӯз қайд кардан</string>
@@ -68,12 +65,7 @@
     <string name="month_dec">Дек</string>
 
     <!-- Format strings -->
-    <string name="format_app_version">Версия: %1$s</string>
-    <string name="format_credentials">Маълумоти ҳисоб: %1$s</string>
-    <string name="format_environment">Муҳит: %1$s</string>
     <string name="format_habits_progress">%2$d одатҳо аз %1$d иҷро шуд</string>
-    <string name="format_memos_db">Базаи ёддоштҳо: %1$s</string>
-    <string name="format_offline_storage">Офлайн: %1$s</string>
     <string name="format_month_day">%2$d %1$s</string>
     <string name="format_month_day_year">%2$d %1$s %3$d</string>
     <string name="format_month_year">%1$s %2$d</string>
@@ -86,13 +78,8 @@
         <item quantity="one">Имрӯз %1$d ёддошт</item>
         <item quantity="other">Имрӯз %1$d ёддошт</item>
     </plurals>
-    <string name="format_memos_this_week">Ин ҳафта %1$d ёддошт</string>
-    <string name="format_memos_in_month">Дар моҳи %2$s %1$d ёддошт</string>
-    <string name="format_memos_in_quarter">Дар семоҳаи %2$s %1$d ёддошт</string>
-    <string name="format_memos_in_year">Дар соли %2$d %1$d ёддошт</string>
     <string name="action_show_memos">Нишон додани ёддоштҳо</string>
     <string name="action_hide_memos">Пинҳон кардани ёддоштҳо</string>
-    <string name="action_write">Навиштан</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d одат</string>
     <plurals name="format_tooltip_memos">
         <item quantity="one">%1$s: %2$d ёддошт</item>
@@ -103,17 +90,14 @@
     <string name="hint_add_habits_config">Барои оғоз кардани пайгирӣ конфигуратсияи одатҳоро илова кунед.</string>
     <string name="hint_base_url">https://memos.example.com</string>
     <string name="hint_habit_name">Номи одат</string>
-    <string name="hint_habits_config">Варзиш | #habits/gym\nХондан | #habits/reading</string>
     <string name="hint_write_memo">Ёддошт нависед...</string>
 
     <!-- Labels -->
     <string name="label_access_token">Токени дастрасӣ</string>
-    <string name="label_activity">Фаъолият</string>
     <string name="label_all_habits">Ҳама</string>
     <string name="label_app_mode">Режими барнома</string>
     <string name="label_base_url">Base URL</string>
     <string name="label_credentials">Маълумоти ҳисоб</string>
-    <string name="label_demo_mode">Режими намоишӣ</string>
     <string name="label_environment">Муҳит</string>
     <string name="label_habits_config">Конфигуратсияи одатҳо</string>
     <string name="label_habit_color">Ранги одат</string>
@@ -124,7 +108,6 @@
     <string name="label_post_filter">Филтр</string>
     <string name="label_selected">Интихобшуда</string>
     <string name="label_storage">Анбор</string>
-    <string name="label_success_rate">Дараҷаи муваффақият</string>
     <string name="label_summary">Хулоса</string>
     <string name="label_sync_debounce">Таъхири ҳамоҳангсозии худкор</string>
     <string name="label_theme">Мавзуъ</string>
@@ -159,14 +142,12 @@
     <string name="msg_delete_day_confirm">Одат интихоб нашудааст. Сабти рӯзона нест мешавад.</string>
     <string name="msg_delete_day_warning">Оё шумо мутмаин ҳастед, ки мехоҳед сабти ин рӯзро нест кунед? Ин постро аз ёддоштҳои шумо ҳамешагӣ нест мекунад.</string>
     <string name="msg_fill_all_fields">Ҳамаи майдонҳоро пур кунед</string>
-    <string name="msg_empty_state_no_habits">Барои оғози назорат дар реҷаи офлайн одат эҷод кунед.</string>
     <string name="msg_habit_name_required">Номи одат зарур аст</string>
     <string name="msg_habit_setup">Барои одати худ номи маънидор интихоб кунед.</string>
     <string name="msg_loading_checkins">Қайдҳо бор мешаванд…</string>
     <string name="msg_no_habits_tracked">Одатҳо пайгирӣ нашуданд</string>
     <string name="msg_no_habits_yet">Одатҳо ҳанӯз танзим нашудаанд.</string>
     <string name="msg_no_logs">Логҳо ҳанӯз нестанд</string>
-    <string name="msg_no_memos_yet">Дар ин давра ёддоштҳо нестанд.</string>
     <string name="msg_offline_onboarding_success">Ҳама чиз тайёр аст. Имрӯз қайди аввалинро гузоред.</string>
     <string name="msg_offline_onboarding_welcome">Одатҳоро дар дастгоҳи худ маҳаллӣ назорат кунед. Ҳисоб зарур нест.</string>
     <string name="msg_refreshing">Навсозӣ…</string>
@@ -174,7 +155,6 @@
     <string name="format_server_failure_http">Маълумотро аз сервер навсозӣ кардан нашуд (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Маълумоти охирин боршуда нишон дода шудааст</string>
     <string name="msg_data_load_failure">Маълумотро бор кардан нашуд</string>
-    <string name="msg_reset_confirm">Шумо мутмаин ҳастед, ки мехоҳед барномаро барқарор кунед? Ҳамаи маълумот нест мешавад.</string>
     <string name="msg_reset_choose_option">Вариантҳои барқарорсозиро интихоб кунед:</string>
     <string name="msg_reset_unsent_changes">Тағйироте, ки ҳанӯз ба сервер фиристода нашудаанд, гум мешаванд.</string>
     <string name="msg_reset_failed">Барқарор кардан муяссар нашуд. Дубора кӯшиш кунед.</string>
@@ -234,18 +214,10 @@
     <string name="nav_memos">Ёддоштҳо</string>
     <string name="nav_settings">Танзимот</string>
 
-    <!-- Privacy -->
-    <string name="privacy_hidden_content">Мундариҷаи пинҳон</string>
-    <string name="privacy_hidden_habit">Одати пинҳон</string>
-
     <!-- Time periods -->
-    <string name="time_month">Моҳ</string>
     <string name="time_months">Моҳҳо</string>
-    <string name="time_quarter">Семоҳа</string>
     <string name="time_quarters">Семоҳаҳо</string>
-    <string name="time_week">Ҳафта</string>
     <string name="time_weeks">Ҳафтаҳо</string>
-    <string name="time_year">Сол</string>
     <string name="time_years">Солҳо</string>
 
     <!-- Titles -->
@@ -259,7 +231,6 @@
     <string name="title_edit_config_warning">Конфигуратсияи мавҷударо таҳрир мекунед?</string>
     <string name="title_edit_day">Таҳрири рӯз</string>
     <string name="title_edit_memo">Таҳрири ёддошт</string>
-    <string name="title_empty_state_no_habits">Одатҳо ҳанӯз нестанд</string>
     <string name="title_habit_setup">Одати худро танзим кунед</string>
     <string name="title_logs">Логҳо (%1$d)</string>
     <string name="title_sync_logs">Логҳои синхронизатсия (%1$d)</string>
@@ -291,7 +262,6 @@
     <string name="title_state_loading">Маълумот бор мешавад</string>
 
     <!-- Sync -->
-    <string name="action_sync">Ҳамоҳангсозӣ</string>
     <string name="action_keep_local">Маҳаллӣ нигоҳ доред</string>
     <string name="action_keep_server">Серверро нигоҳ доред</string>
     <plurals name="format_pending_sync">
@@ -300,7 +270,6 @@
     </plurals>
     <string name="format_sync_debounce_seconds">%1$d сония</string>
     <string name="msg_sync_conflict">Тағйироти маҳаллии шумо бо сервер ихтилоф дорад. Интихоб кунед, ки кадом версияро нигоҳ доред.</string>
-    <string name="msg_sync_failed">Ҳамоҳангсозӣ ноком шуд: %1$s</string>
     <string name="msg_syncing">Ҳамоҳангсозӣ...</string>
     <string name="label_sync_failed">Ҳамоҳангсозӣ ноком шуд</string>
     <string name="label_synced">Ҳамоҳанг шуд</string>

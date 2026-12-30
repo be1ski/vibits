@@ -16,9 +16,7 @@
     <string name="action_delete">削除</string>
     <string name="action_details">詳細</string>
     <string name="action_discard_and_switch">破棄して切り替える</string>
-    <string name="action_add_first_habit">最初の習慣を追加</string>
     <string name="action_go_to_dashboard">ダッシュボードへ</string>
-    <string name="action_hide_details">詳細を隠す</string>
     <string name="action_mark_first_checkin">最初の記録をつける</string>
     <string name="action_maybe_later">後で</string>
     <string name="action_next">次へ</string>
@@ -29,7 +27,6 @@
     <string name="action_reset_settings_only">設定のみをリセット</string>
     <string name="action_reset_with_memos">すべてをリセット（思い出を含む）</string>
     <string name="action_save">保存</string>
-    <string name="action_show_details">詳細を表示</string>
     <string name="action_start_tracking">記録を開始</string>
     <string name="action_track">記録</string>
     <string name="action_track_today">今日を記録</string>
@@ -68,12 +65,7 @@
     <string name="month_dec">12月</string>
 
     <!-- Format strings -->
-    <string name="format_app_version">バージョン: %1$s</string>
-    <string name="format_credentials">認証情報: %1$s</string>
-    <string name="format_environment">環境: %1$s</string>
     <string name="format_habits_progress">%2$d個中%1$d個の習慣完了</string>
-    <string name="format_memos_db">メモDB: %1$s</string>
-    <string name="format_offline_storage">オフライン: %1$s</string>
     <string name="format_month_day">%1$s%2$d日</string>
     <string name="format_month_day_year">%3$d年%1$s%2$d日</string>
     <string name="format_month_year">%2$d年%1$s</string>
@@ -84,13 +76,8 @@
     <plurals name="format_memos_today">
         <item quantity="other">今日%1$d件のメモ</item>
     </plurals>
-    <string name="format_memos_this_week">今週%1$d件のメモ</string>
-    <string name="format_memos_in_month">%2$sに%1$d件のメモ</string>
-    <string name="format_memos_in_quarter">%2$sに%1$d件のメモ</string>
-    <string name="format_memos_in_year">%2$d年に%1$d件のメモ</string>
     <string name="action_show_memos">メモを表示</string>
     <string name="action_hide_memos">メモを隠す</string>
-    <string name="action_write">書く</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d習慣</string>
     <plurals name="format_tooltip_memos">
         <item quantity="other">%1$s: %2$d件のメモ</item>
@@ -100,17 +87,14 @@
     <string name="hint_add_habits_config">トラッキングを開始するには習慣設定メモを追加してください。</string>
     <string name="hint_base_url">https://memos.example.com</string>
     <string name="hint_habit_name">例：朝の運動</string>
-    <string name="hint_habits_config">運動 | #habits/gym\n読書 | #habits/reading</string>
     <string name="hint_write_memo">メモを書く...</string>
 
     <!-- Labels -->
     <string name="label_access_token">アクセストークン</string>
-    <string name="label_activity">アクティビティ</string>
     <string name="label_all_habits">すべて</string>
     <string name="label_app_mode">アプリモード</string>
     <string name="label_base_url">ベースURL</string>
     <string name="label_credentials">認証情報</string>
-    <string name="label_demo_mode">デモモード</string>
     <string name="label_environment">環境</string>
     <string name="label_habits_config">習慣設定</string>
     <string name="label_habit_color">習慣の色</string>
@@ -121,7 +105,6 @@
     <string name="label_post_filter">フィルター</string>
     <string name="label_selected">選択済み</string>
     <string name="label_storage">ストレージ</string>
-    <string name="label_success_rate">成功率</string>
     <string name="label_summary">概要</string>
     <string name="label_sync_debounce">自動同期遅延</string>
     <string name="label_theme">テーマ</string>
@@ -154,7 +137,6 @@
     <string name="msg_save_failed">保存できませんでした。もう一度お試しください。</string>
     <string name="msg_delete_day_confirm">習慣が選択されていません。この日のエントリは削除されます。</string>
     <string name="msg_delete_day_warning">この日のエントリーを削除してもよろしいですか？トラッキング投稿がメモから完全に削除されます。</string>
-    <string name="msg_empty_state_no_habits">習慣を作成してオフライン記録を開始しましょう。</string>
     <string name="msg_fill_all_fields">すべての項目を入力してください</string>
     <string name="msg_habit_name_required">習慣名は必須です</string>
     <string name="msg_habit_setup">習慣にわかりやすい名前を付けてください。</string>
@@ -162,8 +144,6 @@
     <string name="msg_no_habits_tracked">習慣の記録なし</string>
     <string name="msg_no_habits_yet">まだ習慣が設定されていません。</string>
     <string name="msg_no_logs">ログがありません</string>
-    <string name="msg_no_memos_yet">この期間にメモがありません。</string>
-    <string name="msg_reset_confirm">アプリをリセットしますか？すべてのデータが削除されます。</string>
     <string name="msg_reset_choose_option">リセットオプションを選択：</string>
     <string name="msg_reset_unsent_changes">サーバーにまだ送信されていない変更は失われます。</string>
     <string name="msg_reset_failed">リセットできませんでした。もう一度お試しください。</string>
@@ -230,18 +210,10 @@
     <string name="nav_memos">メモ</string>
     <string name="nav_settings">設定</string>
 
-    <!-- Privacy -->
-    <string name="privacy_hidden_content">非表示コンテンツ</string>
-    <string name="privacy_hidden_habit">非表示の習慣</string>
-
     <!-- Time periods -->
-    <string name="time_month">月</string>
     <string name="time_months">月</string>
-    <string name="time_quarter">四半期</string>
     <string name="time_quarters">四半期</string>
-    <string name="time_week">週</string>
     <string name="time_weeks">週</string>
-    <string name="time_year">年</string>
     <string name="time_years">年</string>
 
     <!-- Titles -->
@@ -255,7 +227,6 @@
     <string name="title_edit_config_warning">既存の設定を編集しますか？</string>
     <string name="title_edit_day">日を編集</string>
     <string name="title_edit_memo">メモを編集</string>
-    <string name="title_empty_state_no_habits">習慣がありません</string>
     <string name="title_habit_setup">習慣を設定</string>
     <string name="title_logs">ログ (%1$d)</string>
     <string name="title_sync_logs">同期ログ (%1$d)</string>
@@ -287,7 +258,6 @@
     <string name="title_state_loading">データを読み込んでいます</string>
 
     <!-- Sync -->
-    <string name="action_sync">同期</string>
     <string name="action_keep_local">ローカルを保持</string>
     <string name="action_keep_server">サーバーを保持</string>
     <plurals name="format_pending_sync">
@@ -295,7 +265,6 @@
     </plurals>
     <string name="format_sync_debounce_seconds">%1$d 秒</string>
     <string name="msg_sync_conflict">ローカルの変更がサーバーと競合しています。どちらのバージョンを保持するか選択してください。</string>
-    <string name="msg_sync_failed">同期に失敗しました：%1$s</string>
     <string name="msg_syncing">同期中...</string>
     <string name="label_sync_failed">同期に失敗しました</string>
     <string name="label_synced">同期済み</string>

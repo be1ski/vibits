@@ -1,6 +1,5 @@
 <resources>
     <!-- Actions -->
-    <string name="action_add_first_habit">Ilkinji endigi goş</string>
     <string name="action_back">Yza</string>
     <string name="action_cancel">Ýatyr</string>
     <string name="action_changelog_dismiss">OK</string>
@@ -17,7 +16,6 @@
     <string name="action_delete">Poz</string>
     <string name="action_details">Jikme-jiklik</string>
     <string name="action_discard_and_switch">Poz we çalyş</string>
-    <string name="action_hide_details">Jikme-jiklikleri gizle</string>
     <string name="action_mark_first_checkin">Ilkinji belligi goý</string>
     <string name="action_maybe_later">Soň bolsa</string>
     <string name="action_next">Indiki</string>
@@ -28,7 +26,6 @@
     <string name="action_reset_settings_only">Diňe sazlamalary täzeden düzmek</string>
     <string name="action_reset_with_memos">Ählisini täzeden düzmek (ýatlamalar bilen)</string>
     <string name="action_save">Sakla</string>
-    <string name="action_show_details">Jikme-jiklikleri görkez</string>
     <string name="action_start_tracking">Yzarlamagy başla</string>
     <string name="action_track">Bellik et</string>
     <string name="action_track_today">Şu gün bellik et</string>
@@ -68,12 +65,7 @@
     <string name="month_dec">Dek</string>
 
     <!-- Format strings -->
-    <string name="format_app_version">Wersiýa: %1$s</string>
-    <string name="format_credentials">Hasap maglumatlary: %1$s</string>
-    <string name="format_environment">Gurşaw: %1$s</string>
     <string name="format_habits_progress">%2$d endikden %1$d ýerine ýetirildi</string>
-    <string name="format_memos_db">Bellikler bazasy: %1$s</string>
-    <string name="format_offline_storage">Oflaýn: %1$s</string>
     <string name="format_month_day">%2$d %1$s</string>
     <string name="format_month_day_year">%2$d %1$s %3$d</string>
     <string name="format_month_year">%1$s %2$d</string>
@@ -86,13 +78,8 @@
         <item quantity="one">Şu gün %1$d bellik</item>
         <item quantity="other">Şu gün %1$d bellik</item>
     </plurals>
-    <string name="format_memos_this_week">Bu hepde %1$d bellik</string>
-    <string name="format_memos_in_month">%2$s aýynda %1$d bellik</string>
-    <string name="format_memos_in_quarter">%2$s çärýeginde %1$d bellik</string>
-    <string name="format_memos_in_year">%2$d ýylynda %1$d bellik</string>
     <string name="action_show_memos">Bellikleri görkez</string>
     <string name="action_hide_memos">Bellikleri gizle</string>
-    <string name="action_write">Ýaz</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d endik</string>
     <plurals name="format_tooltip_memos">
         <item quantity="one">%1$s: %2$d bellik</item>
@@ -103,17 +90,14 @@
     <string name="hint_add_habits_config">Yzarlamagy başlamak üçin endikler konfigurasiýasyny goşuň.</string>
     <string name="hint_base_url">https://memos.example.com</string>
     <string name="hint_habit_name">Endik ady</string>
-    <string name="hint_habits_config">Maşk | #habits/gym\nOkamak | #habits/reading</string>
     <string name="hint_write_memo">Bellik ýaz...</string>
 
     <!-- Labels -->
     <string name="label_access_token">Giriş tokeni</string>
-    <string name="label_activity">Işjeňlik</string>
     <string name="label_all_habits">Hemmesi</string>
     <string name="label_app_mode">Programma režimi</string>
     <string name="label_base_url">Base URL</string>
     <string name="label_credentials">Hasap maglumatlary</string>
-    <string name="label_demo_mode">Demo režim</string>
     <string name="label_environment">Gurşaw</string>
     <string name="label_habits_config">Endikler konfigurasiýasy</string>
     <string name="label_habit_color">Endik reňki</string>
@@ -124,7 +108,6 @@
     <string name="label_post_filter">Filtr</string>
     <string name="label_selected">Saýlanan</string>
     <string name="label_storage">Ammar</string>
-    <string name="label_success_rate">Üstünlik derejesi</string>
     <string name="label_summary">Jemleme</string>
     <string name="label_sync_debounce">Awtomatik sinhronlaşdyrma gijikdirmesi</string>
     <string name="label_theme">Tema</string>
@@ -159,14 +142,12 @@
     <string name="msg_delete_day_confirm">Endik saýlanmady. Gündelik ýazgy öçüriler.</string>
     <string name="msg_delete_day_warning">Bu günüň ýazgysyny öçürmek isleýärsiňizmi? Bu yzarlamak ýazgysyny belliklerňizden hemişelik aýyrar.</string>
     <string name="msg_fill_all_fields">Ähli meýdanlary dolduryň</string>
-    <string name="msg_empty_state_no_habits">Awtonom režimde yzarlamagy başlamak üçin endik dörediň.</string>
     <string name="msg_habit_name_required">Endik ady hökmany</string>
     <string name="msg_habit_setup">Endikiňiz üçin many-manyly at oýlap tapyň.</string>
     <string name="msg_loading_checkins">Bellikler ýüklenýär…</string>
     <string name="msg_no_habits_tracked">Endikler yzarlanmady</string>
     <string name="msg_no_habits_yet">Endikler heniz düzülmedi.</string>
     <string name="msg_no_logs">Loglar heniz ýok</string>
-    <string name="msg_no_memos_yet">Bu döwürde bellik ýok.</string>
     <string name="msg_offline_onboarding_success">Hemme zat taýýar. Şu gün ilkinji belligi goýuň.</string>
     <string name="msg_offline_onboarding_welcome">Endikleri enjamyňyzda ýerli yzarlaň. Hasap gerek däl.</string>
     <string name="msg_refreshing">Täzelenýär…</string>
@@ -174,7 +155,6 @@
     <string name="format_server_failure_http">Serwerden maglumatlary täzeläp bolmady (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Iň soňky ýüklenen maglumatlar görkezilýär</string>
     <string name="msg_data_load_failure">Maglumatlary ýükläp bolmady</string>
-    <string name="msg_reset_confirm">Programmany täzeden başlamak isleýärsiňizmi? Ähli maglumatlar öçüriler.</string>
     <string name="msg_reset_choose_option">Täzeden düzmek wariantyny saýlaň:</string>
     <string name="msg_reset_unsent_changes">Serwere entek iberilmedik üýtgeşmeler ýitiriler.</string>
     <string name="msg_reset_failed">Täzeden düzüp bolmady. Gaýtadan synanyşyň.</string>
@@ -234,18 +214,10 @@
     <string name="nav_memos">Bellikler</string>
     <string name="nav_settings">Sazlamalar</string>
 
-    <!-- Privacy -->
-    <string name="privacy_hidden_content">Gizlin mazmun</string>
-    <string name="privacy_hidden_habit">Gizlin endik</string>
-
     <!-- Time periods -->
-    <string name="time_month">Aý</string>
     <string name="time_months">Aýlar</string>
-    <string name="time_quarter">Çärýek</string>
     <string name="time_quarters">Çärýekler</string>
-    <string name="time_week">Hepde</string>
     <string name="time_weeks">Hepdeler</string>
-    <string name="time_year">Ýyl</string>
     <string name="time_years">Ýyllar</string>
 
     <!-- Titles -->
@@ -259,7 +231,6 @@
     <string name="title_edit_config_warning">Bar bolan konfigurasiýany redaktirleýärsiňizmi?</string>
     <string name="title_edit_day">Güni redaktirle</string>
     <string name="title_edit_memo">Belligi redaktirle</string>
-    <string name="title_empty_state_no_habits">Endikler heniz ýok</string>
     <string name="title_habit_setup">Endikiňizi düzüň</string>
     <string name="title_logs">Loglar (%1$d)</string>
     <string name="title_sync_logs">Sinhronizasiýa loglary (%1$d)</string>
@@ -291,7 +262,6 @@
     <string name="title_state_loading">Maglumatlar ýüklenýär</string>
 
     <!-- Sync -->
-    <string name="action_sync">Sinhronizasiýa</string>
     <string name="action_keep_local">Ýerli sakla</string>
     <string name="action_keep_server">Serveri sakla</string>
     <plurals name="format_pending_sync">
@@ -300,7 +270,6 @@
     </plurals>
     <string name="format_sync_debounce_seconds">%1$d sek</string>
     <string name="msg_sync_conflict">Ýerli üýtgeşmeleriňiz server bilen gapma-garşy. Haýsy wersiýany saklamalydygyny saýlaň.</string>
-    <string name="msg_sync_failed">Sinhronizasiýa şowsuz: %1$s</string>
     <string name="msg_syncing">Sinhronizasiýa edilýär...</string>
     <string name="label_sync_failed">Sinhronizasiýa şowsuz</string>
     <string name="label_synced">Sinhronizasiýa edildi</string>

@@ -16,9 +16,7 @@
     <string name="action_delete">Eliminar</string>
     <string name="action_details">Detalles</string>
     <string name="action_discard_and_switch">Descartar y cambiar</string>
-    <string name="action_add_first_habit">Añadir tu primer hábito</string>
     <string name="action_go_to_dashboard">Ir al panel</string>
-    <string name="action_hide_details">Ocultar detalles</string>
     <string name="action_mark_first_checkin">Marcar primer registro</string>
     <string name="action_maybe_later">Quizás más tarde</string>
     <string name="action_next">Siguiente</string>
@@ -29,7 +27,6 @@
     <string name="action_reset_settings_only">Restablecer solo la configuración</string>
     <string name="action_reset_with_memos">Restablecer todo (incluidos los recuerdos)</string>
     <string name="action_save">Guardar</string>
-    <string name="action_show_details">Mostrar detalles</string>
     <string name="action_start_tracking">Comenzar seguimiento</string>
     <string name="action_track">Registrar</string>
     <string name="action_track_today">Registrar hoy</string>
@@ -68,12 +65,7 @@
     <string name="month_dec">Dic</string>
 
     <!-- Format strings -->
-    <string name="format_app_version">Versión: %1$s</string>
-    <string name="format_credentials">Credenciales: %1$s</string>
-    <string name="format_environment">Entorno: %1$s</string>
     <string name="format_habits_progress">%1$d de %2$d hábitos completados</string>
-    <string name="format_memos_db">Base de datos: %1$s</string>
-    <string name="format_offline_storage">Sin conexión: %1$s</string>
     <string name="format_month_day">%2$d %1$s</string>
     <string name="format_month_day_year">%2$d %1$s %3$d</string>
     <string name="format_month_year">%1$s %2$d</string>
@@ -88,13 +80,8 @@
         <item quantity="many">%1$d de notas hoy</item>
         <item quantity="other">%1$d notas hoy</item>
     </plurals>
-    <string name="format_memos_this_week">%1$d notas esta semana</string>
-    <string name="format_memos_in_month">%1$d notas en %2$s</string>
-    <string name="format_memos_in_quarter">%1$d notas en %2$s</string>
-    <string name="format_memos_in_year">%1$d notas en %2$d</string>
     <string name="action_show_memos">Mostrar notas</string>
     <string name="action_hide_memos">Ocultar notas</string>
-    <string name="action_write">Escribir</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d hábitos</string>
     <plurals name="format_tooltip_memos">
         <item quantity="one">%1$s: %2$d nota</item>
@@ -106,17 +93,14 @@
     <string name="hint_add_habits_config">Añade una nota de configuración para empezar a registrar.</string>
     <string name="hint_base_url">https://memos.example.com</string>
     <string name="hint_habit_name">ej., Ejercicio matutino</string>
-    <string name="hint_habits_config">Gimnasia | #habits/gym\nLectura | #habits/reading</string>
     <string name="hint_write_memo">Escribe una nota...</string>
 
     <!-- Labels -->
     <string name="label_access_token">Token de acceso</string>
-    <string name="label_activity">Actividad</string>
     <string name="label_all_habits">Todos</string>
     <string name="label_app_mode">Modo de app</string>
     <string name="label_base_url">URL base</string>
     <string name="label_credentials">Credenciales</string>
-    <string name="label_demo_mode">Modo demo</string>
     <string name="label_environment">Entorno</string>
     <string name="label_habits_config">Configuración de hábitos</string>
     <string name="label_habit_color">Color del hábito</string>
@@ -127,7 +111,6 @@
     <string name="label_post_filter">Filtro</string>
     <string name="label_selected">Seleccionado</string>
     <string name="label_storage">Almacenamiento</string>
-    <string name="label_success_rate">Tasa de éxito</string>
     <string name="label_summary">Resumen</string>
     <string name="label_sync_debounce">Retardo de sincronización</string>
     <string name="label_theme">Tema</string>
@@ -162,7 +145,6 @@
     <string name="msg_save_failed">No se pudo guardar. Intenta de nuevo.</string>
     <string name="msg_delete_day_confirm">No hay hábitos seleccionados. Se eliminará la entrada del día.</string>
     <string name="msg_delete_day_warning">¿Estás seguro de que quieres eliminar la entrada de este día? Esto eliminará permanentemente la publicación de seguimiento de tus notas.</string>
-    <string name="msg_empty_state_no_habits">Crea uno para comenzar el seguimiento sin conexión.</string>
     <string name="msg_fill_all_fields">Por favor, complete todos los campos</string>
     <string name="msg_habit_name_required">El nombre del hábito es obligatorio</string>
     <string name="msg_habit_setup">Dale a tu hábito un nombre significativo.</string>
@@ -170,8 +152,6 @@
     <string name="msg_no_habits_tracked">Sin hábitos registrados</string>
     <string name="msg_no_habits_yet">Aún no hay hábitos configurados.</string>
     <string name="msg_no_logs">Aún no hay registros</string>
-    <string name="msg_no_memos_yet">No hay notas en este período.</string>
-    <string name="msg_reset_confirm">¿Está seguro de que desea restablecer la app? Se eliminarán todos los datos.</string>
     <string name="msg_reset_choose_option">Elige la opción de restablecimiento:</string>
     <string name="msg_reset_unsent_changes">Se perderán los cambios que aún no se han enviado al servidor.</string>
     <string name="msg_reset_failed">No se pudo restablecer. Intenta de nuevo.</string>
@@ -238,18 +218,10 @@
     <string name="nav_memos">Notas</string>
     <string name="nav_settings">Ajustes</string>
 
-    <!-- Privacy -->
-    <string name="privacy_hidden_content">Contenido oculto</string>
-    <string name="privacy_hidden_habit">Hábito oculto</string>
-
     <!-- Time periods -->
-    <string name="time_month">Mes</string>
     <string name="time_months">Meses</string>
-    <string name="time_quarter">Trimestre</string>
     <string name="time_quarters">Trimestres</string>
-    <string name="time_week">Semana</string>
     <string name="time_weeks">Semanas</string>
-    <string name="time_year">Año</string>
     <string name="time_years">Años</string>
 
     <!-- Titles -->
@@ -263,7 +235,6 @@
     <string name="title_edit_config_warning">¿Editar Configuración Existente?</string>
     <string name="title_edit_day">Editar día</string>
     <string name="title_edit_memo">Editar nota</string>
-    <string name="title_empty_state_no_habits">Aún no hay hábitos</string>
     <string name="title_habit_setup">Configura tu hábito</string>
     <string name="title_logs">Registros (%1$d)</string>
     <string name="title_sync_logs">Registros de sincronización (%1$d)</string>
@@ -295,7 +266,6 @@
     <string name="title_state_loading">Cargando tus datos</string>
 
     <!-- Sync -->
-    <string name="action_sync">Sincronizar</string>
     <string name="action_keep_local">Mantener local</string>
     <string name="action_keep_server">Mantener servidor</string>
     <plurals name="format_pending_sync">
@@ -305,7 +275,6 @@
     </plurals>
     <string name="format_sync_debounce_seconds">%1$d seg</string>
     <string name="msg_sync_conflict">Sus cambios locales están en conflicto con el servidor. Elija qué versión mantener.</string>
-    <string name="msg_sync_failed">Error de sincronización: %1$s</string>
     <string name="msg_syncing">Sincronizando...</string>
     <string name="label_sync_failed">Error de sincronización</string>
     <string name="label_synced">Sincronizado</string>
