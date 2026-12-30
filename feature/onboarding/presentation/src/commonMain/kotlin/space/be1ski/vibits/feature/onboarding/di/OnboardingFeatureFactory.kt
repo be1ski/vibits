@@ -16,6 +16,7 @@ fun createOnboardingFeature(
   initialState: OnboardingState = OnboardingState(),
 ): Feature<OnboardingAction, OnboardingState, OnboardingEffect.Command, OnboardingEffect.Notification> =
   FeatureImpl(
+    name = "onboarding",
     initialState = initialState,
     reducer = onboardingReducer,
     effectHandler =

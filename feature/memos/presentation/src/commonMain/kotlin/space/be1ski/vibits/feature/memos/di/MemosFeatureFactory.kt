@@ -22,6 +22,7 @@ fun createMemosFeature(
   val needsCredentials = !isOfflineMode && !creds.isFilled
 
   return FeatureImpl(
+    name = "memos",
     initialState =
       initialState.copy(
         baseUrl = creds.baseUrl,

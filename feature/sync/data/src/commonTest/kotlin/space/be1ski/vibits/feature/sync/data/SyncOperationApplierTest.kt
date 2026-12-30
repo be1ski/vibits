@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
@@ -290,7 +291,7 @@ class SyncOperationApplierTest {
   // ========== Error Handling Tests ==========
 
   @Test
-  fun `when operation fails then status becomes FAILED and exception is rethrown`() =
+  fun `when operation fails then status becomes PENDING and exception is rethrown`() =
     runTest {
       val remoteSource = FakeMemosRemoteSource(shouldFail = true)
       val (applier, fakeQueue, _) = createApplier(remoteSource)
@@ -313,7 +314,7 @@ class SyncOperationApplierTest {
       }
 
       assertTrue(exceptionThrown)
-      assertEquals(SyncOperationStatus.FAILED, fakeQueue.statusHistory["op-1"]?.last())
+      assertEquals(SyncOperationStatus.PENDING, fakeQueue.statusHistory["op-1"]?.last())
     }
 
   @Test
@@ -404,7 +405,7 @@ class SyncOperationApplierTest {
     }
 
   @Test
-  fun `when operation fails all retries then status becomes FAILED`() =
+  fun `when operation fails all retries then status becomes PENDING`() =
     runTest {
       val remoteSource = FakeMemosRemoteSource(shouldFail = true)
       val retryConfig = RetryConfig(maxRetries = 2, initialDelay = 1.milliseconds, maxDelay = 10.milliseconds)
@@ -429,7 +430,7 @@ class SyncOperationApplierTest {
 
       assertTrue(exceptionThrown)
       assertEquals(3, remoteSource.createCalls) // Initial + 2 retries
-      assertEquals(SyncOperationStatus.FAILED, fakeQueue.statusHistory["op-1"]?.last())
+      assertEquals(SyncOperationStatus.PENDING, fakeQueue.statusHistory["op-1"]?.last())
     }
 
   @Test
@@ -481,8 +482,34 @@ class SyncOperationApplierTest {
 
       assertTrue(exceptionThrown)
       assertEquals(1, remoteSource.createCalls)
-      assertEquals(SyncOperationStatus.FAILED, fakeQueue.statusHistory["op-1"]?.last())
+      assertEquals(SyncOperationStatus.PENDING, fakeQueue.statusHistory["op-1"]?.last())
     }
+
+  @Test
+  fun `when server rejects the operation then status becomes FAILED`() =
+    runTest {
+      listOf(400, 403, 404, 413).forEach { statusCode ->
+        assertEquals(SyncOperationStatus.FAILED, statusAfterHttpError(statusCode), "HTTP $statusCode")
+      }
+    }
+
+  @Test
+  fun `when server cannot take the operation now then status becomes PENDING`() =
+    runTest {
+      listOf(302, 401, 408, 429, 500, 503).forEach { statusCode ->
+        assertEquals(SyncOperationStatus.PENDING, statusAfterHttpError(statusCode), "HTTP $statusCode")
+      }
+    }
+
+  private suspend fun statusAfterHttpError(statusCode: Int): SyncOperationStatus? {
+    val (applier, fakeQueue, _) = createApplier(FakeMemosRemoteSource(exceptionToThrow = MemosHttpException(statusCode)))
+    val operation = SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "content")
+    fakeQueue.operations.add(operation)
+
+    assertFailsWith<MemosHttpException> { applier.applyOperations(listOf(operation)) }
+
+    return fakeQueue.operations.single().status
+  }
 
   // ========== Cancellation Tests ==========
 

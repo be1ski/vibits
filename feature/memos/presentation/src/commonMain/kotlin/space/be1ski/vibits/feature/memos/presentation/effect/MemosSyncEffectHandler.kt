@@ -10,6 +10,7 @@ import space.be1ski.vibits.core.elm.EffectHandler
 import space.be1ski.vibits.core.elm.actions
 import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.core.utils.logging.logName
 import space.be1ski.vibits.feature.memos.domain.usecase.LoadCachedMemosUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
@@ -83,6 +84,7 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Force local sync error: ${result.message}")
+          emitCachedMemos()
           emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.FORCE_LOCAL_SYNC)))
         }
         is SyncResult.Conflict -> {
@@ -122,7 +124,7 @@ class MemosSyncEffectHandler(
   private suspend fun FlowCollector<MemosAction>.emitCachedMemos() {
     runSuspendCatching { loadCachedMemos() }
       .onSuccess { memos -> emit(MemosAction.Sync.CachedMemosReloaded(memos)) }
-      .onFailure { e -> Log.w(TAG, "Failed to reload cached memos: ${e::class.simpleName}: ${e.message}") }
+      .onFailure { e -> Log.w(TAG, "Failed to reload cached memos: ${e.logName()}: ${e.message}") }
   }
 
   private fun handleLoadSyncStatus(): Flow<MemosAction> =

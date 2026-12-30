@@ -20,7 +20,7 @@ class CalculateActivityDataUseCase(
   ): CachedActivity {
     val timeZone = TimeZone.currentSystemDefault()
     val configTimeline = ExtractHabitsConfigUseCase(memos, timeZone)
-    val dailyMemos = ExtractDailyMemosUseCase(memos, timeZone)
+    val dailyMemos = ExtractDailyMemosUseCase(memos)
     val weekData =
       buildActivityDataUseCase.buildWeekData(
         configTimeline = if (mode == ActivityMode.HABITS) configTimeline else emptyList(),

@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
  * Example usage:
  * ```
  * val feature = FeatureImpl(
+ *   name = "counter",
  *   initialState = CounterState(count = 0),
  *   reducer = counterReducer,
  *   effectHandler = counterEffectHandler,

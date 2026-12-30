@@ -5,11 +5,14 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.atStartOfDayIn
-import space.be1ski.vibits.feature.habits.domain.model.HabitColor
+import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
+import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
+import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
@@ -20,11 +23,6 @@ import kotlin.test.assertIs
 
 class HabitsMemoEffectHandlerTest {
   private val date = LocalDate(2026, 1, 30)
-  private val habitsConfig =
-    listOf(
-      HabitConfig(tag = "#habits/exercise", label = "Exercise", color = HabitColor(0xFF000000)),
-      HabitConfig(tag = "#habits/meditation", label = "Meditation", color = HabitColor(0xFF000000)),
-    )
 
   private fun createHandler(repository: MemosRepository = FakeMemosRepository()): HabitsMemoEffectHandler {
     val saveDailyUseCase = SaveDailyHabitMemoUseCase(repository)
@@ -32,76 +30,144 @@ class HabitsMemoEffectHandlerTest {
     return HabitsMemoEffectHandler(repository, saveDailyUseCase, saveConfigUseCase)
   }
 
-  // ========== ToggleDailyHabit Tests ==========
+  // ========== SaveDailyMarks Tests ==========
 
   @Test
-  fun `when ToggleDailyHabit creates new memo then emits MemoCreated`() =
+  fun `when SaveDailyMarks creates new memo then emits MemoCreated`() =
     runTest {
-      val repository =
-        StatefulRepository().apply {
-          // No existing memos - will create
-        }
-      val handler = createHandler(repository)
-      val effect = HabitsEffect.ToggleDailyHabit(date, "#habits/exercise", habitsConfig)
+      val repository = StatefulRepository()
 
-      val actions = handler(effect).toList()
+      val actions = createHandler(repository)(HabitsEffect.SaveDailyMarks(date, mapOf("#habits/exercise" to true), null)).toList()
 
-      assertEquals(1, actions.size)
-      assertIs<HabitsAction.Response.MemoCreated>(actions[0])
+      assertEquals(listOf<HabitsAction>(HabitsAction.Response.MemoCreated(repository.memos.single())), actions)
+      assertEquals("#habits/daily 2026-01-30\n\n#habits/exercise\n", repository.memos.single().content)
     }
 
   @Test
-  fun `when ToggleDailyHabit updates existing memo then emits MemoUpdated`() =
+  fun `when SaveDailyMarks edits the opened memo then emits MemoUpdated`() =
     runTest {
       val repository =
         StatefulRepository().apply {
-          // Pre-populate with existing daily memo
+          memos.add(Memo(name = "memos/a", content = "#habits/daily 2026-01-30\n\n#habits/exercise\n"))
+          memos.add(Memo(name = "memos/b", content = "#habits/daily 2026-01-30\n\n#habits/exercise\n"))
+        }
+
+      val actions = createHandler(repository)(HabitsEffect.SaveDailyMarks(date, mapOf("#habits/meditation" to true), "memos/a")).toList()
+
+      assertEquals(listOf<HabitsAction>(HabitsAction.Response.MemoUpdated(repository.memos[0])), actions)
+      assertEquals("#habits/daily 2026-01-30\n\n#habits/exercise\n#habits/meditation\n", repository.memos[0].content)
+    }
+
+  @Test
+  fun `when SaveDailyMarks removes the last mark then emits MemoDeleted`() =
+    runTest {
+      val repository =
+        StatefulRepository().apply {
           memos.add(Memo(name = "memos/1", content = "#habits/daily 2026-01-30\n\n#habits/exercise\n"))
         }
-      val handler = createHandler(repository)
-      val effect = HabitsEffect.ToggleDailyHabit(date, "#habits/meditation", habitsConfig)
 
-      val actions = handler(effect).toList()
+      val actions = createHandler(repository)(HabitsEffect.SaveDailyMarks(date, mapOf("#habits/exercise" to false), "memos/1")).toList()
 
-      assertEquals(1, actions.size)
-      assertIs<HabitsAction.Response.MemoUpdated>(actions[0])
+      assertEquals(listOf<HabitsAction>(HabitsAction.Response.MemoDeleted("memos/1")), actions)
     }
 
   @Test
-  fun `when ToggleDailyHabit unchecks last habit then emits MemoDeleted`() =
+  fun `when SaveDailyMarks fails then emits MemoOperationFailed`() =
     runTest {
-      val repository =
-        StatefulRepository().apply {
-          // Pre-populate with memo having single habit
-          memos.add(Memo(name = "memos/1", content = "#habits/daily 2026-01-30\n\n#habits/exercise\n"))
-        }
-      val handler = createHandler(repository)
-      val effect = HabitsEffect.ToggleDailyHabit(date, "#habits/exercise", habitsConfig)
+      val repository = FakeMemosRepository().apply { createMemoResult = Result.failure(Exception("Network error")) }
 
-      val actions = handler(effect).toList()
+      val actions = createHandler(repository)(HabitsEffect.SaveDailyMarks(date, mapOf("#habits/exercise" to true), null)).toList()
 
-      assertEquals(1, actions.size)
-      assertIs<HabitsAction.Response.MemoDeleted>(actions[0])
+      assertEquals(listOf<HabitsAction>(HabitsAction.Response.MemoOperationFailed("Network error")), actions)
     }
 
   @Test
-  fun `when ToggleDailyHabit fails then emits MemoOperationFailed`() =
+  fun `when single toggle is confirmed twice then the mark stays set`() =
     runTest {
-      val repository =
-        FakeMemosRepository().apply {
-          cachedMemosResult = emptyList()
-          createMemoResult = Result.failure(Exception("Network error"))
-        }
+      val repository = StatefulRepository()
       val handler = createHandler(repository)
-      val effect = HabitsEffect.ToggleDailyHabit(date, "#habits/exercise", habitsConfig)
+      val day =
+        ContributionDay(
+          date = date,
+          count = 0,
+          totalHabits = 1,
+          completionRatio = 0f,
+          habitStatuses = listOf(HabitStatus("#habits/exercise", "Exercise", done = false)),
+          dailyMemo = null,
+          inRange = true,
+        )
+      val state = HabitsState(singleToggleDay = day, singleToggleHabitTag = "#habits/exercise")
 
-      val actions = handler(effect).toList()
+      val actions =
+        List(2) { habitsReducer.invoke(HabitsAction.SingleToggle.ConfirmSingleHabitToggle, state).effects.commands }
+          .flatten()
+          .filterIsInstance<HabitsEffect.Memo>()
+          .flatMap { handler(it).toList() }
 
-      assertEquals(1, actions.size)
-      val action = actions[0]
-      assertIs<HabitsAction.Response.MemoOperationFailed>(action)
-      assertEquals("Network error", action.error)
+      assertEquals("#habits/daily 2026-01-30\n\n#habits/exercise\n", repository.memos.single().content)
+      assertEquals(
+        listOf(HabitsAction.Response.MemoCreated(repository.memos.single()), HabitsAction.Response.MemoUnchanged),
+        actions,
+      )
     }
+
+  @Test
+  fun `when Save leaves nothing and another mark arrived meanwhile then confirmed delete keeps the memo`() =
+    runTest {
+      val repository = repositoryWithGym()
+      val confirmDelete = uncheckGymAndConfirmDelete(repository.memos.single(), HabitsAction.Editor.ConfirmEditor)
+      repository.updateMemo("memos/1", "#habits/daily 2026-01-30\n\n#habits/gym\n#habits/read\n")
+
+      val actions = createHandler(repository)(confirmDelete).toList()
+
+      assertEquals("#habits/daily 2026-01-30\n\n#habits/read\n", repository.memos.single().content)
+      assertEquals(listOf<HabitsAction>(HabitsAction.Response.MemoUpdated(repository.memos.single())), actions)
+    }
+
+  @Test
+  fun `when Save leaves nothing and nothing arrived then confirmed delete removes the memo`() =
+    runTest {
+      val repository = repositoryWithGym()
+      val confirmDelete = uncheckGymAndConfirmDelete(repository.memos.single(), HabitsAction.Editor.ConfirmEditor)
+
+      val actions = createHandler(repository)(confirmDelete).toList()
+
+      assertEquals(emptyList(), repository.memos.toList())
+      assertEquals(listOf<HabitsAction>(HabitsAction.Response.MemoDeleted("memos/1")), actions)
+    }
+
+  @Test
+  fun `when Delete is requested and another mark arrived meanwhile then confirmed delete removes the memo`() =
+    runTest {
+      val repository = repositoryWithGym()
+      val confirmDelete = uncheckGymAndConfirmDelete(repository.memos.single(), HabitsAction.Editor.RequestDelete)
+      repository.updateMemo("memos/1", "#habits/daily 2026-01-30\n\n#habits/gym\n#habits/read\n")
+
+      val actions = createHandler(repository)(confirmDelete).toList()
+
+      assertEquals(emptyList(), repository.memos.toList())
+      assertEquals(listOf<HabitsAction>(HabitsAction.Response.MemoDeleted("memos/1")), actions)
+    }
+
+  private fun repositoryWithGym() =
+    StatefulRepository().apply {
+      memos.add(Memo(name = "memos/1", content = "#habits/daily 2026-01-30\n\n#habits/gym\n"))
+    }
+
+  private fun uncheckGymAndConfirmDelete(
+    memo: Memo,
+    origin: HabitsAction.Editor,
+  ): HabitsEffect.Memo {
+    val steps =
+      listOf(
+        HabitsAction.Editor.OpenEditor(memo = memo, config = listOf(HabitConfig("#habits/gym", "Gym"))),
+        HabitsAction.Editor.ToggleHabit("#habits/gym", false),
+        origin,
+      )
+    val confirming = steps.fold(HabitsState()) { state, action -> habitsReducer.invoke(action, state).state }
+    val commands = habitsReducer.invoke(HabitsAction.Editor.ConfirmDelete, confirming).effects.commands
+    return assertIs<HabitsEffect.Memo>(commands.single())
+  }
 
   // ========== CreateMemo Tests ==========
 
@@ -157,55 +223,6 @@ class HabitsMemoEffectHandlerTest {
     }
 
   @Test
-  fun `when CreateMemo starts with tag that only begins with config marker then takes daily path`() =
-    runTest {
-      val repository = FakeMemosRepository()
-      val handler = createHandler(repository)
-
-      val actions = handler(HabitsEffect.CreateMemo("#habits/configure the app\nExercise")).toList()
-
-      assertIs<HabitsAction.Response.MemoOperationFailed>(actions.single())
-      assertEquals(0, repository.createMemoCalls)
-    }
-
-  @Test
-  fun `when CreateMemo with daily content and no existing then creates`() =
-    runTest {
-      val expectedMemo = Memo(name = "memos/daily", content = "#habits/daily 2026-01-30\n\nexercise")
-      val repository =
-        FakeMemosRepository().apply {
-          cachedMemosResult = emptyList()
-          createMemoResult = Result.success(expectedMemo)
-        }
-      val handler = createHandler(repository)
-      val effect = HabitsEffect.CreateMemo("#habits/daily 2026-01-30\n\nexercise")
-
-      val actions = handler(effect).toList()
-
-      assertEquals(1, actions.size)
-      assertIs<HabitsAction.Response.MemoCreated>(actions[0])
-    }
-
-  @Test
-  fun `when CreateMemo with daily content and existing then updates`() =
-    runTest {
-      val existingMemo = Memo(name = "memos/1", content = "#habits/daily 2026-01-30\n\nold")
-      val updatedMemo = Memo(name = "memos/1", content = "#habits/daily 2026-01-30\n\nexercise")
-      val repository =
-        FakeMemosRepository().apply {
-          cachedMemosResult = listOf(existingMemo)
-          updateMemoResult = Result.success(updatedMemo)
-        }
-      val handler = createHandler(repository)
-      val effect = HabitsEffect.CreateMemo("#habits/daily 2026-01-30\n\nexercise")
-
-      val actions = handler(effect).toList()
-
-      assertEquals(1, actions.size)
-      assertIs<HabitsAction.Response.MemoUpdated>(actions[0])
-    }
-
-  @Test
   fun `when CreateMemo config fails then emits MemoOperationFailed`() =
     runTest {
       val repository =
@@ -214,23 +231,6 @@ class HabitsMemoEffectHandlerTest {
         }
       val handler = createHandler(repository)
       val effect = HabitsEffect.CreateMemo("#habits/config\ntest")
-
-      val actions = handler(effect).toList()
-
-      assertEquals(1, actions.size)
-      assertIs<HabitsAction.Response.MemoOperationFailed>(actions[0])
-    }
-
-  @Test
-  fun `when CreateMemo daily fails then emits MemoOperationFailed`() =
-    runTest {
-      val repository =
-        FakeMemosRepository().apply {
-          cachedMemosResult = emptyList()
-          createMemoResult = Result.failure(Exception("Network error"))
-        }
-      val handler = createHandler(repository)
-      val effect = HabitsEffect.CreateMemo("#habits/daily 2026-01-30\n\nexercise")
 
       val actions = handler(effect).toList()
 

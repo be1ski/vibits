@@ -50,7 +50,10 @@ internal class SyncEngineImpl(
     syncMutex.withLock {
       _isSyncing.value = true
       try {
-        block()
+        runSuspendCatching { block() }.getOrElse { e ->
+          Log.e(TAG, "Sync could not start", e)
+          SyncResult.Error("Sync could not start", e)
+        }
       } finally {
         _isSyncing.value = false
       }
@@ -163,9 +166,10 @@ internal class SyncEngineImpl(
 
     return runSuspendCatching {
       Log.i(TAG, "Forcing local sync...")
-      val pendingOperations = syncQueue.getPendingOperations()
+      val serverMemoNames = fetchServerMemos().map { it.name }.toSet()
+      offlineFirstRepository.recreateMemosMissingOnServer(serverMemoNames)
 
-      operationApplier.applyOperations(pendingOperations)
+      operationApplier.applyOperations(syncQueue.getPendingOperations())
       val updatedMemos = fetchServerMemos()
       offlineFirstRepository.replaceAllMemos(updatedMemos)
       syncQueue.clearOperations(syncedOnly = true)
