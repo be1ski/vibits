@@ -58,10 +58,8 @@ class HabitsStateExtensionsTest {
   }
 
   @Test
-  fun `when the cache needs refresh then a prewarm starts with the same inputs`() {
-    val state = HabitsState(lastStartedPrewarm = inputsA, needsCacheRefresh = true)
-
-    assertTrue(state.shouldStartPrewarm(inputsA, hasMemos = true))
+  fun `when nothing was started yet then a prewarm starts`() {
+    assertTrue(HabitsState().shouldStartPrewarm(inputsA, hasMemos = true))
   }
 
   @Test

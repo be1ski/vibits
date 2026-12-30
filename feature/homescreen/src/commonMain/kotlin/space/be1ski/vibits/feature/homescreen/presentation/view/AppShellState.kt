@@ -94,7 +94,7 @@ private fun PrewarmCacheEffects(
 ) {
   val hasMemos = memosState.memos.isNotEmpty()
   // lastStartedPrewarm/isInitialLoading re-run this on the idle snapshot after each prewarm to re-send a request dropped while one ran.
-  LaunchedEffect(inputs, hasMemos, habitsState.needsCacheRefresh, habitsState.lastStartedPrewarm, habitsState.isInitialLoading) {
+  LaunchedEffect(inputs, hasMemos, habitsState.lastStartedPrewarm, habitsState.isInitialLoading) {
     if (habitsState.shouldStartPrewarm(inputs, hasMemos)) {
       features.habits.send(HabitsAction.Cache.RequestPrewarmAllRanges(memosState.memos, inputs))
     }

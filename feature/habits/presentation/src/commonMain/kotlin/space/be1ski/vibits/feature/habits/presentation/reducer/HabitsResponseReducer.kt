@@ -27,7 +27,6 @@ internal val responseReducer: Reducer<HabitsAction.Response, HabitsState, Habits
       }
 
       is HabitsAction.Response.DayPartlySaved -> {
-        state { state.copy(needsCacheRefresh = true) }
         command(HabitsEffect.RefreshMemos)
       }
 
@@ -44,7 +43,7 @@ internal val responseReducer: Reducer<HabitsAction.Response, HabitsState, Habits
       }
 
       is HabitsAction.Response.MemoDeleted -> {
-        state { state.resetAfterOperation().copy(needsCacheRefresh = true) }
+        state { state.resetAfterOperation() }
         command(HabitsEffect.RefreshMemos)
       }
 
@@ -54,8 +53,7 @@ internal val responseReducer: Reducer<HabitsAction.Response, HabitsState, Habits
     }
   }
 
-private fun HabitsState.resetAfterSave() =
-  resetAfterOperation().copy(showConfigDialog = false, editingHabits = emptyList(), needsCacheRefresh = true)
+private fun HabitsState.resetAfterSave() = resetAfterOperation().copy(showConfigDialog = false, editingHabits = emptyList())
 
 private fun HabitsState.resetAfterOperation() = clearEditor().resetToggle().copy(isLoading = false)
 

@@ -138,7 +138,7 @@ class NotesDayUiTest {
   ) {
     val range = activityRangeForAppState(appState, today)
     val activity =
-      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(range, ActivityMode.POSTS, memos, today)
+      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, today)(range, ActivityMode.POSTS)
     val habitsState = HabitsState(activityDataCache = mapOf(ActivityCacheKey(range, ActivityMode.POSTS, appState.appMode) to activity))
     val features = testFeatures(appState, MemosState(memos = memos, initialDataLoaded = true), habitsState)
     setVibitsAppForTest(features, today = { today }, clock = { today }, wideLayout = wideLayout)

@@ -29,6 +29,7 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateSuccessRateUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.CountDailyPostsUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
@@ -426,8 +427,7 @@ class PeriodStatusUiTest {
       BuildActivityDataUseCase(BuildDayDataUseCase()).buildWeekData(
         configTimeline = if (mode == ActivityMode.HABITS) configTimeline else emptyList(),
         dailyMemos = ExtractDailyMemosUseCase(memos),
-        timeZone = TimeZone.UTC,
-        memos = memos,
+        counts = CountDailyPostsUseCase(memos, TimeZone.UTC),
         range = week,
         mode = mode,
         today = today,

@@ -45,6 +45,7 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateSuccessRateUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.CountDailyPostsUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
@@ -190,8 +191,7 @@ class AppScreenshotTest {
       buildActivityData.buildWeekData(
         configTimeline = if (mode == ActivityMode.HABITS) configTimeline else emptyList(),
         dailyMemos = dailyMemos,
-        timeZone = timeZone,
-        memos = memos,
+        counts = CountDailyPostsUseCase(memos, timeZone),
         range = range,
         mode = mode,
         today = today,

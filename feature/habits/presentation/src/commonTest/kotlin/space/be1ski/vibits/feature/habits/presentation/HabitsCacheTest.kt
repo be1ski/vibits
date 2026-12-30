@@ -11,6 +11,8 @@ import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
+import space.be1ski.vibits.feature.habits.presentation.state.shouldStartPrewarm
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -38,23 +40,25 @@ class HabitsCacheTest {
         configTimeline = emptyList(),
         successRate = null,
       )
+    val inputs = PrewarmInputs(memosRevision = 1, appMode = AppMode.DEMO, today = LocalDate(2026, 1, 20))
     val initialState =
       HabitsState(
         activityDataCache = mapOf(demoKey to demoData),
         isInitialLoading = false,
+        lastStartedPrewarm = inputs,
       )
 
     // When: InvalidateAllCache action dispatched (app shell does this on mode switch)
     val (newState, _) = reducer.invoke(HabitsAction.Cache.InvalidateAllCache, initialState)
 
-    // Then: cache should be cleared and refresh flagged
+    // Then: cache should be cleared and the same inputs start a run again
     assertTrue(newState.activityDataCache.isEmpty(), "Cache should be cleared on mode switch")
-    assertTrue(newState.needsCacheRefresh, "needsCacheRefresh should be true")
+    assertTrue(newState.shouldStartPrewarm(inputs, hasMemos = true), "The same inputs should start a run again")
   }
 
   @Test
   fun `TC-06 memo operations should close editor and trigger refresh`() {
-    val initialState = HabitsState(needsCacheRefresh = false, isLoading = true)
+    val initialState = HabitsState(isLoading = true)
     val testMemo =
       space.be1ski.vibits.feature.memos.domain.model.Memo(
         name = "memos/1",
