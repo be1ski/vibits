@@ -14,6 +14,7 @@ internal val presetReducer: Reducer<OnboardingAction.Preset, OnboardingState, On
       }
 
       is OnboardingAction.Preset.SelectPreset -> {
+        if (state.isCreatingHabit) return@reducer
         state {
           state.copy(
             selectedPresetId = action.presetId,

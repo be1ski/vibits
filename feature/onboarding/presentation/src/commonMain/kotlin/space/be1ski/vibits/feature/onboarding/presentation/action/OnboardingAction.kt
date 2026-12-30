@@ -48,9 +48,7 @@ sealed interface OnboardingAction : Action {
 
     data object HabitCreated : Habit
 
-    data class HabitCreationFailed(
-      val error: String,
-    ) : Habit
+    data object HabitCreationFailed : Habit
   }
 
   /**
@@ -60,6 +58,8 @@ sealed interface OnboardingAction : Action {
     data object MarkFirstCheckIn : Completion
 
     data object FirstCheckInCreated : Completion
+
+    data object FirstCheckInFailed : Completion
 
     data object GoToDashboard : Completion
   }

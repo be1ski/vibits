@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
@@ -32,6 +34,8 @@ import space.be1ski.vibits.core.ui.theme.resolve
 
 @Composable
 fun SuccessScreen(
+  isFinishing: Boolean,
+  errorMessage: String?,
   onMarkFirstCheckIn: () -> Unit,
   onGoToDashboard: () -> Unit,
   modifier: Modifier = Modifier,
@@ -45,35 +49,43 @@ fun SuccessScreen(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
   ) {
-    Icon(
-      imageVector = Icons.Default.CheckCircle,
-      contentDescription = null,
-      tint = AppColors.habitGreen.resolve(),
-      modifier = Modifier.size(80.dp),
-    )
+    Column(
+      modifier = Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Icon(
+        imageVector = Icons.Default.CheckCircle,
+        contentDescription = null,
+        tint = AppColors.habitGreen.resolve(),
+        modifier = Modifier.size(80.dp),
+      )
 
-    Spacer(modifier = Modifier.height(Indent.xl))
+      Spacer(modifier = Modifier.height(Indent.xl))
 
-    Text(
-      text = stringResource(Res.string.title_offline_onboarding_success),
-      style = MaterialTheme.typography.headlineLarge,
-      color = textColor,
-      textAlign = TextAlign.Center,
-    )
+      Text(
+        text = stringResource(Res.string.title_offline_onboarding_success),
+        style = MaterialTheme.typography.headlineLarge,
+        color = textColor,
+        textAlign = TextAlign.Center,
+      )
 
-    Spacer(modifier = Modifier.height(Indent.m))
+      Spacer(modifier = Modifier.height(Indent.m))
 
-    Text(
-      text = stringResource(Res.string.msg_offline_onboarding_success),
-      style = MaterialTheme.typography.bodyLarge,
-      color = textColor,
-      textAlign = TextAlign.Center,
-    )
+      Text(
+        text = stringResource(Res.string.msg_offline_onboarding_success),
+        style = MaterialTheme.typography.bodyLarge,
+        color = textColor,
+        textAlign = TextAlign.Center,
+      )
+    }
 
     Spacer(modifier = Modifier.height(Indent.x2l))
 
+    errorMessage?.let { StepErrorText(it, TextAlign.Center, Modifier.testTag(OnboardingTestTags.SUCCESS_ERROR)) }
+
     Button(
       onClick = onMarkFirstCheckIn,
+      enabled = !isFinishing,
       modifier = Modifier.fillMaxWidth().testTag(OnboardingTestTags.SUCCESS_CHECKIN_BUTTON),
     ) {
       Text(stringResource(Res.string.action_mark_first_checkin))
@@ -83,6 +95,7 @@ fun SuccessScreen(
 
     TextButton(
       onClick = onGoToDashboard,
+      enabled = !isFinishing,
       modifier = Modifier.fillMaxWidth().testTag(OnboardingTestTags.SUCCESS_DASHBOARD_BUTTON),
     ) {
       Text(stringResource(Res.string.action_go_to_dashboard))

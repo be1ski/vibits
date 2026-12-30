@@ -138,6 +138,7 @@
     <string name="msg_delete_config_warning">Ushbu konfigni o'chirishga ishonchingiz komilmi? Bu konfiguratsiya postini eslatmalaringizdan butunlay o'chiradi.</string>
     <string name="msg_checkins_calc_failed">Belgilarni hisoblab boʻlmadi</string>
     <string name="msg_memo_save_failed">Eslatmani saqlab boʻlmadi. Qaytadan urinib koʻring.</string>
+    <string name="msg_save_failed">Saqlab boʻlmadi. Qaytadan urinib koʻring.</string>
     <string name="msg_delete_day_confirm">Odatlar tanlanmagan. Kunlik yozuv o'chiriladi.</string>
     <string name="msg_delete_day_warning">Ushbu kunning yozuvini o'chirishga aminmisiz? Bu kuzatuv postini eslatmalaringizdan butunlay olib tashlaydi.</string>
     <string name="msg_empty_state_no_habits">Oflayn rejimda kuzatuvni boshlash uchun odat yarating.</string>

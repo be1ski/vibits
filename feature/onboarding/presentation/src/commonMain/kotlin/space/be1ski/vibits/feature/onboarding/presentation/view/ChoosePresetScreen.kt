@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
@@ -60,6 +61,8 @@ private fun HabitPreset.localizedName(): String =
 fun ChoosePresetScreen(
   presets: List<HabitPreset>,
   selectedPresetId: String?,
+  isCreating: Boolean,
+  errorMessage: String?,
   onSelectPreset: (presetId: String, localizedName: String) -> Unit,
   onContinue: () -> Unit,
   onBack: () -> Unit,
@@ -77,7 +80,11 @@ fun ChoosePresetScreen(
       verticalAlignment = Alignment.CenterVertically,
       modifier = Modifier.fillMaxWidth(),
     ) {
-      IconButton(onClick = onBack, modifier = Modifier.testTag(OnboardingTestTags.CHOOSE_PRESET_BACK_BUTTON)) {
+      IconButton(
+        onClick = onBack,
+        enabled = !isCreating,
+        modifier = Modifier.testTag(OnboardingTestTags.CHOOSE_PRESET_BACK_BUTTON),
+      ) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.action_back), tint = textColor)
       }
       Text(
@@ -100,6 +107,7 @@ fun ChoosePresetScreen(
           preset = preset,
           localizedName = localizedName,
           isSelected = selectedPresetId == preset.id,
+          enabled = !isCreating,
           onClick = { onSelectPreset(preset.id, localizedName) },
         )
       }
@@ -107,9 +115,11 @@ fun ChoosePresetScreen(
 
     Spacer(modifier = Modifier.height(Indent.s))
 
+    errorMessage?.let { StepErrorText(it, TextAlign.Start, Modifier.testTag(OnboardingTestTags.CHOOSE_PRESET_ERROR)) }
+
     Button(
       onClick = onContinue,
-      enabled = selectedPresetId != null,
+      enabled = selectedPresetId != null && !isCreating,
       modifier = Modifier.fillMaxWidth().testTag(OnboardingTestTags.CHOOSE_PRESET_CONTINUE_BUTTON),
     ) {
       Text(stringResource(Res.string.action_continue))
@@ -122,6 +132,7 @@ private fun PresetCard(
   preset: HabitPreset,
   localizedName: String,
   isSelected: Boolean,
+  enabled: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -136,7 +147,7 @@ private fun PresetCard(
     modifier =
       modifier
         .fillMaxWidth()
-        .clickable(onClick = onClick),
+        .clickable(enabled = enabled, onClick = onClick),
     shape = RoundedCornerShape(Indent.s),
     colors = CardDefaults.cardColors(containerColor = backgroundColor),
   ) {

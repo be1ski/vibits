@@ -7,6 +7,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
+import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
@@ -186,6 +188,61 @@ class OnboardingUseCasesTest {
       assertTrue(createdContent.contains("#habits/read_every_day"))
       assertTrue(createdContent.contains("Read Every Day"))
     }
+
+  @Test
+  fun `when habit name ends with a line break then one habit is written`() =
+    assertCreatedHabit("Gym\n", HabitConfig("#habits/gym", "Gym", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when habit name ends with a space then label and tag are trimmed`() =
+    assertCreatedHabit("Gym ", HabitConfig("#habits/gym", "Gym", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when habit name has a line break inside then it becomes a space`() =
+    assertCreatedHabit("Gym\nLegs", HabitConfig("#habits/gym_legs", "Gym Legs", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when habit name has Windows line breaks and blank lines then they become one space`() =
+    assertCreatedHabit("Gym \r\n\r\n Legs\r\n", HabitConfig("#habits/gym_legs", "Gym Legs", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when habit name has spaces then label is kept and tag has underscores`() =
+    assertCreatedHabit("Read every day", HabitConfig("#habits/read_every_day", "Read every day", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when habit name is upper case then label is kept and tag is lower case`() =
+    assertCreatedHabit("GYM", HabitConfig("#habits/gym", "GYM", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when habit name is only a tag prefix then nothing is written and the call fails`() =
+    runTest {
+      listOf("#habits/", "#habit/", "#habit/#habit/").forEach { name ->
+        val memosRepository = FakeMemosRepository()
+        val useCase = CreateFirstHabitUseCase(CreateMemoUseCase(memosRepository))
+
+        val result = useCase(name, DefaultHabitColor)
+
+        assertTrue(result.isFailure, name)
+        assertEquals(0, memosRepository.createMemoCalls, name)
+      }
+    }
+
+  private fun assertCreatedHabit(
+    name: String,
+    expected: HabitConfig,
+  ) = runTest {
+    val memosRepository = FakeMemosRepository()
+    val useCase = CreateFirstHabitUseCase(CreateMemoUseCase(memosRepository))
+
+    val result = useCase(name, HabitColor(0xFF2196F3L))
+
+    assertTrue(result.isSuccess)
+    assertEquals(1, memosRepository.createMemoCalls)
+    val content = memosRepository.lastCreatedContent
+    // The parser drops a repeated tag, so a doubled line is visible only here.
+    assertEquals(1, content.lines().drop(1).count { it.isNotBlank() }, content)
+    assertEquals(listOf(expected), parseConfigFromContent(content))
+  }
 
   @Test
   fun `when should show onboarding and onboarding completed then returns false`() =

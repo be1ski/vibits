@@ -9,12 +9,21 @@ import space.be1ski.vibits.feature.onboarding.presentation.action.OnboardingActi
 import space.be1ski.vibits.feature.onboarding.presentation.effect.OnboardingEffect.Command
 import space.be1ski.vibits.feature.onboarding.presentation.effect.OnboardingEffect.Notification
 import space.be1ski.vibits.feature.onboarding.presentation.reducer.onboardingReducer
+import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingError
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingStep
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class OnboardingReducerTest {
+  private val waterPresetSelected =
+    OnboardingState(
+      currentStep = OnboardingStep.ChoosePreset,
+      selectedPresetId = "water",
+      selectedPresetName = "Drink Water",
+      selectedColor = DefaultHabitColor,
+    )
+
   @Test
   fun `when StartOnboarding then sets currentStep to Welcome`() =
     onboardingReducer.test(OnboardingState()) {
@@ -48,7 +57,7 @@ class OnboardingReducerTest {
       assertState {
         isCreatingHabit &&
           habitName == "Drink Water" &&
-          creationError == null
+          error == null
       }
       val effect = assertHasCommand<Command.CreateFirstHabit>()
       assertEquals("Drink Water", effect.name)
@@ -116,14 +125,14 @@ class OnboardingReducerTest {
     onboardingReducer.test(
       OnboardingState(
         habitName = "",
-        creationError = "some error",
+        error = OnboardingError.HabitNameRequired,
       ),
     ) {
       send(OnboardingAction.Habit.UpdateHabitName("Morning exercise"))
 
       assertState {
         habitName == "Morning exercise" &&
-          creationError == null
+          error == null
       }
       assertNoEffects()
     }
@@ -168,7 +177,7 @@ class OnboardingReducerTest {
 
       assertState {
         !isCreatingHabit &&
-          creationError == "habit_name_required"
+          error == OnboardingError.HabitNameRequired
       }
       assertNoEffects()
     }
@@ -198,11 +207,11 @@ class OnboardingReducerTest {
         isCreatingHabit = true,
       ),
     ) {
-      send(OnboardingAction.Habit.HabitCreationFailed("Network error"))
+      send(OnboardingAction.Habit.HabitCreationFailed)
 
       assertState {
         !isCreatingHabit &&
-          creationError == "Network error"
+          error == OnboardingError.SaveFailed
       }
       assertNoEffects()
     }
@@ -225,12 +234,12 @@ class OnboardingReducerTest {
     }
 
   @Test
-  fun `when MarkFirstCheckIn then marks check-in and completes onboarding`() =
+  fun `when MarkFirstCheckIn then writes the check-in and does not complete onboarding`() =
     onboardingReducer.test(OnboardingState(currentStep = OnboardingStep.Success)) {
       send(OnboardingAction.Completion.MarkFirstCheckIn)
 
-      assertHasCommand<Command.MarkFirstCheckIn>()
-      assertHasCommand<Command.MarkOnboardingCompleted>()
+      assertCommands(Command.MarkFirstCheckIn)
+      assertNoNotifications()
     }
 
   @Test
@@ -238,8 +247,174 @@ class OnboardingReducerTest {
     onboardingReducer.test(OnboardingState(currentStep = OnboardingStep.Success)) {
       send(OnboardingAction.Completion.FirstCheckInCreated)
 
-      assertHasNotification<Notification.FirstCheckInCreated>()
-      assertHasNotification<Notification.Completed>()
+      assertCommands(Command.MarkOnboardingCompleted)
+      assertNotifications(Notification.FirstCheckInCreated, Notification.Completed)
+    }
+
+  @Test
+  fun `when the check-in fails and the retry succeeds then onboarding is completed only after the retry`() =
+    onboardingReducer.test(OnboardingState(currentStep = OnboardingStep.Success)) {
+      send(OnboardingAction.Completion.MarkFirstCheckIn)
+      send(OnboardingAction.Completion.FirstCheckInFailed)
+      assertState { currentStep == OnboardingStep.Success && error == OnboardingError.SaveFailed }
+      assertNoEffects()
+
+      send(OnboardingAction.Completion.MarkFirstCheckIn)
+      assertState { error == null }
+      assertCommands(Command.MarkFirstCheckIn)
+      assertNoNotifications()
+
+      send(OnboardingAction.Completion.FirstCheckInCreated)
+      assertEquals(
+        listOf(Command.MarkFirstCheckIn, Command.MarkFirstCheckIn, Command.MarkOnboardingCompleted),
+        allEmittedCommands,
+      )
+      assertEquals(listOf(Notification.FirstCheckInCreated, Notification.Completed), allEmittedNotifications)
+    }
+
+  @Test
+  fun `when the check-in is being written then a second tap and GoToDashboard do nothing`() =
+    onboardingReducer.test(OnboardingState(currentStep = OnboardingStep.Success)) {
+      send(OnboardingAction.Completion.MarkFirstCheckIn)
+
+      send(OnboardingAction.Completion.MarkFirstCheckIn)
+      assertNoEffects()
+
+      send(OnboardingAction.Completion.GoToDashboard)
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when the check-in is already created then a late tap does not write another one`() =
+    onboardingReducer.test(OnboardingState(currentStep = OnboardingStep.Success)) {
+      send(OnboardingAction.Completion.MarkFirstCheckIn)
+      send(OnboardingAction.Completion.FirstCheckInCreated)
+
+      send(OnboardingAction.Completion.MarkFirstCheckIn)
+
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when GoToDashboard is tapped then a late tap on either button does nothing`() =
+    onboardingReducer.test(OnboardingState(currentStep = OnboardingStep.Success)) {
+      send(OnboardingAction.Completion.GoToDashboard)
+
+      send(OnboardingAction.Completion.MarkFirstCheckIn)
+      assertNoEffects()
+
+      send(OnboardingAction.Completion.GoToDashboard)
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when the check-in failed then GoToDashboard completes onboarding and clears the error`() =
+    onboardingReducer.test(OnboardingState(currentStep = OnboardingStep.Success)) {
+      send(OnboardingAction.Completion.MarkFirstCheckIn)
+      send(OnboardingAction.Completion.FirstCheckInFailed)
+
+      send(OnboardingAction.Completion.GoToDashboard)
+
+      assertState { error == null }
+      assertCommands(Command.MarkOnboardingCompleted)
+      assertNotifications(Notification.Completed)
+    }
+
+  @Test
+  fun `when a preset habit is being created then a second Continue and Back do nothing`() =
+    onboardingReducer.test(waterPresetSelected) {
+      send(OnboardingAction.Navigation.Continue)
+
+      send(OnboardingAction.Navigation.Continue)
+      assertNoEffects()
+
+      send(OnboardingAction.Navigation.Back)
+      assertState { currentStep == OnboardingStep.ChoosePreset }
+    }
+
+  @Test
+  fun `when a preset habit is being created then the selection does not change`() =
+    onboardingReducer.test(waterPresetSelected) {
+      send(OnboardingAction.Navigation.Continue)
+
+      send(OnboardingAction.Preset.SelectPreset("reading", "Reading"))
+      assertState { selectedPresetId == "water" && selectedPresetName == "Drink Water" }
+
+      send(OnboardingAction.Habit.HabitCreationFailed)
+      send(OnboardingAction.Navigation.Continue)
+      assertCommands(Command.CreateFirstHabit("Drink Water", "water", DefaultHabitColor))
+    }
+
+  @Test
+  fun `when a preset habit fails then the error stays on the preset step until the next attempt`() =
+    onboardingReducer.test(waterPresetSelected) {
+      send(OnboardingAction.Navigation.Continue)
+      send(OnboardingAction.Habit.HabitCreationFailed)
+      assertState { currentStep == OnboardingStep.ChoosePreset && error == OnboardingError.SaveFailed }
+
+      send(OnboardingAction.Navigation.Continue)
+
+      assertState { error == null }
+      assertCommands(Command.CreateFirstHabit("Drink Water", "water", DefaultHabitColor))
+    }
+
+  @Test
+  fun `when Back from ChoosePreset then clears the error`() =
+    onboardingReducer.test(waterPresetSelected.copy(error = OnboardingError.SaveFailed)) {
+      send(OnboardingAction.Navigation.Back)
+
+      assertState { currentStep == OnboardingStep.Welcome && error == null }
+    }
+
+  @Test
+  fun `when Continue from ChoosePreset to HabitSetup then clears the error`() =
+    onboardingReducer.test(
+      OnboardingState(
+        currentStep = OnboardingStep.ChoosePreset,
+        selectedPresetId = "custom",
+        selectedPresetName = "Create your own",
+        error = OnboardingError.SaveFailed,
+      ),
+    ) {
+      send(OnboardingAction.Navigation.Continue)
+
+      assertState { currentStep == OnboardingStep.HabitSetup && error == null }
+    }
+
+  @Test
+  fun `when Back from HabitSetup then clears the error`() =
+    onboardingReducer.test(
+      OnboardingState(currentStep = OnboardingStep.HabitSetup, error = OnboardingError.HabitNameRequired),
+    ) {
+      send(OnboardingAction.Navigation.Back)
+
+      assertState { currentStep == OnboardingStep.ChoosePreset && error == null }
+    }
+
+  @Test
+  fun `when the habit is already created then late CreateHabit and Continue do not create another one`() =
+    onboardingReducer.test(OnboardingState(currentStep = OnboardingStep.HabitSetup, habitName = "Exercise")) {
+      send(OnboardingAction.Habit.CreateHabit)
+      send(OnboardingAction.Habit.HabitCreated)
+
+      send(OnboardingAction.Habit.CreateHabit)
+      assertNoEffects()
+
+      send(OnboardingAction.Navigation.Continue)
+      assertNoEffects()
+      assertState { currentStep == OnboardingStep.Success && !isCreatingHabit }
+    }
+
+  @Test
+  fun `when a custom habit is being created then a second CreateHabit and Back do nothing`() =
+    onboardingReducer.test(OnboardingState(currentStep = OnboardingStep.HabitSetup, habitName = "Exercise")) {
+      send(OnboardingAction.Habit.CreateHabit)
+
+      send(OnboardingAction.Habit.CreateHabit)
+      assertNoEffects()
+
+      send(OnboardingAction.Navigation.Back)
+      assertState { currentStep == OnboardingStep.HabitSetup }
     }
 
   @Test
@@ -290,7 +465,7 @@ class OnboardingReducerTest {
     ) {
       send(OnboardingAction.Navigation.Continue)
 
-      assertState { isCreatingHabit && creationError == null }
+      assertState { isCreatingHabit && error == null }
       val effect = assertHasCommand<Command.CreateFirstHabit>()
       assertEquals("Exercise", effect.name)
       assertEquals("custom", effect.presetId)
@@ -309,7 +484,7 @@ class OnboardingReducerTest {
 
       assertState {
         !isCreatingHabit &&
-          creationError == "habit_name_required"
+          error == OnboardingError.HabitNameRequired
       }
       assertNoEffects()
     }

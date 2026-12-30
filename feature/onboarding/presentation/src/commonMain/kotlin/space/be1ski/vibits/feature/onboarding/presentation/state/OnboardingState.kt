@@ -12,9 +12,16 @@ data class OnboardingState(
   val habitName: String = "",
   val selectedColor: HabitColor = DefaultHabitColor,
   val isCreatingHabit: Boolean = false,
-  val creationError: String? = null,
   val habitCreated: Boolean = false,
+  /** Set by both ways out of the success step. Only a failed check-in clears it: a tap before the step closes must do nothing. */
+  val isFinishingOnboarding: Boolean = false,
+  val error: OnboardingError? = null,
 )
+
+enum class OnboardingError {
+  HabitNameRequired,
+  SaveFailed,
+}
 
 enum class OnboardingStep {
   Welcome,
