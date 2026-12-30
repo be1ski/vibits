@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +24,7 @@ import space.be1ski.vibits.core.strings.generated.action_maybe_later
 import space.be1ski.vibits.core.strings.generated.msg_offline_onboarding_welcome
 import space.be1ski.vibits.core.strings.generated.title_offline_onboarding_welcome
 import space.be1ski.vibits.core.ui.Indent
+import space.be1ski.vibits.core.ui.icons.Icons
 import space.be1ski.vibits.core.ui.theme.AppColors
 import space.be1ski.vibits.core.ui.theme.resolve
 
