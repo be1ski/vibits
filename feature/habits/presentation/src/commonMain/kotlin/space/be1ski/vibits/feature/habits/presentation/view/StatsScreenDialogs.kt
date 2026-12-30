@@ -28,7 +28,7 @@ internal fun EmptyDeleteDialog(
   dispatch: (HabitsAction) -> Unit,
 ) {
   val habitsState = derived.habitsState
-  if (!habitsState.showDeleteConfirm) {
+  if (habitsState.deleteConfirmation == null) {
     return
   }
   AlertDialog(

@@ -51,7 +51,7 @@ internal fun rememberAppShellState(
   val timeZone = remember { TimeZone.currentSystemDefault() }
   val dateFormatter = rememberDateFormatter()
   val habitsTimeline = rememberHabitsConfigTimeline(memosState.memos)
-  val todayHabits = rememberTodayHabits(habitsTimeline, memosState.memos, timeZone, today)
+  val todayHabits = rememberTodayHabits(habitsTimeline, memosState.memos, today)
 
   val activityRange = activityRangeForAppState(appState, today)
   val prewarmInputs = PrewarmInputs(memosState.memosRevision, appState.appMode, today)
@@ -68,7 +68,6 @@ internal fun rememberAppShellState(
       scope = scope,
       habitsTimeline = habitsTimeline,
       memos = memosState.memos,
-      timeZone = timeZone,
       clock = clock,
     )
 

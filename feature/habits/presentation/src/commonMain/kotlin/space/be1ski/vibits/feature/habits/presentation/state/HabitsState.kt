@@ -51,7 +51,7 @@ data class HabitsState(
   val editorExisting: DailyMemo? = null,
   val editorError: EditorError? = null,
   // Delete confirmation
-  val showDeleteConfirm: Boolean = false,
+  val deleteConfirmation: DeleteConfirmation? = null,
   // Single habit toggle state
   val singleToggleDay: ContributionDay? = null,
   val singleToggleHabitTag: String? = null,

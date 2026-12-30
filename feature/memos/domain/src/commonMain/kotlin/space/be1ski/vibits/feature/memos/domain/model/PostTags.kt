@@ -23,11 +23,6 @@ object PostTags {
 fun String.isConfigMemo(): Boolean = MemoHeader.parse(this) is MemoHeader.Config
 
 /**
- * Checks if this string is a daily habits memo: its [MemoHeader] is a daily marker.
- */
-fun String.isDailyMemo(): Boolean = MemoHeader.parse(this) is MemoHeader.Daily
-
-/**
  * Removes habit tag prefixes from this string.
  */
 fun String.stripHabitPrefixes(): String = removePrefix(PostTags.HABITS_PREFIX).removePrefix(PostTags.HABIT_PREFIX)
