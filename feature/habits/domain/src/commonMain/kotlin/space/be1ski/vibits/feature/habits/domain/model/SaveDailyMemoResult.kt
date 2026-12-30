@@ -18,6 +18,8 @@ sealed interface SaveDailyMemoResult {
     val memoName: String,
   ) : SaveDailyMemoResult
 
+  data object Unchanged : SaveDailyMemoResult
+
   data class Error(
     val message: String,
     val exception: Throwable? = null,

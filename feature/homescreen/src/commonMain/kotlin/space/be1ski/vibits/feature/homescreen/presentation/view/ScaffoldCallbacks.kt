@@ -6,7 +6,6 @@ import androidx.compose.runtime.remember
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.domain.usecase.NavigateActivityRangeUseCase
@@ -42,7 +41,6 @@ internal fun rememberScaffoldCallbacks(
   scope: CoroutineScope,
   habitsTimeline: List<HabitsConfigEntry>,
   memos: List<Memo>,
-  timeZone: TimeZone,
   clock: () -> LocalDate,
 ): ScaffoldCallbacks {
   val onClearSelection =
@@ -61,9 +59,9 @@ internal fun rememberScaffoldCallbacks(
       { onMemosAction(MemosAction.CreateDialog.ShowCreateDialog) }
     }
   val onOpenTodayEditor =
-    remember(onHabitsAction, habitsTimeline, memos, timeZone, clock) {
+    remember(onHabitsAction, habitsTimeline, memos, clock) {
       {
-        todayEditorAction(habitsTimeline, memos, timeZone, clock())?.let(onHabitsAction)
+        todayEditorAction(habitsTimeline, memos, clock())?.let(onHabitsAction)
         Unit
       }
     }
