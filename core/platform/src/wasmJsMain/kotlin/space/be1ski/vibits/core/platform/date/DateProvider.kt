@@ -1,7 +1,7 @@
 package space.be1ski.vibits.core.platform.date
 
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
@@ -11,5 +11,5 @@ import kotlin.time.Clock
 actual fun currentLocalDate(): LocalDate =
   Clock.System
     .now()
-    .toLocalDateTime(TimeZone.currentSystemDefault())
+    .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
     .date

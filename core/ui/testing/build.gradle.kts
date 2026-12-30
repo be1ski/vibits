@@ -4,7 +4,7 @@ plugins {
 
 kotlin {
   sourceSets {
-    val desktopMain by getting {
+    desktopMain {
       dependencies {
         api(libs.compose.ui.test)
         api(projects.core.ui)

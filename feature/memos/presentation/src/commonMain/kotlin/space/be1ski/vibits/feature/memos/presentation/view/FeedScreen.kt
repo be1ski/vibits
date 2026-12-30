@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
@@ -147,7 +148,7 @@ private fun FeedContent(
   pullRefreshState: androidx.compose.material.pullrefresh.PullRefreshState,
   onDeleteRequest: (Memo) -> Unit,
 ) {
-  val timeZone = TimeZone.currentSystemDefault()
+  val timeZone = TimeZoneContext.System.currentTimeZone()
   val containerModifier = if (enablePullRefresh) Modifier.pullRefresh(pullRefreshState) else Modifier
   Box(modifier = Modifier.fillMaxSize().then(containerModifier)) {
     if (filteredMemos.isEmpty()) {

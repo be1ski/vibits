@@ -10,6 +10,7 @@
  * - No empty modules (registered in settings.gradle.kts but containing no Kotlin sources)
  * - No raw runCatching in suspend code (use runSuspendCatching instead)
  * - No class names taken at run time (R8 renames classes in the Android release)
+ * - No backslashes in Compose string resources that would be shown to the user
  */
 
 // region Constants
@@ -28,6 +29,9 @@ val featureDependencyPattern = Regex("""projects\.feature\.|project\(":feature:"
 val rawRunCatchingPattern = Regex("""\brunCatching\s*[\(\{]""")
 val suspendPattern = Regex("""\bsuspend\b""")
 val classNamePattern = Regex("""\b(simpleName|qualifiedName|javaClass)\b|::class\.java\.name\b""")
+
+// Escapes that leave no backslash on screen. `\\` is not one: Compose resolves it to a backslash the user sees
+val composeStringEscapePattern = Regex("""\\(n|t|u[0-9a-fA-F]{4})""")
 
 val coreModulePrefix = ":core:"
 val featureModulePrefix = ":feature:"
@@ -232,6 +236,23 @@ fun checkEmptyModules(violations: MutableList<String>) {
     }
 }
 
+fun checkStringEscapes(violations: MutableList<String>) {
+  val valueFiles = subprojects.flatMap { sub ->
+    kotlinSourceSets.flatMap { sourceSet ->
+      sub.file("src/$sourceSet/composeResources")
+        .walkTopDown()
+        .filter { it.extension == "xml" && it.parentFile.name.startsWith("values") }
+    }
+  }
+  valueFiles.forEach { file ->
+    file.readLines().forEachIndexed { index, line ->
+      if ('\\' in line.replace(composeStringEscapePattern, "")) {
+        violations += "${file.relativeTo(rootDir).path}:${index + 1} — backslash that Compose resources show to the user. Write apostrophes and quotes without it."
+      }
+    }
+  }
+}
+
 tasks.register("checkConventions") {
   group = "verification"
   description = "Checks project structure conventions across source files"
@@ -263,6 +284,7 @@ tasks.register("checkConventions") {
     checkCoreDependencies(violations)
     checkFeatureLayerDependencies(violations)
     checkEmptyModules(violations)
+    checkStringEscapes(violations)
 
     if (violations.isNotEmpty()) {
       val summary = violations.joinToString("\n") { "  - $it" }

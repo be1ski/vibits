@@ -28,7 +28,7 @@ kotlin {
         implementation(project(":core:elm:test"))
       }
     }
-    val desktopTest by getting {
+    getByName("desktopTest") {
       dependencies {
         implementation(project(":core:ui:testing"))
       }
