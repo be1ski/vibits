@@ -6,7 +6,7 @@ Kotlin Multiplatform habit tracker powered by Memos. Compose Multiplatform UI, M
 
 ```
 ./gradlew checkAll                                  # All checks (ktlint, detekt, compile, tests)
-./gradlew checkJvm                                  # JVM-only checks (Linux-safe)
+./gradlew checkJvm                                  # checkAll without checkIos (Linux-safe)
 ./gradlew ktlintFormat                              # Auto-fix code style
 ./gradlew :app:desktop:run                          # Run desktop app
 ./gradlew :feature:<name>:presentation:desktopTest  # Module tests
@@ -18,14 +18,14 @@ Kotlin Multiplatform habit tracker powered by Memos. Compose Multiplatform UI, M
 ## Structure
 
 ```
-core/{elm, platform, strings, ui, utils}       — shared foundations
-feature/{auth, habits, homescreen, memos,      — each: domain/ → data/ → presentation/ → di/
-         mode, onboarding, settings, sync}
+core/{elm, env, platform, strings, ui, utils}  — shared foundations
+feature/{auth, changelog, habits, homescreen,  — where needed: domain/ → data/ → presentation/ → di/
+         memos, mode, onboarding, settings, sync}
 app/{android, desktop, ios, web}               — entry points
 build-logic/                                   — convention plugins (vibits.kmp.*, vibits.checks.*)
 ```
 
-Each feature: `domain/model/`, `domain/usecase/`, `domain/repository/` → `data/` (repos, DTOs) → `presentation/{action,state,effect,reducer,view}/` → `di/`. Reference: `feature/habits/`.
+Feature layout: `domain/model/`, `domain/usecase/`, `domain/repository/` → `data/` (repos, DTOs) → `presentation/{action,state,effect,reducer,view}/` → `di/`. Reference: `feature/habits/`.
 
 ## Module Dependencies
 
@@ -33,9 +33,9 @@ Each feature: `domain/model/`, `domain/usecase/`, `domain/repository/` → `data
 - `feature/domain` → core + other features' domain
 - `feature/data` → core + own domain + other features' domain
 - `feature/presentation` → core + own domain + other features' domain
-- Cross-feature data/presentation deps **forbidden**. `homescreen` exempt (DI coordinator).
+- Cross-feature data/presentation deps **forbidden** in `commonMain`. `homescreen` exempt (DI coordinator).
 
-## Package Placement (enforced by `checkConventions`)
+## Package Placement
 
 - `*.platform.*` — expect/actual only (excluded from coverage)
 - `*.ui.*`, `*.view.*` — @Composable only (excluded from coverage)
@@ -43,9 +43,9 @@ Each feature: `domain/model/`, `domain/usecase/`, `domain/repository/` → `data
 - `data/platform/` — ONLY expect/actual. Non-expect/actual helpers → `data/internal/`
 - Pure business logic must NOT contain @Composable or expect/actual
 
-## Coroutine Cancellation (enforced by `checkConventions`)
+## Coroutine Cancellation
 
-- **Never** `runCatching` in suspend code → use `runSuspendCatching` from `core/utils`
+- **Never** `runCatching` in suspend code → use `runSuspendCatching` from `core/utils` (`checkConventions` finds it in files with `suspend`)
 - **Never** `catch (e: Exception)` without preceding `catch (ce: CancellationException) { throw ce }`
 - `TimeoutCancellationException` always rethrown
 
@@ -87,10 +87,10 @@ Actions split into sealed subtypes (one per sub-reducer). Sub-reducers are `inte
 - TDD, ~95% coverage, manual fakes only (no MockK/Mockito — KMP)
 - Test names: backticks `` `when X then Y` ``. Hardcode strings (no production constants).
 - Fakes: `Fake*` prefix. Cross-module → `<module>/testing/` submodule. Same-module → `commonTest`.
-- Fake classes in production `commonMain` **fail** `checkConventions`
+- `Fake*` files in production `commonMain` **fail** `checkConventions`
 - Test State computed properties with business logic even though `*State` is excluded from coverage
-- When touching UI: run `checkJvm`, verify screenshots in `build/ui-screenshots/`
-- Screenshots: always both themes via `captureInBothThemes`. Reference: `feature/homescreen/.../AppScreenshotTest.kt`
+- When touching UI: run `screenshotTests`, verify screenshots in `build/ui-screenshots/`
+- Screenshots: always both themes via `captureAllVariants`. Reference: `feature/homescreen/.../AppScreenshotTest.kt`
 
 ## Git & PRs
 
