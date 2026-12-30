@@ -19,6 +19,7 @@ internal fun createAppFeature(
   initialPrefs: UserPreferences,
 ): Feature<AppAction, AppState, AppEffect, Nothing> =
   FeatureImpl(
+    name = "app",
     initialState =
       AppState(
         appMode = initialMode,

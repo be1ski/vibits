@@ -22,6 +22,7 @@ fun createHabitsFeature(
   initialState: HabitsState = HabitsState(),
 ): Feature<HabitsAction, HabitsState, HabitsEffect, Nothing> =
   FeatureImpl(
+    name = "habits",
     initialState = initialState,
     reducer = habitsReducer,
     effectHandler =

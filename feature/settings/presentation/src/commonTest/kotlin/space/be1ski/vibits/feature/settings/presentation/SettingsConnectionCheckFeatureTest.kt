@@ -202,6 +202,7 @@ class SettingsConnectionCheckFeatureTest {
   private fun TestScope.launchFeature(): FeatureImpl<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification> {
     val feature =
       FeatureImpl(
+        name = "settings",
         initialState = SettingsState(appMode = AppMode.DEMO),
         reducer = settingsReducer,
         effectHandler = effectHandler(),

@@ -91,6 +91,7 @@ class HabitsPrewarmFeatureTest {
   ): FeatureImpl<HabitsAction, HabitsState, *, Nothing> {
     val repository = FakeMemosRepository()
     return FeatureImpl(
+      name = "habits",
       initialState = HabitsState(),
       reducer = habitsReducer,
       effectHandler =
