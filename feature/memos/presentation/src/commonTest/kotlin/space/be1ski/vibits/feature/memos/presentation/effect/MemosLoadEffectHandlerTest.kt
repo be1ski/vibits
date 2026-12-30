@@ -181,15 +181,15 @@ class MemosLoadEffectHandlerTest {
   @Test
   fun `when RefreshMemos cannot read the cache then it logs an error and emits nothing`() =
     runTest {
+      Log.clear()
       val handler = createHandler(cachedMemosError = IllegalStateException("refresh-test cache read failure"))
 
       val actions = handler(MemosEffect.RefreshMemos).toList()
 
       assertEquals(emptyList(), actions)
-      assertTrue(
-        Log.logs.any {
-          it.level == LogLevel.ERROR && it.tag == "MemosLoadEffect" && "refresh-test cache read failure" in it.message
-        },
+      assertEquals(
+        listOf("Failed to read cached memos: IllegalStateException"),
+        Log.logs.filter { it.level == LogLevel.ERROR && it.tag == "MemosLoadEffect" }.map { it.message },
       )
     }
 

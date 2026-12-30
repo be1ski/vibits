@@ -26,7 +26,6 @@ import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperat
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 
 private const val TAG = SyncLogTags.SYNC_ENGINE
-private const val LOG_CONTENT_PREVIEW_LENGTH = 50
 
 /**
  * The connection and the local data one sync works with from its start to its end.
@@ -122,20 +121,18 @@ internal class SyncEngineImpl(
 
   private fun logPendingOperations(operations: List<SyncOperation>) {
     Log.d(TAG, "Found ${operations.size} pending operations")
-    operations.forEach { Log.d(TAG, "  - ${it.type.name} '${it.memoName}': '${it.content.preview()}'") }
+    operations.forEach { Log.d(TAG, "  - ${it.type.name} '${it.memoName}', length=${it.content?.length}") }
   }
 
   private fun logConflicts(conflicts: List<SyncConflict>) {
     conflicts.forEach { conflict ->
       Log.w(
         TAG,
-        "Conflict: ${conflict.operation.type.name} '${conflict.operation.memoName}': " +
-          "local='${conflict.localMemo?.content.preview()}', server='${conflict.serverMemo?.content.preview()}'",
+        "Conflict: ${conflict.operation.type.name} '${conflict.operation.memoName}', " +
+          "local length=${conflict.localMemo?.content?.length}, server length=${conflict.serverMemo?.content?.length}",
       )
     }
   }
-
-  private fun String?.preview(): String = this?.take(LOG_CONTENT_PREVIEW_LENGTH)?.replace("\n", " ").toString()
 
   private suspend fun fetchServerMemos(attempt: SyncAttempt): List<Memo> {
     val allMemos = mutableListOf<Memo>()

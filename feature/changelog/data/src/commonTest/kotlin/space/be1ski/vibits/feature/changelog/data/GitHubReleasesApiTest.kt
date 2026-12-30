@@ -13,8 +13,10 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import space.be1ski.vibits.core.utils.logging.Log
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 private const val TEST_RELEASES_URL = "https://api.github.com/repos/test/repo/releases"
@@ -128,6 +130,35 @@ class GitHubReleasesApiTest {
         }
 
       assertEquals("Network error", error.message)
+    }
+
+  @Test
+  fun `when the address has a user and a password then only the request has them`() =
+    runTest {
+      Log.clear()
+      val address = "https://user:password@releases.example/list"
+      val requested = mutableListOf<String>()
+      val client =
+        clientWithHandler { request ->
+          requested += request.url.toString()
+          if (requested.size == 2) throw IllegalStateException("Network error")
+          respond("[]", headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+        }
+      val api = GitHubReleasesApi(client, address)
+
+      api.getReleases()
+      assertFailsWith<IllegalStateException> { api.getReleases() }
+
+      assertEquals(listOf(address, address), requested.toList())
+      assertEquals(
+        listOf(
+          "GET https://releases.example/list",
+          "GET https://releases.example/list -> OK, 0 releases",
+          "GET https://releases.example/list",
+          "GET https://releases.example/list -> FAILED: IllegalStateException",
+        ),
+        Log.logs.map { it.message }.reversed(),
+      )
     }
 
   private fun clientWithHandler(

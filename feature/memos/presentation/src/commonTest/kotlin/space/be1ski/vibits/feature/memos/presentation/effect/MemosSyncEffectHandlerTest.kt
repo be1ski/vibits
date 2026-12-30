@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import space.be1ski.vibits.core.platform.logging.LogLevel
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
@@ -132,6 +133,21 @@ class MemosSyncEffectHandlerTest {
           assertEquals(listOf(listOf(testConflict) to choice), fakeSyncEngine.answers.toList())
         }
       }
+    }
+
+  @Test
+  fun `when a load and a sync fail then the log has the class of the failure and not its message`() =
+    runTest {
+      Log.clear()
+      fakeSyncEngine.performSyncResult = SyncResult.Error("quoted text", IllegalStateException("quoted text"), null, null)
+
+      handler(MemosEffect.LoadRemoteMemos).toList()
+      handler(MemosEffect.PerformSyncNow).toList()
+
+      assertEquals(
+        listOf("Sync error: IllegalStateException", "Load error: IllegalStateException"),
+        Log.logs.filter { it.level == LogLevel.ERROR }.map { it.message },
+      )
     }
 
   @Test
