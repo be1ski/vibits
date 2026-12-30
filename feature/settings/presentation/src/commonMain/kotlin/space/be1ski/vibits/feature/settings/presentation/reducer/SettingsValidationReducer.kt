@@ -14,7 +14,7 @@ internal val validationReducer: Reducer<SettingsAction.Validation, SettingsState
     }
     when (action) {
       is SettingsAction.Validation.ValidationSucceeded -> {
-        state { state.copy(isValidating = false, isOpen = false, appMode = AppMode.ONLINE) }
+        state { state.copy(isValidating = false, isOpen = false, showResetConfirmation = false, appMode = AppMode.ONLINE) }
         command(SettingsEffect.Command.SaveCredentials(state.checkedCredentials.baseUrl, state.checkedCredentials.token))
         command(SettingsEffect.Command.SwitchMode(AppMode.ONLINE))
         command(SettingsEffect.Command.SaveLanguage(state.selectedLanguage))

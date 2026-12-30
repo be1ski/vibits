@@ -32,6 +32,7 @@ import space.be1ski.vibits.feature.settings.presentation.effect.SettingsModeEffe
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsPreferencesEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.reducer.settingsReducer
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
+import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -199,6 +200,23 @@ class SettingsConnectionCheckFeatureTest {
       assertTrue(notifications.contains(SettingsEffect.Notification.ModeChanged(AppMode.ONLINE)))
     }
 
+  @Test
+  fun `when a reset is confirmed during a check then its success saves nothing`() =
+    runTest {
+      val feature = launchFeature()
+      feature.startCheck("https://test.example")
+      feature.send(SettingsAction.Reset.RequestReset)
+      runCurrent()
+      feature.send(SettingsAction.Reset.ConfirmReset)
+      runCurrent()
+
+      pendingChecks.single().complete(Result.success(Unit))
+      runCurrent()
+
+      assertEquals(Credentials(baseUrl = "", token = ""), credentialsRepository.stored)
+      assertEquals(AppMode.NOT_SELECTED, appModeRepository.storedMode)
+    }
+
   private fun TestScope.launchFeature(): FeatureImpl<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification> {
     val feature =
       FeatureImpl(
@@ -230,7 +248,14 @@ class SettingsConnectionCheckFeatureTest {
   }
 
   private fun effectHandler(): SettingsEffectHandler {
-    val resetApp = ResetAppUseCase(appModeRepository, credentialsRepository, preferencesRepository, FakeOnboardingStore())
+    val resetApp =
+      ResetAppUseCase(
+        appModeRepository,
+        credentialsRepository,
+        preferencesRepository,
+        FakeOnboardingStore(),
+        FakeOfflineFirstMemoOperations(),
+      )
     return SettingsEffectHandler(
       credentialsHandler =
         SettingsCredentialsEffectHandler(
@@ -245,6 +270,7 @@ class SettingsConnectionCheckFeatureTest {
           switchAppMode = SwitchAppModeUseCase(appModeRepository),
           resetApp = resetApp,
           resetAppWithMemos = ResetAppWithMemosUseCase(resetApp, FakeMemoStorageManager()),
+          offlineFirstMemoOperations = FakeOfflineFirstMemoOperations(),
         ),
       preferencesHandler =
         SettingsPreferencesEffectHandler(
