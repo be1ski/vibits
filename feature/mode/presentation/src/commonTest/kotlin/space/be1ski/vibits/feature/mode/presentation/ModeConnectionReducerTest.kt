@@ -96,7 +96,7 @@ class ModeConnectionReducerTest {
     }
 
   @Test
-  fun `when the app is connected then the dialogs close, the fields are empty and Online is announced once`() =
+  fun `when the app is connected then the dialogs close and the fields are empty and Online is announced once`() =
     entries.forEach { entry ->
       listOf(entry.connecting, entry.discarding).forEach { running ->
         modeSelectionReducer.test(running) {

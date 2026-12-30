@@ -25,6 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 class SyncEngineImplTest {
   private val serverMemo = memo("memos/1", "server")
@@ -192,28 +193,29 @@ class SyncEngineImplTest {
 
       val result = assertIs<SyncResult.Error>(engine().performSync())
 
-      assertEquals("offline", result.message)
+      assertEquals("offline", result.exception?.message)
       assertNull(result.memos)
       assertNull(result.conflicts)
     }
 
   @Test
-  fun `when the first change cannot be judged then Error has the memos and no conflicts and a message of its own`() =
+  fun `when the first change cannot be judged then Error has the memos and no conflicts`() =
     runTest {
       queue.operations += conflictingUpdate
       var reads = 0
+      val failure = IllegalStateException()
       val queueBrokenAtTheClaim =
         object : SyncQueueRepository by queue {
           override suspend fun getAllOperations(): List<SyncOperation> {
             reads += 1
-            if (reads == 2) throw IllegalStateException()
+            if (reads == 2) throw failure
             return queue.getAllOperations()
           }
         }
 
       val result = assertIs<SyncResult.Error>(engine(queue = queueBrokenAtTheClaim).performSync())
 
-      assertEquals("Sync failed", result.message)
+      assertSame(failure, result.exception)
       assertEquals(listOf("local"), result.memos?.map { it.content })
       assertNull(result.conflicts)
     }
@@ -231,7 +233,7 @@ class SyncEngineImplTest {
 
       val result = engine(queue = brokenQueue).performSync()
 
-      assertEquals(SyncResult.Error("disk I/O error", failure, memos = null, conflicts = null), result)
+      assertEquals(SyncResult.Error(failure, memos = null, conflicts = null), result)
       assertEquals(listOf(cachedMemo), cache.readMemos())
       assertEquals(listOf(interruptedUpdate), queue.operations.toList())
     }
@@ -248,7 +250,7 @@ class SyncEngineImplTest {
 
       val result = engine(queue = unreadableQueue).performSync()
 
-      assertEquals(SyncResult.Error("disk I/O error", failure, memos = null, conflicts = null), result)
+      assertEquals(SyncResult.Error(failure, memos = null, conflicts = null), result)
       assertEquals(listOf(cachedMemo), cache.readMemos())
       assertEquals(listOf(conflictingUpdate), queue.operations.toList())
       assertEquals(emptyList(), server.triedWrites)
@@ -301,7 +303,7 @@ class SyncEngineImplTest {
 
       val result = engine(remoteSource = source).performSync()
 
-      assertEquals("The server repeated a page token", assertIs<SyncResult.Error>(result).message)
+      assertEquals("The server repeated a page token", assertIs<SyncResult.Error>(result).exception?.message)
       assertEquals(listOf(null, "A", "B"), source.requestedTokens)
       assertEquals(listOf(cachedMemo), cache.readMemos())
       assertEquals(listOf(create), queue.operations.toList())

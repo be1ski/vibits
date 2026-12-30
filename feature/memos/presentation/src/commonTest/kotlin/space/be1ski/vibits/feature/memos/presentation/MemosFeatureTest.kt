@@ -223,7 +223,7 @@ class MemosFeatureTest {
       assertEquals(listOf(privateMemo), feature.state.value.memos)
 
       memosRepository.cachedMemosResult = emptyList()
-      syncEngine.performSyncResult = SyncResult.Error("connection lost", exception = null, memos = null, conflicts = null)
+      syncEngine.performSyncResult = SyncResult.Error(exception = null, memos = null, conflicts = null)
       val gateOfRead = closeGate()
       feature.send(MemosAction.Credentials.UpdateBaseUrl("https://b.example"))
       feature.send(MemosAction.Credentials.UpdateToken("token-b"))
@@ -267,14 +267,14 @@ class MemosFeatureTest {
   fun `when a load of A fails after the list of B has loaded then no failure is shown`() =
     assertDroppedAfterTokenChange(
       MemosAction.Loading.LoadMemos,
-      syncResult = SyncResult.Error("connection lost", exception = null, memos = null, conflicts = null),
+      syncResult = SyncResult.Error(exception = null, memos = null, conflicts = null),
     )
 
   @Test
   fun `when a sync with an answer fails for A after the list of B has loaded then the list of B stays and no failure is shown`() =
     assertDroppedAfterTokenChange(
       MemosAction.Sync.ResolveConflicts(listOf(conflict), ConflictChoice.KEEP_LOCAL),
-      syncResult = SyncResult.Error("connection lost", exception = null, memos = listOf(privateMemo), conflicts = null),
+      syncResult = SyncResult.Error(exception = null, memos = listOf(privateMemo), conflicts = null),
       assertRunning = { assertEquals(1, syncEngine.answers.size) },
     )
 

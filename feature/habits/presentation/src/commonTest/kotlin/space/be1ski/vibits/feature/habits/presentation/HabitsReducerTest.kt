@@ -628,7 +628,7 @@ class HabitsReducerTest {
     }
 
   @Test
-  fun `when the running save is answered then the editor closes, the cache stays and one run follows the new revision`() {
+  fun `when the running save is answered then the editor closes and the cache stays and one run follows the new revision`() {
     val key = ActivityCacheKey(ActivityRange.Week(LocalDate(2024, 1, 15)), ActivityMode.HABITS, AppMode.ONLINE)
     val saving =
       HabitsState(
