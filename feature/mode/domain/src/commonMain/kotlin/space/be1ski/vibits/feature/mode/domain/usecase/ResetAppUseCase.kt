@@ -21,8 +21,7 @@ class ResetAppUseCase(
 ) {
   suspend operator fun invoke() {
     // Online data first: if clearing it fails, credentials, preferences, mode and onboarding stay as they were.
-    offlineFirstMemoOperations.clearOnlineData()
-    credentialsRepository.save(Credentials(baseUrl = "", token = ""))
+    offlineFirstMemoOperations.clearOnlineData(afterwards = { credentialsRepository.save(Credentials(baseUrl = "", token = "")) })
     preferencesRepository.save(UserPreferences(TimeRangeTab.WEEKS))
     appModeRepository.saveMode(AppMode.NOT_SELECTED)
     onboardingStore.reset()

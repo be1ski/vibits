@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.sync.data
 
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.auth.domain.repository.CredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -20,11 +21,13 @@ private const val NOT_FOUND = 404
 /**
  * Memos 26.11.3 as MemosApi shows it: a content update leaves updateTime as it is, a delete of a missing memo succeeds.
  * A write is described as "CREATE text", "UPDATE name text" or "DELETE name". A `before…Returns` hook runs once.
+ * [requests] has the credentials of every request, the failed ones included.
  */
 internal class FakeMemosServer(
   vararg memos: Memo,
 ) : MemosRemoteSource {
   val memos = memos.toMutableList()
+  val requests = mutableListOf<Credentials>()
   val acceptedWrites = mutableListOf<String>()
   var listFailure: () -> Exception? = { null }
   var writeFailure: (String) -> Exception? = { null }
@@ -34,16 +37,22 @@ internal class FakeMemosServer(
   private var createdMemos = 0
 
   override suspend fun listMemos(
+    credentials: Credentials,
     pageSize: Int,
     pageToken: String?,
   ): MemosPage {
+    requests += credentials
     listFailure()?.let { throw it }
     val page = MemosPage(memos.toList(), nextPageToken = null)
     beforeListReturns.also { beforeListReturns = {} }()
     return page
   }
 
-  override suspend fun createMemo(content: String): Memo {
+  override suspend fun createMemo(
+    credentials: Credentials,
+    content: String,
+  ): Memo {
+    requests += credentials
     accept("CREATE $content")
     createdMemos += 1
     val memo = Memo("memos/new-$createdMemos", content, createTime = SERVER_TIME, updateTime = SERVER_TIME)
@@ -53,9 +62,11 @@ internal class FakeMemosServer(
   }
 
   override suspend fun updateMemo(
+    credentials: Credentials,
     name: String,
     content: String,
   ): Memo {
+    requests += credentials
     val index = memos.indexOfFirst { it.name == name }
     if (index < 0) throw MemosHttpException(NOT_FOUND)
     accept("UPDATE $name $content")
@@ -65,7 +76,11 @@ internal class FakeMemosServer(
     return memo
   }
 
-  override suspend fun deleteMemo(name: String) {
+  override suspend fun deleteMemo(
+    credentials: Credentials,
+    name: String,
+  ) {
+    requests += credentials
     accept("DELETE $name")
     memos.removeAll { it.name == name }
   }
@@ -82,8 +97,9 @@ internal class SyncDevice(
   val cache: MemoCache = FakeMemoCache(),
   val queue: SyncQueueRepository = FakeSyncQueueRepository(),
   localWrites: LocalWrites = LocalWrites(FakeLocalTransaction),
+  val credentials: CredentialsRepository = FakeCredentialsRepository(Credentials("https://memos.example.com", "test-token")),
 ) {
-  private val offlineFirst = OfflineFirstMemosRepository(cache, queue, localWrites)
+  val offlineFirst = OfflineFirstMemosRepository(cache, queue, localWrites)
   val memos: MemosRepository =
     object : MemosRepository {
       override suspend fun listMemos(): List<Memo> = error("The start and Refresh are performSync()")
@@ -103,9 +119,10 @@ internal class SyncDevice(
   val engine =
     SyncEngineImpl(
       memosRemoteSource = server,
-      credentialsRepository = FakeCredentialsRepository(Credentials("https://memos.example.com", "test-token")),
+      credentialsRepository = credentials,
+      memoCache = cache,
       syncQueue = queue,
-      localStore = SyncLocalStore(cache, queue, localWrites),
+      localWrites = localWrites,
       offlineFirstRepository = offlineFirst,
     )
 

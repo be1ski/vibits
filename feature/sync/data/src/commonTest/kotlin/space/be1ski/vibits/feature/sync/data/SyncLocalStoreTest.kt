@@ -31,7 +31,7 @@ class SyncLocalStoreTest {
   private fun localStore(
     cache: MemoCache = FakeMemoCache(),
     queue: SyncQueueRepository = this.queue,
-  ) = SyncLocalStore(cache, queue, localWrites)
+  ) = SyncLocalStore(cache, queue, localWrites, generation = 0)
 
   private fun repository(
     cache: MemoCache,

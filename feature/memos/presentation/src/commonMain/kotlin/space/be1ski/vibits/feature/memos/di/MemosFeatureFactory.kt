@@ -1,8 +1,8 @@
 package space.be1ski.vibits.feature.memos.di
 
 import space.be1ski.vibits.core.elm.Feature
-import space.be1ski.vibits.core.elm.FeatureImpl
 import space.be1ski.vibits.feature.auth.domain.model.isFilled
+import space.be1ski.vibits.feature.memos.presentation.MemosFeature
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosCredentialsEffectHandler
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
@@ -10,7 +10,6 @@ import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffectHandler
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosLoadEffectHandler
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosSyncEffectHandler
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosWriteEffectHandler
-import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 
 fun createMemosFeature(
@@ -21,8 +20,7 @@ fun createMemosFeature(
   val creds = dependencies.loadCredentials()
   val needsCredentials = !isOfflineMode && !creds.isFilled
 
-  return FeatureImpl(
-    name = "memos",
+  return MemosFeature(
     initialState =
       initialState.copy(
         baseUrl = creds.baseUrl,
@@ -30,7 +28,6 @@ fun createMemosFeature(
         credentialsMode = needsCredentials,
         isOfflineMode = isOfflineMode,
       ),
-    reducer = memosReducer,
     effectHandler =
       MemosEffectHandler(
         credentialsHandler =
@@ -60,7 +57,7 @@ fun createMemosFeature(
     initialCommands =
       buildList {
         if (!needsCredentials) add(MemosEffect.LoadCachedMemos)
-        if (!isOfflineMode) add(MemosEffect.ObserveSyncStatus)
+        add(MemosEffect.ObserveSyncStatus)
       },
   )
 }
