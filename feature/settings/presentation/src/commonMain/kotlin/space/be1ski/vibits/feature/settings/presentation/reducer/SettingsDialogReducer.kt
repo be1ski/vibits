@@ -22,6 +22,7 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
             openedCredentials = Credentials(action.baseUrl, action.token).trimmed(),
             editBaseUrl = action.baseUrl,
             editToken = action.token,
+            credentialsFillId = state.credentialsFillId + 1,
             appMode = action.appMode,
             selectedLanguage = action.language,
             languageChanged = false,

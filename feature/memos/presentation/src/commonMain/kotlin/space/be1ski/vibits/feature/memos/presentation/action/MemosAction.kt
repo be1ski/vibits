@@ -106,6 +106,10 @@ sealed interface MemosAction : Action {
       val content: String,
     ) : CreateDialog
 
+    /** Closed without a decision (tap outside, Back): the text stays as a draft. */
+    data object CloseCreateDialog : CreateDialog
+
+    /** Cancel: the text is discarded. */
     data object DismissCreateDialog : CreateDialog
 
     data object ConfirmCreateDialog : CreateDialog
@@ -120,6 +124,10 @@ sealed interface MemosAction : Action {
       val content: String,
     ) : EditDialog
 
+    /** Closed without a decision (tap outside, Back): a changed text stays as a draft of its memo. */
+    data object CloseEditDialog : EditDialog
+
+    /** Cancel: the text is discarded. */
     data object DismissEditDialog : EditDialog
 
     data object ConfirmEditDialog : EditDialog
