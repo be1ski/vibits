@@ -37,10 +37,10 @@ Feature layout: `domain/model/`, `domain/usecase/`, `domain/repository/` → `da
 
 ## Package Placement
 
-- `*.platform.*` — expect/actual only (excluded from coverage)
-- `*.ui.*`, `*.view.*` — @Composable only (excluded from coverage)
+- `*.platform.*` — the place for expect/actual (excluded from coverage)
+- `*.ui.*`, `*.view.*` — @Composable and supporting UI code, no business logic (excluded from coverage)
 - `*.room.*`, `*.di.*`, `*.test.*`, `*.testing.*` — excluded from coverage
-- `data/platform/` — ONLY expect/actual. Non-expect/actual helpers → `data/internal/`
+- `data/platform/` — ONLY expect/actual, the interface that an `expect fun create*()` returns and its implementations. Helpers → `data/internal/`
 - Pure business logic must NOT contain @Composable or expect/actual
 
 ## Coroutine Cancellation
