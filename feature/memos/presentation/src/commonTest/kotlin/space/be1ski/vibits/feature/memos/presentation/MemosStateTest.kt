@@ -71,7 +71,7 @@ class MemosStateTest {
 
   @Test
   fun `when the queue has failed operations then the sync dot shows an error`() {
-    assertTrue(MemosState(syncStatus = SyncStatus(failedCount = 1)).hasSyncError)
+    assertTrue(MemosState(syncStatus = SyncStatus(refused = listOf(refusedCreate))).hasSyncError)
   }
 
   @Test

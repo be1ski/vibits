@@ -274,6 +274,20 @@
     <string name="label_sync_failed">Шайкештирүү ийгиликсиз</string>
     <string name="label_synced">Шайкештирилди</string>
     <string name="title_sync_conflict">Шайкештирүү карама-каршылыгы</string>
+    <string name="action_show">Көрсөтүү</string>
+    <string name="action_send_again">Кайра жөнөтүү</string>
+    <string name="action_discard_all">Баарынан баш тартуу</string>
+    <string name="label_deleted_memo">Өчүрүлгөн жазуу</string>
+    <string name="format_habit_marks_for">%1$s күнкү адат белгилери</string>
+    <string name="title_refused_changes">Өзгөртүүлөр кабыл алынган жок</string>
+    <string name="msg_refused_changes">Сервер өзгөртүүлөрүңүздүн бир бөлүгүн кабыл алган жок</string>
+    <string name="msg_refused_text_too_long">Текст сервер үчүн өтө узун</string>
+    <string name="msg_refused_changes_list">Сервер бул өзгөртүүлөрдү кабыл алган жок.</string>
+    <string name="hint_refused_text_too_long">Сервер үчүн өтө узун. Кыскартыңыз, ошондо ал кайра жөнөтүлөт.</string>
+    <string name="hint_refused_day_too_long">Бул күн сервер үчүн өтө узун. Текстин Memos ичинде кыскартып, кайра жөнөтүңүз.</string>
+    <string name="hint_refused_leftover_too_long">Сервер үчүн өтө узун. Текстти көчүрүп, кыскартып, жаңыдан сактаңыз.</string>
+    <string name="hint_refused_leftover_text">Кайра жөнөтүү мүмкүн эмес. Текст дагы эле керек болсо, көчүрүп алыңыз.</string>
+    <string name="hint_refused_leftover_delete">Кайра жөнөтүү мүмкүн эмес.</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s жеткиликтүү</string>
     <string name="action_upgrade">Жаңыртуу</string>

@@ -17,8 +17,8 @@ interface SyncOperationDao {
   @Query("SELECT COUNT(*) FROM sync_operations WHERE status = 'PENDING'")
   fun observePendingCount(): Flow<Int>
 
-  @Query("SELECT COUNT(*) FROM sync_operations WHERE status = 'FAILED'")
-  fun observeFailedCount(): Flow<Int>
+  @Query("SELECT * FROM sync_operations WHERE status IN ('FAILED', 'TOO_LONG') ORDER BY rowid")
+  fun observeRefused(): Flow<List<SyncOperationEntity>>
 
   @Upsert
   suspend fun upsert(entity: SyncOperationEntity)

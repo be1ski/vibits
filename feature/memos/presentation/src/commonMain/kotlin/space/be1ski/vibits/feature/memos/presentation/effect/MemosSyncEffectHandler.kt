@@ -39,6 +39,7 @@ class MemosSyncEffectHandler(
       is MemosEffect.PerformSync -> handlePerformSync(debounce = true)
       is MemosEffect.PerformSyncNow -> handlePerformSync(debounce = false)
       is MemosEffect.ResolveConflicts -> handleResolveConflicts(effect)
+      is MemosEffect.AnswerRefused -> handleAnswerRefused(effect)
       is MemosEffect.ObserveSyncStatus -> handleObserveSyncStatus()
     }
 
@@ -90,6 +91,12 @@ class MemosSyncEffectHandler(
     actions {
       Log.d(TAG, "Resolving ${effect.conflicts.size} conflicts: ${effect.choice.name}")
       emit(syncEngine.resolveConflicts(effect.conflicts, effect.choice).toAction())
+    }
+
+  private fun handleAnswerRefused(effect: MemosEffect.AnswerRefused): Flow<MemosAction> =
+    actions {
+      Log.d(TAG, "Answering ${effect.shown.size} refused changes: ${effect.choice.name}")
+      emit(syncEngine.answerRefused(effect.shown, effect.choice).toAction())
     }
 
   private fun SyncResult.toAction(): MemosAction.Sync =

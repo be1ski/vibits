@@ -11,6 +11,7 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
 import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
+import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
@@ -31,6 +32,8 @@ class SyncLocalStoreTest {
   private val stored = Memo(name = "memos/1", content = "Stored", createTime = june, updateTime = june)
   private val rejectedCreate =
     operation("op-rejected", SyncOperationType.CREATE, "memos/1", "New").copy(status = SyncOperationStatus.FAILED)
+  private val leftover =
+    operation("op-leftover", SyncOperationType.UPDATE, "memos/1", "Of an older version").copy(status = SyncOperationStatus.FAILED)
   private val queue = FakeSyncQueueRepository()
   private val localWrites = LocalWrites(FakeLocalTransaction)
 
@@ -50,13 +53,13 @@ class SyncLocalStoreTest {
   // ========== Claims ==========
 
   @Test
-  fun `when an operation is gone, sent or rejected then a claim is finished and changes nothing`() =
+  fun `when an operation is gone or sent or a leftover then a claim is finished and changes nothing`() =
     runTest {
       val update = operation("op-1", SyncOperationType.UPDATE, "memos/1", "Edited", baseContent = "Stored")
       listOf(
         emptyList(),
         listOf(update.copy(status = SyncOperationStatus.SYNCED)),
-        listOf(update.copy(status = SyncOperationStatus.FAILED)),
+        listOf(leftover.copy(id = "op-1")),
       ).forEach { operations ->
         queue.operations.clear()
         queue.operations += operations
@@ -68,13 +71,30 @@ class SyncLocalStoreTest {
     }
 
   @Test
+  fun `when an operation is refused then a claim holds it and changes nothing`() =
+    runTest {
+      listOf(SyncOperationStatus.FAILED, SyncOperationStatus.TOO_LONG).forEach { status ->
+        val refused = operation("op-1", SyncOperationType.UPDATE, "memos/1", "Edited", baseContent = "Stored").copy(status = status)
+        queue.operations.clear()
+        queue.operations += refused
+
+        assertEquals(Claim.Held, localStore().claim(listOf(stored)))
+
+        assertEquals(listOf(refused), queue.operations.toList())
+      }
+    }
+
+  @Test
   fun `when a change does not fit then the claim is a conflict of its memo and the operation stays PENDING`() =
     runTest {
       val update = operation("op-1", SyncOperationType.UPDATE, "memos/1", "Edited", baseContent = "Stored", createdAt = july)
       val later = operation("op-2", SyncOperationType.UPDATE, "memos/1", "Edited again", baseContent = "Edited", createdAt = august)
       val marks = operation("op-marks", SyncOperationType.MARKS, "memos/1", "unreadable")
       val other = operation("op-other", SyncOperationType.UPDATE, "memos/2", "Other")
-      val operations = listOf(rejectedCreate, update, later, marks, other)
+      val refused =
+        operation("op-refused", SyncOperationType.UPDATE, "memos/1", "Stored", baseContent = "Older")
+          .copy(status = SyncOperationStatus.FAILED)
+      val operations = listOf(refused, leftover, update, later, marks, other)
       queue.operations += operations
       val changedOnServer = stored.copy(content = "From another device")
 
@@ -83,7 +103,7 @@ class SyncLocalStoreTest {
       val expected =
         SyncConflict(
           operation = update,
-          operationIds = setOf("op-1", "op-2"),
+          operationIds = setOf("op-refused", "op-1", "op-2"),
           localMemo = Memo("memos/1", "Edited", createTime = june, updateTime = july),
           serverMemo = changedOnServer,
         )
@@ -95,12 +115,13 @@ class SyncLocalStoreTest {
   fun `when a memo is held then a claim returns its later operation as held and it stays PENDING`() =
     runTest {
       val update = operation("op-1", SyncOperationType.UPDATE, "memos/1", "Edited", baseContent = "Stored")
-      queue.operations += update
-      val held = HeldOperations().apply { add(update, serverMemo = null) }
+      val later = operation("op-2", SyncOperationType.UPDATE, "memos/1", "Edited again", baseContent = "Edited")
+      queue.operations += listOf(update, later)
+      val held = HeldOperations().apply { add("op-1") }
 
-      assertEquals(Claim.Held(update), localStore().claimOperation("op-1", wasTried = false, listOf(stored), held))
+      assertEquals(Claim.Held, localStore().claimOperation("op-2", wasTried = false, listOf(stored), held))
 
-      assertEquals(listOf(update), queue.operations.toList())
+      assertEquals(listOf(update, later), queue.operations.toList())
     }
 
   // ========== Answers ==========
@@ -161,17 +182,39 @@ class SyncLocalStoreTest {
     }
 
   @Test
-  fun `when a DELETE is completed then the rejected operations of its memo go and those of other memos stay`() =
+  fun `when a change made on refused texts is completed then they go and all other operations stay`() =
     runTest {
-      val delete = operation("op-delete", SyncOperationType.DELETE, "memos/1", null).copy(status = SyncOperationStatus.IN_PROGRESS)
-      val rejected = operation("op-1", SyncOperationType.CREATE, "memos/1", "Rejected").copy(status = SyncOperationStatus.FAILED)
-      val ofAnotherMemo = rejected.copy(id = "op-other", memoName = "memos/2")
+      val rejectedEdit = rejectedCreate.copy(id = "op-edit", type = SyncOperationType.UPDATE, content = "Edited", baseContent = "New")
+      val ofAnotherMemo = rejectedCreate.copy(id = "op-other", memoName = "memos/2")
       val later = operation("op-later", SyncOperationType.UPDATE, "memos/1", "Later")
-      queue.operations += listOf(rejected, ofAnotherMemo, delete, rejected.copy(id = "op-2", type = SyncOperationType.UPDATE), later)
+      val update = operation("op-1", SyncOperationType.UPDATE, "memos/1", "Corrected", baseContent = "Edited")
+      val serverMemo = stored.copy(content = "Corrected")
+      listOf(
+        Triple(update, DailyMemoChange.Update("memos/1", "Corrected"), serverMemo),
+        Triple(update, DailyMemoChange.Create("Corrected"), serverMemo),
+        Triple(update.copy(type = SyncOperationType.DELETE, content = null), DailyMemoChange.Delete("memos/1"), null),
+      ).forEach { (change, request, answer) ->
+        val sent = change.copy(status = SyncOperationStatus.IN_PROGRESS)
+        queue.operations.clear()
+        queue.operations += listOf(leftover, rejectedCreate, rejectedEdit, ofAnotherMemo, sent, later)
 
-      localStore().completeRequest(Claim.Send(delete, DailyMemoChange.Delete("memos/1")), serverMemo = null)
+        localStore().completeRequest(Claim.Send(sent, request), answer)
 
-      assertEquals(listOf(ofAnotherMemo, delete.copy(status = SyncOperationStatus.SYNCED), later), queue.operations.toList())
+        val left = listOf(leftover, ofAnotherMemo, change.copy(status = SyncOperationStatus.SYNCED), later)
+        assertEquals(left, queue.operations.toList(), "$request")
+      }
+    }
+
+  @Test
+  fun `when a change was not made on a refused text of its memo then that one stays when the change is completed`() =
+    runTest {
+      val update = operation("op-1", SyncOperationType.UPDATE, "memos/1", "Edited", baseContent = "Stored")
+      val sent = update.copy(status = SyncOperationStatus.IN_PROGRESS)
+      queue.operations += listOf(rejectedCreate, sent)
+
+      localStore().completeRequest(Claim.Send(sent, DailyMemoChange.Update("memos/1", "Edited")), stored.copy(content = "Edited"))
+
+      assertEquals(listOf(rejectedCreate, update.copy(status = SyncOperationStatus.SYNCED)), queue.operations.toList())
     }
 
   @Test
@@ -198,7 +241,7 @@ class SyncLocalStoreTest {
     runTest {
       val marks = operation("op-marks", SyncOperationType.MARKS, "memos/1", "marks")
       val behind = operation("op-behind", SyncOperationType.UPDATE, "memos/1", "Behind")
-      val others = listOf(operation("op-other", SyncOperationType.UPDATE, "memos/2", "Other"), rejectedCreate)
+      val others = listOf(operation("op-other", SyncOperationType.UPDATE, "memos/2", "Other"), leftover)
       listOf(emptyList(), listOf(stored)).forEach { serverMemos ->
         queue.operations.clear()
         queue.operations += listOf(marks, behind) + others
@@ -215,37 +258,38 @@ class SyncLocalStoreTest {
     }
 
   @Test
-  fun `when an UPDATE and a CREATE are rejected then their texts stay in the view`() =
+  fun `when an UPDATE and a CREATE are rejected then their texts stay in the view and the cache is not changed`() =
     runTest {
       val cache = FakeMemoCache(listOf(stored))
       val repository = repository(cache)
       val localStore = localStore(cache)
-      val update = operation("op-1", SyncOperationType.UPDATE, "memos/1", "Edited", createdAt = july)
+      val update = operation("op-1", SyncOperationType.UPDATE, "memos/1", "Edited", baseContent = "Stored", createdAt = july)
       val create = operation("op-2", SyncOperationType.CREATE, "memos/new", "New", createdAt = august)
       queue.operations += listOf(update, create)
       val viewBefore = repository.getCachedMemos()
 
-      localStore.rejectOperation("op-1")
-      localStore.rejectOperation("op-2")
+      localStore.releaseOperation("op-1", SyncOperationStatus.FAILED)
+      localStore.releaseOperation("op-2", SyncOperationStatus.TOO_LONG)
 
-      assertEquals(listOf(SyncOperationStatus.FAILED, SyncOperationStatus.FAILED), queue.operations.map { it.status })
-      assertEquals(viewBefore.toSet(), repository.getCachedMemos().toSet())
+      assertEquals(listOf(SyncOperationStatus.FAILED, SyncOperationStatus.TOO_LONG), queue.operations.map { it.status })
+      assertEquals(viewBefore, repository.getCachedMemos())
+      assertEquals(listOf(stored), cache.readMemos())
     }
 
   @Test
-  fun `when a DELETE is rejected then the memo comes back only with the next server list`() =
+  fun `when a DELETE is rejected then the memo stays out of the view even after the next server list`() =
     runTest {
       val cache = FakeMemoCache(listOf(stored))
       val repository = repository(cache)
       val localStore = localStore(cache)
-      val delete = operation("op-1", SyncOperationType.DELETE, "memos/1", null)
+      val delete = operation("op-1", SyncOperationType.DELETE, "memos/1", null, baseContent = "Stored")
       queue.operations += delete
 
-      localStore.rejectOperation("op-1")
+      localStore.releaseOperation("op-1", SyncOperationStatus.FAILED)
 
       assertEquals(SyncOperationStatus.FAILED, queue.operations.single().status)
       assertEquals(emptyList(), repository.getCachedMemos())
-      assertEquals(listOf(stored), localStore.storeServerMemos(listOf(stored)).memos)
+      assertEquals(emptyList(), localStore.storeServerMemos(listOf(stored)).memos)
     }
 
   // ========== The choices ==========
@@ -257,7 +301,7 @@ class SyncLocalStoreTest {
   ) = listOf(SyncConflict(operation, operationIds, localMemo = stored.copy(content = "Edited"), serverMemo = serverMemo))
 
   @Test
-  fun `when Keep server is chosen then the operations of the question and the rejected ones of its memo go and all others stay`() =
+  fun `when Keep server is chosen then the operations of the question go with the rejected ones and all others stay`() =
     runTest {
       val update = operation("op-1", SyncOperationType.UPDATE, "memos/1", "First")
       val marks = operation("op-marks", SyncOperationType.MARKS, "memos/1", "marks")
@@ -275,31 +319,34 @@ class SyncLocalStoreTest {
           marks,
           other,
           operation("op-3", SyncOperationType.UPDATE, "memos/1", "Last"),
-          rejectedCreate.copy(id = "op-rejected-later"),
+          leftover,
           afterTheQuestion,
         )
       val cachedMemos = listOf(stored, stored.copy(name = "memos/2"))
       val cache = FakeMemoCache(cachedMemos)
 
-      localStore(cache).resolveConflicts(question(update, setOf("op-1", "op-2", "op-3"), stored), ConflictChoice.KEEP_SERVER)
+      localStore(cache).resolveConflicts(
+        question(update, setOf("op-rejected", "op-1", "op-2", "op-3"), stored),
+        ConflictChoice.KEEP_SERVER,
+      )
 
-      assertEquals(listOf(sent, otherRejected, marks, other, afterTheQuestion), queue.operations.toList())
+      assertEquals(listOf(sent, otherRejected, marks, other, leftover, afterTheQuestion), queue.operations.toList())
       assertEquals(cachedMemos, cache.readMemos())
     }
 
   @Test
-  fun `when Keep local is chosen then the change of the question builds on the text of the server and all others stay as they are`() =
+  fun `when Keep local is chosen then the change of the question builds on the server text without the rejected ones before it`() =
     runTest {
-      val update = operation("op-1", SyncOperationType.UPDATE, "memos/1", "Edited", baseContent = "Old")
+      val update = operation("op-1", SyncOperationType.UPDATE, "memos/1", "Edited", baseContent = "New")
       val later = operation("op-2", SyncOperationType.DELETE, "memos/1", null, baseContent = "Edited")
       val other = operation("op-other", SyncOperationType.UPDATE, "memos/2", "Other", baseContent = "Old")
       val otherRejected = rejectedCreate.copy(id = "op-other-rejected", memoName = "memos/2")
-      queue.operations += listOf(rejectedCreate, otherRejected, update, later, other)
+      queue.operations += listOf(rejectedCreate, otherRejected, leftover, update, later, other)
       val cache = FakeMemoCache(listOf(stored))
 
-      localStore(cache).resolveConflicts(question(update, setOf("op-1", "op-2"), stored), ConflictChoice.KEEP_LOCAL)
+      localStore(cache).resolveConflicts(question(update, setOf("op-rejected", "op-1", "op-2"), stored), ConflictChoice.KEEP_LOCAL)
 
-      assertEquals(listOf(otherRejected, update.copy(baseContent = "Stored"), later, other), queue.operations.toList())
+      assertEquals(listOf(otherRejected, leftover, update.copy(baseContent = "Stored"), later, other), queue.operations.toList())
       assertEquals(listOf(stored), cache.readMemos())
     }
 
@@ -313,7 +360,7 @@ class SyncLocalStoreTest {
       queue.operations += listOf(rejectedCreate, update, other, marks, later)
       val cache = FakeMemoCache(listOf(stored))
 
-      localStore(cache).resolveConflicts(question(update, setOf("op-1", "op-2")), ConflictChoice.KEEP_LOCAL)
+      localStore(cache).resolveConflicts(question(update, setOf("op-rejected", "op-1", "op-2")), ConflictChoice.KEEP_LOCAL)
 
       val newName =
         queue.operations
@@ -397,11 +444,87 @@ class SyncLocalStoreTest {
         queue.operations += listOf(rejectedCreate, update) + left
         val cache = FakeMemoCache(listOf(stored, other))
 
-        localStore(cache).resolveConflicts(question(update), ConflictChoice.KEEP_SERVER)
+        localStore(cache).resolveConflicts(question(update, setOf("op-rejected", "op-1")), ConflictChoice.KEEP_SERVER)
 
         assertEquals(left, queue.operations.toList())
         assertEquals(memos, cache.readMemos())
       }
+    }
+
+  // ========== The answers to refusals ==========
+
+  @Test
+  fun `when refused changes are sent again then those that are as shown wait again and all others stay as they are`() =
+    runTest {
+      val marks = operation("op-marks", SyncOperationType.MARKS, "memos/day", "marks").copy(status = SyncOperationStatus.TOO_LONG)
+      val changed = rejectedCreate.copy(id = "op-changed", memoName = "memos/2")
+      val waiting = rejectedCreate.copy(id = "op-waiting", memoName = "memos/3")
+      val refusedLater = rejectedCreate.copy(id = "op-later", memoName = "memos/4")
+      val changedRow = changed.copy(content = "Another text")
+      val waitingRow = waiting.copy(status = SyncOperationStatus.PENDING)
+      queue.operations += listOf(rejectedCreate, leftover, changedRow, marks, waitingRow, refusedLater)
+      val cache = FakeMemoCache(listOf(stored))
+      val shown = listOf(rejectedCreate, leftover, changed, marks, waiting, rejectedCreate.copy(id = "op-gone"))
+
+      localStore(cache).answerRefused(shown, RefusalChoice.SEND_AGAIN)
+
+      val expected =
+        listOf(
+          rejectedCreate.copy(status = SyncOperationStatus.PENDING),
+          leftover,
+          changedRow,
+          marks.copy(status = SyncOperationStatus.PENDING),
+          waitingRow,
+          refusedLater,
+        )
+      assertEquals(expected, queue.operations.toList())
+      assertEquals(listOf(stored), cache.readMemos())
+    }
+
+  @Test
+  fun `when refused changes are discarded then those that are as shown go and all others stay`() =
+    runTest {
+      val changed = rejectedCreate.copy(id = "op-changed", memoName = "memos/2")
+      val waiting = rejectedCreate.copy(id = "op-waiting", memoName = "memos/3")
+      val changedRow = changed.copy(content = "Another text")
+      val waitingRow = waiting.copy(status = SyncOperationStatus.PENDING)
+      queue.operations += listOf(rejectedCreate, leftover, changedRow, waitingRow)
+      val others = listOf(stored.copy(name = "memos/2"), stored.copy(name = "memos/3"))
+      val cache = FakeMemoCache(listOf(stored) + others)
+
+      localStore(cache).answerRefused(listOf(rejectedCreate, leftover, changed, waiting), RefusalChoice.DISCARD)
+
+      assertEquals(listOf(changedRow, waitingRow), queue.operations.toList())
+      assertEquals(others, cache.readMemos())
+    }
+
+  @Test
+  fun `when a refused CREATE is discarded then its row goes unless a text change of the memo is still unsent`() =
+    runTest {
+      val refusedEdit =
+        operation("op-edit", SyncOperationType.UPDATE, "memos/1", "Edited", baseContent = "New").copy(status = SyncOperationStatus.FAILED)
+      val waiting = operation("op-waiting", SyncOperationType.UPDATE, "memos/1", "Waiting", baseContent = "Older")
+      val marks = operation("op-marks", SyncOperationType.MARKS, "memos/1", "marks")
+      listOf(
+        emptyList<SyncOperation>() to emptyList(),
+        listOf(marks, leftover) to emptyList(),
+        listOf(waiting) to listOf(stored),
+        listOf(refusedEdit) to listOf(stored),
+      ).forEach { (left, rows) ->
+        queue.operations.clear()
+        queue.operations += listOf(rejectedCreate) + left
+        val cache = FakeMemoCache(listOf(stored))
+
+        localStore(cache).answerRefused(listOf(rejectedCreate), RefusalChoice.DISCARD)
+
+        assertEquals(left, queue.operations.toList())
+        assertEquals(rows, cache.readMemos(), "$left")
+      }
+      queue.operations.clear()
+      queue.operations += listOf(rejectedCreate, refusedEdit)
+      val cache = FakeMemoCache(listOf(stored))
+      localStore(cache).answerRefused(listOf(rejectedCreate, refusedEdit), RefusalChoice.DISCARD)
+      assertEquals(emptyList(), cache.readMemos())
     }
 
   // ========== A server list ==========
@@ -421,7 +544,7 @@ class SyncLocalStoreTest {
     }
 
   @Test
-  fun `when the server lacks cached memos then only those with an unsent text change or a rejected CREATE stay`() =
+  fun `when the server lacks cached memos then only those with an unsent or a rejected text change stay`() =
     runTest {
       val edited = stored.copy(name = "memos/edited")
       val deleted = stored.copy(name = "memos/deleted")
@@ -429,22 +552,32 @@ class SyncLocalStoreTest {
       val rejected = stored.copy(name = "memos/rejected")
       val rejectedNew = stored.copy(name = "memos/rejected-new")
       val marked = stored.copy(name = "memos/marked")
-      val cache = FakeMemoCache(listOf(edited, deleted, sent, rejected, rejectedNew, marked, stored))
+      val withLeftover = stored.copy(name = "memos/leftover")
+      val cache = FakeMemoCache(listOf(edited, deleted, sent, rejected, rejectedNew, marked, withLeftover, stored))
       queue.operations +=
         listOf(
           operation("op-1", SyncOperationType.UPDATE, "memos/edited", "Edited", createdAt = july),
           operation("op-2", SyncOperationType.DELETE, "memos/deleted", null),
           operation("op-3", SyncOperationType.UPDATE, "memos/sent", "Sent").copy(status = SyncOperationStatus.SYNCED),
-          operation("op-4", SyncOperationType.UPDATE, "memos/rejected", "Rejected").copy(status = SyncOperationStatus.FAILED),
+          operation("op-4", SyncOperationType.UPDATE, "memos/rejected", "Rejected", baseContent = "Stored", createdAt = july)
+            .copy(status = SyncOperationStatus.FAILED),
           operation("op-5", SyncOperationType.CREATE, "memos/rejected-new", "Stored").copy(status = SyncOperationStatus.FAILED),
           operation("op-6", SyncOperationType.MARKS, "memos/marked", "marks"),
+          leftover.copy(memoName = "memos/leftover"),
         )
 
       val result = localStore(cache).storeServerMemos(emptyList())
 
-      assertEquals(setOf(edited, deleted, rejectedNew), cache.readMemos().toSet())
-      assertEquals(setOf(edited.copy(content = "Edited", updateTime = july), rejectedNew), result.memos.toSet())
-      assertEquals(listOf("op-1", "op-2", "op-6"), result.pendingOperations.map { it.id })
+      assertEquals(setOf(edited, deleted, rejected, rejectedNew), cache.readMemos().toSet())
+      assertEquals(
+        setOf(
+          edited.copy(content = "Edited", updateTime = july),
+          rejected.copy(content = "Rejected", updateTime = july),
+          rejectedNew.copy(updateTime = july),
+        ),
+        result.memos.toSet(),
+      )
+      assertEquals(listOf("op-1", "op-2", "op-4", "op-5", "op-6"), result.unsentOperations.map { it.id })
     }
 
   @Test
@@ -496,7 +629,7 @@ class SyncLocalStoreTest {
       joinAll(edit, store)
 
       assertEquals(listOf("Local edit"), result?.memos?.map { it.content })
-      assertEquals(listOf("Local edit"), result?.pendingOperations?.map { it.content })
+      assertEquals(listOf("Local edit"), result?.unsentOperations?.map { it.content })
     }
 
   private fun operation(

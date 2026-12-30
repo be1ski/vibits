@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.sync.data.room
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import space.be1ski.vibits.feature.memos.data.room.sync.SyncOperationDao
 import space.be1ski.vibits.feature.sync.data.platform.SyncOperationStore
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
@@ -43,5 +44,6 @@ internal class RoomSyncOperationStore(
 
   override fun observePendingCount(): Flow<Int> = syncOperationDao().observePendingCount()
 
-  override fun observeFailedCount(): Flow<Int> = syncOperationDao().observeFailedCount()
+  override fun observeRefused(): Flow<List<SyncOperation>> =
+    syncOperationDao().observeRefused().map { it.map(SyncOperationEntityMapper::toDomain) }
 }

@@ -279,6 +279,20 @@
     <string name="label_sync_failed">Error de sincronización</string>
     <string name="label_synced">Sincronizado</string>
     <string name="title_sync_conflict">Conflicto de sincronización</string>
+    <string name="action_show">Mostrar</string>
+    <string name="action_send_again">Enviar de nuevo</string>
+    <string name="action_discard_all">Descartar todo</string>
+    <string name="label_deleted_memo">Nota eliminada</string>
+    <string name="format_habit_marks_for">Marcas de hábitos del %1$s</string>
+    <string name="title_refused_changes">Cambios no aceptados</string>
+    <string name="msg_refused_changes">El servidor no aceptó algunos de sus cambios</string>
+    <string name="msg_refused_text_too_long">Un texto es demasiado largo para el servidor</string>
+    <string name="msg_refused_changes_list">El servidor no aceptó estos cambios.</string>
+    <string name="hint_refused_text_too_long">Demasiado largo para el servidor. Acórtelo y se enviará de nuevo.</string>
+    <string name="hint_refused_day_too_long">Este día es demasiado largo para el servidor. Acorte su texto en Memos y envíelo de nuevo.</string>
+    <string name="hint_refused_leftover_too_long">Demasiado largo para el servidor. Copie el texto y guárdelo de nuevo, más corto.</string>
+    <string name="hint_refused_leftover_text">No se puede enviar de nuevo. Copie el texto si aún lo necesita.</string>
+    <string name="hint_refused_leftover_delete">No se puede enviar de nuevo.</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s disponible</string>
     <string name="action_upgrade">Actualizar</string>

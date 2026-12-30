@@ -274,6 +274,20 @@
     <string name="label_sync_failed">Sinhronizasiýa şowsuz</string>
     <string name="label_synced">Sinhronizasiýa edildi</string>
     <string name="title_sync_conflict">Sinhronizasiýa gapma-garşylygy</string>
+    <string name="action_show">Görkez</string>
+    <string name="action_send_again">Täzeden iber</string>
+    <string name="action_discard_all">Hemmesini ýatyr</string>
+    <string name="label_deleted_memo">Pozulan bellik</string>
+    <string name="format_habit_marks_for">%1$s üçin endik belgileri</string>
+    <string name="title_refused_changes">Üýtgeşmeler kabul edilmedi</string>
+    <string name="msg_refused_changes">Serwer üýtgeşmeleriňiziň bir bölegini kabul etmedi</string>
+    <string name="msg_refused_text_too_long">Tekst serwer üçin gaty uzyn</string>
+    <string name="msg_refused_changes_list">Serwer bu üýtgeşmeleri kabul etmedi.</string>
+    <string name="hint_refused_text_too_long">Serwer üçin gaty uzyn. Ony gysgaldyň, soň täzeden iberiler.</string>
+    <string name="hint_refused_day_too_long">Şol günüň teksti serwer üçin gaty uzyn. Ony Memos-da gysgaldyň we täzeden iberiň.</string>
+    <string name="hint_refused_leftover_too_long">Serwer üçin gaty uzyn. Teksti göçüriň we gysgaldyp täzeden ýazdyryň.</string>
+    <string name="hint_refused_leftover_text">Täzeden iberip bolmaýar. Tekst henizem gerek bolsa, ony göçürip alyň.</string>
+    <string name="hint_refused_leftover_delete">Täzeden iberip bolmaýar.</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s elýeterli</string>
     <string name="action_upgrade">Täzelemek</string>

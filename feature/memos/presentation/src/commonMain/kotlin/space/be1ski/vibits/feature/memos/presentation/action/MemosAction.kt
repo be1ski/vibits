@@ -7,6 +7,7 @@ import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
 import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
+import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 
@@ -149,6 +150,15 @@ sealed interface MemosAction : Action {
     ) : Sync
 
     data object DismissConflictDialog : Sync
+
+    data object ShowRefusedChanges : Sync
+
+    /** The answer of the user to the refused changes the dialog shows. */
+    data class AnswerRefused(
+      val choice: RefusalChoice,
+    ) : Sync
+
+    data object DismissRefusedDialog : Sync
 
     data object SyncStatusClicked : Sync
 

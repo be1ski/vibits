@@ -33,6 +33,7 @@ import space.be1ski.vibits.feature.sync.data.mark
 import space.be1ski.vibits.feature.sync.data.settledMemos
 import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
 import space.be1ski.vibits.feature.sync.domain.model.DayMarks
+import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
@@ -107,12 +108,14 @@ class RoomTransactionTest {
   fun `when the last write of Keep local for a missing memo fails then nothing is changed or sent and the next sync asks again`() =
     runTest {
       val server = FakeMemosServer(webMemo)
-      storeEditedMemo()
-      queue.addOperation(update.copy(id = "op-rejected", status = SyncOperationStatus.FAILED))
+      cache.upsertMemo(stored)
+      queue.addOperation(update.copy(id = "op-rejected", content = "Rejected", baseContent = "Stored", status = SyncOperationStatus.FAILED))
+      val correction = update.copy(baseContent = "Rejected")
+      queue.addOperation(correction)
       val questions = assertIs<SyncResult.Success>(engine(server).performSync()).conflicts
-      assertEquals(listOf(update), questions.map { it.operation })
+      assertEquals(listOf(correction), questions.map { it.operation })
       val before = tables()
-      failOn("DELETE ON sync_operations WHEN OLD.id = 'op-rejected'")
+      failOn("DELETE ON memos WHEN OLD.name = 'memos/1'")
 
       val result = assertWriteRefused(engine(server).resolveConflicts(questions, ConflictChoice.KEEP_LOCAL))
 
@@ -209,23 +212,47 @@ class RoomTransactionTest {
     }
 
   @Test
-  fun `when Keep server drops a rejected note then it is gone during the request, after its failure and after a restart`() =
+  fun `when the last write of an answer to refusals fails then nothing is changed or sent`() =
+    runTest {
+      mapOf(
+        RefusalChoice.SEND_AGAIN to "UPDATE ON sync_operations WHEN OLD.id = 'op-2'",
+        RefusalChoice.DISCARD to "DELETE ON memos WHEN OLD.name = 'memos/new'",
+      ).forEach { (choice, lastWrite) ->
+        val server = FakeMemosServer(stored)
+        cache.replaceMemos(listOf(stored, stored.copy(name = "memos/new")))
+        queue.clearOperations(syncedOnly = false)
+        queue.addOperation(update.copy(baseContent = "Stored", status = SyncOperationStatus.FAILED))
+        queue.addOperation(
+          SyncOperation("op-2", SyncOperationType.CREATE, "memos/new", "New", createdAt = july, status = SyncOperationStatus.TOO_LONG),
+        )
+        val before = tables()
+        failOn(lastWrite)
+
+        val result = assertWriteRefused(engine(server).answerRefused(queue.getAllOperations(), choice))
+
+        assertNull(result.memos, "$choice")
+        assertEquals(before, tables(), "$choice")
+        assertEquals(emptyList(), server.requests, "$choice")
+        stopFailing()
+      }
+    }
+
+  @Test
+  fun `when a refused note is discarded then it is gone during the request, after its failure and after a restart`() =
     runTest {
       val server = FakeMemosServer()
       val repository = OfflineFirstMemosRepository(cache, queue, localWrites)
       val note = repository.createMemoLocally("New note")
       queue.addOperation(SyncOperation("op-edit", SyncOperationType.UPDATE, note.name, "Edited", note.content, createdAt = august))
       server.writeFailure = { MemosHttpException(400) }
-      assertIs<SyncResult.Error>(engine(server).performSync())
-      assertEquals(listOf("Edited"), cache.readMemos().map { it.content })
-      val questions = assertIs<SyncResult.Success>(engine(server).performSync()).conflicts
+      assertEquals(listOf("Edited"), engine(server).performSync().settledMemos().map { it.content })
       var duringRequest: List<Memo>? = null
       server.beforeListReturns = {
         duringRequest = repository.getCachedMemos()
         throw RuntimeException("connection lost")
       }
 
-      val result = assertIs<SyncResult.Error>(engine(server).resolveConflicts(questions, ConflictChoice.KEEP_SERVER))
+      val result = assertIs<SyncResult.Error>(engine(server).answerRefused(queue.getAllOperations(), RefusalChoice.DISCARD))
 
       assertEquals<List<Memo>?>(emptyList(), duringRequest)
       assertEquals<List<Memo>?>(emptyList(), result.memos)

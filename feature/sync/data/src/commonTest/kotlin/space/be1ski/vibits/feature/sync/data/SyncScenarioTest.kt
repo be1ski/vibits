@@ -26,11 +26,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-private const val BAD_REQUEST = 400
-
-// One request and the three retries of SyncOperationApplier.
-private const val ATTEMPTS_PER_SYNC = 4
-
 class SyncScenarioTest {
   @Test
   fun `when a mark is queued offline then after a start the next mark builds on it and the server gets all marks`() =
@@ -595,22 +590,6 @@ class SyncScenarioTest {
     }
 
   @Test
-  fun `when an UPDATE is rejected then its text stays in the view until the next server list`() =
-    runTest {
-      val server = FakeMemosServer(memo("memos/1", "note"))
-      val device = SyncDevice(server)
-      device.syncedMemos()
-      device.memos.updateMemo("memos/1", "rejected text")
-      server.writeFailure = { MemosHttpException(BAD_REQUEST) }
-
-      val result = assertIs<SyncResult.Error>(device.engine.performSync())
-      assertEquals(setOf("rejected text"), result.memos?.texts())
-      assertEquals(setOf("rejected text"), device.memos.cachedMemos().texts())
-
-      assertEquals(setOf("note"), device.syncedMemos().texts())
-    }
-
-  @Test
   fun `when a CREATE is rejected then its card stays until the user deletes it`() =
     runTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
@@ -635,15 +614,12 @@ class SyncScenarioTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)
       val note = device.memos.createMemo("note")
-      var attempts = 0
       server.writeFailure = {
-        attempts += 1
-        if (attempts == ATTEMPTS_PER_SYNC) device.memos.deleteMemo(note.name)
+        device.memos.deleteMemo(note.name)
         MemosHttpException(BAD_REQUEST)
       }
 
-      val rejected = assertIs<SyncResult.Error>(device.engine.performSync())
-      assertEquals(emptyList(), rejected.memos)
+      assertEquals(emptyList(), device.syncedMemos())
       assertEquals(
         listOf(SyncOperationType.CREATE to SyncOperationStatus.FAILED, SyncOperationType.DELETE to SyncOperationStatus.PENDING),
         device.queue.getAllOperations().map { it.type to it.status },
@@ -656,49 +632,15 @@ class SyncScenarioTest {
     }
 
   @Test
-  fun `when a rejected note was edited then Keep server leaves neither a card nor an operation`() =
-    runTest {
-      val server = FakeMemosServer(memo("memos/1", "note"))
-      val device = SyncDevice(server)
-      val rejected = device.createRejectedNote(server)
-      device.memos.updateMemo(rejected.name, "edited")
-
-      val result = device.keepServer(device.questions()).settledMemos()
-
-      assertEquals(setOf("note"), result.texts())
-      assertEquals(setOf("note"), device.cache.readMemos().texts())
-      assertEquals(emptyList(), device.queue.getAllOperations())
-      assertEquals(emptyList(), server.acceptedWrites)
-    }
-
-  @Test
-  fun `when a rejected note was edited then Keep local leaves one card with the edited text`() =
-    runTest {
-      val server = FakeMemosServer(memo("memos/1", "note"))
-      val device = SyncDevice(server)
-      val rejected = device.createRejectedNote(server)
-      device.memos.updateMemo(rejected.name, "edited")
-
-      val result = device.keepLocal(device.questions()).settledMemos()
-
-      assertEquals(listOf("edited", "note"), result.map { it.content }.sorted())
-      assertEquals(listOf("edited", "note"), device.syncedMemos().map { it.content }.sorted())
-      assertEquals(listOf("CREATE edited"), server.acceptedWrites)
-      assertEquals(emptyList(), device.queue.getAllOperations())
-    }
-
-  @Test
   fun `when a CREATE arrived but its retry was refused then after Keep server and a failed fetch the view has the server version`() =
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)
       val note = device.memos.createMemo("note")
-      server.beforeCreateReturns = {
-        server.writeFailure = { MemosHttpException(BAD_REQUEST) }
-        throw RuntimeException("answer lost")
-      }
-      assertIs<SyncResult.Error>(device.engine.performSync())
+      server.loseAnswerAndRefuseRetry { server.listFailure = { RuntimeException("offline") } }
+      assertEquals(setOf("note"), assertIs<SyncResult.Error>(device.engine.performSync()).memos?.texts())
       assertEquals(listOf(SyncOperationStatus.FAILED), device.queue.getAllOperations().map { it.status })
+      server.listFailure = { null }
       device.memos.updateMemo(note.name, "edited here")
       server.memos[0] = editedInTheWeb(note.name, "edited in the web")
       val conflicting = device.questions()
@@ -1041,8 +983,7 @@ class SyncScenarioTest {
   private suspend fun SyncDevice.createRejectedNote(server: FakeMemosServer): Memo {
     val note = memos.createMemo("rejected note")
     server.writeFailure = { MemosHttpException(BAD_REQUEST) }
-    val result = assertIs<SyncResult.Error>(engine.performSync())
-    assertEquals(setOf("note", "rejected note"), result.memos?.texts())
+    assertEquals(setOf("note", "rejected note"), syncedMemos().texts())
     assertEquals(listOf(SyncOperationStatus.FAILED), queue.getAllOperations().map { it.status })
     server.writeFailure = { null }
     return note

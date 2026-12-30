@@ -170,24 +170,41 @@ class SyncOperationApplierTest {
   // ========== Rejections ==========
 
   @Test
-  fun `when server rejects the operation then status becomes FAILED`() =
+  fun `when server rejects the operation then it is FAILED after one request and the next one is sent`() =
     runTest {
-      listOf(400, 403, 404, 413).forEach { assertStatusAfterHttpError(SyncOperationStatus.FAILED, update, it) }
-      listOf(400, 403, 409, 413).forEach { assertStatusAfterHttpError(SyncOperationStatus.FAILED, create, it) }
-      listOf(400, 403, 404, 413).forEach { assertStatusAfterHttpError(SyncOperationStatus.FAILED, delete, it) }
-      listOf(400, 403, 409, 413).forEach { assertStatusAfterHttpError(SyncOperationStatus.FAILED, marks, it) }
+      listOf(400, 403, 404, 413).forEach { assertRejected(update, create, it) }
+      listOf(400, 403, 409, 413).forEach { assertRejected(create, update, it) }
+      listOf(400, 403, 404, 413).forEach { assertRejected(delete, create, it) }
+      listOf(400, 403, 409, 413).forEach { assertRejected(marks, create, it) }
     }
+
+  private suspend fun assertRejected(
+    operation: SyncOperation,
+    next: SyncOperation,
+    statusCode: Int,
+  ) {
+    queue.operations.clear()
+    server.memos.removeAll { it.name in setOf("memos/new", stored.name) }
+    server.memos += stored
+    server.triedWrites.clear()
+    server.refuse(times = 1, failure = { MemosHttpException(statusCode) })
+
+    val result = apply(operation, next, retryConfig = withRetries)
+
+    assertEquals(PassResult(conflicts = emptyList(), failure = null), result, "$operation, HTTP $statusCode")
+    assertEquals(2, server.triedWrites.size, "$operation, HTTP $statusCode")
+    assertEquals(listOf(SyncOperationStatus.FAILED, SyncOperationStatus.SYNCED), statuses(), "$operation, HTTP $statusCode")
+  }
 
   @Test
   fun `when server cannot take the operation now then status becomes PENDING`() =
     runTest {
       listOf(create, update, delete, marks).forEach { operation ->
-        listOf(302, 401, 408, 429, 500, 503).forEach { assertStatusAfterHttpError(SyncOperationStatus.PENDING, operation, it) }
+        listOf(302, 401, 408, 429, 500, 503).forEach { assertPendingAfterHttpError(operation, it) }
       }
     }
 
-  private suspend fun assertStatusAfterHttpError(
-    expected: SyncOperationStatus,
+  private suspend fun assertPendingAfterHttpError(
     operation: SyncOperation,
     statusCode: Int,
   ) {
@@ -197,41 +214,8 @@ class SyncOperationApplierTest {
     val failure = assertIs<MemosHttpException>(apply(operation).failure, "$operation, HTTP $statusCode")
 
     assertEquals(statusCode, failure.statusCode)
-    assertEquals(listOf(expected), statuses(), "$operation, HTTP $statusCode")
+    assertEquals(listOf(SyncOperationStatus.PENDING), statuses(), "$operation, HTTP $statusCode")
   }
-
-  @Test
-  fun `when marks are rejected then the day stays in the cache as the user sees it`() =
-    runTest {
-      val day = dailyMemo("b")
-      val otherDay = marks.copy(id = "op-other-day", content = DayMarks(NEXT_DAY, mapOf("#habits/a" to true)).toContent())
-      server.memos += day
-      cache.upsertMemo(day)
-      server.writeFailure = { MemosHttpException(400) }
-
-      apply(marks)
-      apply(otherDay)
-
-      assertEquals(listOf(SyncOperationStatus.FAILED, SyncOperationStatus.FAILED), statuses())
-      val texts = cache.readMemos().textsByName()
-      assertEquals(dailyText("ba"), texts["memos/daily"])
-      assertEquals(dailyText("a", NEXT_DAY), texts["memos/day"])
-    }
-
-  @Test
-  fun `when marks that empty the day are rejected then its memo leaves the cache`() =
-    runTest {
-      val day = dailyMemo("a")
-      server.memos += day
-      cache.upsertMemo(day)
-      server.writeFailure = { MemosHttpException(400) }
-
-      apply(marks.copy(content = DayMarks(DAY, mapOf("#habits/a" to false)).toContent()))
-
-      assertEquals(listOf("DELETE memos/daily"), server.triedWrites)
-      assertEquals(listOf(SyncOperationStatus.FAILED), statuses())
-      assertEquals(setOf("memos/1", "memos/2"), cache.readMemos().map { it.name }.toSet())
-    }
 
   @Test
   fun `when the name of marks is taken and the server refuses the new list then they are PENDING, not rejected`() =
@@ -242,21 +226,6 @@ class SyncOperationApplierTest {
 
       assertEquals(403, assertIs<MemosHttpException>(result.failure).statusCode)
       assertEquals(listOf(marks), queue.operations.toList())
-    }
-
-  @Test
-  fun `when the server rejects the operation and the cache cannot be read then the failure of the request is in the result`() =
-    runTest {
-      val unreadableCache =
-        object : MemoCache by FakeMemoCache() {
-          override suspend fun readMemos(): List<Memo> = throw IllegalStateException("disk I/O error")
-        }
-      server.writeFailure = { MemosHttpException(400) }
-
-      val failure = assertIs<MemosHttpException>(apply(update, cache = unreadableCache).failure)
-
-      assertEquals(400, failure.statusCode)
-      assertEquals(listOf("disk I/O error"), failure.suppressedExceptions.map { it.message })
     }
 
   @Test

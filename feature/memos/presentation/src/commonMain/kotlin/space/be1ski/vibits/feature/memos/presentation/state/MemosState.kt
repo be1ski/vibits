@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.memos.presentation.state
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 
 data class MemosState(
@@ -41,6 +42,8 @@ data class MemosState(
   val isSyncing: Boolean = false,
   val syncConflicts: List<SyncConflict> = emptyList(),
   val showConflictDialog: Boolean = false,
+  // What the open dialog of refused changes shows, whatever the queue does meanwhile; null when it is closed
+  val openRefusals: List<SyncOperation>? = null,
   val showSyncLogDialog: Boolean = false,
 ) {
   val hasCredentials: Boolean get() = baseUrl.isNotBlank() && token.isNotBlank()
@@ -49,7 +52,7 @@ data class MemosState(
   val hasSyncConflicts: Boolean get() = syncConflicts.isNotEmpty()
   val createDialogSaving: Boolean get() = createDialogAttemptId != null
   val editDialogSaving: Boolean get() = editDialogAttemptId != null
-  val hasSyncError: Boolean get() = serverFailure != null || syncStatus.hasFailedOperations
+  val hasSyncError: Boolean get() = serverFailure != null || syncStatus.hasRefusedChanges
   val showsLastLoadedData: Boolean get() = serverFailure != null && initialDataLoaded
   val isLoading: Boolean get() = remoteLoadsInFlight > 0
   val hasRequestInFlight: Boolean get() = isLoading || isSyncing

@@ -279,6 +279,20 @@
     <string name="label_sync_failed">Sincronizare eșuată</string>
     <string name="label_synced">Sincronizat</string>
     <string name="title_sync_conflict">Conflict de sincronizare</string>
+    <string name="action_show">Arată</string>
+    <string name="action_send_again">Trimite din nou</string>
+    <string name="action_discard_all">Renunță la toate</string>
+    <string name="label_deleted_memo">Notă ștearsă</string>
+    <string name="format_habit_marks_for">Marcaje de obiceiuri din %1$s</string>
+    <string name="title_refused_changes">Modificări neacceptate</string>
+    <string name="msg_refused_changes">Serverul nu a acceptat unele dintre modificările dvs.</string>
+    <string name="msg_refused_text_too_long">Un text este prea lung pentru server</string>
+    <string name="msg_refused_changes_list">Serverul nu a acceptat aceste modificări.</string>
+    <string name="hint_refused_text_too_long">Prea lung pentru server. Scurtați-l și va fi trimis din nou.</string>
+    <string name="hint_refused_day_too_long">Această zi este prea lungă pentru server. Scurtați-i textul în Memos, apoi trimiteți din nou.</string>
+    <string name="hint_refused_leftover_too_long">Prea lung pentru server. Copiați textul și salvați-l din nou, mai scurt.</string>
+    <string name="hint_refused_leftover_text">Nu poate fi trimis din nou. Copiați textul dacă mai aveți nevoie de el.</string>
+    <string name="hint_refused_leftover_delete">Nu poate fi trimis din nou.</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s disponibilă</string>
     <string name="action_upgrade">Actualizare</string>

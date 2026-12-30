@@ -54,9 +54,9 @@ interface SyncOperationStore {
   fun observePendingCount(): Flow<Int>
 
   /**
-   * Observes the count of failed operations.
+   * Observes the operations the server has refused, in the order they were added.
    */
-  fun observeFailedCount(): Flow<Int>
+  fun observeRefused(): Flow<List<SyncOperation>>
 }
 
 /**

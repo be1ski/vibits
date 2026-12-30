@@ -274,6 +274,20 @@
     <string name="label_sync_failed">Синхрондау сәтсіз аяқталды</string>
     <string name="label_synced">Синхрондалды</string>
     <string name="title_sync_conflict">Синхрондау қайшылығы</string>
+    <string name="action_show">Көрсету</string>
+    <string name="action_send_again">Қайта жіберу</string>
+    <string name="action_discard_all">Барлығынан бас тарту</string>
+    <string name="label_deleted_memo">Жойылған жазба</string>
+    <string name="format_habit_marks_for">%1$s күнгі әдет белгілері</string>
+    <string name="title_refused_changes">Өзгерістер қабылданбады</string>
+    <string name="msg_refused_changes">Сервер өзгерістеріңіздің бір бөлігін қабылдамады</string>
+    <string name="msg_refused_text_too_long">Мәтін сервер үшін тым ұзын</string>
+    <string name="msg_refused_changes_list">Сервер бұл өзгерістерді қабылдамады.</string>
+    <string name="hint_refused_text_too_long">Сервер үшін тым ұзын. Қысқартыңыз, сонда ол қайта жіберіледі.</string>
+    <string name="hint_refused_day_too_long">Бұл күн сервер үшін тым ұзын. Мәтінін Memos ішінде қысқартып, қайта жіберіңіз.</string>
+    <string name="hint_refused_leftover_too_long">Сервер үшін тым ұзын. Мәтінді көшіріп, қысқартып, жаңадан сақтаңыз.</string>
+    <string name="hint_refused_leftover_text">Қайта жіберу мүмкін емес. Мәтін әлі керек болса, көшіріп алыңыз.</string>
+    <string name="hint_refused_leftover_delete">Қайта жіберу мүмкін емес.</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s қол жетімді</string>
     <string name="action_upgrade">Жаңарту</string>
