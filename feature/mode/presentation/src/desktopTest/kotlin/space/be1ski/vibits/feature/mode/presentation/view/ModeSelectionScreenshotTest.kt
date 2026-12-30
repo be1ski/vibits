@@ -64,6 +64,24 @@ class ModeSelectionScreenshotTest {
     }
 
   @Test
+  fun `when the platform refuses an http address then captures the credentials dialog`() =
+    captureAllVariants(
+      "mode_selection_credentials_https_required",
+      assertions = { onNodeWithTag(ModeSelectionTestTags.CREDENTIALS_DIALOG).assertIsDisplayed() },
+    ) {
+      ModeSelectionScreen(
+        createFeature(
+          ModeSelectionState(
+            showCredentialsDialog = true,
+            baseUrl = "http://memos.example.com",
+            token = "token",
+            error = CredentialValidationError.HTTPS_REQUIRED,
+          ),
+        ),
+      )
+    }
+
+  @Test
   fun `when unsent changes would be lost then captures the question over the credentials dialog`() =
     captureAllVariants(
       "mode_selection_discard_question",

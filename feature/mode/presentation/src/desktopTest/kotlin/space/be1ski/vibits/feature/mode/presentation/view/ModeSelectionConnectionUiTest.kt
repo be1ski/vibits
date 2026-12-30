@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.mode.presentation.view
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -9,13 +10,19 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isNotEnabled
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import space.be1ski.vibits.core.elm.test.RecordingFeature
@@ -24,6 +31,8 @@ import space.be1ski.vibits.core.strings.generated.action_cancel
 import space.be1ski.vibits.core.strings.generated.action_discard_and_switch
 import space.be1ski.vibits.core.strings.generated.action_use_saved
 import space.be1ski.vibits.core.strings.generated.msg_connection_failed
+import space.be1ski.vibits.core.strings.generated.msg_connection_failed_hint
+import space.be1ski.vibits.core.strings.generated.msg_https_required
 import space.be1ski.vibits.core.strings.generated.msg_save_failed
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.core.ui.form.DISCARD_UNSENT_CHANGES_TEST_TAG
@@ -62,10 +71,45 @@ class ModeSelectionConnectionUiTest {
     }
 
   @Test
-  fun `when a check or the connect step runs then no button and no field of the dialogs is enabled`() =
+  fun `when a check runs then only Cancel is enabled and it closes the dialog like a tap outside`() =
+    inBothLayouts { wideLayout ->
+      mapOf(
+        ModeSelectionTestTags.CREDENTIALS_DIALOG to Triple(credentialsDialog, 2, ModeSelectionAction.Dialog.Dismiss),
+        ModeSelectionTestTags.QUICK_ONLINE_DIALOG to Triple(quickEntry, 0, ModeSelectionAction.QuickOnline.Dismiss),
+      ).forEach { (dialogTag, entry) ->
+        val (dialog, fieldCount, dismiss) = entry
+        val feature = start(dialog.copy(isValidating = true), wideLayout)
+        buttonsIn(dialogTag).assertCountEquals(2).filter(isEnabled()).assertCountEquals(1)
+        fields().assertCountEquals(fieldCount).assertAll(isNotEnabled())
+
+        textIn(dialogTag, Res.string.action_cancel).assertIsEnabled().performClick()
+        waitForIdle()
+        assertEquals(listOf(dismiss), feature.actions)
+
+        tapOutside(dialogTag)
+        assertEquals(listOf(dismiss, dismiss), feature.actions)
+      }
+    }
+
+  @Test
+  fun `when the connect step runs then a tap outside closes no dialog`() =
+    inBothLayouts { wideLayout ->
+      mapOf(
+        ModeSelectionTestTags.CREDENTIALS_DIALOG to credentialsDialog,
+        ModeSelectionTestTags.QUICK_ONLINE_DIALOG to quickEntry,
+      ).forEach { (dialogTag, dialog) ->
+        val feature = start(dialog.copy(isConnecting = true), wideLayout)
+
+        tapOutside(dialogTag)
+
+        assertEquals(emptyList(), feature.actions)
+      }
+    }
+
+  @Test
+  fun `when the connect step runs then no button and no field of the dialogs is enabled`() =
     inBothLayouts { wideLayout ->
       listOf<ModeSelectionState.() -> ModeSelectionState>(
-        { copy(isValidating = true) },
         { copy(isConnecting = true) },
         { copy(isConnecting = true, showDiscardQuestion = true) },
       ).forEach { busy ->
@@ -107,6 +151,20 @@ class ModeSelectionConnectionUiTest {
       }
     }
 
+  @Test
+  fun `when the platform refuses an http address then both dialogs ask for https without the hint about address and token`() =
+    inBothLayouts { wideLayout ->
+      mapOf(
+        ModeSelectionTestTags.CREDENTIALS_DIALOG to credentialsDialog,
+        ModeSelectionTestTags.QUICK_ONLINE_DIALOG to quickEntry,
+      ).forEach { (dialogTag, dialog) ->
+        start(dialog.copy(error = CredentialValidationError.HTTPS_REQUIRED), wideLayout)
+
+        textIn(dialogTag, Res.string.msg_https_required).assertIsDisplayed()
+        textIn(dialogTag, Res.string.msg_connection_failed_hint).assertDoesNotExist()
+      }
+    }
+
   private fun inBothLayouts(test: suspend ComposeUiTest.(Boolean) -> Unit) =
     listOf(true, false).forEach { wideLayout -> runWideUiTest { test(wideLayout) } }
 
@@ -128,6 +186,11 @@ class ModeSelectionConnectionUiTest {
 
   private fun ComposeUiTest.buttonsIn(dialogTag: String) =
     onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and hasAnyAncestor(hasTestTag(dialogTag)))
+
+  private fun ComposeUiTest.tapOutside(dialogTag: String) {
+    onNode(isRoot() and hasAnyDescendant(hasTestTag(dialogTag))).performTouchInput { click(Offset(8f, 8f)) }
+    waitForIdle()
+  }
 
   // Not hasSetTextAction: a disabled field has none.
   private fun ComposeUiTest.fields() = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))

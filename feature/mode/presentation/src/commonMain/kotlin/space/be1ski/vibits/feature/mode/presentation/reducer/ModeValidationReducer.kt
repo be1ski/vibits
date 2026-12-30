@@ -18,8 +18,9 @@ internal val validationReducer: Reducer<ModeSelectionAction.Validation, ModeSele
         if (!credentials.isFilled) {
           state { state.copy(error = CredentialValidationError.FILL_ALL_FIELDS) }
         } else {
-          state { state.copy(isValidating = true, submittedCredentials = credentials, error = null) }
-          command(Command.ValidateCredentials(credentials.baseUrl, credentials.token))
+          val validationId = state.validationId + 1
+          state { state.copy(isValidating = true, validationId = validationId, submittedCredentials = credentials, error = null) }
+          command(Command.ValidateCredentials(credentials.baseUrl, credentials.token, validationId))
         }
       }
 
@@ -33,7 +34,7 @@ internal val validationReducer: Reducer<ModeSelectionAction.Validation, ModeSele
       }
 
       is ModeSelectionAction.Validation.Failed -> {
-        val error = CredentialValidationError.CONNECTION_FAILED.takeIf { state.isSubmittedPairOnScreen }
+        val error = action.error.takeIf { state.isSubmittedPairOnScreen }
         state { state.withoutConnection().copy(isValidating = false, error = error) }
       }
     }

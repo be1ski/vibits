@@ -18,16 +18,19 @@ val modeSelectionReducer: Reducer<ModeSelectionAction, ModeSelectionState, Comma
     }
   }
 
-/** One check or connect step at a time: a result counts only while its work runs, and nothing else starts until then. */
+/**
+ * One check or connect step at a time: a result counts only while its work runs, and nothing else starts until then.
+ * A check can be cancelled. Its request may go on in the background, but only the newest check can bring a result.
+ */
 private fun ModeSelectionState.accepts(action: ModeSelectionAction): Boolean =
   when (action) {
     is ModeSelectionAction.QuickOnline.Show,
     is ModeSelectionAction.Input,
     -> true
 
-    is ModeSelectionAction.Validation.Succeeded,
-    is ModeSelectionAction.Validation.Failed,
-    -> isValidating
+    is ModeSelectionAction.Validation.Succeeded -> isValidating && action.validationId == validationId
+
+    is ModeSelectionAction.Validation.Failed -> isValidating && action.validationId == validationId
 
     is ModeSelectionAction.Connection.Connected,
     is ModeSelectionAction.Connection.UnsentChangesFound,
@@ -41,9 +44,12 @@ private fun ModeSelectionState.accepts(action: ModeSelectionAction): Boolean =
     is ModeSelectionAction.QuickOnline.UseStoredCredentials,
     -> showQuickOnlineDialog && !isBusy
 
-    is ModeSelectionAction.Validation.Submit,
     is ModeSelectionAction.QuickOnline.Dismiss,
-    is ModeSelectionAction.Dialog,
+    is ModeSelectionAction.Dialog.Dismiss,
+    -> !isConnecting
+
+    is ModeSelectionAction.Validation.Submit,
+    is ModeSelectionAction.Dialog.Show,
     is ModeSelectionAction.Selection,
     -> !isBusy
   }

@@ -116,6 +116,14 @@ class SettingsConnectionUiTest {
     }
 
   @Test
+  fun `when the platform refuses an http address then the form asks for https`() =
+    inBothLayouts { wideLayout ->
+      startSettings(form.copy(validationError = CredentialValidationError.HTTPS_REQUIRED), loaded, wideLayout)
+
+      onNodeWithText("This address uses http. On this device Vibits needs https.").assertIsDisplayed()
+    }
+
+  @Test
   fun `when the account or the mode changes with the connection then the app enters Online anew`() =
     inBothLayouts { wideLayout ->
       listOf(

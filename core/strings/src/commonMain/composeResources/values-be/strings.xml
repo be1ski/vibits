@@ -155,6 +155,7 @@
     </plurals>
     <string name="format_active_since">Актыўна з %1$s</string>
     <string name="msg_connection_failed">Памылка падключэння</string>
+    <string name="msg_https_required">Адрас пачынаецца з http. На гэтай прыладзе Vibits патрэбны https.</string>
     <string name="msg_edit_config_warning">Рэдагаванне гэтай канфігурацыі паўплывае на ўсе гістарычныя даныя. Новыя звычкі будуць паказвацца як «не выканана» для мінулых дзён.</string>
     <string name="msg_edit_config_warning_detail">Лепшая практыка: стварыце новую канфігурацыю. Гістарычныя даныя захаваюць старую канфігурацыю, а новыя даныя будуць выкарыстоўваць новую.</string>
     <string name="msg_delete_config_warning">Вы ўпэўненыя, што хочаце выдаліць гэты канфіг? Допіс з канфігурацыяй будзе выдалены з вашых нататак назаўжды.</string>

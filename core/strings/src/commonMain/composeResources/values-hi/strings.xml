@@ -148,6 +148,7 @@
     </plurals>
     <string name="format_active_since">%1$s से सक्रिय</string>
     <string name="msg_connection_failed">कनेक्शन विफल</string>
+    <string name="msg_https_required">यह पता http का उपयोग करता है। इस डिवाइस पर Vibits को https चाहिए।</string>
     <string name="msg_edit_config_warning">इस कॉन्फ़िगरेशन को संपादित करने से सभी ऐतिहासिक डेटा प्रभावित होगा। नई आदतें पुराने दिनों के लिए "पूरा नहीं" दिखेंगी।</string>
     <string name="msg_edit_config_warning_detail">बेहतर तरीका: नई कॉन्फ़िगरेशन बनाएँ। ऐतिहासिक डेटा पुरानी कॉन्फ़िगरेशन के साथ रहेगा और नया डेटा नई कॉन्फ़िगरेशन का उपयोग करेगा।</string>
     <string name="msg_delete_config_warning">क्या आप वाकई इस कॉन्फ़िग को हटाना चाहते हैं? यह आपके मेमो से कॉन्फ़िगरेशन पोस्ट को स्थायी रूप से हटा देगा।</string>

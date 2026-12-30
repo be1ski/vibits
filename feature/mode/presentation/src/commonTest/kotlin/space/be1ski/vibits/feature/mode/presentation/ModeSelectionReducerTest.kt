@@ -126,8 +126,8 @@ class ModeSelectionReducerTest {
 
   @Test
   fun `when Validation Failed then stops validating and shows error`() =
-    modeSelectionReducer.test(ModeSelectionState(isValidating = true)) {
-      send(ModeSelectionAction.Validation.Failed)
+    modeSelectionReducer.test(ModeSelectionState(isValidating = true, validationId = 1)) {
+      send(ModeSelectionAction.Validation.Failed(validationId = 1, error = CredentialValidationError.CONNECTION_FAILED))
 
       assertState { !isValidating && error == CredentialValidationError.CONNECTION_FAILED }
       assertNoEffects()
