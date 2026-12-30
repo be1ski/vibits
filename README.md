@@ -50,7 +50,7 @@ app/          — Platform entry points (android, desktop, ios, web)
 ```
 
 ## CI/CD
-CI runs `checkJvm` (Linux) and `checkIos` (macOS). [Release workflow](https://github.com/be1ski/vibits/actions/workflows/release.yml) builds and publishes in parallel:
+CI runs `checkJvm` and `checkIos` on every pull request to main and on main, both on Linux; iOS is compiled, not linked or run. [Release workflow](https://github.com/be1ski/vibits/actions/workflows/release.yml) builds and publishes in parallel:
 - **Android APK** → GitHub Releases + Firebase App Distribution
 - **macOS DMG** → GitHub Releases + Homebrew
 - **Windows MSI** → GitHub Releases
