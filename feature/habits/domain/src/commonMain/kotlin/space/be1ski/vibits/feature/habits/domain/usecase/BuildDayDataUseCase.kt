@@ -15,10 +15,10 @@ class BuildDayDataUseCase {
     val dailyMemos = context.dailyMemos[context.date].orEmpty()
     val habitsForDay = habitsForDay(context)
     val habitState = buildHabitSelectionState(context, dailyMemos, habitsForDay)
-    val completed = completedCount(context, habitState)
+    val inRange = context.date in context.bounds.start..context.bounds.end
+    val completed = completedCount(context, habitState, inRange)
     val totalHabits = if (habitState.useHabits) habitsForDay.size else 0
     val ratio = completionRatio(totalHabits, completed)
-    val inRange = context.date >= context.bounds.start && context.date <= context.bounds.end
     val configStartDate = context.configTimeline.firstOrNull()?.date
     val isFuture = context.date > context.today
     val isBeforeConfig = configStartDate != null && context.date < configStartDate
@@ -62,10 +62,11 @@ class BuildDayDataUseCase {
   private fun completedCount(
     context: DayBuildContext,
     habitState: HabitSelectionState,
+    inRange: Boolean,
   ): Int =
     when {
       habitState.useHabits -> habitState.habitStatuses.count { it.done }
-      context.mode == ActivityMode.POSTS -> context.counts[context.date] ?: 0
+      context.mode == ActivityMode.POSTS && inRange -> context.counts[context.date] ?: 0
       else -> 0
     }
 

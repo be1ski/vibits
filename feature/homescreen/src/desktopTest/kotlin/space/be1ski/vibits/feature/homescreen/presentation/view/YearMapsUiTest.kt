@@ -475,7 +475,7 @@ class YearMapsUiTest {
   ) = activityRangeForAppState(appState, today).let { range ->
     val mode = if (appState.selectedScreen == Screen.STATS) ActivityMode.POSTS else ActivityMode.HABITS
     ActivityCacheKey(range, mode, appState.appMode) to
-      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(range, mode, memos, today)
+      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, today)(range, mode)
   }
 
   private class FixtureHabit(

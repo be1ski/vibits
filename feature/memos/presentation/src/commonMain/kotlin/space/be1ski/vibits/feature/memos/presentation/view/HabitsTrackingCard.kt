@@ -24,6 +24,7 @@ import space.be1ski.vibits.core.ui.icons.Icons
 import space.be1ski.vibits.feature.habits.domain.extractCompletedHabits
 import space.be1ski.vibits.feature.habits.domain.extractDateFromTrackingContent
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.domain.model.demoHabit
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -32,19 +33,17 @@ import space.be1ski.vibits.feature.memos.domain.model.writtenAt
 @Composable
 internal fun HabitsTrackingCard(
   memo: Memo,
-  allMemos: List<Memo>,
+  habitsTimeline: List<HabitsConfigEntry>,
   dateFormatter: DateFormatter,
   demoMode: Boolean = false,
 ) {
-  val timeZone = TimeZoneContext.System.currentTimeZone()
-
   // Extract date from tracking memo content
   val trackedDate = extractDateFromTrackingContent(memo.content)
   if (trackedDate == null) {
     // Fallback to plain text if date cannot be extracted
     val instant = memo.writtenAt
     if (instant != null) {
-      val dateTime = instant.toLocalDateTime(timeZone)
+      val dateTime = instant.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
       val dateLabel = dateFormatter.dateTime(dateTime)
       if (dateLabel.isNotBlank()) {
         Text(dateLabel, style = MaterialTheme.typography.labelSmall)
@@ -55,8 +54,7 @@ internal fun HabitsTrackingCard(
   }
 
   // Get active config for this date
-  val configEntries = ExtractHabitsConfigUseCase(allMemos, timeZone)
-  val activeConfig = ExtractHabitsConfigUseCase.forDate(configEntries, trackedDate)?.habits ?: emptyList()
+  val activeConfig = ExtractHabitsConfigUseCase.forDate(habitsTimeline, trackedDate)?.habits.orEmpty()
 
   if (activeConfig.isEmpty()) {
     // Fallback to plain text if no config found

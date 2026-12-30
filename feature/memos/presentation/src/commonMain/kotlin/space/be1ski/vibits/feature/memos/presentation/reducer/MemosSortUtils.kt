@@ -6,16 +6,18 @@ import space.be1ski.vibits.feature.memos.domain.model.writtenAt
 
 private const val MILLIS_PER_DAY = 86400000L
 
-internal fun sortedMemos(memos: List<Memo>): List<Memo> {
-  return memos.sortedByDescending { memo ->
-    // For habit tracking posts, use the tracked date instead of creation date
-    val trackingDate = parseDailyDateFromContent(memo.content)
-    if (trackingDate != null) {
-      // Convert LocalDate to epoch days, then to milliseconds
-      // toEpochDays returns days since 1970-01-01
-      trackingDate.toEpochDays() * MILLIS_PER_DAY
-    } else {
-      memo.writtenAt?.toEpochMilliseconds() ?: Long.MIN_VALUE
-    }
+// A sort reads its key at every comparison and this key parses the memo, so it is computed before the sort.
+internal fun sortedMemos(memos: List<Memo>): List<Memo> =
+  memos
+    .map { memo -> memo to sortKey(memo) }
+    .sortedByDescending { (_, key) -> key }
+    .map { (memo, _) -> memo }
+
+private fun sortKey(memo: Memo): Long {
+  val trackingDate = parseDailyDateFromContent(memo.content)
+  return if (trackingDate != null) {
+    trackingDate.toEpochDays() * MILLIS_PER_DAY
+  } else {
+    memo.writtenAt?.toEpochMilliseconds() ?: Long.MIN_VALUE
   }
 }

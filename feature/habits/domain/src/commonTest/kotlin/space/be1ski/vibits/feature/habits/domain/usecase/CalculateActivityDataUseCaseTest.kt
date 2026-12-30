@@ -36,8 +36,8 @@ class CalculateActivityDataUseCaseTest {
         }
     val range = ActivityRange.Week(startDate = LocalDate(2025, 3, 10))
 
-    val onWednesday = useCase(range, ActivityMode.HABITS, memos, LocalDate(2025, 3, 12))
-    val onSunday = useCase(range, ActivityMode.HABITS, memos, LocalDate(2025, 3, 16))
+    val onWednesday = useCase(memos, LocalDate(2025, 3, 12))(range, ActivityMode.HABITS)
+    val onSunday = useCase(memos, LocalDate(2025, 3, 16))(range, ActivityMode.HABITS)
 
     assertTrue(onWednesday.day(LocalDate(2025, 3, 12)).isClickable)
     assertFalse(onWednesday.day(LocalDate(2025, 3, 13)).isClickable)
@@ -58,7 +58,7 @@ class CalculateActivityDataUseCaseTest {
     val range = ActivityRange.Week(startDate = LocalDate(2026, 12, 28))
 
     listOf(listOf(config, gym, read), listOf(read, gym, config)).forEach { memos ->
-      val day = useCase(range, ActivityMode.HABITS, memos, LocalDate(2026, 12, 30)).day(LocalDate(2026, 12, 30))
+      val day = useCase(memos, LocalDate(2026, 12, 30))(range, ActivityMode.HABITS).day(LocalDate(2026, 12, 30))
 
       assertEquals(listOf(true, true, false), day.habitStatuses.map { it.done })
       assertEquals(2, day.count)
@@ -69,7 +69,7 @@ class CalculateActivityDataUseCaseTest {
   fun `when memos is empty then returns empty week data`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
 
-    val result = useCase(range, ActivityMode.POSTS, emptyList(), today)
+    val result = useCase(emptyList(), today)(range, ActivityMode.POSTS)
 
     assertTrue(result.weekData.weeks.isNotEmpty())
     assertTrue(result.configTimeline.isEmpty())
@@ -87,7 +87,7 @@ class CalculateActivityDataUseCaseTest {
         ),
       )
 
-    val result = useCase(range, ActivityMode.POSTS, memos, today)
+    val result = useCase(memos, today)(range, ActivityMode.POSTS)
 
     assertNull(result.successRate)
     assertTrue(result.configTimeline.isEmpty())
@@ -104,7 +104,7 @@ class CalculateActivityDataUseCaseTest {
         ),
       )
 
-    val result = useCase(range, ActivityMode.HABITS, memos, today)
+    val result = useCase(memos, today)(range, ActivityMode.HABITS)
 
     assertNull(result.successRate)
     assertTrue(result.configTimeline.isEmpty())
@@ -125,7 +125,7 @@ class CalculateActivityDataUseCaseTest {
         ),
       )
 
-    val result = useCase(range, ActivityMode.HABITS, memos, today)
+    val result = useCase(memos, today)(range, ActivityMode.HABITS)
 
     assertNotNull(result.successRate)
     assertEquals(1, result.configTimeline.size)
@@ -146,7 +146,7 @@ class CalculateActivityDataUseCaseTest {
         ),
       )
 
-    val result = useCase(range, ActivityMode.HABITS, memos, today)
+    val result = useCase(memos, today)(range, ActivityMode.HABITS)
 
     assertEquals(1, result.configTimeline.size)
     assertEquals(
@@ -172,7 +172,7 @@ class CalculateActivityDataUseCaseTest {
         ),
       )
 
-    val result = useCase(range, ActivityMode.POSTS, memos, today)
+    val result = useCase(memos, today)(range, ActivityMode.POSTS)
 
     assertTrue(result.configTimeline.isNotEmpty())
     assertNull(result.successRate)
@@ -193,7 +193,7 @@ class CalculateActivityDataUseCaseTest {
         ),
       )
 
-    val result = useCase(range, ActivityMode.HABITS, memos, today)
+    val result = useCase(memos, today)(range, ActivityMode.HABITS)
 
     assertEquals(2, result.configTimeline.size)
     assertEquals(1, result.configTimeline[0].habits.size)
@@ -211,7 +211,7 @@ class CalculateActivityDataUseCaseTest {
         createMemo(content = "post 4", createTime = Instant.parse("2024-01-17T10:00:00Z")),
       )
 
-    val result = useCase(range, ActivityMode.POSTS, memos, today)
+    val result = useCase(memos, today)(range, ActivityMode.POSTS)
 
     assertEquals(3, result.weekData.maxDaily)
   }

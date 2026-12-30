@@ -80,7 +80,6 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
-import space.be1ski.vibits.feature.habits.domain.model.RangeBounds
 import space.be1ski.vibits.feature.habits.domain.model.findDayByDate
 import space.be1ski.vibits.feature.habits.domain.model.forHabit
 import space.be1ski.vibits.feature.habits.domain.model.lastSevenDays
@@ -171,7 +170,7 @@ internal fun StatsPostsInfoCard(derived: StatsScreenDerivedState) {
   val totalPosts = derived.weekData.weeks.sumOf { it.weeklyCount }
   val todayPosts =
     remember(state.memos, derived.today, derived.timeZone) {
-      CountDailyPostsUseCase(state.memos, derived.timeZone, RangeBounds(derived.today, derived.today)).values.sum()
+      CountDailyPostsUseCase(state.memos, derived.timeZone)[derived.today] ?: 0
     }
 
   if (totalPosts == 0 && todayPosts == 0) return

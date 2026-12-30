@@ -3,24 +3,53 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
+import space.be1ski.vibits.feature.habits.di.HabitsDependencies
+import space.be1ski.vibits.feature.habits.di.createHabitsFeature
+import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
+import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
+import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
+import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
+import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class PrewarmTriggerUiTest {
@@ -123,6 +152,88 @@ class PrewarmTriggerUiTest {
 
       assertEquals(emptyList(), features.prewarmRequests())
     }
+
+  @Test
+  fun `when a mark is saved then one prewarm is requested and only once the new memos arrive`() =
+    runCompactUiTest {
+      val features = startShell(finished) { sunday }
+      val saved = Memo(name = "memos/1", content = "#habits/daily 2026-11-29\n\n#habits/exercise\n#habits/water")
+
+      (features.habits as RecordingFeature).setState(habitsReducer(HabitsAction.Response.MemoUpdated(saved), finished).state)
+      waitForIdle()
+
+      assertEquals(emptyList(), features.prewarmRequests())
+
+      (features.memos as RecordingFeature).setState(memosState.copy(memos = listOf(saved), memosRevision = 4))
+      waitForIdle()
+
+      assertEquals(
+        listOf(HabitsAction.Cache.RequestPrewarmAllRanges(listOf(saved), inputsA.copy(memosRevision = 4))),
+        features.prewarmRequests(),
+      )
+    }
+
+  @Test
+  fun `when a mark is saved by the real habits feature then the matrix shows it`() =
+    withEnglishLocale {
+      runCompactUiTest {
+        val config = noonUtcMemo("memos/1", "#habits/config\n\nExercise | #habits/exercise | #FF00FF", LocalDate(2026, 11, 2))
+        val saved = noonUtcMemo("memos/2", "#habits/daily 2026-11-29\n\n#habits/exercise", sunday)
+        val repository =
+          FakeMemosRepository().apply {
+            cachedMemosResult = listOf(config)
+            createMemoResult = Result.success(saved)
+          }
+        val before = MemosState(memos = listOf(config), initialDataLoaded = true, memosRevision = 1)
+        val features = testFeatures(appState, before, HabitsState())
+        val memos = features.memos as RecordingFeature
+        val habits =
+          createHabitsFeature(
+            HabitsDependencies(
+              memosRepository = repository,
+              buildActivityDataUseCase = BuildActivityDataUseCase(BuildDayDataUseCase()),
+              saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository),
+              saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(repository),
+            ),
+            onRefresh = { memos.setState(before.copy(memos = listOf(config, saved), memosRevision = 2)) },
+          )
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        habits.launchIn(scope)
+        try {
+          setVibitsAppForTest(
+            AppFeatures(
+              app = features.app,
+              memos = memos,
+              habits = habits,
+              settings = RecordingFeature(SettingsState()),
+              loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+            ),
+            today = { sunday },
+            clock = { sunday },
+            wideLayout = false,
+          )
+          waitUntil(timeoutMillis = 10_000) { habits.state.value.lastSucceededPrewarmRevision == 1 }
+          waitForIdle()
+          assertFalse(isMarkShown())
+
+          onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag(StatsTestTags.WEEK_MATRIX))).onLast().performClick()
+          onNode(hasClickAction() and hasText("Update")).performClick()
+          waitUntil(timeoutMillis = 10_000) { habits.state.value.lastSucceededPrewarmRevision == 2 }
+          waitForIdle()
+
+          assertEquals("#habits/daily 2026-11-29\n\n#habits/exercise\n", repository.lastCreatedContent)
+          assertTrue(isMarkShown())
+        } finally {
+          scope.cancel()
+        }
+      }
+    }
+
+  private fun ComposeUiTest.isMarkShown(): Boolean {
+    val pixels = onNodeWithTag(StatsTestTags.WEEK_MATRIX).captureToImage().toPixelMap()
+    val habitColor = Color(0xFFFF00FF)
+    return (0 until pixels.width).any { x -> (0 until pixels.height).any { y -> pixels[x, y] == habitColor } }
+  }
 
   private fun ComposeUiTest.startShell(
     habitsState: HabitsState,
