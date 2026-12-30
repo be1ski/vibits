@@ -3,7 +3,7 @@ package space.be1ski.vibits.core.utils.logging
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import space.be1ski.vibits.core.platform.logging.LogLevel
 import space.be1ski.vibits.core.platform.logging.platformLog
@@ -62,7 +62,7 @@ object Log : SynchronizedObject() {
     val timestamp =
       Clock.System
         .now()
-        .toLocalDateTime(TimeZone.currentSystemDefault())
+        .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
     val entry = LogEntry(timestamp, level, tag, message)
 
     synchronized(this) {

@@ -339,7 +339,9 @@ class HabitsMemoEffectHandlerTest {
   @Test
   fun `when SaveConfig with today config existing then emits MemoUpdated`() =
     runTest {
-      val timeZone = kotlinx.datetime.TimeZone.currentSystemDefault()
+      val timeZone =
+        kotlinx.datetime.TimeZoneContext.System
+          .currentTimeZone()
       val todayInstant =
         space.be1ski.vibits.core.platform.date
           .currentLocalDate()

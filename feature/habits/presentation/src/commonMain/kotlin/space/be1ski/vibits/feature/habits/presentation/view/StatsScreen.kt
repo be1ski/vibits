@@ -19,7 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.strings.generated.Res
@@ -88,7 +88,7 @@ private fun rememberStatsScreenDerived(
     remember(currentHabitsConfig, state.memos, state.today) {
       buildHabitDay(state.today, currentHabitsConfig, ExtractDailyMemosUseCase.forDate(state.memos, state.today))
     }
-  val timeZone = remember { TimeZone.currentSystemDefault() }
+  val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
 
   val showLast7DaysMatrix =
     activityMode == ActivityMode.HABITS &&

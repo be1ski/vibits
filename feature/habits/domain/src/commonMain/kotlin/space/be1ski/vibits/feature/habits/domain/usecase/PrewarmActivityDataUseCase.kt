@@ -6,7 +6,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
@@ -21,7 +21,7 @@ class PrewarmActivityDataUseCase(
     appMode: AppMode,
     today: LocalDate,
   ): List<PrewarmResult> {
-    val timeZone = TimeZone.currentSystemDefault()
+    val timeZone = TimeZoneContext.System.currentTimeZone()
     val earliestDate = EarliestMemoDateUseCase(memos, timeZone) ?: return emptyList()
 
     val ranges = GenerateActivityRangesUseCase(earliestDate, today)
