@@ -22,11 +22,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_changelog_dismiss
 import space.be1ski.vibits.core.strings.generated.title_changelog
 import space.be1ski.vibits.core.ui.Indent
+import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.feature.changelog.domain.model.ChangelogEntry
 
 private const val GROUP_LINK_TEXT = 1
@@ -40,6 +42,7 @@ private val formattedPattern =
 @Composable
 internal fun ChangelogDialog(
   entries: List<ChangelogEntry>,
+  dateFormatter: DateFormatter,
   onDismiss: () -> Unit,
 ) {
   AlertDialog(
@@ -55,7 +58,7 @@ internal fun ChangelogDialog(
         verticalArrangement = Arrangement.spacedBy(Indent.m),
       ) {
         entries.forEach { entry ->
-          ChangelogEntryContent(entry)
+          ChangelogEntryContent(entry, dateFormatter)
         }
       }
     },
@@ -68,14 +71,19 @@ internal fun ChangelogDialog(
 }
 
 @Composable
-private fun ChangelogEntryContent(entry: ChangelogEntry) {
+private fun ChangelogEntryContent(
+  entry: ChangelogEntry,
+  dateFormatter: DateFormatter,
+) {
   val linkColor = MaterialTheme.colorScheme.primary
+  val isoDate = LocalDate.Formats.ISO.parseOrNull(entry.date)
+  val date = isoDate?.let(dateFormatter::monthDayYear) ?: entry.date
   Column(
     modifier = Modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(Indent.xs),
   ) {
     Text(
-      text = "${entry.title} (${entry.date})",
+      text = "${entry.title} ($date)",
       style = MaterialTheme.typography.titleSmall,
     )
     if (entry.body.isNotBlank()) {

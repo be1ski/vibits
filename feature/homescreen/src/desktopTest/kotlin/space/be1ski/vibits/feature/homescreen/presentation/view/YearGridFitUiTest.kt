@@ -13,6 +13,8 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -154,6 +156,28 @@ class YearGridFitUiTest {
   @Test
   fun `when wide year 2012 then a week sits on one x across the summary and all maps`() =
     assertWeeksAligned(2012, listOf(LocalDate(2011, 12, 26), LocalDate(2012, 7, 2), LocalDate(2012, 12, 31)))
+
+  @Test
+  fun `when a weekly bar is tapped then its week reads like the label of a week`() {
+    assertBarTooltip("en", LocalDate(2026, 11, 16), "Nov 16 - Nov 22")
+    assertBarTooltip("de", LocalDate(2026, 11, 16), "16. Nov - 22. Nov")
+    assertBarTooltip("en", LocalDate(2025, 12, 29), "Dec 29, 2025 – Jan 4, 2026")
+  }
+
+  private fun assertBarTooltip(
+    languageTag: String,
+    weekStart: LocalDate,
+    expected: String,
+  ) = withLocale(languageTag) {
+    runWideUiTest {
+      startApp(TimeRangeTab.YEARS, LocalDate(2026, 1, 1), Screen.STATS, wideLayout = true, density = Density(1f))
+      onNodeWithTag(StatsTestTags.WEEKLY_CHART).performScrollTo()
+
+      week(StatsTestTags.WEEKLY_CHART, weekStart).performClick()
+
+      onNodeWithText(expected).assertExists()
+    }
+  }
 
   private fun assertWeeksFit(
     year: Int,

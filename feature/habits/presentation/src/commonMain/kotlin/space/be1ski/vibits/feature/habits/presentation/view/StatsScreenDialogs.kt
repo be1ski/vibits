@@ -76,7 +76,7 @@ internal fun SingleHabitToggleDialog(
     modifier = Modifier.testTag(StatsTestTags.SINGLE_TOGGLE_DIALOG),
     title = { Text(stringResource(titleRes)) },
     text = {
-      Text(stringResource(messageRes, displayLabel, day.date.toString()))
+      Text(stringResource(messageRes, displayLabel, derived.dateFormatter.monthDayYear(day.date)))
     },
     confirmButton = {
       Button(onClick = { dispatch(HabitsAction.SingleToggle.ConfirmSingleHabitToggle) }) {

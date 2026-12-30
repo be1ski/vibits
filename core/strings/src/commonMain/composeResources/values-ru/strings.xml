@@ -68,7 +68,12 @@
     <string name="month_dec">дек</string>
 
     <!-- Format strings -->
-    <string name="format_conflicts_detected">Обнаружено конфликтов: %1$d</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="one">Обнаружено конфликтов: %1$d</item>
+        <item quantity="few">Обнаружено конфликтов: %1$d</item>
+        <item quantity="many">Обнаружено конфликтов: %1$d</item>
+        <item quantity="other">Обнаружено конфликтов: %1$d</item>
+    </plurals>
     <string name="format_active_since">Активно с %1$s</string>
     <string name="format_app_version">Версия: %1$s</string>
     <string name="format_credentials">Учётные данные: %1$s</string>
@@ -77,10 +82,28 @@
     <string name="format_memos_db">База воспоминаний: %1$s</string>
     <string name="format_offline_storage">Офлайн: %1$s</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d привычек</string>
-    <string name="format_tooltip_memos">%1$s: %2$d воспоминаний</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="one">%1$s: %2$d воспоминание</item>
+        <item quantity="few">%1$s: %2$d воспоминания</item>
+        <item quantity="many">%1$s: %2$d воспоминаний</item>
+        <item quantity="other">%1$s: %2$d воспоминания</item>
+    </plurals>
+    <string name="format_month_day">%2$d %1$s</string>
+    <string name="format_month_day_year">%2$d %1$s %3$d</string>
+    <string name="format_month_year">%1$s %2$d</string>
     <string name="format_quarter_label">К%1$d %2$d</string>
-    <string name="format_memos_count">%1$d воспоминаний</string>
-    <string name="format_memos_today">%1$d воспоминаний сегодня</string>
+    <plurals name="format_memos_count">
+        <item quantity="one">%1$d воспоминание</item>
+        <item quantity="few">%1$d воспоминания</item>
+        <item quantity="many">%1$d воспоминаний</item>
+        <item quantity="other">%1$d воспоминания</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="one">%1$d воспоминание сегодня</item>
+        <item quantity="few">%1$d воспоминания сегодня</item>
+        <item quantity="many">%1$d воспоминаний сегодня</item>
+        <item quantity="other">%1$d воспоминания сегодня</item>
+    </plurals>
     <string name="format_memos_this_week">%1$d воспоминаний за неделю</string>
     <string name="format_memos_in_month">%1$d воспоминаний в %2$s</string>
     <string name="format_memos_in_quarter">%1$d воспоминаний в %2$s</string>
@@ -277,7 +300,12 @@
     <string name="action_sync">Синхронизировать</string>
     <string name="action_keep_local">Оставить локальную</string>
     <string name="action_keep_server">Оставить серверную</string>
-    <string name="format_pending_sync">Ожидают отправки: %1$d</string>
+    <plurals name="format_pending_sync">
+        <item quantity="one">Ожидают отправки: %1$d</item>
+        <item quantity="few">Ожидают отправки: %1$d</item>
+        <item quantity="many">Ожидают отправки: %1$d</item>
+        <item quantity="other">Ожидают отправки: %1$d</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d с</string>
     <string name="msg_sync_conflict">Локальные изменения конфликтуют с сервером. Выберите, какую версию оставить.</string>
     <string name="msg_sync_failed">Ошибка синхронизации: %1$s</string>

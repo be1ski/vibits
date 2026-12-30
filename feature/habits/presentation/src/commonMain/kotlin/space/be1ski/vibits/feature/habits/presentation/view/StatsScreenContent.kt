@@ -50,6 +50,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_configure_habits
@@ -172,13 +173,13 @@ internal fun StatsPostsInfoCard(derived: StatsScreenDerivedState) {
 
   val secondaryText =
     if (todayPosts > 0) {
-      stringResource(Res.string.format_memos_today, todayPosts)
+      pluralStringResource(Res.plurals.format_memos_today, todayPosts, todayPosts)
     } else {
       null
     }
 
   StatsInfoCardLayout(
-    primaryText = stringResource(Res.string.format_memos_count, totalPosts),
+    primaryText = pluralStringResource(Res.plurals.format_memos_count, totalPosts, totalPosts),
     secondaryText = secondaryText,
   )
 }
@@ -624,8 +625,10 @@ internal fun StatsWeeklyChart(
         scrollState = chartScrollState,
         showWeekdayLegend = derived.showWeekdayLegend,
         compactHeight = derived.useCompactHeight,
+        today = derived.today,
         modifier = Modifier.testTag(StatsTestTags.WEEKLY_CHART),
       ),
+    dateFormatter = derived.dateFormatter,
     onWeekSelected = { week ->
       if (habitsState.selectedWeek?.startDate == week.startDate) {
         dispatch(HabitsAction.Selection.ClearSelection)

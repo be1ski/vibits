@@ -141,7 +141,7 @@ class YearMapsUiTest {
         clickDay(StatsTestTags.habitMap(h6.tag), weekOfJune10, WEDNESDAY)
         applySelectDay(features, june10, "habit:${h6.tag}")
 
-        onNodeWithText("2026-06-10: 1/1 habits").assertExists()
+        onNodeWithText("Jun 10, 2026: 1/1 habits").assertExists()
         onNodeWithText("✓ h6").assertExists()
         onNodeWithText("• h5").assertDoesNotExist()
         onNodeWithText("✓ h5").assertDoesNotExist()
@@ -150,7 +150,7 @@ class YearMapsUiTest {
 
         clickCell(StatsTestTags.habitMap(h6.tag), weekOfJune10, THURSDAY)
         applySelectDay(features, june11, "habit:${h6.tag}")
-        onNodeWithText("2026-06-11: 0/1 habits").assertExists()
+        onNodeWithText("Jun 11, 2026: 0/1 habits").assertExists()
         onNodeWithText("Create day").assertDoesNotExist()
       }
     }

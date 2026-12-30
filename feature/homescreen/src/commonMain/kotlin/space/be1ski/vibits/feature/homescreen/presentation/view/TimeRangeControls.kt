@@ -26,6 +26,7 @@ import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_next
 import space.be1ski.vibits.core.strings.generated.action_previous
+import space.be1ski.vibits.core.strings.generated.format_month_year
 import space.be1ski.vibits.core.strings.generated.format_quarter_label
 import space.be1ski.vibits.core.strings.generated.time_months
 import space.be1ski.vibits.core.strings.generated.time_quarters
@@ -108,10 +109,15 @@ private fun TimeRangeNavigator(
       Icon(imageVector = Icons.Filled.ChevronLeft, contentDescription = stringResource(Res.string.action_previous))
     }
     Row(
+      modifier = Modifier.padding(horizontal = Indent.x4l),
       horizontalArrangement = Arrangement.spacedBy(Indent.s),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Text(rangeLabel, style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag(AppShellTestTags.PERIOD_LABEL))
+      Text(
+        rangeLabel,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.weight(1f, fill = false).testTag(AppShellTestTags.PERIOD_LABEL),
+      )
       successRate?.let { rate ->
         SuccessRateBadge(rate)
       }
@@ -137,7 +143,7 @@ internal fun formatRangeLabel(
       val endDate = range.startDate.plus(DatePeriod(days = DAYS_IN_WEEK - 1))
       formatter.weekRange(range.startDate, endDate, today.year)
     }
-    is ActivityRange.Month -> "${formatter.monthShort(range.month)} ${range.year}"
+    is ActivityRange.Month -> stringResource(Res.string.format_month_year, formatter.monthShort(range.month), range.year)
     is ActivityRange.Quarter -> stringResource(Res.string.format_quarter_label, range.index, range.year)
     is ActivityRange.Year -> range.year.toString()
   }
