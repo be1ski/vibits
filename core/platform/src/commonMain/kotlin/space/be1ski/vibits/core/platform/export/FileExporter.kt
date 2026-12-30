@@ -1,15 +1,14 @@
 package space.be1ski.vibits.core.platform.export
 
 /**
- * Platform-specific file exporter that saves content to Downloads/Documents folder.
- * Returns the file path on success or null on failure.
+ * Platform-specific file exporter: saves the file to a folder of the user or offers it in the system share sheet.
  */
 interface FileExporter {
   /**
-   * Export text content to a file.
+   * Export text content to a file. Call it on the main thread.
    * @param fileName The name of the file (e.g., "logs.txt", "memos.json")
    * @param content The content to write
-   * @return The file path on success, null on failure
+   * @return The file path, or the file name where the user picks the destination; null on failure
    */
   fun export(
     fileName: String,

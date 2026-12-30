@@ -27,6 +27,7 @@ private val DESKTOP_BREAKPOINT = 900.dp
 fun AppRoot(
   dependencies: AppDependencies,
   onFeaturesReady: ((AppFeatures) -> Unit)? = null,
+  onLanguageApplied: ((AppLanguage) -> Unit)? = null,
 ) {
   val rootState = rememberAppRootState(dependencies)
   val darkTheme = resolveDarkTheme(rootState.appTheme) { rememberSystemDarkTheme() }
@@ -46,6 +47,9 @@ fun AppRoot(
 
   LaunchedEffect(featuresState.app) {
     onFeaturesReady?.invoke(featuresState.app)
+  }
+  LaunchedEffect(rootState.appLanguage) {
+    onLanguageApplied?.invoke(rootState.appLanguage)
   }
 
   SyncAppMode(featuresState, rootState.appMode) { rootState.appMode = it }

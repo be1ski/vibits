@@ -166,7 +166,6 @@
     <string name="msg_select_habit">Selectați cel puțin un obicei.</string>
     <string name="msg_mark_done_confirm">Marcați «%1$s» ca finalizat pentru %2$s?</string>
     <string name="msg_mark_not_done_confirm">Eliminați marcajul pentru «%1$s» pe %2$s?</string>
-    <string name="msg_restart_required">Repornire necesară pentru aplicarea schimbării limbii</string>
 
     <!-- Language selection -->
     <string name="language_system">Sistem</string>

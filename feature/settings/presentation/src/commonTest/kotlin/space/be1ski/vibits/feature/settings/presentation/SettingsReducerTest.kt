@@ -76,7 +76,6 @@ class SettingsReducerTest {
         credentialsFillId = 3,
         appMode = AppMode.DEMO,
         selectedLanguage = AppLanguage.RUSSIAN,
-        languageChanged = true,
         selectedTheme = AppTheme.DARK,
         selectedSyncDebounceSeconds = 20,
         isValidating = true,
@@ -180,11 +179,11 @@ class SettingsReducerTest {
     }
 
   @Test
-  fun `when SelectLanguage then updates language and marks changed`() =
+  fun `when SelectLanguage then changes nothing but the language`() =
     settingsReducer.test(SettingsState()) {
       send(SettingsAction.Input.SelectLanguage(AppLanguage.ENGLISH))
 
-      assertState { selectedLanguage == AppLanguage.ENGLISH && languageChanged }
+      assertState(SettingsState(selectedLanguage = AppLanguage.ENGLISH))
       assertNoEffects()
     }
 

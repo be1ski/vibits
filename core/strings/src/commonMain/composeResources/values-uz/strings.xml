@@ -166,7 +166,6 @@
     <string name="format_server_failure_http">Serverdan ma'lumotlarni yangilab bo'lmadi (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Oxirgi yuklangan ma'lumotlar ko'rsatilmoqda</string>
     <string name="msg_data_load_failure">Ma'lumotlarni yuklab bo'lmadi</string>
-    <string name="msg_restart_required">Til o'zgarishini qo'llash uchun qayta ishga tushirish kerak</string>
 
     <!-- Language selection -->
     <string name="language_system">Tizim</string>

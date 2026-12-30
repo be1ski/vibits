@@ -10,7 +10,7 @@ import java.util.Locale
 actual class LocaleProvider {
   private val originalSystemLocale: Locale = Locale.getDefault()
 
-  actual fun configureLocale(language: AppLanguage): Boolean {
+  actual fun configureLocale(language: AppLanguage) {
     val locale = language.localeCode?.let { Locale.forLanguageTag(it) } ?: originalSystemLocale
     Locale.setDefault(locale)
 
@@ -19,6 +19,5 @@ actual class LocaleProvider {
         ?.let { LocaleListCompat.forLanguageTags(it) }
         ?: LocaleListCompat.getEmptyLocaleList()
     AppCompatDelegate.setApplicationLocales(localeList)
-    return false
   }
 }
