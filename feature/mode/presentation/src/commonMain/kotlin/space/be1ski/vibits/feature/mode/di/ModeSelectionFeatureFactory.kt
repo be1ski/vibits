@@ -15,6 +15,7 @@ fun createModeSelectionFeature(
   initialState: ModeSelectionState = ModeSelectionState(),
 ): Feature<ModeSelectionAction, ModeSelectionState, ModeSelectionEffect.Command, ModeSelectionEffect.Notification> =
   FeatureImpl(
+    name = "mode selection",
     initialState = initialState,
     reducer = modeSelectionReducer,
     effectHandler =

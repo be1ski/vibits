@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.core.utils.logging.logName
 
 private const val TAG = "FeatureImpl"
 
@@ -38,6 +39,7 @@ private const val TAG = "FeatureImpl"
  * Example usage:
  * ```
  * val feature = FeatureImpl(
+ *   name = "my feature",
  *   initialState = MyState(),
  *   reducer = myReducer,
  *   effectHandler = myEffectHandler,
@@ -49,12 +51,14 @@ private const val TAG = "FeatureImpl"
  * feature.notifications.collect { notification -> handleNotification(notification) }
  * ```
  *
+ * @param name Names the feature in the log
  * @param initialState The initial state of the feature
  * @param reducer The reducer that processes actions and produces state changes, commands, and notifications
  * @param effectHandler The handler that processes commands and produces actions
  * @param initialCommands Commands to process immediately when [launchIn] is called
  */
-public open class FeatureImpl<Action, State, Command : Any, Notification>(
+public open class FeatureImpl<Action, State, Command, Notification>(
+  private val name: String,
   initialState: State,
   private val reducer: Reducer<Action, State, Command, Notification>,
   private val effectHandler: EffectHandler<Command, Action>,
@@ -99,7 +103,7 @@ public open class FeatureImpl<Action, State, Command : Any, Notification>(
     flow { emitAll(effectHandler(command)) }
       .catch { e ->
         // The exception message is left out: it can quote a token or a memo.
-        Log.e(TAG, "Command ${command::class.simpleName} failed: ${e::class.simpleName}")
+        Log.e(TAG, "$name: a command failed: ${e.logName()}")
         if (e is CancellationException) throw e
       }
 

@@ -633,7 +633,7 @@ class SyncEngineImplTest {
     runTest {
       val result = createEngineWithUnreadableCredentials().performSync()
 
-      assertEquals("keychain locked", assertIs<SyncResult.Error>(result).message)
+      assertEquals("keychain locked", assertIs<SyncResult.Error>(result).exception?.message)
     }
 
   @Test
@@ -641,7 +641,7 @@ class SyncEngineImplTest {
     runTest {
       val result = createEngineWithUnreadableCredentials().forceServerSync(emptySet())
 
-      assertEquals("keychain locked", assertIs<SyncResult.Error>(result).message)
+      assertEquals("keychain locked", assertIs<SyncResult.Error>(result).exception?.message)
     }
 
   @Test
@@ -649,18 +649,19 @@ class SyncEngineImplTest {
     runTest {
       val result = createEngineWithUnreadableCredentials().forceLocalSync()
 
-      assertEquals("keychain locked", assertIs<SyncResult.Error>(result).message)
+      assertEquals("keychain locked", assertIs<SyncResult.Error>(result).exception?.message)
     }
 
   @Test
   fun `when interrupted operations cannot be reset then performSync returns Error`() =
     runTest {
       val (engine, _, syncQueue) = createEngine()
-      syncQueue.resetInProgressFailure = IllegalStateException("disk I/O error")
+      val failure = IllegalStateException("disk I/O error")
+      syncQueue.resetInProgressFailure = failure
 
       val result = engine.performSync()
 
-      assertEquals("disk I/O error", assertIs<SyncResult.Error>(result).message)
+      assertEquals(SyncResult.Error("Sync could not start", failure), result)
     }
 
   private fun createEngineWithUnreadableCredentials(): SyncEngineImpl {

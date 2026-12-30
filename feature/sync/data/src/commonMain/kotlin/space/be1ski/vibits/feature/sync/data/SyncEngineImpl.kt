@@ -52,7 +52,7 @@ internal class SyncEngineImpl(
       try {
         runSuspendCatching { block() }.getOrElse { e ->
           Log.e(TAG, "Sync could not start", e)
-          SyncResult.Error(e.message ?: "Sync could not start", e)
+          SyncResult.Error("Sync could not start", e)
         }
       } finally {
         _isSyncing.value = false

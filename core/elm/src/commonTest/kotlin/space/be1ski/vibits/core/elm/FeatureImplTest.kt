@@ -80,6 +80,7 @@ class FeatureImplTest {
     onSave: () -> Flow<Action>,
   ): Feature<Action, State, Effect, Nothing> =
     FeatureImpl(
+      name = "counter",
       initialState = State(),
       reducer = testReducer,
       effectHandler = { effect -> if (effect is Effect.Save) onSave() else flowOf(Action.SetCount(42)) },
@@ -91,6 +92,7 @@ class FeatureImplTest {
     runTest {
       val feature =
         FeatureImpl(
+          name = "counter",
           initialState = State(count = 10),
           reducer = testReducer,
           effectHandler = createEffectHandler(),
@@ -104,6 +106,7 @@ class FeatureImplTest {
     runTest(UnconfinedTestDispatcher()) {
       val feature =
         FeatureImpl(
+          name = "counter",
           initialState = State(),
           reducer = testReducer,
           effectHandler = createEffectHandler(),
@@ -122,6 +125,7 @@ class FeatureImplTest {
     runTest(UnconfinedTestDispatcher()) {
       val feature =
         FeatureImpl(
+          name = "counter",
           initialState = State(),
           reducer = testReducer,
           effectHandler = createEffectHandler(),
@@ -143,6 +147,7 @@ class FeatureImplTest {
     runTest(UnconfinedTestDispatcher()) {
       val feature =
         FeatureImpl(
+          name = "counter",
           initialState = State(),
           reducer = testReducer,
           effectHandler = createEffectHandler(loadResult = 100),
@@ -162,6 +167,7 @@ class FeatureImplTest {
     runTest(UnconfinedTestDispatcher()) {
       val feature =
         FeatureImpl(
+          name = "counter",
           initialState = State(),
           reducer = testReducer,
           effectHandler = createEffectHandler(loadResult = 50),
@@ -193,6 +199,7 @@ class FeatureImplTest {
 
       val feature =
         FeatureImpl<Action, State, Effect, Nothing>(
+          name = "counter",
           initialState = State(),
           reducer = countingReducer,
           effectHandler = { effect ->
@@ -257,14 +264,14 @@ class FeatureImplTest {
     }
 
   @Test
-  fun `when a command throws then the log names the command and the exception without their content`() =
+  fun `when a command throws then the log names the feature and the exception without its message`() =
     runTest {
       Log.clear()
       val feature = featureWithSave { flow { error("Value too long: secret-token") } }
       feature.launchIn(backgroundScope)
       runCurrent()
 
-      assertEquals(listOf("Command Save failed: IllegalStateException"), Log.logs.map { it.message })
+      assertEquals(listOf("counter: a command failed: IllegalStateException"), Log.logs.map { it.message })
     }
 
   @Test
@@ -280,7 +287,7 @@ class FeatureImplTest {
       runCurrent()
 
       assertEquals(42, feature.state.value.count)
-      assertEquals(listOf("Command Save failed: TimeoutCancellationException"), Log.logs.map { it.message })
+      assertEquals(listOf("counter: a command failed: TimeoutCancellationException"), Log.logs.map { it.message })
     }
 
   @Test
@@ -328,6 +335,7 @@ class FeatureImplTest {
       val uncaught = mutableListOf<String?>()
       val feature =
         FeatureImpl<Action, State, Effect, Nothing>(
+          name = "counter",
           initialState = State(),
           reducer = { _, _ -> error("reducer bug") },
           effectHandler = createEffectHandler(),
