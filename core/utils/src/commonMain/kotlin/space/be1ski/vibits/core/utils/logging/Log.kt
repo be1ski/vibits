@@ -47,7 +47,7 @@ object Log : SynchronizedObject() {
   ) {
     val fullMessage =
       if (throwable != null) {
-        "$message: ${throwable::class.simpleName}: ${throwable.message}"
+        "$message: ${throwable.logName()}: ${throwable.message}"
       } else {
         message
       }
@@ -95,6 +95,12 @@ data class LogEntry(
   val tag: String,
   val message: String,
 )
+
+/**
+ * The class name of an exception for the log. The Android release keeps these names, see `proguard-rules.pro`;
+ * the name of any other class is obfuscated there.
+ */
+fun Throwable.logName(): String? = this::class.simpleName
 
 private const val DEFAULT_URL_MAX_LENGTH = 50
 
