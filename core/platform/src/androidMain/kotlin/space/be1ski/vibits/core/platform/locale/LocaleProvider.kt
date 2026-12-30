@@ -1,23 +1,14 @@
 package space.be1ski.vibits.core.platform.locale
 
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
+import space.be1ski.vibits.core.platform.app.AndroidContextHolder
 import java.util.Locale
 
-/**
- * Android implementation using AppCompatDelegate for per-app language settings.
- */
 actual class LocaleProvider {
-  private val originalSystemLocale: Locale = Locale.getDefault()
-
   actual fun configureLocale(language: AppLanguage) {
-    val locale = language.localeCode?.let { Locale.forLanguageTag(it) } ?: originalSystemLocale
+    val locale = language.localeCode?.let { Locale.forLanguageTag(it) } ?: systemLocale()
     Locale.setDefault(locale)
-
-    val localeList =
-      language.localeCode
-        ?.let { LocaleListCompat.forLanguageTags(it) }
-        ?: LocaleListCompat.getEmptyLocaleList()
-    AppCompatDelegate.setApplicationLocales(localeList)
   }
+
+  /** Android keeps the best match for the app first here, and [Locale.setDefault] does not change it. */
+  private fun systemLocale(): Locale = AndroidContextHolder.context.resources.configuration.locales[0]
 }

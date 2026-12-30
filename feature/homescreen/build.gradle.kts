@@ -75,7 +75,6 @@ kotlin {
     }
     androidMain {
       dependencies {
-        implementation(libs.androidx.appcompat)
         implementation(libs.androidx.core.ktx)
         implementation(libs.ktor.client.okhttp)
       }
