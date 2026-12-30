@@ -420,13 +420,14 @@ class MemosFeatureTest {
   @Test
   fun `when the app starts in Offline then it knows the state of the queue and follows it after the change to Online`() =
     runTest {
-      queueStatus.value = SyncStatus(pendingCount = 2, failedCount = 1)
+      val status = SyncStatus(pendingCount = 2, refused = listOf(refusedCreate))
+      queueStatus.value = status
       val feature = launchFeature(AppMode.OFFLINE)
-      assertEquals(SyncStatus(pendingCount = 2, failedCount = 1), feature.state.value.syncStatus)
+      assertEquals(status, feature.state.value.syncStatus)
 
       feature.send(MemosAction.Loading.ResetForModeChange(AppMode.ONLINE))
       runCurrent()
-      assertEquals(SyncStatus(pendingCount = 2, failedCount = 1), feature.state.value.syncStatus)
+      assertEquals(status, feature.state.value.syncStatus)
 
       queueStatus.value = SyncStatus(pendingCount = 3)
       runCurrent()

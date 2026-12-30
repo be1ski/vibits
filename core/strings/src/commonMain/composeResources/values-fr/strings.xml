@@ -279,6 +279,20 @@
     <string name="label_sync_failed">Échec de la synchronisation</string>
     <string name="label_synced">Synchronisé</string>
     <string name="title_sync_conflict">Conflit de synchronisation</string>
+    <string name="action_show">Afficher</string>
+    <string name="action_send_again">Renvoyer</string>
+    <string name="action_discard_all">Tout abandonner</string>
+    <string name="label_deleted_memo">Note supprimée</string>
+    <string name="format_habit_marks_for">Marques d'habitudes du %1$s</string>
+    <string name="title_refused_changes">Modifications non acceptées</string>
+    <string name="msg_refused_changes">Le serveur n'a pas accepté certaines de vos modifications</string>
+    <string name="msg_refused_text_too_long">Un texte est trop long pour le serveur</string>
+    <string name="msg_refused_changes_list">Le serveur n'a pas accepté ces modifications.</string>
+    <string name="hint_refused_text_too_long">Trop long pour le serveur. Raccourcissez-le et il sera renvoyé.</string>
+    <string name="hint_refused_day_too_long">Ce jour est trop long pour le serveur. Raccourcissez son texte dans Memos, puis renvoyez-le.</string>
+    <string name="hint_refused_leftover_too_long">Trop long pour le serveur. Copiez le texte et enregistrez-le à nouveau, plus court.</string>
+    <string name="hint_refused_leftover_text">Impossible de le renvoyer. Copiez le texte si vous en avez encore besoin.</string>
+    <string name="hint_refused_leftover_delete">Impossible de le renvoyer.</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s disponible</string>
     <string name="action_upgrade">Mettre à jour</string>

@@ -271,6 +271,20 @@
     <string name="label_sync_failed">Sync failed</string>
     <string name="label_synced">Synced</string>
     <string name="title_sync_conflict">Sync conflict</string>
+    <string name="action_show">Show</string>
+    <string name="action_send_again">Send again</string>
+    <string name="action_discard_all">Discard all</string>
+    <string name="label_deleted_memo">Deleted memo</string>
+    <string name="format_habit_marks_for">Habit marks for %1$s</string>
+    <string name="title_refused_changes">Changes not accepted</string>
+    <string name="msg_refused_changes">The server did not accept some of your changes</string>
+    <string name="msg_refused_text_too_long">A text is too long for the server</string>
+    <string name="msg_refused_changes_list">The server did not accept these changes.</string>
+    <string name="hint_refused_text_too_long">Too long for the server. Shorten it, then it is sent again.</string>
+    <string name="hint_refused_day_too_long">This day is too long for the server. Shorten its text in Memos, then send again.</string>
+    <string name="hint_refused_leftover_too_long">Too long for the server. Copy the text and save it anew, shorter.</string>
+    <string name="hint_refused_leftover_text">It cannot be sent again. Copy the text if you still need it.</string>
+    <string name="hint_refused_leftover_delete">It cannot be sent again.</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s available</string>
     <string name="action_upgrade">Upgrade</string>

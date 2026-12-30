@@ -7,7 +7,7 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
  */
 sealed interface SyncResult {
   /**
-   * Every change was sent or waits for the answer to a conflict.
+   * Every change was sent, or waits for the user: for the answer to a conflict or to a refusal.
    * @param memos the server memos with the unsent changes laid over them
    */
   data class Success(

@@ -83,6 +83,7 @@ class RoomSyncOperationStoreTest {
       listOf(
         SyncOperationStatus.IN_PROGRESS,
         SyncOperationStatus.FAILED,
+        SyncOperationStatus.TOO_LONG,
         SyncOperationStatus.SYNCED,
         SyncOperationStatus.PENDING,
       ).forEach { status ->
@@ -112,6 +113,7 @@ class RoomSyncOperationStoreTest {
           "PENDING" to SyncOperationStatus.PENDING,
           "IN_PROGRESS" to SyncOperationStatus.PENDING,
           "FAILED" to SyncOperationStatus.FAILED,
+          "TOO_LONG" to SyncOperationStatus.TOO_LONG,
           "SYNCED" to SyncOperationStatus.SYNCED,
         ),
         statuses(),
@@ -125,7 +127,7 @@ class RoomSyncOperationStoreTest {
 
       store.clearOperations(syncedOnly = true)
 
-      assertEquals(setOf("PENDING", "IN_PROGRESS", "FAILED"), statuses().keys)
+      assertEquals(setOf("PENDING", "IN_PROGRESS", "FAILED", "TOO_LONG"), statuses().keys)
     }
 
   @Test
@@ -140,21 +142,24 @@ class RoomSyncOperationStoreTest {
     }
 
   @Test
-  fun `when a pending operation fails then both observed counts follow`() =
+  fun `when a pending operation is refused then the observed count and the refused operations follow in queue order`() =
     runTest {
       addOperationWithEachStatus()
-      store.upsertOperation(operation("failed2", status = SyncOperationStatus.FAILED))
+      val refused = operation("refused", status = SyncOperationStatus.FAILED)
+      store.upsertOperation(refused)
       val pendingCounts = Channel<Int>(Channel.UNLIMITED)
-      val failedCounts = Channel<Int>(Channel.UNLIMITED)
+      val refusals = Channel<List<SyncOperation>>(Channel.UNLIMITED)
       backgroundScope.launch { store.observePendingCount().distinctUntilChanged().collect(pendingCounts::send) }
-      backgroundScope.launch { store.observeFailedCount().distinctUntilChanged().collect(failedCounts::send) }
+      backgroundScope.launch { store.observeRefused().distinctUntilChanged().collect(refusals::send) }
+      val failed = operation("FAILED", status = SyncOperationStatus.FAILED)
+      val tooLong = operation("TOO_LONG", status = SyncOperationStatus.TOO_LONG)
       assertEquals(1, pendingCounts.receive())
-      assertEquals(2, failedCounts.receive())
+      assertEquals(listOf(failed, tooLong, refused), refusals.receive())
 
-      store.updateStatus("PENDING", SyncOperationStatus.FAILED)
+      store.updateStatus("PENDING", SyncOperationStatus.TOO_LONG)
 
       assertEquals(0, pendingCounts.receive())
-      assertEquals(3, failedCounts.receive())
+      assertEquals(listOf(operation("PENDING", status = SyncOperationStatus.TOO_LONG), failed, tooLong, refused), refusals.receive())
     }
 
   @Test

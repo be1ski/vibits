@@ -274,6 +274,20 @@
     <string name="label_sync_failed">Sinxronizasiya uğursuz oldu</string>
     <string name="label_synced">Sinxronizasiya edilib</string>
     <string name="title_sync_conflict">Sinxronizasiya ziddiyyəti</string>
+    <string name="action_show">Göstər</string>
+    <string name="action_send_again">Yenidən göndər</string>
+    <string name="action_discard_all">Hamısını ləğv et</string>
+    <string name="label_deleted_memo">Silinmiş qeyd</string>
+    <string name="format_habit_marks_for">%1$s üçün vərdiş işarələri</string>
+    <string name="title_refused_changes">Dəyişikliklər qəbul edilmədi</string>
+    <string name="msg_refused_changes">Server dəyişikliklərinizin bir hissəsini qəbul etmədi</string>
+    <string name="msg_refused_text_too_long">Mətn server üçün çox uzundur</string>
+    <string name="msg_refused_changes_list">Server bu dəyişiklikləri qəbul etmədi.</string>
+    <string name="hint_refused_text_too_long">Server üçün çox uzundur. Qısaldın, sonra yenidən göndəriləcək.</string>
+    <string name="hint_refused_day_too_long">Həmin günün mətni server üçün çox uzundur. Onu Memos-da qısaldın, sonra yenidən göndərin.</string>
+    <string name="hint_refused_leftover_too_long">Server üçün çox uzundur. Mətni kopyalayın və daha qısa şəkildə yenidən saxlayın.</string>
+    <string name="hint_refused_leftover_text">Yenidən göndərmək mümkün deyil. Hələ lazımdırsa, mətni kopyalayın.</string>
+    <string name="hint_refused_leftover_delete">Yenidən göndərmək mümkün deyil.</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s mövcuddur</string>
     <string name="action_upgrade">Yeniləmək</string>

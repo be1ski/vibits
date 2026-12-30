@@ -274,6 +274,20 @@
     <string name="label_sync_failed">სინქრონიზაცია ვერ მოხერხდა</string>
     <string name="label_synced">სინქრონიზებულია</string>
     <string name="title_sync_conflict">სინქრონიზაციის კონფლიქტი</string>
+    <string name="action_show">ჩვენება</string>
+    <string name="action_send_again">ხელახლა გაგზავნა</string>
+    <string name="action_discard_all">ყველას გაუქმება</string>
+    <string name="label_deleted_memo">წაშლილი ჩანაწერი</string>
+    <string name="format_habit_marks_for">ჩვევების ნიშნები: %1$s</string>
+    <string name="title_refused_changes">ცვლილებები არ არის მიღებული</string>
+    <string name="msg_refused_changes">სერვერმა თქვენი ცვლილებების ნაწილი არ მიიღო</string>
+    <string name="msg_refused_text_too_long">ტექსტი სერვერისთვის ძალიან გრძელია</string>
+    <string name="msg_refused_changes_list">სერვერმა ეს ცვლილებები არ მიიღო.</string>
+    <string name="hint_refused_text_too_long">სერვერისთვის ძალიან გრძელია. შეამოკლეთ და ხელახლა გაიგზავნება.</string>
+    <string name="hint_refused_day_too_long">ეს დღე სერვერისთვის ძალიან გრძელია. შეამოკლეთ მისი ტექსტი Memos-ში და ხელახლა გაგზავნეთ.</string>
+    <string name="hint_refused_leftover_too_long">სერვერისთვის ძალიან გრძელია. დააკოპირეთ ტექსტი და შეინახეთ თავიდან, უფრო მოკლედ.</string>
+    <string name="hint_refused_leftover_text">ხელახლა გაგზავნა შეუძლებელია. დააკოპირეთ ტექსტი, თუ ის ჯერ კიდევ გჭირდებათ.</string>
+    <string name="hint_refused_leftover_delete">ხელახლა გაგზავნა შეუძლებელია.</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s ხელმისაწვდომია</string>
     <string name="action_upgrade">განახლება</string>

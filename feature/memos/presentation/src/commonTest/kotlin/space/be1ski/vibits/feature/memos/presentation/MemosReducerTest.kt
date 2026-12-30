@@ -1562,11 +1562,11 @@ class MemosReducerTest {
 
   @Test
   fun `when SyncStatusUpdated in online mode then updates syncStatus`() {
-    val newStatus = SyncStatus(pendingCount = 5, failedCount = 1)
+    val newStatus = SyncStatus(pendingCount = 5, refused = listOf(refusedCreate))
     memosReducer.test(MemosState(isOfflineMode = false)) {
       send(MemosAction.Sync.SyncStatusUpdated(newStatus))
 
-      assertState { syncStatus.pendingCount == 5 && syncStatus.failedCount == 1 }
+      assertState { syncStatus == newStatus }
       assertNoEffects()
     }
   }

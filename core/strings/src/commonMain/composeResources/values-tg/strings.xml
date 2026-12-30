@@ -274,6 +274,20 @@
     <string name="label_sync_failed">Ҳамоҳангсозӣ ноком шуд</string>
     <string name="label_synced">Ҳамоҳанг шуд</string>
     <string name="title_sync_conflict">Ихтилофи ҳамоҳангсозӣ</string>
+    <string name="action_show">Нишон додан</string>
+    <string name="action_send_again">Боз фиристодан</string>
+    <string name="action_discard_all">Ҳамаро бекор кардан</string>
+    <string name="label_deleted_memo">Ёддошти нестшуда</string>
+    <string name="format_habit_marks_for">Қайдҳои одатҳо барои %1$s</string>
+    <string name="title_refused_changes">Тағйирот қабул нашуд</string>
+    <string name="msg_refused_changes">Сервер қисме аз тағйироти шуморо қабул накард</string>
+    <string name="msg_refused_text_too_long">Матн барои сервер хеле дароз аст</string>
+    <string name="msg_refused_changes_list">Сервер ин тағйиротро қабул накард.</string>
+    <string name="hint_refused_text_too_long">Барои сервер хеле дароз аст. Онро кӯтоҳ кунед, баъд боз фиристода мешавад.</string>
+    <string name="hint_refused_day_too_long">Ин рӯз барои сервер хеле дароз аст. Матни онро дар Memos кӯтоҳ кунед ва боз фиристед.</string>
+    <string name="hint_refused_leftover_too_long">Барои сервер хеле дароз аст. Матнро нусхабардорӣ кунед ва кӯтоҳтар карда, аз нав нигоҳ доред.</string>
+    <string name="hint_refused_leftover_text">Боз фиристодан мумкин нест. Агар матн ҳанӯз лозим бошад, онро нусхабардорӣ кунед.</string>
+    <string name="hint_refused_leftover_delete">Боз фиристодан мумкин нест.</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s дастрас аст</string>
     <string name="action_upgrade">Навсозӣ</string>

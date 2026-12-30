@@ -6,6 +6,7 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.sync.domain.model.DayMarks
 import space.be1ski.vibits.feature.sync.domain.model.Judgement
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -122,6 +123,69 @@ class JudgeOperationUseCaseTest {
     assertEquals(Judgement.Conflict, judge(delete("old"), server = listOf(memo("theirs"))))
   }
 
+  // ========== Changes made on refused texts ==========
+
+  private val refusedCreate = operation(SyncOperationType.CREATE, "refused").copy(status = SyncOperationStatus.FAILED)
+  private val refusedEdit = update("old", "refused").copy(status = SyncOperationStatus.FAILED)
+  private val refusedAgain = update("refused", "refused again").copy(status = SyncOperationStatus.TOO_LONG)
+
+  @Test
+  fun `when the server has a text of the refused edits or the base of the first one then the change made on the last one is sent`() {
+    mapOf(
+      listOf(refusedEdit) to listOf("old", "refused"),
+      listOf(refusedEdit, refusedAgain) to listOf("old", "refused", "refused again"),
+    ).forEach { (continued, texts) ->
+      val base = texts.last()
+      texts.map { listOf(memo(it)) }.forEach { server ->
+        val update = judge(update(base, "new"), server = server, continued = continued)
+        val delete = judge(delete(base), server = server, continued = continued)
+        assertEquals(Judgement.Send(DailyMemoChange.Update(NAME, "new")), update, "$base, $server")
+        assertEquals(Judgement.Send(DailyMemoChange.Delete(NAME)), delete, "$base, $server")
+      }
+    }
+  }
+
+  @Test
+  fun `when the server has none of the refused texts or lacks the memo then the change made on them is judged like any other`() {
+    val theirs = listOf(memo("theirs"))
+    listOf(listOf(refusedEdit), listOf(refusedCreate), listOf(refusedEdit, refusedAgain)).forEach { continued ->
+      val base = continued.last().content
+      assertEquals(Judgement.Conflict, judge(update(base, "new"), server = theirs, continued = continued))
+      assertEquals(Judgement.Conflict, judge(delete(base), server = theirs, continued = continued))
+      assertEquals(Judgement.Done, judge(update(base, "new"), server = listOf(memo("new")), continued = continued))
+      assertEquals(Judgement.Done, judge(update(base, "new"), later = listOf(delete("new")), continued = continued))
+      assertEquals(Judgement.Done, judge(delete(base), continued = continued))
+      assertEquals(Judgement.Withdrawn, judge(delete(base), later = listOf(update(base, "new")), continued = continued))
+    }
+    assertEquals(Judgement.Conflict, judge(update("refused", "new"), continued = listOf(refusedEdit)))
+  }
+
+  @Test
+  fun `when a change makes the memo in place of a refused CREATE and that ends deleted then it is judged like the CREATE`() {
+    val refusedDay = refusedCreate.copy(content = daily("a"))
+    val corrected = update(daily("a"), daily("ab"))
+    val sent = Judgement.Send(DailyMemoChange.Create(daily("ab")))
+    val marks = marks("#habits/c" to true)
+    val delete = delete(daily("abc"))
+
+    assertEquals(sent, judge(corrected, later = listOf(marks, delete), continued = listOf(refusedDay)))
+    assertEquals(sent, judge(corrected, wasTried = true, later = listOf(delete), continued = listOf(refusedDay)))
+    assertEquals(Judgement.Done, judge(corrected, later = listOf(delete, marks), continued = listOf(refusedDay)))
+    assertEquals(Judgement.Done, judge(corrected, later = listOf(delete), continued = listOf(refusedDay)))
+  }
+
+  @Test
+  fun `when the server lacks the memo of a refused CREATE then the change made on it is a CREATE with its own text`() {
+    val sent = Judgement.Send(DailyMemoChange.Create("new"))
+
+    assertEquals(sent, judge(update("refused", "new"), continued = listOf(refusedCreate)))
+    assertEquals(sent, judge(update("refused again", "new"), continued = listOf(refusedCreate, refusedAgain)))
+    assertEquals(
+      Judgement.Send(DailyMemoChange.Update(NAME, "new")),
+      judge(update("refused again", "new"), server = listOf(memo("refused")), continued = listOf(refusedCreate, refusedAgain)),
+    )
+  }
+
   // ========== Operations of older versions, without a base ==========
 
   @Test
@@ -207,7 +271,8 @@ class JudgeOperationUseCaseTest {
     wasTried: Boolean = false,
     later: List<SyncOperation> = emptyList(),
     server: List<Memo> = emptyList(),
-  ): Judgement = JudgeOperationUseCase(operation, wasTried, later, server)
+    continued: List<SyncOperation> = emptyList(),
+  ): Judgement = JudgeOperationUseCase(operation, wasTried, later, server, continued)
 
   private fun update(
     base: String?,

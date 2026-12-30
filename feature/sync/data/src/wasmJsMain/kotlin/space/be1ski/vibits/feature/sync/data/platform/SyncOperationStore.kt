@@ -28,5 +28,5 @@ private class WasmSyncOperationStore : SyncOperationStore {
 
   override fun observePendingCount(): Flow<Int> = flowOf(0)
 
-  override fun observeFailedCount(): Flow<Int> = flowOf(0)
+  override fun observeRefused(): Flow<List<SyncOperation>> = flowOf(emptyList())
 }

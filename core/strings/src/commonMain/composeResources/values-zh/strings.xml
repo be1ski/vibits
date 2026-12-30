@@ -269,6 +269,20 @@
     <string name="label_sync_failed">同步失败</string>
     <string name="label_synced">已同步</string>
     <string name="title_sync_conflict">同步冲突</string>
+    <string name="action_show">显示</string>
+    <string name="action_send_again">重新发送</string>
+    <string name="action_discard_all">全部放弃</string>
+    <string name="label_deleted_memo">已删除的备忘</string>
+    <string name="format_habit_marks_for">%1$s 的习惯标记</string>
+    <string name="title_refused_changes">未被接受的更改</string>
+    <string name="msg_refused_changes">服务器未接受您的部分更改</string>
+    <string name="msg_refused_text_too_long">有一段文本对服务器来说太长</string>
+    <string name="msg_refused_changes_list">服务器未接受这些更改。</string>
+    <string name="hint_refused_text_too_long">对服务器来说太长。缩短后会重新发送。</string>
+    <string name="hint_refused_day_too_long">这一天的内容对服务器来说太长。请在 Memos 中缩短其文本，然后重新发送。</string>
+    <string name="hint_refused_leftover_too_long">对服务器来说太长。请复制文本，缩短后重新保存。</string>
+    <string name="hint_refused_leftover_text">无法重新发送。如果仍需要，请复制文本。</string>
+    <string name="hint_refused_leftover_delete">无法重新发送。</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s 可用</string>
     <string name="action_upgrade">升级</string>

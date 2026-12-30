@@ -65,8 +65,29 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
         state { state.copy(showConflictDialog = false) }
       }
 
+      is MemosAction.Sync.ShowRefusedChanges -> {
+        state { state.withOpenRefusals() }
+      }
+
+      is MemosAction.Sync.AnswerRefused -> {
+        state.openRefusals?.let { shown ->
+          state { state.copy(isSyncing = true, openRefusals = null) }
+          command(MemosEffect.AnswerRefused(shown, action.choice))
+        }
+      }
+
+      is MemosAction.Sync.DismissRefusedDialog -> {
+        state { state.copy(openRefusals = null) }
+      }
+
       is MemosAction.Sync.SyncStatusClicked -> {
-        state { if (state.hasSyncConflicts) state.copy(showConflictDialog = true) else state.copy(showSyncLogDialog = true) }
+        state {
+          when {
+            state.hasSyncConflicts -> state.copy(showConflictDialog = true)
+            state.syncStatus.hasRefusedChanges -> state.withOpenRefusals()
+            else -> state.copy(showSyncLogDialog = true)
+          }
+        }
       }
 
       is MemosAction.Sync.DismissSyncLogDialog -> {
@@ -90,5 +111,7 @@ internal fun MemosState.withConflicts(
     showConflictDialog = conflicts.isNotEmpty() && (isLoad || showConflictDialog || hasNewMemo),
   )
 }
+
+private fun MemosState.withOpenRefusals(): MemosState = copy(openRefusals = syncStatus.refused.ifEmpty { null })
 
 private fun List<SyncConflict>.memoNames(): Set<String?> = map { it.operation.memoName }.toSet()

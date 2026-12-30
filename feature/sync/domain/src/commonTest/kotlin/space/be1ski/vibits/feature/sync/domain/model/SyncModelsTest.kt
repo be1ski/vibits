@@ -7,37 +7,27 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class SyncModelsTest {
+  private val refused = operation(SyncOperationType.CREATE, SyncOperationStatus.FAILED)
+
   // ========== SyncStatus Tests ==========
 
   @Test
   fun `SyncStatus hasPendingOperations returns true when pendingCount greater than zero`() {
-    val status = SyncStatus(pendingCount = 5, failedCount = 0)
+    val status = SyncStatus(pendingCount = 5)
     assertTrue(status.hasPendingOperations)
   }
 
   @Test
   fun `SyncStatus hasPendingOperations returns false when pendingCount is zero`() {
-    val status = SyncStatus(pendingCount = 0, failedCount = 2)
+    val status = SyncStatus(pendingCount = 0, refused = listOf(refused))
     assertFalse(status.hasPendingOperations)
   }
 
   @Test
-  fun `SyncStatus hasFailedOperations returns true when failedCount greater than zero`() {
-    val status = SyncStatus(pendingCount = 0, failedCount = 3)
-    assertTrue(status.hasFailedOperations)
-  }
-
-  @Test
-  fun `SyncStatus hasFailedOperations returns false when failedCount is zero`() {
-    val status = SyncStatus(pendingCount = 5, failedCount = 0)
-    assertFalse(status.hasFailedOperations)
-  }
-
-  @Test
-  fun `SyncStatus default values are zero`() {
+  fun `SyncStatus is empty by default`() {
     val status = SyncStatus()
     assertEquals(0, status.pendingCount)
-    assertEquals(0, status.failedCount)
+    assertEquals(emptyList(), status.refused)
   }
 
   // ========== SyncOperation Tests ==========
@@ -84,4 +74,45 @@ class SyncModelsTest {
       )
     assertEquals(customTime, operation.createdAt)
   }
+
+  @Test
+  fun `when the server refused an operation then it is refused and still unsent`() {
+    listOf(SyncOperationStatus.FAILED, SyncOperationStatus.TOO_LONG).forEach { status ->
+      listOf(
+        operation(SyncOperationType.CREATE, status),
+        operation(SyncOperationType.MARKS, status),
+        operation(SyncOperationType.UPDATE, status).copy(baseContent = ""),
+        operation(SyncOperationType.DELETE, status).copy(baseContent = "base"),
+      ).forEach { assertEquals(listOf(true, false, true), listOf(it.isRefused, it.isLeftover, it.isUnsent), "$it") }
+    }
+  }
+
+  @Test
+  fun `when an UPDATE or a DELETE without a base is refused then it is a leftover and not unsent`() {
+    listOf(SyncOperationStatus.FAILED, SyncOperationStatus.TOO_LONG).forEach { status ->
+      listOf(SyncOperationType.UPDATE, SyncOperationType.DELETE).forEach { type ->
+        val leftover = operation(type, status)
+        assertEquals(listOf(true, true, false), listOf(leftover.isRefused, leftover.isLeftover, leftover.isUnsent), "$leftover")
+      }
+    }
+  }
+
+  @Test
+  fun `when an operation is not refused then only its status tells whether it is unsent`() {
+    mapOf(
+      SyncOperationStatus.PENDING to true,
+      SyncOperationStatus.IN_PROGRESS to true,
+      SyncOperationStatus.SYNCED to false,
+    ).forEach { (status, isUnsent) ->
+      SyncOperationType.entries.forEach { type ->
+        val operation = operation(type, status)
+        assertEquals(listOf(false, false, isUnsent), listOf(operation.isRefused, operation.isLeftover, operation.isUnsent), "$operation")
+      }
+    }
+  }
+
+  private fun operation(
+    type: SyncOperationType,
+    status: SyncOperationStatus,
+  ) = SyncOperation(id = "op", type = type, memoName = "memos/1", content = "text", status = status)
 }

@@ -19,6 +19,7 @@ import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
 import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
+import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
@@ -57,6 +58,11 @@ internal class SyncEngineImpl(
     choice: ConflictChoice,
   ): SyncResult = sync { localStore -> localStore.resolveConflicts(conflicts, choice) }
 
+  override suspend fun answerRefused(
+    shown: List<SyncOperation>,
+    choice: RefusalChoice,
+  ): SyncResult = sync { localStore -> localStore.answerRefused(shown, choice) }
+
   private suspend fun sync(storeAnswer: (suspend (SyncLocalStore) -> Unit)?): SyncResult {
     // Before the wait: the online data can be cleared while another sync runs, and this one was not asked for the new data.
     val generation = localWrites.currentGeneration()
@@ -83,10 +89,10 @@ internal class SyncEngineImpl(
           val serverMemos = fetchServerMemos(attempt)
           val local = attempt.localStore.storeServerMemos(serverMemos)
           changedStore = attempt.localStore
-          logPendingOperations(local.pendingOperations)
-          if (local.pendingOperations.isEmpty()) return@runSuspendCatching SyncResult.Success(local.memos, emptyList())
+          logUnsentOperations(local.unsentOperations)
+          if (local.unsentOperations.isEmpty()) return@runSuspendCatching SyncResult.Success(local.memos, emptyList())
 
-          val pass = applierFor(attempt).applyOperations(local.pendingOperations, serverMemos)
+          val pass = applierFor(attempt).applyOperations(local.unsentOperations, serverMemos)
           conflicts = pass.conflicts?.also { logConflicts(it) }
           pass.failure?.let { throw it }
           syncQueue.clearOperations(syncedOnly = true)
@@ -119,8 +125,8 @@ internal class SyncEngineImpl(
       .onFailure { e -> Log.e(TAG, "Memos cannot be read after a failed sync", e) }
       .getOrNull()
 
-  private fun logPendingOperations(operations: List<SyncOperation>) {
-    Log.d(TAG, "Found ${operations.size} pending operations")
+  private fun logUnsentOperations(operations: List<SyncOperation>) {
+    Log.d(TAG, "Found ${operations.size} unsent operations")
     operations.forEach { Log.d(TAG, "  - ${it.type.name} '${it.memoName}', length=${it.content?.length}") }
   }
 

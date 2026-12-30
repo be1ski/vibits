@@ -34,7 +34,6 @@ internal class ConflictAnswers(
       ConflictChoice.KEEP_LOCAL -> keepLocal(operation, conflict, name)
       ConflictChoice.KEEP_SERVER -> keepServer(conflict, name)
     }
-    syncQueue.removeRejected(name)
     Log.d(TAG, "Stored ${choice.name} for $name")
   }
 
@@ -43,6 +42,9 @@ internal class ConflictAnswers(
     conflict: SyncConflict,
     name: String,
   ) {
+    // It goes in place of the refused changes it was made on.
+    val earlier = syncQueue.getAllOperations().takeWhile { it.id != operation.id }
+    earlier.filter { it.id in conflict.operationIds }.forEach { syncQueue.removeOperation(it.id) }
     val serverMemo = conflict.serverMemo
     if (serverMemo != null) {
       syncQueue.addOperation(operation.copy(baseContent = serverMemo.content))

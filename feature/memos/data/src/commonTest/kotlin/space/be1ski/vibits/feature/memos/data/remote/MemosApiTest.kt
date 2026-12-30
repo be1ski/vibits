@@ -16,6 +16,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import space.be1ski.vibits.feature.auth.domain.model.ServerUser
+import space.be1ski.vibits.feature.memos.domain.model.ExceededLimit
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -486,6 +487,73 @@ class MemosApiTest {
 
       assertEquals("HTTP 401", error.message)
     }
+
+  // ========== The reason of a 429 ==========
+
+  private val lengthExceeded =
+    """{"code":8,"message":"quota exceeded","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",""" +
+      """"reason":"QUOTA_EXCEEDED","domain":"memos.api",""" +
+      """"metadata":{"limit":"8192","metric":"MEMO_CONTENT_BYTES","usage":"8193"}},{"@type":"another"}]}"""
+
+  @Test
+  fun `when a 429 says that the memo is too long then the exception names this limit for every write`() =
+    runTest {
+      val api = MemosApi(clientWithHandler { respondError(HttpStatusCode.TooManyRequests, lengthExceeded) })
+
+      listOf<suspend () -> Unit>(
+        { api.createNote() },
+        { api.updateMemo("https://example.com", "token", "memos/1", "Updated") },
+        { api.deleteMemo("https://example.com", "token", "memos/1") },
+      ).forEach { write ->
+        val error = assertFailsWith<MemosHttpException> { write() }
+
+        assertEquals(429 to ExceededLimit.MEMO_LENGTH, error.statusCode to error.exceededLimit)
+        assertEquals("HTTP 429", error.message)
+        assertNull(error.cause)
+      }
+    }
+
+  @Test
+  fun `when a 429 names another usage limit or none then the exception says that some limit is exceeded`() =
+    runTest {
+      listOf(
+        """{"code":8,"details":[{"reason":"QUOTA_EXCEEDED","domain":"memos.api","metadata":{"metric":"MEMO_COUNT"}}]}""",
+        """{"code":8,"details":[{"reason":"QUOTA_EXCEEDED","domain":"memos.api","metadata":{"metric":["MEMO_CONTENT_BYTES"]}}]}""",
+        """{"code":8,"details":[{"reason":"QUOTA_EXCEEDED","domain":"memos.api","metadata":"MEMO_CONTENT_BYTES"}]}""",
+        """{"code":8,"details":[{"reason":"QUOTA_EXCEEDED","domain":"memos.api"}]}""",
+        """{"code":8,"details":["text",{"reason":["QUOTA_EXCEEDED"]},{"reason":"QUOTA_EXCEEDED","domain":"memos.api"}]}""",
+      ).forEach { body -> assertEquals(ExceededLimit.OTHER, exceededLimitOf(HttpStatusCode.TooManyRequests, body), body) }
+    }
+
+  @Test
+  fun `when a 429 is a rate limit or cannot be read then the exception names no limit`() =
+    runTest {
+      listOf(
+        """{"code":8,"message":"rate limited","details":[{"reason":"RATE_LIMITED","domain":"memos.api"},{"retryDelay":"3s"}]}""",
+        """{"code":8,"details":[{"reason":"QUOTA_EXCEEDED","domain":"proxy.example.com"}]}""",
+        """{"code":8,"details":[{"reason":"QUOTA_EXCEEDED"}]}""",
+        """{"code":8,"details":{"reason":"QUOTA_EXCEEDED","domain":"memos.api"}}""",
+        """{"code":8,"message":"QUOTA_EXCEEDED"}""",
+        "<html><body>429 Too Many Requests</body></html>",
+        "",
+      ).forEach { body -> assertNull(exceededLimitOf(HttpStatusCode.TooManyRequests, body), body) }
+    }
+
+  @Test
+  fun `when another status has the body of an exceeded limit then the exception names no limit`() =
+    runTest {
+      assertNull(exceededLimitOf(HttpStatusCode.ServiceUnavailable, lengthExceeded))
+    }
+
+  private suspend fun exceededLimitOf(
+    status: HttpStatusCode,
+    body: String,
+  ): ExceededLimit? {
+    val api = MemosApi(clientWithHandler { respondError(status, body) })
+    val error = assertFailsWith<MemosHttpException>(body) { api.createNote() }
+    assertEquals(status.value, error.statusCode, body)
+    return error.exceededLimit
+  }
 
   private suspend fun MemosApi.createNote() =
     createMemo("https://example.com", "token", "memos/1", "Content", Instant.parse("2026-03-01T10:20:30Z"))

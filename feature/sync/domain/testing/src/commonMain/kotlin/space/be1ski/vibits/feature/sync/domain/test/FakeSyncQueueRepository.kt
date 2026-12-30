@@ -9,7 +9,7 @@ import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 
 class FakeSyncQueueRepository : SyncQueueRepository {
   val operations = mutableListOf<SyncOperation>()
-  var syncStatus = SyncStatus(pendingCount = 0, failedCount = 0)
+  var syncStatus = SyncStatus()
 
   override suspend fun addOperation(operation: SyncOperation) {
     val index = operations.indexOfFirst { it.id == operation.id }

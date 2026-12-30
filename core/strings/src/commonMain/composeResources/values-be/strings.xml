@@ -284,6 +284,20 @@
     <string name="label_sync_failed">Памылка сінхранізацыі</string>
     <string name="label_synced">Сінхранізавана</string>
     <string name="title_sync_conflict">Канфлікт сінхранізацыі</string>
+    <string name="action_show">Паказаць</string>
+    <string name="action_send_again">Адправіць яшчэ раз</string>
+    <string name="action_discard_all">Адмяніць усё</string>
+    <string name="label_deleted_memo">Выдаленая нататка</string>
+    <string name="format_habit_marks_for">Адзнакі звычак за %1$s</string>
+    <string name="title_refused_changes">Змены не прыняты</string>
+    <string name="msg_refused_changes">Сервер не прыняў частку вашых змен</string>
+    <string name="msg_refused_text_too_long">Тэкст занадта доўгі для сервера</string>
+    <string name="msg_refused_changes_list">Сервер не прыняў гэтыя змены.</string>
+    <string name="hint_refused_text_too_long">Занадта доўгі тэкст для сервера. Скараціце яго, і ён адправіцца зноў.</string>
+    <string name="hint_refused_day_too_long">Гэты дзень занадта доўгі для сервера. Скараціце яго тэкст у Memos і адпраўце яшчэ раз.</string>
+    <string name="hint_refused_leftover_too_long">Занадта доўгі тэкст для сервера. Скапіруйце яго і захавайце нанова, карацейшым.</string>
+    <string name="hint_refused_leftover_text">Адправіць яшчэ раз нельга. Скапіруйце тэкст, калі ён яшчэ патрэбны.</string>
+    <string name="hint_refused_leftover_delete">Адправіць яшчэ раз нельга.</string>
     <!-- Update -->
     <string name="label_update_available">Даступна v%1$s</string>
     <string name="action_upgrade">Абнавіць</string>
