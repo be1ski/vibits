@@ -46,6 +46,29 @@ class EarliestMemoDateUseCaseTest {
   }
 
   @Test
+  fun `when the oldest note was edited later then returns the day it was written`() {
+    val memo =
+      createMemo(
+        content = "Met Ann",
+        createTime = KtInstant.parse("2026-03-10T10:00:00Z"),
+        updateTime = KtInstant.parse("2026-12-30T10:00:00Z"),
+      )
+
+    val result = EarliestMemoDateUseCase(listOf(memo), timeZone)
+
+    assertEquals(LocalDate(2026, 3, 10), result)
+  }
+
+  @Test
+  fun `when a note has no createTime then uses updateTime`() {
+    val memo = Memo(content = "Met Ann", updateTime = KtInstant.parse("2026-12-30T10:00:00Z"))
+
+    val result = EarliestMemoDateUseCase(listOf(memo), timeZone)
+
+    assertEquals(LocalDate(2026, 12, 30), result)
+  }
+
+  @Test
   fun `when multiple memos then returns earliest date from content`() {
     val memos =
       listOf(
