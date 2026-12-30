@@ -3,7 +3,6 @@ package space.be1ski.vibits.feature.habits.domain.usecase
 import dev.zacsweers.metro.Inject
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import space.be1ski.vibits.core.utils.date.DAYS_IN_WEEK
 import space.be1ski.vibits.core.utils.date.startOfWeek
@@ -23,16 +22,13 @@ class BuildActivityDataUseCase(
   fun buildWeekData(
     configTimeline: List<HabitsConfigEntry>,
     dailyMemos: Map<LocalDate, List<Memo>>,
-    timeZone: TimeZone,
-    memos: List<Memo>,
+    counts: Map<LocalDate, Int>,
     range: ActivityRange,
     mode: ActivityMode,
     today: LocalDate,
   ): ActivitySummary {
     val bounds = GetRangeBoundsUseCase(range)
     val effectiveConfigTimeline = if (mode == ActivityMode.HABITS) configTimeline else emptyList()
-    val counts =
-      if (mode == ActivityMode.POSTS) CountDailyPostsUseCase(memos, timeZone, bounds) else emptyMap()
 
     val start = startOfWeek(bounds.start)
     val weeks = mutableListOf<ActivityWeek>()

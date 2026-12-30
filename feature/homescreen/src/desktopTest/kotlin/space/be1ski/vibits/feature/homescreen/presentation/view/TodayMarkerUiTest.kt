@@ -127,8 +127,7 @@ class TodayMarkerUiTest {
       BuildActivityDataUseCase(BuildDayDataUseCase()).buildWeekData(
         configTimeline = configTimeline,
         dailyMemos = ExtractDailyMemosUseCase(memos),
-        timeZone = TimeZone.UTC,
-        memos = memos,
+        counts = emptyMap(),
         range = week,
         mode = ActivityMode.HABITS,
         today = today,

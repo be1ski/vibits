@@ -22,7 +22,6 @@ internal val cacheReducer: Reducer<HabitsAction.Cache, HabitsState, HabitsEffect
           state {
             state.copy(
               isInitialLoading = true,
-              needsCacheRefresh = false,
               lastStartedPrewarm = action.inputs,
               lastFinishedPrewarm = null,
             )
@@ -60,7 +59,7 @@ internal val cacheReducer: Reducer<HabitsAction.Cache, HabitsState, HabitsEffect
         state {
           state.copy(
             activityDataCache = emptyMap(),
-            needsCacheRefresh = true,
+            lastStartedPrewarm = null,
             lastFinishedPrewarm = null,
           )
         }

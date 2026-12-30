@@ -11,6 +11,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -112,6 +113,21 @@ class DateChangeUiTest {
 
       val label = periodLabel()
       assertTrue("2099" !in label, label)
+    }
+
+  @Test
+  fun `when a daily memo has a typo in the year then the way back ends at the week of the first written memo`() =
+    inBothLayouts { wideLayout ->
+      val typo =
+        noonMemo(
+          "memos/3",
+          "#habits/daily 0226-11-25\n\n#habits/exercise",
+          LocalDate(2026, 11, 25),
+          TimeZoneContext.System.currentTimeZone(),
+        )
+      startApp(records(LocalDate(2026, 11, 9)) + typo, periodStartDate = LocalDate(2026, 11, 9), { sunday }, wideLayout)
+
+      onNodeWithContentDescription("Previous").assertIsNotEnabled()
     }
 
   @Test

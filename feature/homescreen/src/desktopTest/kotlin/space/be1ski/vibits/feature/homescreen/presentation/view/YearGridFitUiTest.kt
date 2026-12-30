@@ -308,7 +308,7 @@ class YearGridFitUiTest {
     range: ActivityRange,
     mode: ActivityMode,
   ) = ActivityCacheKey(range, mode, AppMode.DEMO) to
-    CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(range, mode, memos, today)
+    CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, today)(range, mode)
 
   private fun ComposeUiTest.week(
     gridTag: String,

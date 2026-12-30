@@ -128,7 +128,7 @@ class TrackTodayUiTest {
 
   private fun weekCache(): Pair<ActivityCacheKey, CachedActivity> =
     ActivityCacheKey(week, ActivityMode.HABITS, AppMode.DEMO) to
-      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(week, ActivityMode.HABITS, fixture.memos, sunday)
+      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(fixture.memos, sunday)(week, ActivityMode.HABITS)
 
   private fun assertEditorOpensOnMonday(features: AppFeatures) {
     val editor = (features.habits as RecordingFeature).actions.filterIsInstance<HabitsAction.Editor.OpenEditor>().last()

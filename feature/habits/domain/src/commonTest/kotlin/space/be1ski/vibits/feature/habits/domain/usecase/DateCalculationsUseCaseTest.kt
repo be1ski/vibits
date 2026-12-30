@@ -93,7 +93,7 @@ class DateCalculationsUseCaseTest {
   }
 
   @Test
-  fun `when memos have dates in content then returns earliest content date`() {
+  fun `when daily memos have other dates in content then returns the day the first was written`() {
     val memos =
       listOf(
         createMemo("#daily 2024-03-15", KtInstant.parse("2024-01-10T10:00:00Z")),
@@ -102,7 +102,7 @@ class DateCalculationsUseCaseTest {
 
     val result = EarliestMemoDateUseCase(memos, timeZone)
 
-    assertEquals(LocalDate(2024, 1, 1), result)
+    assertEquals(LocalDate(2024, 1, 10), result)
   }
 
   @Test

@@ -20,7 +20,7 @@ class EarliestMemoDateUseCaseTest {
   }
 
   @Test
-  fun `when single memo with date in content then returns that date`() {
+  fun `when a daily memo was written later than its date then returns the day it was written`() {
     val memo =
       createMemo(
         content = "#habits/daily 2024-03-15\n- task",
@@ -29,7 +29,7 @@ class EarliestMemoDateUseCaseTest {
 
     val result = EarliestMemoDateUseCase(listOf(memo), timeZone)
 
-    assertEquals(LocalDate(2024, 3, 15), result)
+    assertEquals(LocalDate(2024, 5, 1), result)
   }
 
   @Test
@@ -69,7 +69,7 @@ class EarliestMemoDateUseCaseTest {
   }
 
   @Test
-  fun `when multiple memos then returns earliest date from content`() {
+  fun `when multiple daily memos then returns the day the first was written`() {
     val memos =
       listOf(
         createMemo(
@@ -88,7 +88,7 @@ class EarliestMemoDateUseCaseTest {
 
     val result = EarliestMemoDateUseCase(memos, timeZone)
 
-    assertEquals(LocalDate(2024, 1, 5), result)
+    assertEquals(LocalDate(2024, 4, 1), result)
   }
 
   @Test
@@ -115,11 +115,11 @@ class EarliestMemoDateUseCaseTest {
   }
 
   @Test
-  fun `when memos mix content dates and timestamps then returns overall earliest`() {
+  fun `when a daily memo has an earlier date than the first note then returns the day of the note`() {
     val memos =
       listOf(
         createMemo(
-          content = "#daily 2024-06-01\n- task",
+          content = "#daily 0226-06-01\n- task",
           createTime = KtInstant.parse("2024-06-15T10:00:00Z"),
         ),
         createMemo(
@@ -134,7 +134,7 @@ class EarliestMemoDateUseCaseTest {
   }
 
   @Test
-  fun `when memo has no date in content and no timestamp then skips it`() {
+  fun `when a memo has no time then skips it`() {
     val memoWithDate =
       createMemo(
         content = "#daily 2024-04-15\n- task",
@@ -154,7 +154,7 @@ class EarliestMemoDateUseCaseTest {
   }
 
   @Test
-  fun `when all memos have no extractable date then returns null`() {
+  fun `when no memo has a time then returns null`() {
     val memos =
       listOf(
         Memo(
@@ -165,7 +165,7 @@ class EarliestMemoDateUseCaseTest {
         ),
         Memo(
           name = "memos/2",
-          content = "Another memo without date",
+          content = "#habits/daily 2024-04-15\n\n#habits/gym",
           createTime = null,
           updateTime = null,
         ),

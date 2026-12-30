@@ -22,6 +22,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.EditorError
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
+import space.be1ski.vibits.feature.habits.presentation.state.shouldStartPrewarm
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -456,7 +457,7 @@ class HabitsReducerTest {
       send(HabitsAction.Editor.ConfirmEditor)
       send(HabitsAction.Response.DayPartlySaved)
 
-      assertState { needsCacheRefresh && isEditorOpen }
+      assertState { isEditorOpen }
       assertCommands(HabitsEffect.RefreshMemos)
 
       send(HabitsAction.Response.MemoOperationFailed("Disk full"))
@@ -473,7 +474,7 @@ class HabitsReducerTest {
     habitsReducer.test(HabitsState(isLoading = true, singleToggleDay = testDay, singleToggleHabitTag = "#habits/exercise")) {
       send(HabitsAction.Response.DayPartlySaved)
 
-      assertState { !isEditorOpen && needsCacheRefresh }
+      assertState { !isEditorOpen }
       assertCommands(HabitsEffect.RefreshMemos)
     }
 
@@ -531,6 +532,25 @@ class HabitsReducerTest {
       assertState { !isLoading && editorDay == null && deleteConfirmation == null }
       assertCommands(HabitsEffect.RefreshMemos)
     }
+
+  @Test
+  fun `when a write is answered then the state asks for no run of its own and the memos are loaded again`() {
+    val idle = HabitsState(lastStartedPrewarm = inputsA, lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = false))
+    listOf(
+      HabitsAction.Response.MemoCreated(Memo("memos/1")),
+      HabitsAction.Response.MemoUpdated(Memo("memos/1")),
+      HabitsAction.Response.MemoUnchanged,
+      HabitsAction.Response.MemoDeleted("memos/1"),
+      HabitsAction.Response.DayPartlySaved,
+    ).forEach { response ->
+      habitsReducer.test(idle) {
+        send(response)
+
+        assertState("$response") { !shouldStartPrewarm(inputsA, hasMemos = true) }
+        assertCommands(HabitsEffect.RefreshMemos)
+      }
+    }
+  }
 
   @Test
   fun `when MemoOperationFailed then sets error and stops loading`() =
@@ -991,17 +1011,11 @@ class HabitsReducerTest {
   @Test
   fun `when a prewarm starts then the previous outcome is cleared`() =
     listOf(true, false).forEach { failed ->
-      habitsReducer.test(
-        HabitsState(
-          lastStartedPrewarm = inputsA,
-          lastFinishedPrewarm = PrewarmOutcome(inputsA, failed),
-          needsCacheRefresh = true,
-        ),
-      ) {
-        send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmMemos, inputsA))
+      habitsReducer.test(HabitsState(lastStartedPrewarm = inputsA, lastFinishedPrewarm = PrewarmOutcome(inputsA, failed))) {
+        send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmMemos, inputsB))
 
-        assertState { lastFinishedPrewarm == null && !needsCacheRefresh && isInitialLoading }
-        assertCommands(HabitsEffect.RunPrewarmAllRanges(prewarmMemos, inputsA))
+        assertState { lastFinishedPrewarm == null && isInitialLoading }
+        assertCommands(HabitsEffect.RunPrewarmAllRanges(prewarmMemos, inputsB))
       }
     }
 
@@ -1025,11 +1039,6 @@ class HabitsReducerTest {
 
         assertState(finished)
         assertNoEffects()
-      }
-      habitsReducer.test(finished.copy(needsCacheRefresh = true)) {
-        send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmMemos, inputsA))
-
-        assertCommands(HabitsEffect.RunPrewarmAllRanges(prewarmMemos, inputsA))
       }
     }
 
@@ -1104,7 +1113,27 @@ class HabitsReducerTest {
     ) {
       send(HabitsAction.Cache.InvalidateAllCache)
 
-      assertState { lastFinishedPrewarm == null && activityDataCache.isEmpty() && needsCacheRefresh }
+      assertState { lastFinishedPrewarm == null && activityDataCache.isEmpty() }
       assertNoEffects()
+    }
+
+  @Test
+  fun `when the cache is invalidated then a request with the inputs of the last run is accepted again`() =
+    habitsReducer.test(HabitsState(lastStartedPrewarm = inputsA, lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = false))) {
+      send(HabitsAction.Cache.InvalidateAllCache)
+      send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmMemos, inputsA))
+
+      assertState { lastStartedPrewarm == inputsA && isInitialLoading }
+      assertCommands(HabitsEffect.RunPrewarmAllRanges(prewarmMemos, inputsA))
+    }
+
+  @Test
+  fun `when the cache is invalidated during a prewarm then the same inputs run again after it`() =
+    habitsReducer.test(HabitsState(isInitialLoading = true, lastStartedPrewarm = inputsA)) {
+      send(HabitsAction.Cache.InvalidateAllCache)
+      send(HabitsAction.Cache.PrewarmSucceeded(inputsA, emptyList()))
+      send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmMemos, inputsA))
+
+      assertCommands(HabitsEffect.RunPrewarmAllRanges(prewarmMemos, inputsA))
     }
 }

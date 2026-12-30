@@ -85,8 +85,12 @@ private fun rememberStatsScreenDerived(
       ExtractHabitsConfigUseCase.forDate(habitsConfigTimeline, state.today)?.habits.orEmpty()
     }
   val todayDay =
-    remember(currentHabitsConfig, state.memos, state.today) {
-      buildHabitDay(state.today, currentHabitsConfig, ExtractDailyMemosUseCase.forDate(state.memos, state.today))
+    remember(activityMode, currentHabitsConfig, state.memos, state.today) {
+      if (activityMode == ActivityMode.HABITS) {
+        buildHabitDay(state.today, currentHabitsConfig, ExtractDailyMemosUseCase.forDate(state.memos, state.today))
+      } else {
+        null
+      }
     }
   val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
 

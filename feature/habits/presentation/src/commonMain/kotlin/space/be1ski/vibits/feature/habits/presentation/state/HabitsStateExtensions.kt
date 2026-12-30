@@ -8,7 +8,7 @@ import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 fun HabitsState.shouldStartPrewarm(
   inputs: PrewarmInputs,
   hasMemos: Boolean,
-): Boolean = hasMemos && !isInitialLoading && (needsCacheRefresh || inputs != lastStartedPrewarm)
+): Boolean = hasMemos && !isInitialLoading && inputs != lastStartedPrewarm
 
 fun HabitsState.prewarmFailedFor(inputs: PrewarmInputs): Boolean = lastFinishedPrewarm == PrewarmOutcome(inputs, failed = true)
 
