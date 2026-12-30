@@ -54,12 +54,4 @@ internal class SyncQueueRepositoryImpl(
         failedCount = failed,
       )
     }
-
-  override suspend fun getSyncStatus(): SyncStatus {
-    val operations = store.getAllOperations()
-    return SyncStatus(
-      pendingCount = operations.count { it.status == SyncOperationStatus.PENDING },
-      failedCount = operations.count { it.status == SyncOperationStatus.FAILED },
-    )
-  }
 }

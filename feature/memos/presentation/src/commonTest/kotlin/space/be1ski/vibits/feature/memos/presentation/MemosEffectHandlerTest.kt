@@ -23,6 +23,7 @@ import space.be1ski.vibits.feature.memos.presentation.effect.MemosWriteEffectHan
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadSyncDebounceDurationUseCase
+import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import space.be1ski.vibits.feature.sync.domain.test.FakeSyncEngine
 import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
@@ -77,32 +78,24 @@ class MemosEffectHandlerTest {
     }
 
   @Test
-  fun `when the server load succeeds then RemoteMemosLoaded is emitted`() =
+  fun `when the server load succeeds then RemoteMemosLoaded has the memos of the sync`() =
     runTest {
       val expectedMemos = listOf(Memo(name = "memos/1", content = "remote"))
-      val memosRepo =
-        FakeMemosRepository().apply {
-          listMemosResult = Result.success(expectedMemos)
-        }
-      val handler = createHandler(memosRepository = memosRepo)
+      val syncEngine = FakeSyncEngine().apply { performSyncResult = SyncResult.Success(expectedMemos) }
 
-      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
+      val actions = createHandler(syncEngine = syncEngine)(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(expectedMemos)), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(expectedMemos, emptyList())), actions)
     }
 
   @Test
   fun `when the server load fails then RemoteMemosFailed carries no status`() =
     runTest {
-      val memosRepo =
-        FakeMemosRepository().apply {
-          listMemosResult = Result.failure(IllegalStateException("boom"))
-        }
-      val handler = createHandler(memosRepository = memosRepo)
+      val syncEngine = FakeSyncEngine().apply { performSyncResult = SyncResult.Error("boom", IllegalStateException("boom"), memos = null) }
 
-      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
+      val actions = createHandler(syncEngine = syncEngine)(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD))), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD), null)), actions)
     }
 
   @Test
@@ -201,6 +194,7 @@ class MemosEffectHandlerTest {
   private fun createHandler(
     credentialsRepository: FakeCredentialsRepository = FakeCredentialsRepository(),
     memosRepository: FakeMemosRepository = FakeMemosRepository(),
+    syncEngine: FakeSyncEngine = FakeSyncEngine(),
   ): MemosEffectHandler {
     return MemosEffectHandler(
       credentialsHandler =
@@ -221,10 +215,9 @@ class MemosEffectHandlerTest {
         ),
       syncHandler =
         MemosSyncEffectHandler(
-          syncEngine = FakeSyncEngine(),
+          syncEngine = syncEngine,
           syncQueueRepository = FakeSyncQueueRepository(),
           loadSyncDebounceDuration = LoadSyncDebounceDurationUseCase(FakePreferencesRepository()),
-          loadCachedMemos = LoadCachedMemosUseCase(memosRepository),
         ),
     )
   }

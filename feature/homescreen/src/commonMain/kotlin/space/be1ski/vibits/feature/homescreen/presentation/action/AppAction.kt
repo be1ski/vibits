@@ -57,8 +57,6 @@ sealed interface AppAction : Action {
 
   /** UI state actions. */
   sealed interface UI : AppAction {
-    data object MarkAutoLoaded : UI
-
     data class SetPostsListExpanded(
       val expanded: Boolean,
     ) : UI

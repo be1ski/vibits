@@ -76,6 +76,7 @@ internal fun SwipeableTabContent(
       callbacks =
         FeedCallbacks(
           onFilterChange = { filter -> dispatchMemos(MemosAction.Loading.ChangePostFilter(filter)) },
+          onRefresh = { dispatchMemos(MemosAction.Loading.LoadMemos) },
           onMemoClick = { memo ->
             handleMemoClick(
               memo = memo,

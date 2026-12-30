@@ -18,7 +18,7 @@ class LocalWrites(
 ) {
   private val mutex = Mutex()
 
-  // Grows each time the online data is cleared: a sync that began before that must not write any more.
+  // Grows each time the online data is cleared: a sync that was asked for before that must not write any more.
   // The credentials cannot tell it: a renewed token of the same account leaves the data and the running sync valid.
   private var generation = 0
 
@@ -29,10 +29,19 @@ class LocalWrites(
    */
   suspend fun <R> whileIdle(block: suspend () -> R): R = mutex.withLock { block() }
 
+  suspend fun currentGeneration(): Int = mutex.withLock { generation }
+
   /**
-   * [block] reads what belongs to the current data and gets its generation for [inGeneration].
+   * For a block that only reads. Without a transaction it also works when the database can only be read.
    */
-  suspend fun <R> withGeneration(block: (Int) -> R): R = mutex.withLock { block(generation) }
+  suspend fun <R> withGeneration(
+    expected: Int,
+    block: () -> R,
+  ): R =
+    mutex.withLock {
+      checkGeneration(expected)
+      block()
+    }
 
   suspend fun <R> inGeneration(
     expected: Int,
@@ -42,11 +51,6 @@ class LocalWrites(
       checkGeneration(expected)
       transaction(block)
     }
-
-  /**
-   * The check of [inGeneration] alone. Without a transaction it also works when the database can only be read.
-   */
-  suspend fun ensureGeneration(expected: Int) = mutex.withLock { checkGeneration(expected) }
 
   private fun checkGeneration(expected: Int) = check(generation == expected) { "The online data was cleared during the sync" }
 

@@ -33,7 +33,5 @@ sealed interface OnboardingEffect {
     data object Completed : Notification
 
     data object Skipped : Notification
-
-    data object FirstCheckInCreated : Notification
   }
 }

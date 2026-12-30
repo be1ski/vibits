@@ -6,7 +6,6 @@ import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.platform.logging.LogLevel
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.memos.domain.usecase.LoadCachedMemosUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.LoadMemosUseCase
@@ -101,46 +100,36 @@ class MemosLoadEffectHandlerTest {
       assertEquals(listOf<MemosAction>(MemosAction.Loading.CachedMemosFailed), actions)
     }
 
-  // ========== LoadRemoteMemos Tests ==========
+  // ========== LoadLocalMemos Tests ==========
 
   @Test
-  fun `when the server load succeeds then RemoteMemosLoaded is emitted`() =
+  fun `when the local load succeeds then RemoteMemosLoaded is emitted`() =
     runTest {
       val handler = createHandler(listMemosResult = Result.success(listOf(testMemo)))
 
-      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
+      val actions = handler(MemosEffect.LoadLocalMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo))), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), emptyList())), actions)
     }
 
   @Test
-  fun `when the server load returns no memos then RemoteMemosLoaded carries an empty list`() =
+  fun `when the local load returns no memos then RemoteMemosLoaded carries an empty list`() =
     runTest {
       val handler = createHandler(listMemosResult = Result.success(emptyList()))
 
-      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
+      val actions = handler(MemosEffect.LoadLocalMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(emptyList())), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosLoaded(emptyList(), emptyList())), actions)
     }
 
   @Test
-  fun `when the server answers with an http error then RemoteMemosFailed carries the status`() =
-    runTest {
-      val handler = createHandler(listMemosResult = Result.failure(MemosHttpException(503)))
-
-      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
-
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(503, ServerFailure.Retry.LOAD))), actions)
-    }
-
-  @Test
-  fun `when the connection drops then RemoteMemosFailed carries no status`() =
+  fun `when the local memos cannot be read then RemoteMemosFailed offers to load again`() =
     runTest {
       val handler = createHandler(listMemosResult = Result.failure(IllegalStateException("boom")))
 
-      val actions = handler(MemosEffect.LoadRemoteMemos).toList()
+      val actions = handler(MemosEffect.LoadLocalMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD))), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD), null)), actions)
     }
 
   // ========== RefreshMemos Tests ==========
@@ -207,12 +196,12 @@ class MemosLoadEffectHandlerTest {
   // ========== Cancellation Tests ==========
 
   @Test
-  fun `when LoadRemoteMemos cancelled then CancellationException propagates`() =
+  fun `when LoadLocalMemos cancelled then CancellationException propagates`() =
     runTest {
       val handler = createHandler(listMemosResult = Result.failure(CancellationException("cancelled")))
 
       assertFailsWith<CancellationException> {
-        handler(MemosEffect.LoadRemoteMemos).toList()
+        handler(MemosEffect.LoadLocalMemos).toList()
       }
     }
 
@@ -225,11 +214,11 @@ class MemosLoadEffectHandlerTest {
       val handler = createHandler(cachedMemos = memos, listMemosResult = Result.success(memos))
 
       val cachedActions = handler(MemosEffect.LoadCachedMemos).toList()
-      val remoteActions = handler(MemosEffect.LoadRemoteMemos).toList()
+      val localActions = handler(MemosEffect.LoadLocalMemos).toList()
       val refreshActions = handler(MemosEffect.RefreshMemos).toList()
 
       assertIs<MemosAction.Loading.CachedMemosLoaded>(cachedActions[0])
-      assertIs<MemosAction.Loading.RemoteMemosLoaded>(remoteActions[0])
+      assertIs<MemosAction.Loading.RemoteMemosLoaded>(localActions[0])
       assertIs<MemosAction.Loading.MemosLoaded>(refreshActions[0])
     }
 }

@@ -18,12 +18,17 @@ import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
 import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
 import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
+import space.be1ski.vibits.feature.sync.domain.SyncEngine
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class SyncAccountChangeTest {
@@ -194,6 +199,99 @@ class SyncAccountChangeTest {
       assertEquals(SyncResult.Success(listOf(memoOfB)), sync.await())
       assertEquals(listOf(accountB), server.requests.toList())
     }
+
+  @Test
+  fun `when the online data is cleared and the credentials stay then a sync that waited asks nothing and stores nothing`() =
+    runTest {
+      val server = FakeMemosServer(memoOfA)
+      val device = deviceOfA(server)
+      device.memos.createMemo("unsent")
+
+      val result = resultOfWaitingSync(server, device) { device.offlineFirst.clearOnlineData(afterwards = {}) }
+
+      assertEquals(listOf(accountA), server.requests.toList())
+      assertEquals(emptyList(), device.cache.readMemos())
+      assertEquals(emptyList(), device.queue.getAllOperations())
+      assertClearedDuringTheSync(result)
+    }
+
+  @Test
+  fun `when the online data is cleared and the account changes then a sync that waited asks nothing with the new credentials`() =
+    runTest {
+      val server = FakeMemosServer(memoOfA)
+      val device = deviceOfA(server)
+
+      val result =
+        resultOfWaitingSync(server, device) {
+          device.offlineFirst.clearOnlineData(afterwards = { device.credentials.save(accountB) })
+        }
+
+      assertEquals(listOf(accountA), server.requests.toList())
+      assertClearedDuringTheSync(result)
+    }
+
+  @Test
+  fun `when the online data is cleared then a keep-server sync that waited leaves an operation queued afterwards alone`() =
+    runTest {
+      val server = FakeMemosServer(memoOfA)
+      val device = deviceOfA(server)
+      // IN_PROGRESS shows that not even the interrupted operations have been reset.
+      val queuedAfterwards =
+        SyncOperation(
+          "op-1",
+          SyncOperationType.CREATE,
+          memoName = "local_1",
+          content = "note of B",
+          status = SyncOperationStatus.IN_PROGRESS,
+        )
+
+      val result =
+        resultOfWaitingSync(server, device, waiting = { forceServerSync(setOf("op-1")) }) {
+          device.offlineFirst.clearOnlineData(afterwards = { device.credentials.save(accountB) })
+          device.queue.addOperation(queuedAfterwards)
+        }
+
+      assertEquals(listOf(queuedAfterwards), device.queue.getAllOperations())
+      assertClearedDuringTheSync(result)
+    }
+
+  @Test
+  fun `when only the token is renewed then a sync that waited succeeds with the new token`() =
+    runTest {
+      val server = FakeMemosServer(memoOfA)
+      val device = deviceOfA(server)
+      val renewed = accountA.copy(token = "renewed-token")
+
+      val result = resultOfWaitingSync(server, device) { device.credentials.save(renewed) }
+
+      assertEquals(SyncResult.Success(listOf(memoOfA)), result)
+      assertEquals(listOf(accountA, renewed), server.requests.toList())
+    }
+
+  /** Holds one sync in its list request, starts [waiting] behind it, makes the [change] and lets the first one go on. */
+  private suspend fun TestScope.resultOfWaitingSync(
+    server: FakeMemosServer,
+    device: SyncDevice,
+    waiting: suspend SyncEngine.() -> SyncResult = { performSync() },
+    change: suspend () -> Unit,
+  ): SyncResult {
+    lateinit var waitingSync: Deferred<SyncResult>
+    var hasWaited = false
+    server.beforeListReturns = {
+      waitingSync = async(start = CoroutineStart.UNDISPATCHED) { device.engine.waiting() }
+      hasWaited = waitingSync.isActive
+      change()
+    }
+    device.engine.performSync()
+    assertTrue(hasWaited)
+    return waitingSync.await()
+  }
+
+  private fun assertClearedDuringTheSync(result: SyncResult) {
+    val error = assertIs<SyncResult.Error>(result)
+    assertEquals("The online data was cleared during the sync", error.message)
+    assertNull(error.memos)
+  }
 
   @Test
   fun `when the new credentials cannot be saved then the data stays cleared, the caller gets the failure and the next sync runs`() =
