@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
@@ -54,7 +54,7 @@ import kotlin.test.assertTrue
 class YearTimelineUiTest {
   private val today = LocalDate(2026, 11, 29)
   private val year = ActivityRange.Year(2026)
-  private val timeZone = TimeZone.currentSystemDefault()
+  private val timeZone = TimeZoneContext.System.currentTimeZone()
   private val memos =
     listOf(noonMemo("memos/c1", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", LocalDate(2025, 12, 1), timeZone))
   private val inSummary = hasAnyAncestor(hasTestTag(StatsTestTags.SUMMARY_MAP))

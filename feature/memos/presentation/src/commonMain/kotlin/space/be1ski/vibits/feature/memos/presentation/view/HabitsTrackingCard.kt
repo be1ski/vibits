@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
@@ -36,7 +36,7 @@ internal fun HabitsTrackingCard(
   dateFormatter: DateFormatter,
   demoMode: Boolean = false,
 ) {
-  val timeZone = TimeZone.currentSystemDefault()
+  val timeZone = TimeZoneContext.System.currentTimeZone()
 
   // Extract date from tracking memo content
   val trackedDate = extractDateFromTrackingContent(memo.content)

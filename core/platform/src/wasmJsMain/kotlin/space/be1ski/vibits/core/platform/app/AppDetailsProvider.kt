@@ -1,12 +1,14 @@
 package space.be1ski.vibits.core.platform.app
 
+import space.be1ski.vibits.core.env.BuildConfig
+
 /**
  * Web implementation.
  */
 actual class AppDetailsProvider {
   actual fun load(): AppDetails =
     AppDetails(
-      version = "web",
+      version = "web ${BuildConfig.APP_VERSION}",
       environment = "web",
       credentialsStore = "in-memory",
       memosDatabase = "in-memory",

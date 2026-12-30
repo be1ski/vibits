@@ -8,12 +8,13 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
+import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.NavigateActivityRangeUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
+import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
-import space.be1ski.vibits.feature.homescreen.presentation.todayEditorAction
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
@@ -61,7 +62,8 @@ internal fun rememberScaffoldCallbacks(
   val onOpenTodayEditor =
     remember(onHabitsAction, habitsTimeline, memos, clock) {
       {
-        todayEditorAction(habitsTimeline, memos, clock())?.let(onHabitsAction)
+        val today = clock()
+        openDayAction(habitsTimeline, today, ExtractDailyMemosUseCase.forDate(memos, today))?.let(onHabitsAction)
         Unit
       }
     }

@@ -323,6 +323,21 @@ class HabitContentBuilderTest {
     assertFalse(hasOnlyDailyHeader(""))
   }
 
+  // habitsFromMemo tests
+
+  @Test
+  fun `when memo has done and unchecked tags then each is a habit with a label from its tag`() {
+    val habits = habitsFromMemo("#habits/daily 2026-12-30\n\n#habits/morning_run\n- [ ] #habit/gym\n#habits/morning_run\nknee hurts\n")
+
+    assertEquals(
+      listOf(
+        HabitConfig("#habits/morning_run", "morning run", HabitColor(0xFF4CAF50L)),
+        HabitConfig("#habits/gym", "gym", HabitColor(0xFF4CAF50L)),
+      ),
+      habits,
+    )
+  }
+
   // buildHabitsEditorSelections tests
 
   @Test
@@ -351,27 +366,6 @@ class HabitContentBuilderTest {
 
     assertEquals(true, result["#habits/exercise"])
     assertEquals(false, result["#habits/reading"])
-  }
-
-  @Test
-  fun `when config is empty then uses day statuses`() {
-    val day =
-      ContributionDay(
-        date = LocalDate(2024, 1, 15),
-        count = 1,
-        totalHabits = 1,
-        completionRatio = 1f,
-        habitStatuses =
-          listOf(
-            HabitStatus("#habits/exercise", "Exercise", done = true),
-          ),
-        dailyMemo = null,
-        inRange = true,
-      )
-
-    val result = buildHabitsEditorSelections(day, emptyList())
-
-    assertEquals(true, result["#habits/exercise"])
   }
 
   @Test

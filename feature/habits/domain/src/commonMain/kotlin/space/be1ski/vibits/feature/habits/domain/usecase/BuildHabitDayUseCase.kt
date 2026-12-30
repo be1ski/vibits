@@ -7,7 +7,7 @@ import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 
 /**
- * Builds a ContributionDay for a specific date with habits configuration.
+ * Builds a ContributionDay for a specific date with habits configuration; null when there are neither habits nor a memo.
  */
 object BuildHabitDayUseCase {
   operator fun invoke(
@@ -15,7 +15,7 @@ object BuildHabitDayUseCase {
     habitsConfig: List<HabitConfig>,
     dailyMemo: DailyMemo?,
   ): ContributionDay? {
-    if (habitsConfig.isEmpty()) {
+    if (habitsConfig.isEmpty() && dailyMemo == null) {
       return null
     }
     val statuses = buildHabitStatuses(dailyMemo?.content, habitsConfig)

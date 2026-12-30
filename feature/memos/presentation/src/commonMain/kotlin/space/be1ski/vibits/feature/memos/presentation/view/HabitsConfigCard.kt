@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
@@ -33,7 +33,7 @@ internal fun HabitsConfigCard(
   dateFormatter: DateFormatter,
   demoMode: Boolean = false,
 ) {
-  val timeZone = TimeZone.currentSystemDefault()
+  val timeZone = TimeZoneContext.System.currentTimeZone()
   val habits = parseConfigFromContent(memo.content)
 
   Column(verticalArrangement = Arrangement.spacedBy(Indent.xs)) {

@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.habits.domain.usecase
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -159,7 +160,7 @@ class EarliestMemoDateUseCaseTest {
         content = "Regular memo",
         createTime = KtInstant.parse("2024-01-15T23:00:00Z"),
       )
-    val tokyoTimeZone = TimeZone.of("Asia/Tokyo")
+    val tokyoTimeZone = TimeZoneContext.System.get("Asia/Tokyo")
 
     val result = EarliestMemoDateUseCase(listOf(memo), tokyoTimeZone)
 
