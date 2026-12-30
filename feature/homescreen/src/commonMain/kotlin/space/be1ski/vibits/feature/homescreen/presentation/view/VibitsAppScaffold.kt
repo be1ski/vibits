@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
-import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_create_memo
 import space.be1ski.vibits.core.strings.generated.action_track_today
@@ -37,7 +36,6 @@ import space.be1ski.vibits.feature.homescreen.presentation.currentRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 
 @Composable
 internal fun VibitsAppScaffold(
@@ -45,9 +43,6 @@ internal fun VibitsAppScaffold(
   appState: AppState,
   memosState: MemosState,
   habitsState: HabitsState,
-  currentLanguage: AppLanguage,
-  currentTheme: AppTheme,
-  syncDebounceSeconds: Int,
   today: LocalDate,
   clock: () -> LocalDate,
 ) {
@@ -70,9 +65,6 @@ internal fun VibitsAppScaffold(
       today = shell.today,
       prewarmInputs = shell.prewarmInputs,
       callbacks = shell.callbacks,
-      currentLanguage = currentLanguage,
-      currentTheme = currentTheme,
-      syncDebounceSeconds = syncDebounceSeconds,
       feedListState = shell.feedListState,
       dateFormatter = shell.dateFormatter,
     )
@@ -113,9 +105,6 @@ private fun ScaffoldContent(
   today: LocalDate,
   prewarmInputs: PrewarmInputs,
   callbacks: ScaffoldCallbacks,
-  currentLanguage: AppLanguage,
-  currentTheme: AppTheme,
-  syncDebounceSeconds: Int,
   feedListState: LazyListState,
   dateFormatter: DateFormatter,
 ) {
@@ -130,15 +119,7 @@ private fun ScaffoldContent(
     modifier = Modifier.padding(padding).padding(Indent.m).fillMaxSize(),
     verticalArrangement = Arrangement.spacedBy(Indent.s),
   ) {
-    MemosHeader(
-      memosState,
-      appState,
-      features.memos::send,
-      features.settings::send,
-      currentLanguage,
-      currentTheme,
-      syncDebounceSeconds,
-    )
+    MemosHeader(memosState, features.memos::send, features::openSettings)
     StatusLines(memosState, resolveStatusLine(memosState, habitsState, prewarmInputs), features.memos::send)
 
     if (appState.selectedScreen != Screen.FEED) {

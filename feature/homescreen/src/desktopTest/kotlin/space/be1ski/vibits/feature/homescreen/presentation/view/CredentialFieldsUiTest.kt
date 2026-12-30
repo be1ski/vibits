@@ -429,7 +429,7 @@ class CredentialFieldsUiTest {
         field(SERVER_ADDRESS).performTextReplacement("https://typed.example")
         waitForIdle()
 
-        state = openSettings(state, "https://saved.example")
+        state = openSettings(settingsReducer(SettingsAction.Dialog.Dismiss, state).state, "https://saved.example")
         field(SERVER_ADDRESS).assertTextContains("https://saved.example")
       }
     }

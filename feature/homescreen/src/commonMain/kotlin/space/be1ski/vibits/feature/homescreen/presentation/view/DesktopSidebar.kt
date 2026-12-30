@@ -70,7 +70,6 @@ import space.be1ski.vibits.core.strings.generated.title_new_memo
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.platform.hoverAware
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
-import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
@@ -82,7 +81,8 @@ private val SIDEBAR_WIDTH = 256.dp
 
 @Composable
 internal fun DesktopSidebar(
-  appState: AppState,
+  selectedScreen: Screen?,
+  settingsOpen: Boolean,
   todayHabits: TodayHabits,
   memosState: MemosState,
   onAppAction: (AppAction) -> Unit,
@@ -97,7 +97,13 @@ internal fun DesktopSidebar(
   ) {
     Column(modifier = Modifier.padding(Indent.s)) {
       SidebarHeader(memosState, dispatchMemos)
-      SidebarNavigation(appState, onAppAction, callbacks.onClearSelection, callbacks.onFeedScrollToTop)
+      SidebarNavigation(
+        selectedScreen = selectedScreen,
+        onAppAction = onAppAction,
+        onClearSelection = callbacks.onClearSelection,
+        onSelectScreen = callbacks.onSelectScreen,
+        onFeedScrollToTop = callbacks.onFeedScrollToTop,
+      )
       Spacer(modifier = Modifier.weight(1f))
       if (updateAvailability != null) {
         UpdatePill(
@@ -108,7 +114,7 @@ internal fun DesktopSidebar(
         )
       }
       SidebarActions(
-        selectedScreen = appState.selectedScreen,
+        settingsOpen = settingsOpen,
         todayHabits = todayHabits,
         onOpenTodayEditor = callbacks.onOpenTodayEditor,
         onOpenConfigDialog = callbacks.onOpenConfigDialog,
@@ -121,60 +127,53 @@ internal fun DesktopSidebar(
 
 @Composable
 private fun SidebarNavigation(
-  appState: AppState,
+  selectedScreen: Screen?,
   onAppAction: (AppAction) -> Unit,
   onClearSelection: () -> Unit,
+  onSelectScreen: (Screen) -> Unit,
   onFeedScrollToTop: () -> Unit,
 ) {
+  val onTabClick = { screen: Screen ->
+    onClearSelection()
+    if (selectedScreen == screen) {
+      if (screen == Screen.FEED) {
+        onFeedScrollToTop()
+      } else {
+        onAppAction(AppAction.TimeRange.ResetToHome(currentLocalDate()))
+      }
+    } else {
+      onSelectScreen(screen)
+    }
+  }
+
   Column(verticalArrangement = Arrangement.spacedBy(Indent.x3s)) {
     SidebarNavItem(
       icon = Icons.Filled.CheckCircle,
       label = stringResource(Res.string.nav_habits),
-      selected = appState.selectedScreen == Screen.HABITS,
+      selected = selectedScreen == Screen.HABITS,
       testTag = AppShellTestTags.SIDEBAR_NAV_HABITS,
-      onClick = {
-        onClearSelection()
-        if (appState.selectedScreen == Screen.HABITS) {
-          onAppAction(AppAction.TimeRange.ResetToHome(currentLocalDate()))
-        } else {
-          onAppAction(AppAction.Navigation.SelectScreen(Screen.HABITS))
-        }
-      },
+      onClick = { onTabClick(Screen.HABITS) },
     )
     SidebarNavItem(
       icon = Icons.AutoMirrored.Filled.StickyNote2,
       label = stringResource(Res.string.nav_memos),
-      selected = appState.selectedScreen == Screen.STATS,
+      selected = selectedScreen == Screen.STATS,
       testTag = AppShellTestTags.SIDEBAR_NAV_STATS,
-      onClick = {
-        onClearSelection()
-        if (appState.selectedScreen == Screen.STATS) {
-          onAppAction(AppAction.TimeRange.ResetToHome(currentLocalDate()))
-        } else {
-          onAppAction(AppAction.Navigation.SelectScreen(Screen.STATS))
-        }
-      },
+      onClick = { onTabClick(Screen.STATS) },
     )
     SidebarNavItem(
       icon = Icons.AutoMirrored.Filled.List,
       label = stringResource(Res.string.nav_feed),
-      selected = appState.selectedScreen == Screen.FEED,
+      selected = selectedScreen == Screen.FEED,
       testTag = AppShellTestTags.SIDEBAR_NAV_FEED,
-      onClick = {
-        onClearSelection()
-        if (appState.selectedScreen == Screen.FEED) {
-          onFeedScrollToTop()
-        } else {
-          onAppAction(AppAction.Navigation.SelectScreen(Screen.FEED))
-        }
-      },
+      onClick = { onTabClick(Screen.FEED) },
     )
   }
 }
 
 @Composable
 private fun SidebarActions(
-  selectedScreen: Screen,
+  settingsOpen: Boolean,
   todayHabits: TodayHabits,
   onOpenTodayEditor: () -> Unit,
   onOpenConfigDialog: () -> Unit,
@@ -218,7 +217,7 @@ private fun SidebarActions(
     SidebarNavItem(
       icon = Icons.Filled.Settings,
       label = stringResource(Res.string.nav_settings),
-      selected = selectedScreen == Screen.SETTINGS,
+      selected = settingsOpen,
       testTag = AppShellTestTags.SIDEBAR_SETTINGS,
       onClick = onSettingsClick,
     )
