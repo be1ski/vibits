@@ -195,6 +195,10 @@ class OnboardingUseCasesTest {
     assertCreatedHabit("Read every day", HabitConfig("#habits/read_every_day", "Read every day", HabitColor(0xFF2196F3L)))
 
   @Test
+  fun `when habit name has a bar then label is kept and tag has an underscore`() =
+    assertCreatedHabit("Gym | evening", HabitConfig("#habits/gym_evening", "Gym | evening", HabitColor(0xFF2196F3L)))
+
+  @Test
   fun `when habit name is upper case then label is kept and tag is lower case`() =
     assertCreatedHabit("GYM", HabitConfig("#habits/gym", "GYM", HabitColor(0xFF2196F3L)))
 
