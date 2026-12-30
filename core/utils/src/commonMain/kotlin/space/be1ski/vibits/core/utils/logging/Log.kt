@@ -46,10 +46,10 @@ object Log : SynchronizedObject() {
     throwable: Throwable? = null,
   ) {
     val fullMessage =
-      if (throwable != null) {
-        "$message: ${throwable.logName()}: ${throwable.message}"
-      } else {
-        message
+      when (throwable) {
+        null -> message
+        is LogSafeMessage -> "$message: ${throwable.logName()}: ${throwable.message}"
+        else -> "$message: ${throwable.logName()}"
       }
     record(LogLevel.ERROR, tag, fullMessage)
   }
@@ -103,10 +103,22 @@ data class LogEntry(
 fun Throwable.logName(): String? = this::class.simpleName
 
 private const val DEFAULT_URL_MAX_LENGTH = 50
+private const val QUERY_OR_FRAGMENT = "?#"
+private val WEB_SCHEMES = listOf("https://", "http://")
 
 /**
- * Masks a URL for safe logging, truncating to the specified length.
+ * Masks a URL for safe logging: drops the user, the password, the query and the fragment, then truncates to the
+ * specified length. A password can hold any character, so everything up to the last `@` goes, except for a scheme of the
+ * web. With a `?` or `#` before that `@` it is unknown where the host is, and only the scheme is left.
  */
 fun String.maskUrl(maxLength: Int = DEFAULT_URL_MAX_LENGTH): String {
-  return take(maxLength) + if (length > maxLength) "..." else ""
+  val scheme = WEB_SCHEMES.find { startsWith(it, ignoreCase = true) }.orEmpty()
+  val lastAt = lastIndexOf('@')
+  val address =
+    when {
+      indexOfFirst { it in QUERY_OR_FRAGMENT } in 0..<lastAt -> "$scheme..."
+      lastAt >= 0 -> scheme + substring(lastAt + 1)
+      else -> this
+    }.takeWhile { it !in QUERY_OR_FRAGMENT }
+  return address.take(maxLength) + if (address.length > maxLength) "..." else ""
 }
