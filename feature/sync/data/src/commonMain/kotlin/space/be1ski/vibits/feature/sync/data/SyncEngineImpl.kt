@@ -50,7 +50,10 @@ internal class SyncEngineImpl(
     syncMutex.withLock {
       _isSyncing.value = true
       try {
-        block()
+        runSuspendCatching { block() }.getOrElse { e ->
+          Log.e(TAG, "Sync could not start", e)
+          SyncResult.Error(e.message ?: "Sync could not start", e)
+        }
       } finally {
         _isSyncing.value = false
       }

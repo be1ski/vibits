@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.auth.domain.repository.CredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
@@ -625,6 +626,57 @@ class SyncEngineImplTest {
       assertTrue(remoteSource.updateCalls > 0)
     }
 
+  // ========== Local Storage Failure Tests ==========
+
+  @Test
+  fun `when credentials cannot be read then performSync returns Error`() =
+    runTest {
+      val result = createEngineWithUnreadableCredentials().performSync()
+
+      assertEquals("keychain locked", assertIs<SyncResult.Error>(result).message)
+    }
+
+  @Test
+  fun `when credentials cannot be read then forceServerSync returns Error`() =
+    runTest {
+      val result = createEngineWithUnreadableCredentials().forceServerSync(emptySet())
+
+      assertEquals("keychain locked", assertIs<SyncResult.Error>(result).message)
+    }
+
+  @Test
+  fun `when credentials cannot be read then forceLocalSync returns Error`() =
+    runTest {
+      val result = createEngineWithUnreadableCredentials().forceLocalSync()
+
+      assertEquals("keychain locked", assertIs<SyncResult.Error>(result).message)
+    }
+
+  @Test
+  fun `when interrupted operations cannot be reset then performSync returns Error`() =
+    runTest {
+      val (engine, _, syncQueue) = createEngine()
+      syncQueue.resetInProgressFailure = IllegalStateException("disk I/O error")
+
+      val result = engine.performSync()
+
+      assertEquals("disk I/O error", assertIs<SyncResult.Error>(result).message)
+    }
+
+  private fun createEngineWithUnreadableCredentials(): SyncEngineImpl {
+    val unreadableCredentials =
+      object : CredentialsRepository by FakeCredentialsRepository() {
+        override fun load(): Credentials = error("keychain locked")
+      }
+    val syncQueue = FakeSyncQueueRepository()
+    return SyncEngineImpl(
+      memosRemoteSource = FakeMemosRemoteSource(),
+      credentialsRepository = unreadableCredentials,
+      syncQueue = syncQueue,
+      offlineFirstRepository = OfflineFirstMemosRepository(FakeMemoCache(), syncQueue),
+    )
+  }
+
   // ========== Cancellation Tests ==========
 
   @Test
@@ -778,6 +830,7 @@ class SyncEngineImplTest {
     val operations = mutableListOf<SyncOperation>()
     var resetInProgressCalls = 0
       private set
+    var resetInProgressFailure: Exception? = null
 
     override suspend fun addOperation(operation: SyncOperation) {
       operations.add(operation)
@@ -833,6 +886,7 @@ class SyncEngineImplTest {
 
     override suspend fun resetInProgressToPending() {
       resetInProgressCalls++
+      resetInProgressFailure?.let { throw it }
       operations.replaceAll { op ->
         if (op.status == SyncOperationStatus.IN_PROGRESS) {
           op.copy(status = SyncOperationStatus.PENDING)

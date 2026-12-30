@@ -2,26 +2,35 @@
 
 package space.be1ski.vibits.core.elm
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.DEFAULT_CONCURRENCY
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapMerge
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
+import space.be1ski.vibits.core.utils.logging.Log
+
+private const val TAG = "FeatureImpl"
 
 /**
  * Default implementation of [Feature] that processes actions, commands, and notifications using channels and flows.
  *
  * This implementation uses unbounded channels for actions, commands, and notifications, ensuring that no events
- * are lost even under high load. Actions are processed sequentially, while commands can be
- * processed concurrently (controlled by [concurrency]).
+ * are lost even under high load. Actions are processed sequentially. Every command starts at once and runs
+ * concurrently with the others, however many are still running.
+ *
+ * A command that throws is logged and ends alone: the actions it emitted before are kept, no action reports the
+ * failure, and other commands go on. An effect handler that needs the reducer to know must catch and emit an action.
+ * An exception from the reducer is not caught and reaches the scope passed to [launchIn].
  *
  * Commands are processed internally by the EffectHandler. Notifications are exposed to external
  * observers (coordinators, UI) and never reach the EffectHandler.
@@ -44,17 +53,12 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * @param reducer The reducer that processes actions and produces state changes, commands, and notifications
  * @param effectHandler The handler that processes commands and produces actions
  * @param initialCommands Commands to process immediately when [launchIn] is called
- * @param concurrency The number of concurrent coroutines to process commands.
- *   Defaults to [DEFAULT_CONCURRENCY]. Increase this value if your effect handler
- *   performs many parallel operations.
  */
-@OptIn(FlowPreview::class)
-public open class FeatureImpl<Action, State, Command, Notification>(
+public open class FeatureImpl<Action, State, Command : Any, Notification>(
   initialState: State,
   private val reducer: Reducer<Action, State, Command, Notification>,
   private val effectHandler: EffectHandler<Command, Action>,
   private val initialCommands: List<Command> = emptyList(),
-  private val concurrency: Int = DEFAULT_CONCURRENCY,
 ) : Feature<Action, State, Command, Notification> {
   private val _state: MutableStateFlow<State> = MutableStateFlow(initialState)
   override val state: StateFlow<State> = _state.asStateFlow()
@@ -73,7 +77,7 @@ public open class FeatureImpl<Action, State, Command, Notification>(
 
     commandQueue
       .receiveAsFlow()
-      .flatMapMerge(concurrency) { effectHandler(it) }
+      .flatMapMerge(concurrency = Int.MAX_VALUE, transform = ::runCommand)
       .onEach(::send)
       .launchIn(scope)
 
@@ -90,6 +94,14 @@ public open class FeatureImpl<Action, State, Command, Notification>(
     effects.commands.forEach(::enqueueCommand)
     effects.notifications.forEach(::emitNotification)
   }
+
+  private fun runCommand(command: Command): Flow<Action> =
+    flow { emitAll(effectHandler(command)) }
+      .catch { e ->
+        // The exception message is left out: it can quote a token or a memo.
+        Log.e(TAG, "Command ${command::class.simpleName} failed: ${e::class.simpleName}")
+        if (e is CancellationException) throw e
+      }
 
   private fun enqueueCommand(command: Command) {
     commandQueue.trySend(command)
