@@ -21,6 +21,12 @@ object DesktopStoragePaths {
 
   fun databasePath(): String = appDataDir().resolve("memos.db").toString()
 
+  fun offlineMemosPath(): String {
+    val env = environmentLabel()
+    val folder = if (env == "prod") "Vibits" else "Vibits-$env"
+    return Paths.get(System.getProperty("user.home"), "Documents", folder, "memos.json").toString()
+  }
+
   fun environmentLabel(): String = environmentSuffix().ifBlank { "prod" }
 
   private fun appDataDir(): Path {

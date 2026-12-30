@@ -2,20 +2,18 @@ package space.be1ski.vibits.feature.memos.data.platform
 
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import space.be1ski.vibits.core.platform.app.DesktopStoragePaths
 import space.be1ski.vibits.feature.memos.data.internal.decodeOfflineMemos
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosFileDto
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
-import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
 import kotlin.io.path.createTempFile
 
 actual fun createOfflineMemoStorage(): OfflineMemoStorage = DesktopOfflineMemoStorage()
 
 private class DesktopOfflineMemoStorage : OfflineMemoStorage {
-  private val fileName = "memos.json"
-
   @OptIn(ExperimentalSerializationApi::class)
   private val json =
     Json {
@@ -57,9 +55,5 @@ private class DesktopOfflineMemoStorage : OfflineMemoStorage {
     }
   }
 
-  private fun getFile(): File {
-    val home = System.getProperty("user.home")
-    val documentsDir = Paths.get(home, "Documents", "Vibits").toFile()
-    return File(documentsDir, fileName)
-  }
+  private fun getFile(): File = File(DesktopStoragePaths.offlineMemosPath())
 }

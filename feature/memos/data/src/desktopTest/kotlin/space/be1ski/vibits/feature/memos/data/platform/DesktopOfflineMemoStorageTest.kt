@@ -1,11 +1,15 @@
 package space.be1ski.vibits.feature.memos.data.platform
 
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.junit.Assume.assumeNotNull
 import org.junit.Assume.assumeTrue
+import space.be1ski.vibits.core.platform.app.AppDetailsProvider
+import space.be1ski.vibits.feature.memos.data.MemoStorageManagerImpl
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemoDto
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosFileDto
+import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosRepository
 import java.io.File
 import java.io.IOException
 import java.nio.charset.CharacterCodingException
@@ -15,6 +19,7 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -22,6 +27,48 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class DesktopOfflineMemoStorageTest {
+  // The texts of 1.8.1 byte for byte: it leaves out what equals a default, in an empty list the key itself.
+  private val emptyListOf181 = "{}"
+  private val listOf181 =
+    """
+    {
+        "memos": [
+            {
+                "name": "memos/1",
+                "content": "Morning run",
+                "createTime": "2026-12-01T08:00:00Z",
+                "updateTime": "2026-12-02T09:30:00Z"
+            },
+            {
+                "name": "memos/2",
+                "content": "No times"
+            },
+            {
+                "name": "memos/3",
+                "createTime": "2026-12-03T10:00:00Z",
+                "updateTime": "2026-12-03T10:00:00Z"
+            }
+        ]
+    }
+    """.trimIndent()
+  private val memosOf181 =
+    OfflineMemosFileDto(
+      memos =
+        listOf(
+          OfflineMemoDto("memos/1", "Morning run", createTime = "2026-12-01T08:00:00Z", updateTime = "2026-12-02T09:30:00Z"),
+          OfflineMemoDto("memos/2", "No times", createTime = null, updateTime = null),
+          OfflineMemoDto("memos/3", "", createTime = "2026-12-03T10:00:00Z", updateTime = "2026-12-03T10:00:00Z"),
+        ),
+    )
+  private val emptyListWithKey =
+    """
+    {
+        "memos": []
+    }
+    """.trimIndent()
+  private val truncated = listOf181.substringBefore("No times")
+  private val otherShape = """{"version":2,"items":[{"text":"two years of notes"}]}"""
+
   @Test
   fun `when the memos file cannot be replaced then save throws and leaves no temporary file`() =
     withTemporaryHome { home ->
@@ -211,6 +258,135 @@ class DesktopOfflineMemoStorageTest {
     withTemporaryHome {
       assertEquals(OfflineMemosFileDto(memos = emptyList()), createOfflineMemoStorage().load())
     }
+
+  @Test
+  fun `when memos json is an empty list, with the key or as 1_8_1 wrote it, then load returns no memos and a memo can be created`() =
+    listOf(emptyListOf181, emptyListWithKey).forEach { stored ->
+      withTemporaryHome { home ->
+        writeMemosJson(home, stored)
+
+        assertEquals(OfflineMemosFileDto(memos = emptyList()), createOfflineMemoStorage().load(), stored)
+
+        runTest { OfflineMemosRepository(createOfflineMemoStorage()).createMemo("Hello") }
+        assertEquals(listOf("Hello"), createOfflineMemoStorage().load().memos.map { it.content }, stored)
+      }
+    }
+
+  @Test
+  fun `when memos json is a list of 1_8_1 then load returns its memos and saving them writes the same text`() =
+    withTemporaryHome { home ->
+      val file = writeMemosJson(home, listOf181)
+
+      val loaded = createOfflineMemoStorage().load()
+      createOfflineMemoStorage().save(loaded)
+
+      assertEquals(memosOf181, loaded)
+      assertEquals(listOf181, file.readText())
+    }
+
+  @Test
+  fun `when an empty list is saved then memos json holds the key memos`() =
+    withTemporaryHome { home ->
+      createOfflineMemoStorage().save(OfflineMemosFileDto(memos = emptyList()))
+
+      assertEquals(emptyListWithKey, File(home, "Documents/Vibits/memos.json").readText())
+    }
+
+  @Test
+  fun `when memos json is an object of another shape then the load error does not contain its text`() =
+    withTemporaryHome { home ->
+      writeMemosJson(home, otherShape)
+
+      val error = assertFailsWith<SerializationException> { createOfflineMemoStorage().load() }
+
+      assertFalse(error.stackTraceToString().contains("two years of notes"), error.message)
+    }
+
+  @Test
+  fun `when memos json is truncated then no write of the repository succeeds or changes it`() = assertWritesFailAndKeep(truncated)
+
+  @Test
+  fun `when memos json is an object of another shape then no write of the repository succeeds or changes it`() =
+    assertWritesFailAndKeep(otherShape)
+
+  @Test
+  fun `when memos json cannot be read then clearAll replaces it with an empty list`() =
+    listOf(truncated, otherShape).forEach { stored ->
+      withTemporaryHome { home ->
+        val file = writeMemosJson(home, stored)
+
+        MemoStorageManagerImpl(createOfflineMemoStorage()).clearAll()
+
+        assertEquals(emptyListWithKey, file.readText(), stored)
+      }
+    }
+
+  @Test
+  fun `when a run in dev saves then it uses its own file and leaves the file of the release`() =
+    withTemporaryHome { home ->
+      val release = writeMemosJson(home, listOf181)
+      val saved = OfflineMemosFileDto(memos = listOf(OfflineMemoDto(name = "memos/1", content = "A trial")))
+
+      withEnvironment("dev") {
+        assertEquals(OfflineMemosFileDto(memos = emptyList()), createOfflineMemoStorage().load())
+        createOfflineMemoStorage().save(saved)
+        assertEquals(saved, createOfflineMemoStorage().load())
+      }
+
+      assertEquals(listOf181, release.readText())
+      assertEquals(saved, Json.decodeFromString<OfflineMemosFileDto>(File(home, "Documents/Vibits-dev/memos.json").readText()))
+    }
+
+  @Test
+  fun `when memos are saved then the app details show the file that holds them`() =
+    listOf("prod", "dev").forEach { environment ->
+      withTemporaryHome {
+        withEnvironment(environment) {
+          createOfflineMemoStorage().save(memosOf181)
+
+          assertEquals(listOf181, File(AppDetailsProvider().load().offlineStorage).readText(), environment)
+        }
+      }
+    }
+
+  private fun assertWritesFailAndKeep(stored: String) =
+    withTemporaryHome { home ->
+      val file = writeMemosJson(home, stored)
+      val before = file.readBytes()
+      val repository = OfflineMemosRepository(createOfflineMemoStorage())
+
+      runTest {
+        assertFailsWith<SerializationException>("read") { repository.listMemos() }
+        assertFailsWith<SerializationException>("create") { repository.createMemo("New") }
+        assertFailsWith<SerializationException>("update") { repository.updateMemo("memos/1", "New") }
+        assertFailsWith<SerializationException>("delete") { repository.deleteMemo("memos/1") }
+      }
+
+      assertContentEquals(before, file.readBytes())
+      assertEquals(listOf("memos.json"), file.parentFile.list()?.toList())
+    }
+}
+
+private fun writeMemosJson(
+  home: File,
+  content: String,
+): File =
+  File(home, "Documents/Vibits/memos.json").apply {
+    parentFile.mkdirs()
+    writeText(content)
+  }
+
+private fun withEnvironment(
+  environment: String,
+  block: () -> Unit,
+) {
+  val original = System.getProperty("memos.env")
+  System.setProperty("memos.env", environment)
+  try {
+    block()
+  } finally {
+    if (original == null) System.clearProperty("memos.env") else System.setProperty("memos.env", original)
+  }
 }
 
 private fun createSymbolicLinkOrSkip(
@@ -231,11 +407,13 @@ private fun fileKey(path: Path): Any? = Files.readAttributes(path, BasicFileAttr
 private fun withTemporaryHome(block: (File) -> Unit) {
   val originalHome = System.getProperty("user.home")
   val home = createTempDirectory("vibits-offline-storage").toFile()
+  val originalEnvironment = System.clearProperty("memos.env")
   System.setProperty("user.home", home.path)
   try {
     block(home)
   } finally {
     System.setProperty("user.home", originalHome)
+    if (originalEnvironment != null) System.setProperty("memos.env", originalEnvironment)
     home.deleteRecursively()
   }
 }
