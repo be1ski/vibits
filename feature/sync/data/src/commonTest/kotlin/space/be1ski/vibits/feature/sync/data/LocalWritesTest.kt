@@ -57,7 +57,7 @@ class LocalWritesTest {
     }
 
   @Test
-  fun `when clearOnlineDataIfSent clears then the generation grows once, before the step afterwards`() =
+  fun `when clearOnlineDataIfSent clears then the generation grows once before the step afterwards`() =
     runTest {
       val localWrites = LocalWrites(FakeLocalTransaction)
       val repository = OfflineFirstMemosRepository(FakeMemoCache(), FakeSyncQueueRepository(), localWrites)
@@ -88,7 +88,7 @@ class LocalWritesTest {
     }
 
   @Test
-  fun `when a memo got new names then the first known one counts, or the last when none is known`() {
+  fun `when a memo got new names then the first known one counts or the last when none is known`() {
     val localWrites = LocalWrites(FakeLocalTransaction)
     localWrites.rememberNewName("memos/1", "memos/2")
     localWrites.rememberNewName("memos/2", "memos/3")
@@ -104,7 +104,7 @@ class LocalWritesTest {
   }
 
   @Test
-  fun `when the online data is cleared then the new names are forgotten, and not when it stays`() =
+  fun `when the online data is cleared then the new names are forgotten and not when it stays`() =
     runTest {
       val localWrites = LocalWrites(FakeLocalTransaction)
       localWrites.rememberNewName("memos/1", "memos/2")

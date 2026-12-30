@@ -41,7 +41,7 @@ class DayMarksTest {
   }
 
   @Test
-  fun `when an operation names days in its marks, its base or its new text then these are its days`() {
+  fun `when an operation names days in its marks or its base or its new text then these are its days`() {
     val ofMarks = LocalDate(2026, 12, 30)
     val ofBase = LocalDate(2026, 12, 29)
     val ofText = LocalDate(2026, 12, 28)

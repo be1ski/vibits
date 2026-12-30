@@ -77,7 +77,7 @@ class OfflineFirstMemosRepositoryTest {
       assertEquals("memos/1", operation.memoName)
       assertEquals("Updated content", operation.content)
       assertEquals("Text in the editor", operation.baseContent)
-      assertEquals(operation.createdAt, memo.updateTime)
+      assertEquals(june, memo.updateTime)
       assertEquals(listOf(stored), cache.readMemos())
       assertEquals(listOf(memo), repository.getCachedMemos())
     }

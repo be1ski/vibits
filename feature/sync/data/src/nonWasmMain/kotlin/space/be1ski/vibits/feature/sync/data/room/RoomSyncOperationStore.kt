@@ -10,9 +10,6 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 internal class RoomSyncOperationStore(
   private val syncOperationDao: () -> SyncOperationDao,
 ) : SyncOperationStore {
-  override suspend fun getPendingOperations(): List<SyncOperation> =
-    syncOperationDao().getPending().map(SyncOperationEntityMapper::toDomain)
-
   override suspend fun getAllOperations(): List<SyncOperation> = syncOperationDao().getAll().map(SyncOperationEntityMapper::toDomain)
 
   override suspend fun upsertOperation(operation: SyncOperation) {

@@ -32,24 +32,24 @@ class ApplyUnsentOperationsUseCaseTest {
   }
 
   @Test
-  fun `when an UPDATE is unsent then the memo has its text and update time and keeps the create time`() {
+  fun `when an UPDATE is unsent then the memo has its text and keeps its dates`() {
     val view = ApplyUnsentOperationsUseCase(listOf(stored, neighbour), listOf(update("Edited", july)))
 
-    assertEquals(setOf(stored.copy(content = "Edited", updateTime = july), neighbour), view.toSet())
+    assertEquals(setOf(stored.copy(content = "Edited"), neighbour), view.toSet())
   }
 
   @Test
   fun `when the updated memo has no create time then it still has none`() {
     val view = ApplyUnsentOperationsUseCase(listOf(stored.copy(createTime = null)), listOf(update("Edited", july)))
 
-    assertEquals(listOf(Memo(name = "memos/1", content = "Edited", createTime = null, updateTime = july)), view)
+    assertEquals(listOf(Memo(name = "memos/1", content = "Edited", createTime = null, updateTime = june)), view)
   }
 
   @Test
   fun `when a memo has two UPDATEs then the last in the queue wins although its clock is older`() {
     val view = ApplyUnsentOperationsUseCase(listOf(stored), listOf(update("First", september), update("Last", july)))
 
-    assertEquals(listOf(stored.copy(content = "Last", updateTime = july)), view)
+    assertEquals(listOf(stored.copy(content = "Last")), view)
   }
 
   @Test
@@ -60,7 +60,7 @@ class ApplyUnsentOperationsUseCaseTest {
         listOf(create("memos/new", "First", july), update("Last", august, name = "memos/new")),
       )
 
-    assertEquals(listOf(Memo(name = "memos/new", content = "Last", createTime = july, updateTime = august)), view)
+    assertEquals(listOf(Memo(name = "memos/new", content = "Last", createTime = july, updateTime = july)), view)
   }
 
   @Test
@@ -82,7 +82,7 @@ class ApplyUnsentOperationsUseCaseTest {
   fun `when a DELETE is followed by an UPDATE then the memo has the new text and its old create time`() {
     val view = ApplyUnsentOperationsUseCase(listOf(stored), listOf(delete(july), update("Edited", august)))
 
-    assertEquals(listOf(stored.copy(content = "Edited", updateTime = august)), view)
+    assertEquals(listOf(stored.copy(content = "Edited")), view)
   }
 
   @Test
@@ -90,7 +90,7 @@ class ApplyUnsentOperationsUseCaseTest {
     val view =
       ApplyUnsentOperationsUseCase(emptyList(), listOf(update("First", july), delete(august), update("Last", september)))
 
-    assertEquals(listOf(Memo(name = "memos/1", content = "Last", createTime = july, updateTime = september)), view)
+    assertEquals(listOf(Memo(name = "memos/1", content = "Last", createTime = july, updateTime = july)), view)
   }
 
   @Test
@@ -104,7 +104,7 @@ class ApplyUnsentOperationsUseCaseTest {
         ),
       )
 
-    assertEquals(listOf(stored.copy(content = "Edited", updateTime = july)), view)
+    assertEquals(listOf(stored.copy(content = "Edited")), view)
   }
 
   @Test
@@ -120,7 +120,7 @@ class ApplyUnsentOperationsUseCaseTest {
         ),
       )
 
-    assertEquals(setOf(stored.copy(content = "Pending", updateTime = july), neighbour), view.toSet())
+    assertEquals(setOf(stored.copy(content = "Pending"), neighbour), view.toSet())
   }
 
   @Test
@@ -139,9 +139,9 @@ class ApplyUnsentOperationsUseCaseTest {
 
     assertEquals(
       setOf(
-        stored.copy(content = "Corrected", updateTime = august),
+        stored.copy(content = "Corrected"),
         Memo(name = "memos/new", content = "Too long", createTime = july, updateTime = july),
-        day.copy(content = "${day.content}#habits/b\n", updateTime = july),
+        day.copy(content = "${day.content}#habits/b\n"),
       ),
       view.toSet(),
     )
@@ -160,7 +160,7 @@ class ApplyUnsentOperationsUseCaseTest {
         ),
       )
 
-    assertEquals(listOf(stored.copy(content = "Edited", updateTime = july)), view)
+    assertEquals(listOf(stored.copy(content = "Edited")), view)
   }
 
   // ========== Marks ==========
@@ -171,7 +171,7 @@ class ApplyUnsentOperationsUseCaseTest {
   fun `when marks are unsent and the day has a memo of another name then that memo has them`() {
     val view = ApplyUnsentOperationsUseCase(listOf(day, neighbour), listOf(marks(july, "#habits/b" to true, "#habits/a" to false)))
 
-    assertEquals(listOf(day.copy(content = "#habits/daily 2026-12-30\n\n#habits/b\n", updateTime = july), neighbour), view)
+    assertEquals(listOf(day.copy(content = "#habits/daily 2026-12-30\n\n#habits/b\n"), neighbour), view)
   }
 
   @Test
@@ -198,7 +198,7 @@ class ApplyUnsentOperationsUseCaseTest {
 
     val view = ApplyUnsentOperationsUseCase(listOf(day), operations)
 
-    assertEquals(listOf(day.copy(content = "#habits/daily 2026-12-30\n\nedited\n#habits/c\n", updateTime = september)), view)
+    assertEquals(listOf(day.copy(content = "#habits/daily 2026-12-30\n\nedited\n#habits/c\n")), view)
   }
 
   @Test
@@ -229,7 +229,7 @@ class ApplyUnsentOperationsUseCaseTest {
 
     val view = ApplyUnsentOperationsUseCase(listOf(older, day), operations)
 
-    assertEquals(setOf(older.copy(content = "Edited", updateTime = september), day), view.toSet())
+    assertEquals(setOf(older.copy(content = "Edited"), day), view.toSet())
   }
 
   @Test
@@ -242,12 +242,12 @@ class ApplyUnsentOperationsUseCaseTest {
 
     val view = ApplyUnsentOperationsUseCase(emptyList(), operations)
 
-    val edited = Memo(name = "memos/marks", content = "#habits/daily 2026-12-30\n\nedited\n", createTime = july, updateTime = august)
+    val edited = Memo(name = "memos/marks", content = "#habits/daily 2026-12-30\n\nedited\n", createTime = july, updateTime = july)
     assertEquals(listOf(edited), view)
   }
 
   @Test
-  fun `when marks cannot be read, have no name or were sent then they change nothing`() {
+  fun `when marks cannot be read or have no name or were sent then they change nothing`() {
     val operations =
       listOf(
         operation(SyncOperationType.MARKS, name = "memos/marks", content = "not marks", createdAt = july),

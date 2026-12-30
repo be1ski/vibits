@@ -42,7 +42,7 @@ class QueueMarksTest {
       assertTrue(NEW_MEMO_NAME.matches(operation.memoName.orEmpty()), operation.memoName)
       assertNull(operation.baseContent)
       assertEquals(listOf(stored), cache.readMemos())
-      val updated = stored.copy(content = day("$a\n$b\n"), updateTime = operation.createdAt)
+      val updated = stored.copy(content = day("$a\n$b\n"))
       assertEquals(listOf<SaveDailyMemoResult>(SaveDailyMemoResult.Updated(updated)), results)
       assertEquals(listOf(updated), repository.getCachedMemos())
     }
@@ -150,7 +150,7 @@ class QueueMarksTest {
   // ========== Marks that wait take the new ones in ==========
 
   @Test
-  fun `when marks of the day wait then they take the new ones in and keep their ID, name, time and place`() =
+  fun `when marks of the day wait then they take the new ones in and keep their ID and name and time and place`() =
     runTest {
       val waiting = marks("op-1", mapOf(a to false, b to true))
       val otherMemo = operation("op-2", SyncOperationType.UPDATE, "memos/note", "edited", base = "note")
@@ -162,7 +162,7 @@ class QueueMarksTest {
 
       val merged = waiting.copy(content = DayMarks(date, mapOf(a to true, b to true, "#habits/c" to true)).toContent())
       assertEquals(listOf(merged, otherMemo, otherDay, otherDayText), queue.operations.toList())
-      val updated = stored.copy(content = day("$a\n$b\n#habits/c\n"), updateTime = july)
+      val updated = stored.copy(content = day("$a\n$b\n#habits/c\n"))
       assertEquals(listOf<SaveDailyMemoResult>(SaveDailyMemoResult.Updated(updated)), results)
     }
 

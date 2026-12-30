@@ -14,7 +14,6 @@ class FakeSyncEngine : SyncEngine {
   var performSyncCallCount: Int = 0
   val answers = mutableListOf<Pair<List<SyncConflict>, ConflictChoice>>()
   val refusalAnswers = mutableListOf<Pair<List<SyncOperation>, RefusalChoice>>()
-  override var isSyncing: Boolean = false
 
   override suspend fun performSync(): SyncResult {
     performSyncCallCount += 1

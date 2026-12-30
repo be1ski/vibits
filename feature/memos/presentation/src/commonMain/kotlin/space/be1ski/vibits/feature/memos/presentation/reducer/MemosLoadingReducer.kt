@@ -128,10 +128,13 @@ internal fun MemosState.withNewLoadGeneration(): MemosState =
     editDialogAttemptId = null,
   )
 
-/** Null, from a request that brought no list, leaves the memos on the screen as they are. */
-internal fun MemosState.withMemos(memos: List<Memo>?): MemosState =
-  if (memos == null) {
-    this
-  } else {
-    copy(memos = sortedMemos(memos), memosRevision = memosRevision + 1, initialDataLoaded = true)
-  }
+/**
+ * Null, from a request that brought no list, leaves the memos on the screen as they are.
+ * Every new revision starts the statistics of all periods, so a list that is shown already keeps it.
+ */
+internal fun MemosState.withMemos(memos: List<Memo>?): MemosState {
+  if (memos == null) return this
+  val sorted = sortedMemos(memos)
+  val revision = if (sorted == this.memos) memosRevision else memosRevision + 1
+  return copy(memos = sorted, memosRevision = revision, initialDataLoaded = true)
+}

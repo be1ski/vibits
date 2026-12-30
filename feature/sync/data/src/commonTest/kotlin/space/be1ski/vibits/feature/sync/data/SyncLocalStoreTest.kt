@@ -104,7 +104,7 @@ class SyncLocalStoreTest {
         SyncConflict(
           operation = update,
           operationIds = setOf("op-refused", "op-1", "op-2"),
-          localMemo = Memo("memos/1", "Edited", createTime = june, updateTime = july),
+          localMemo = Memo("memos/1", "Edited", createTime = june, updateTime = june),
           serverMemo = changedOnServer,
         )
       assertEquals(Claim.Conflict(expected), claim)
@@ -141,7 +141,7 @@ class SyncLocalStoreTest {
     }
 
   @Test
-  fun `when the list lacks the memo of a known CREATE, a change waits behind it and the cache has it then the cached row stays`() =
+  fun `when the list lacks the memo of a known CREATE and a change waits behind it and the cache has it then the cached row stays`() =
     runTest {
       val newer = Memo(name = "memos/new", content = "From another device", createTime = june, updateTime = august)
       val cache = FakeMemoCache(listOf(stored, newer))
@@ -218,7 +218,7 @@ class SyncLocalStoreTest {
     }
 
   @Test
-  fun `when a DELETE is completed then only a change behind it keeps the row, without the deleted text`() =
+  fun `when a DELETE is completed then only a change behind it keeps the row without the deleted text`() =
     runTest {
       val delete = operation("op-delete", SyncOperationType.DELETE, "memos/1", null).copy(status = SyncOperationStatus.IN_PROGRESS)
       val edit = operation("op-edit", SyncOperationType.UPDATE, "memos/1", "Edited")
@@ -540,7 +540,7 @@ class SyncLocalStoreTest {
       val result = localStore(cache).storeServerMemos(listOf(serverMemo))
 
       assertEquals(listOf(serverMemo), cache.readMemos())
-      assertEquals(LocalMemos(listOf(stored.copy(content = "Edited", updateTime = august)), listOf(update)), result)
+      assertEquals(LocalMemos(listOf(serverMemo.copy(content = "Edited")), listOf(update)), result)
     }
 
   @Test
@@ -571,9 +571,9 @@ class SyncLocalStoreTest {
       assertEquals(setOf(edited, deleted, rejected, rejectedNew), cache.readMemos().toSet())
       assertEquals(
         setOf(
-          edited.copy(content = "Edited", updateTime = july),
-          rejected.copy(content = "Rejected", updateTime = july),
-          rejectedNew.copy(updateTime = july),
+          edited.copy(content = "Edited"),
+          rejected.copy(content = "Rejected"),
+          rejectedNew,
         ),
         result.memos.toSet(),
       )

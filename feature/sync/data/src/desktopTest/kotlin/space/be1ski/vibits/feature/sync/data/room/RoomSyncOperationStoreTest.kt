@@ -94,14 +94,6 @@ class RoomSyncOperationStoreTest {
     }
 
   @Test
-  fun `when operations have every status then only the pending one is returned as pending`() =
-    runTest {
-      addOperationWithEachStatus()
-
-      assertEquals(listOf("PENDING"), store.getPendingOperations().map { it.id })
-    }
-
-  @Test
   fun `when operations in progress are reset then they are pending and the others keep their status`() =
     runTest {
       addOperationWithEachStatus()
@@ -204,7 +196,6 @@ class RoomSyncOperationStoreTest {
 
       store.upsertOperation(changed)
 
-      assertEquals(listOf(changed, second), store.getPendingOperations())
       assertEquals(listOf(changed, second), store.getAllOperations())
     }
 
@@ -220,7 +211,6 @@ class RoomSyncOperationStoreTest {
     }
 
   private suspend fun assertOrder(vararg ids: String) {
-    assertEquals(ids.toList(), store.getPendingOperations().map { it.id })
     assertEquals(ids.toList(), store.getAllOperations().map { it.id })
   }
 

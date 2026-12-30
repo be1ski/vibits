@@ -40,31 +40,6 @@ class SyncQueueRepositoryImplTest {
     }
 
   @Test
-  fun `when getPendingOperations then returns only pending`() =
-    runTest {
-      val (repository, store) = createRepository()
-      val pending =
-        SyncOperation(
-          id = "op1",
-          type = SyncOperationType.CREATE,
-          status = SyncOperationStatus.PENDING,
-        )
-      val synced =
-        SyncOperation(
-          id = "op2",
-          type = SyncOperationType.UPDATE,
-          status = SyncOperationStatus.SYNCED,
-        )
-      store.operations["op1"] = pending
-      store.operations["op2"] = synced
-
-      val result = repository.getPendingOperations()
-
-      assertEquals(1, result.size)
-      assertEquals("op1", result.first().id)
-    }
-
-  @Test
   fun `when getAllOperations then returns all`() =
     runTest {
       val (repository, store) = createRepository()
@@ -158,10 +133,6 @@ class SyncQueueRepositoryImplTest {
     override suspend fun upsertOperation(operation: SyncOperation) {
       operations[operation.id] = operation
       notifyChange()
-    }
-
-    override suspend fun getPendingOperations(): List<SyncOperation> {
-      return operations.values.filter { it.status == SyncOperationStatus.PENDING }
     }
 
     override suspend fun getAllOperations(): List<SyncOperation> {

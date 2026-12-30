@@ -9,12 +9,7 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
  */
 interface SyncOperationStore {
   /**
-   * Returns the pending operations in the order they were added.
-   */
-  suspend fun getPendingOperations(): List<SyncOperation>
-
-  /**
-   * Returns all operations.
+   * Returns all operations in the order they were added.
    */
   suspend fun getAllOperations(): List<SyncOperation>
 

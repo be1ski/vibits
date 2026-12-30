@@ -142,7 +142,7 @@ class SyncLogTest {
         phone.editNote("marked-new-text")
         val operationId =
           phone.queue
-            .getPendingOperations()
+            .getAllOperations()
             .single()
             .id
 
@@ -352,8 +352,6 @@ private object NoTransaction : LocalTransaction {
 private class OperationsInMemory(
   private val queue: FakeSyncQueueRepository = FakeSyncQueueRepository(),
 ) : SyncOperationStore {
-  override suspend fun getPendingOperations(): List<SyncOperation> = queue.getPendingOperations()
-
   override suspend fun getAllOperations(): List<SyncOperation> = queue.getAllOperations()
 
   override suspend fun upsertOperation(operation: SyncOperation) = queue.addOperation(operation)
