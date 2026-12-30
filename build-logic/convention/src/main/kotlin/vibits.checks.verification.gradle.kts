@@ -1,3 +1,10 @@
+subprojects {
+  tasks.withType<Test>().configureEach {
+    // Without it macOS takes a test JVM that touches AWT for a foreground app and switches the Space to it.
+    systemProperty("apple.awt.UIElement", "true")
+  }
+}
+
 tasks.register("checkJvm") {
   group = "verification"
   description = "Runs JVM checks: ktlint, detekt, compile, and tests (Linux-safe)"
