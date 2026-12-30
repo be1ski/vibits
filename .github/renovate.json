@@ -100,6 +100,22 @@
       ],
       "minimumReleaseAgeBehaviour": "timestamp-optional",
       "automerge": false
+    },
+    {
+      "description": "Third-party actions are pinned to hashes and merged by hand: a tag can be moved",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "action"
+      ],
+      "matchPackageNames": [
+        "!actions/**",
+        "!github/**"
+      ],
+      "groupName": "third-party actions",
+      "separateMajorMinor": false,
+      "automerge": false
     }
   ]
 }
