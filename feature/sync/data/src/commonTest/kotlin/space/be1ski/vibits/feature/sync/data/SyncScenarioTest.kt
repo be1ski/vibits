@@ -21,6 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -412,7 +413,7 @@ class SyncScenarioTest {
 
       assertEquals(listOf("CREATE kept text"), server.acceptedWrites)
       assertEquals(listOf("kept text"), result.map { it.content })
-      assertEquals(listOf("kept text"), device.cache.readMemos().map { it.content })
+      assertEquals(listOf("kept text"), assertNotNull(device.cache.readMemos()).map { it.content })
       assertEquals(emptyList(), device.queue.getAllOperations())
     }
 
@@ -728,7 +729,7 @@ class SyncScenarioTest {
 
       assertEquals(listOf("CREATE note"), server.acceptedWrites)
       assertEquals(listOf("note"), server.memos.map { it.content })
-      assertEquals(listOf("note"), device.cache.readMemos().map { it.content })
+      assertEquals(listOf("note"), assertNotNull(device.cache.readMemos()).map { it.content })
       assertEquals(emptyList(), device.queue.getAllOperations())
     }
 

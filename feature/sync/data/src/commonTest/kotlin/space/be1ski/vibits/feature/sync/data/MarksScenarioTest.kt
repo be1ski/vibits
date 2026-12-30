@@ -9,6 +9,7 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -270,7 +271,7 @@ class MarksScenarioTest {
       device.syncedMemos()
       device.unmark("a")
 
-      assertEquals(listOf("b", ""), device.syncedMemos().marks())
+      assertEquals(listOf("", "b"), device.syncedMemos().marks())
 
       assertEquals(listOf("b", ""), server.memos.marks())
       assertEquals(listOf("UPDATE", "UPDATE"), server.triedWrites.kinds())
@@ -417,6 +418,7 @@ class MarksScenarioTest {
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)
+      device.syncedMemos()
       device.mark("a")
       val first = device.memos.cachedMemos().single()
       device.memos.updateMemo(first, dailyText("a") + "slept well\n")
@@ -435,6 +437,7 @@ class MarksScenarioTest {
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)
+      device.syncedMemos()
       device.mark("a")
       device.makeWaitingChangesOlder()
       val first = device.memos.cachedMemos().single()
@@ -457,6 +460,7 @@ class MarksScenarioTest {
       listOf("b", "ab").forEach { marksOfSecond ->
         val server = FakeMemosServer()
         val device = SyncDevice(server)
+        device.syncedMemos()
         device.mark("a")
         val second = device.memos.createMemo(dailyText(marksOfSecond))
         device.memos.deleteMemo(second.name)
@@ -537,6 +541,7 @@ class MarksScenarioTest {
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)
+      device.syncedMemos()
       device.mark("a")
       device.mark("b")
       val first = device.memos.cachedMemos().single()
@@ -554,6 +559,7 @@ class MarksScenarioTest {
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)
+      device.syncedMemos()
       val first = device.memos.createMemo(dailyText("a"))
       device.makeWaitingChangesOlder()
       val second = device.memos.createMemo(dailyText("c"))
@@ -768,7 +774,7 @@ class MarksScenarioTest {
       device.loseAnswerAndEndSync(server)
       device.mark("b")
       device.failWriting(server)
-      assertEquals(listOf("a"), device.cache.readMemos().marks())
+      assertEquals(listOf("a"), assertNotNull(device.cache.readMemos()).marks())
 
       device.assertArchivedDayIsMadeAnew(server, marks = "ab")
     }
@@ -823,6 +829,7 @@ class MarksScenarioTest {
   private suspend fun dayWhoseMarksGetANewName(change: suspend (SyncDevice, Memo) -> Unit): Triple<FakeMemosServer, SyncDevice, Memo> {
     val server = FakeMemosServer()
     val device = SyncDevice(server)
+    device.syncedMemos()
     device.mark("a")
     val day = device.memos.cachedMemos().single()
     device.loseAnswerAndEndSync(server)

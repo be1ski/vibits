@@ -1,18 +1,9 @@
 package space.be1ski.vibits.feature.memos.data.platform
 
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.data.internal.InMemoryMemoCache
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 
-actual fun createMemoCache(): MemoCache = WasmMemoCache()
+/** One per page: a failed write to the queue puts the list back in the same cache that the app reads. */
+val pageMemoCache: MemoCache = InMemoryMemoCache()
 
-private class WasmMemoCache : MemoCache {
-  override suspend fun readMemos(): List<Memo> = emptyList()
-
-  override suspend fun replaceMemos(memos: List<Memo>) = Unit
-
-  override suspend fun upsertMemo(memo: Memo) = Unit
-
-  override suspend fun deleteMemo(name: String) = Unit
-
-  override suspend fun clear() = Unit
-}
+actual fun createMemoCache(): MemoCache = pageMemoCache

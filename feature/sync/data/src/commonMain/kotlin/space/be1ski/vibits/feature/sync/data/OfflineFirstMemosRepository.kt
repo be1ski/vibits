@@ -57,7 +57,7 @@ class OfflineFirstMemosRepository(
     content: String,
   ): Memo =
     write {
-      val cachedMemos = memoCache.readMemos()
+      val cachedMemos = memoCache.readMemos().orEmpty()
       val queued = syncQueue.getAllOperations()
       val name = write.presentName(memo, cachedMemos, queued)
       val update = newOperation(SyncOperationType.UPDATE, name, content, baseContent = memo.content, Clock.System.now())
@@ -67,13 +67,12 @@ class OfflineFirstMemosRepository(
       val removedMemo = if (dated.any { it.name == name }) null else memo.copy(name = name).also { memoCache.upsertMemo(it) }
       syncQueue.addOperation(update)
       Log.d(TAG, "Queued UPDATE: $name")
-      // Not read back: the Web build keeps neither the cache nor the queue.
       ApplyUnsentOperationsUseCase(cachedMemos + listOfNotNull(removedMemo), queued + update).first { it.name == name }
     }
 
   override suspend fun deleteMemoLocally(memo: Memo): String =
     write {
-      val name = write.presentName(memo, memoCache.readMemos(), syncQueue.getAllOperations())
+      val name = write.presentName(memo, memoCache.readMemos().orEmpty(), syncQueue.getAllOperations())
       syncQueue.addOperation(newOperation(SyncOperationType.DELETE, name, content = null, baseContent = memo.content, Clock.System.now()))
       Log.d(TAG, "Queued DELETE: $name")
       name
@@ -85,13 +84,17 @@ class OfflineFirstMemosRepository(
     isDeleteConfirmed: Boolean,
   ): List<SaveDailyMemoResult> =
     write {
-      val cachedMemos = memoCache.readMemos()
+      val storedList = memoCache.readMemos()
+      val cachedMemos = storedList.orEmpty()
       val queued = syncQueue.getAllOperations()
       val shown = ApplyUnsentOperationsUseCase(cachedMemos, queued)
       // The view can have what the click asks for by now. Queued all the same, it would undo a later change of another device.
-      val newMarks = marks.filter { (tag, isSelected) -> dailyMemoChanges(shown, date, mapOf(tag to isSelected)).isNotEmpty() }
+      // Without a list the view knows nothing of the day, while the screen can still show the old one.
+      val newMarks =
+        marks.filter { (tag, isSelected) ->
+          storedList == null || dailyMemoChanges(shown, date, mapOf(tag to isSelected)).isNotEmpty()
+        }
       val operation = queued.marksOperation(cachedMemos, date, newMarks)
-      // Not read back after the write: the Web build keeps neither the cache nor the queue.
       val changes = changesBetween(shown, ApplyUnsentOperationsUseCase(cachedMemos, queued.with(operation)))
       when {
         newMarks.isEmpty() -> emptyList()
@@ -106,7 +109,9 @@ class OfflineFirstMemosRepository(
 
   override suspend fun getCachedMemos(): List<Memo> =
     write.whileIdle {
-      ApplyUnsentOperationsUseCase(memoCache.readMemos(), syncQueue.getAllOperations())
+      val cachedMemos = memoCache.readMemos()
+      // Waiting marks alone would make a view without the habit settings, which invites the user to set them up again.
+      if (cachedMemos == null) emptyList() else ApplyUnsentOperationsUseCase(cachedMemos, syncQueue.getAllOperations())
     }
 
   override suspend fun hasUnsentChanges(): Boolean = write.whileIdle { hasUnsentOperations() }

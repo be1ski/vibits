@@ -4,7 +4,7 @@ import kotlinx.browser.localStorage
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.mode.data.LocalAppMode
 
-private const val KEY_APP_MODE = "vibits_app_mode"
+const val KEY_APP_MODE = "vibits_app_mode"
 
 actual fun createAppModeStore(): AppModeStore = WasmAppModeStore()
 

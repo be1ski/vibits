@@ -596,21 +596,6 @@ class SyncLocalStoreTest {
     }
 
   @Test
-  fun `when the cache keeps nothing then the result is still the server list with the unsent changes`() =
-    runTest {
-      queue.operations +=
-        listOf(
-          operation("op-1", SyncOperationType.UPDATE, "memos/1", "Edited"),
-          operation("op-2", SyncOperationType.DELETE, "memos/2", null),
-        )
-      val serverMemos = listOf(stored, stored.copy(name = "memos/2"), stored.copy(name = "memos/3"))
-
-      val result = localStore(CacheWithoutStorage).storeServerMemos(serverMemos)
-
-      assertEquals(mapOf("memos/1" to "Edited", "memos/3" to "Stored"), result.memos.associate { it.name to it.content })
-    }
-
-  @Test
   @OptIn(ExperimentalCoroutinesApi::class)
   fun `when a server list is stored during a local edit then the edit is in the queue and in the result`() =
     runTest {

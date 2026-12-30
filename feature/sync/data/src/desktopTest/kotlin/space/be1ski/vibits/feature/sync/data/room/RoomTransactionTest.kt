@@ -212,6 +212,18 @@ class RoomTransactionTest {
     }
 
   @Test
+  fun `when no list was loaded yet and a note waits then after a restart it is shown before the first request`() =
+    runTest {
+      val note = OfflineFirstMemosRepository(cache, queue, localWrites).createMemoLocally("New note")
+      database.close()
+      database = openDatabase()
+
+      val shown = OfflineFirstMemosRepository(cache, queue, LocalWrites(RoomLocalTransaction { database })).getCachedMemos()
+
+      assertEquals(listOf(note.name to "New note"), shown.map { it.name to it.content })
+    }
+
+  @Test
   fun `when the last write of an answer to refusals fails then nothing is changed or sent`() =
     runTest {
       mapOf(

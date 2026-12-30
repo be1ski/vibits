@@ -322,7 +322,7 @@ class TextChangeScenarioTest {
     val (server, desktop, note) = archivedNoteOfALostCreate()
     desktop.memos.updateMemo(note.name, "edited")
     server.writeFailure = { writeFailure(server) }
-    val expected = listOf(Triple("edited", note.createTime, null))
+    val expected = listOf(Triple("edited", note.createTime?.inMilliseconds(), null))
 
     assertEquals(expected, desktop.questions().map { Triple(it.localMemo?.content, it.localMemo?.createTime, it.serverMemo) })
 
@@ -367,6 +367,7 @@ class TextChangeScenarioTest {
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)
+      device.syncedMemos()
       val note = device.memos.createMemo("note")
       device.memos.updateMemo(note.name, "edited")
       server.beforeCreateReturns = {
@@ -516,6 +517,7 @@ class TextChangeScenarioTest {
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)
+      device.syncedMemos()
       device.mark("a")
       val opened = device.memos.cachedMemos().single()
       device.memos.deleteMemo(opened.name)
@@ -570,6 +572,7 @@ class TextChangeScenarioTest {
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)
+      device.syncedMemos()
       device.mark("b")
       val second = device.memos.createMemo(dailyText("c"))
       device.memos.deleteMemo(second)
@@ -770,4 +773,7 @@ class TextChangeScenarioTest {
       assertEquals(true, "slept well" in shown.getValue("memos/daily"))
       assertEquals(emptyList(), device.queue.getAllOperations())
     }
+
+  /** The queue keeps whole milliseconds, the clock of the JVM gives more. */
+  private fun Instant.inMilliseconds() = Instant.fromEpochMilliseconds(toEpochMilliseconds())
 }
