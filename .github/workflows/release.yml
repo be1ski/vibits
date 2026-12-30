@@ -267,6 +267,7 @@ jobs:
             end
 
             zap trash: [
+              "~/Library/Application Support/Memos-prod",
               "~/Library/Application Support/Vibits",
               "~/Library/Preferences/space.be1ski.vibits.plist",
             ]
@@ -331,7 +332,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Build Web Distribution
-        run: ./gradlew :app:web:wasmJsBrowserDistribution
+        env:
+          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+        run: ./gradlew :app:web:wasmJsBrowserDistribution -PappVersion=${APP_VERSION#v}
 
       - name: Create tarball
         env:
