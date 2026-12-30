@@ -43,6 +43,11 @@ class ContinuedRefusalsTest {
   }
 
   @Test
+  fun `when a change is not among the unsent ones any more then its list is empty`() {
+    assertEquals(emptyList(), listOf(create, edit).before(correction))
+  }
+
+  @Test
   fun `when an operation has no base then its list is empty`() {
     val delete = refused("delete", SyncOperationType.DELETE, content = null, base = "first")
     val note = change("note", SyncOperationType.CREATE, "text", base = null)

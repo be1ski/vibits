@@ -128,6 +128,22 @@ class AppFeaturesHolderTest {
   fun `when the first features are created with drafts then they have the text`() = assertEquals("a draft", newMemoText())
 
   @Test
+  fun `when the features of one graph save their drafts then the first features of the next graph have the text`() {
+    val old = currentFeatures()
+    assertTrue(old.opensNewMemoEditor())
+    onMainThread { old.memos.send(MemosAction.CreateDialog.UpdateCreateContent("a draft")) }
+    val drafts = assertNotNull(graph.holder.saveDrafts())
+
+    graph.close()
+    graph = TestFeaturesGraph(graph.fakes)
+    currentFeatures(drafts)
+
+    val next = currentFeatures().memos.state.value
+    assertTrue(next.showCreateDialog)
+    assertEquals("a draft", next.createDialogContent)
+  }
+
+  @Test
   fun `when no mode is stored then the first features ignore the drafts and save none, and so do the next ones with a mode`() {
     graph = TestFeaturesGraph(AppFakes(AppMode.NOT_SELECTED))
 

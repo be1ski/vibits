@@ -77,6 +77,8 @@ internal class SyncEngineImpl(
         }
         Log.i(TAG, "Starting sync")
         syncQueue.resetInProgressToPending()
+        // What a failed sync has sent takes room, which the storage of a browser may not have for the next change.
+        syncQueue.clearOperations(syncedOnly = true)
         if (storeAnswer != null) {
           storeAnswer(attempt.localStore)
           changedStore = attempt.localStore

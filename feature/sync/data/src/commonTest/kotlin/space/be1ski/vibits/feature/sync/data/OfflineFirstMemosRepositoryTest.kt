@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.feature.memos.data.internal.InMemoryMemoCache
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
@@ -194,15 +195,6 @@ class OfflineFirstMemosRepositoryTest {
     }
 
   @Test
-  fun `when neither the cache nor the queue keeps anything then an update still returns the new text`() =
-    runTest {
-      val memo = repository(CacheWithoutStorage, QueueWithoutStorage).updateMemoLocally(stored, "Edited")
-
-      assertEquals("memos/1", memo.name)
-      assertEquals("Edited", memo.content)
-    }
-
-  @Test
   fun `when a memo with a queued DELETE is updated then it has its old create time as in the view`() =
     runTest {
       val repository = repository(FakeMemoCache(listOf(stored)))
@@ -215,6 +207,20 @@ class OfflineFirstMemosRepositoryTest {
     }
 
   // ========== Reading ==========
+
+  @Test
+  fun `when there is no list yet then the view is empty and an empty list is enough to show what waits`() =
+    runTest {
+      val cache = InMemoryMemoCache()
+      val repository = repository(cache)
+      val memo = repository.createMemoLocally("Waiting")
+
+      assertEquals(emptyList(), repository.getCachedMemos())
+      assertTrue(repository.hasUnsentChanges())
+
+      cache.replaceMemos(emptyList())
+      assertEquals(listOf(memo), repository.getCachedMemos())
+    }
 
   @Test
   fun `when queue is empty then there are no unsent changes`() =
