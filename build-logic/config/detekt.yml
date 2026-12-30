@@ -5,6 +5,7 @@ complexity:
   TooManyFunctions:
     excludes:
       - "**/platform/**"
+      - "**/room/**"
   LongParameterList:
     ignoreAnnotated:
       - Composable

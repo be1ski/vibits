@@ -8,7 +8,6 @@ kotlin {
     commonMain {
       dependencies {
         api(projects.core.platform)
-        implementation(projects.feature.auth.domain)
         implementation(libs.kotlinx.coroutines.core)
       }
     }

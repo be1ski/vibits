@@ -7,12 +7,13 @@ plugins {
 
 kotlin {
   sourceSets {
-    val nonWasmMain by creating {
-      dependsOn(commonMain.get())
-      dependencies {
-        implementation(libs.androidx.room.runtime)
+    val nonWasmMain =
+      create("nonWasmMain") {
+        dependsOn(commonMain.get())
+        dependencies {
+          implementation(libs.androidx.room.runtime)
+        }
       }
-    }
 
     commonMain {
       dependencies {

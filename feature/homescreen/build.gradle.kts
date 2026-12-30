@@ -65,7 +65,7 @@ kotlin {
         implementation(libs.ktor.client.mock)
       }
     }
-    val desktopTest by getting {
+    desktopTest {
       dependencies {
         implementation(projects.core.ui.testing)
         implementation(projects.feature.auth.domain.testing)

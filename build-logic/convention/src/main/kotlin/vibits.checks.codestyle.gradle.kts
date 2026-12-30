@@ -9,10 +9,6 @@ subprojects {
     apply(plugin = "io.gitlab.arturbosch.detekt")
     apply(plugin = "org.jlleitschuh.gradle.ktlint")
   }
-  plugins.withId("org.jetbrains.kotlin.android") {
-    apply(plugin = "io.gitlab.arturbosch.detekt")
-    apply(plugin = "org.jlleitschuh.gradle.ktlint")
-  }
   plugins.withId("com.android.application") {
     apply(plugin = "io.gitlab.arturbosch.detekt")
     apply(plugin = "org.jlleitschuh.gradle.ktlint")
@@ -20,7 +16,7 @@ subprojects {
 
   plugins.withId("org.jlleitschuh.gradle.ktlint") {
     extensions.configure<KtlintExtension> {
-      version.set(libs.findVersion("ktlintLib").get().toString())
+      version.set(libs.findLibrary("ktlint-cli").get().get().version)
       filter {
         exclude { element ->
           element.file.path.contains("/build/")
@@ -42,6 +38,7 @@ subprojects {
           "src/androidMain/kotlin",
           "src/desktopMain/kotlin",
           "src/iosMain/kotlin",
+          "src/nonWasmMain/kotlin",
           "src/wasmJsMain/kotlin",
           "src/main/kotlin",
         ),
