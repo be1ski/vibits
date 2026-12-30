@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.mode.presentation.action
 
 import space.be1ski.vibits.core.elm.Action
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 
 sealed interface ModeSelectionAction : Action {
@@ -37,10 +38,14 @@ sealed interface ModeSelectionAction : Action {
     data object Submit : Validation
 
     data class Succeeded(
+      val validationId: Int,
       val checked: CheckedCredentials,
     ) : Validation
 
-    data object Failed : Validation
+    data class Failed(
+      val validationId: Int,
+      val error: CredentialValidationError,
+    ) : Validation
   }
 
   /** Connect step after a successful check, and its question about unsent changes. */

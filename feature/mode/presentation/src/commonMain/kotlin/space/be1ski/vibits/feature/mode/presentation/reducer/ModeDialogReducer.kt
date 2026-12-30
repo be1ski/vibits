@@ -7,6 +7,7 @@ import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect.
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect.Notification
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
 import space.be1ski.vibits.feature.mode.presentation.state.withCredentialsDialogClosed
+import space.be1ski.vibits.feature.mode.presentation.state.withoutConnection
 
 internal val dialogReducer: Reducer<ModeSelectionAction.Dialog, ModeSelectionState, Command, Notification> =
   reducer { action, state ->
@@ -16,7 +17,7 @@ internal val dialogReducer: Reducer<ModeSelectionAction.Dialog, ModeSelectionSta
       }
 
       is ModeSelectionAction.Dialog.Dismiss -> {
-        state { state.withCredentialsDialogClosed() }
+        state { state.withoutConnection().withCredentialsDialogClosed().copy(isValidating = false) }
       }
     }
   }

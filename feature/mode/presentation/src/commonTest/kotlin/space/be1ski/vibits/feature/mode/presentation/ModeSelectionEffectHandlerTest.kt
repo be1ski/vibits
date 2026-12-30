@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.mode.presentation
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
@@ -28,6 +29,8 @@ import kotlin.test.assertEquals
 class ModeSelectionEffectHandlerTest {
   private val bob = ServerUser("users/bob", createTime = null)
   private val checked = CheckedCredentials(Credentials("https://b.example", "token-b"), bob)
+  private val checkFailed =
+    ModeSelectionAction.Validation.Failed(validationId = 7, error = CredentialValidationError.CONNECTION_FAILED)
 
   @Test
   fun `when ValidateCredentials effect succeeds then emits ValidationSucceeded`() =
@@ -36,10 +39,10 @@ class ModeSelectionEffectHandlerTest {
 
       val actions =
         handler(
-          Command.ValidateCredentials(baseUrl = "https://b.example", token = "token-b"),
+          Command.ValidateCredentials(baseUrl = "https://b.example", token = "token-b", validationId = 7),
         ).toList()
 
-      assertEquals(listOf(ModeSelectionAction.Validation.Succeeded(checked)), actions)
+      assertEquals(listOf(ModeSelectionAction.Validation.Succeeded(validationId = 7, checked = checked)), actions)
     }
 
   @Test
@@ -49,10 +52,10 @@ class ModeSelectionEffectHandlerTest {
 
       val actions =
         handler(
-          Command.ValidateCredentials(baseUrl = "https://test.com", token = "token"),
+          Command.ValidateCredentials(baseUrl = "https://test.com", token = "token", validationId = 7),
         ).toList()
 
-      assertEquals(listOf(ModeSelectionAction.Validation.Failed), actions)
+      assertEquals(listOf(checkFailed), actions)
     }
 
   @Test
@@ -155,10 +158,10 @@ class ModeSelectionEffectHandlerTest {
         )
       val handler = createHandler(credentialsRepository = credentialsRepo)
 
-      val actions = handler(Command.UseStoredCredentialsWithValidation).toList()
+      val actions = handler(Command.UseStoredCredentialsWithValidation(validationId = 7)).toList()
 
-      val existing = Credentials(baseUrl = "https://existing.com", token = "existing-token")
-      assertEquals(listOf(ModeSelectionAction.Validation.Succeeded(CheckedCredentials(existing, user = null))), actions)
+      val existing = CheckedCredentials(Credentials(baseUrl = "https://existing.com", token = "existing-token"), user = null)
+      assertEquals(listOf(ModeSelectionAction.Validation.Succeeded(validationId = 7, checked = existing)), actions)
     }
 
   @Test
@@ -174,9 +177,9 @@ class ModeSelectionEffectHandlerTest {
         )
       val handler = createHandler(connectionResult = Result.failure(Exception("Failed")), credentialsRepository = credentialsRepo)
 
-      val actions = handler(Command.UseStoredCredentialsWithValidation).toList()
+      val actions = handler(Command.UseStoredCredentialsWithValidation(validationId = 7)).toList()
 
-      assertEquals(listOf(ModeSelectionAction.Validation.Failed), actions)
+      assertEquals(listOf(checkFailed), actions)
     }
 
   private fun createHandler(

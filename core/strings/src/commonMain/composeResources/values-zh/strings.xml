@@ -144,6 +144,7 @@
     </plurals>
     <string name="format_active_since">自 %1$s 起生效</string>
     <string name="msg_connection_failed">连接失败</string>
+    <string name="msg_https_required">此地址使用 http。在此设备上，Vibits 需要 https。</string>
     <string name="msg_edit_config_warning">编辑此配置将影响所有历史数据。新习惯在过去的日期中将显示为"未完成"。</string>
     <string name="msg_edit_config_warning_detail">最佳实践：创建新配置。历史数据将保留旧配置，新数据将使用新配置。</string>
     <string name="msg_delete_config_warning">您确定要删除此配置吗？这将永久删除您备忘录中的配置帖子。</string>

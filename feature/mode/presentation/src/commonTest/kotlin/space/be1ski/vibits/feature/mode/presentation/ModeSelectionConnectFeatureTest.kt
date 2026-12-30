@@ -182,6 +182,40 @@ class ModeSelectionConnectFeatureTest {
       device.assertConnected(accountOfAlice)
     }
 
+  @Test
+  fun `when a hanging check is cancelled and Offline is chosen then Offline stays whatever the check answers`() =
+    throughBothDialogs { wayIn ->
+      listOf(Result.success(alice), timeout).forEach { lateAnswer ->
+        val device = Device(this, configured = pair)
+        device.signIn(wayIn)
+
+        device.cancel(wayIn)
+        device.send(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE))
+        device.assertOffline()
+
+        device.answerFirstCheck(lateAnswer)
+        device.assertOffline()
+      }
+    }
+
+  @Test
+  fun `when a new check runs after a cancelled one then only the new one decides who is connected`() =
+    throughBothDialogs { wayIn ->
+      listOf(Result.success(bob), timeout).forEach { lateAnswer ->
+        val device = Device(this, configured = pair)
+        device.signIn(wayIn)
+        device.cancel(wayIn)
+        device.signIn(WayIn.CREDENTIALS_DIALOG)
+
+        device.answerFirstCheck(lateAnswer)
+        assertTrue(device.state.isValidating)
+        device.assertNothingStored()
+
+        device.answerCheck(Result.success(alice))
+        device.assertConnected(accountOfAlice)
+      }
+    }
+
   private fun throughBothDialogs(test: suspend TestScope.(WayIn) -> Unit) = runTest { WayIn.entries.forEach { test(it) } }
 
   /** An app without a chosen mode and a stored pair, as after a reset or a lost token, over the real use cases. */
@@ -231,8 +265,21 @@ class ModeSelectionConnectFeatureTest {
         WayIn.QUICK_ENTRY -> send(ModeSelectionAction.QuickOnline.UseStoredCredentials)
       }
 
-    fun answerCheck(result: Result<ServerUser?>) {
-      pendingChecks.last().complete(result)
+    fun cancel(wayIn: WayIn) =
+      when (wayIn) {
+        WayIn.CREDENTIALS_DIALOG -> send(ModeSelectionAction.Dialog.Dismiss)
+        WayIn.QUICK_ENTRY -> send(ModeSelectionAction.QuickOnline.Dismiss)
+      }
+
+    fun answerCheck(result: Result<ServerUser?>) = answer(pendingChecks.last(), result)
+
+    fun answerFirstCheck(result: Result<ServerUser?>) = answer(pendingChecks.first(), result)
+
+    private fun answer(
+      check: CompletableDeferred<Result<ServerUser?>>,
+      result: Result<ServerUser?>,
+    ) {
+      check.complete(result)
       testScope.runCurrent()
     }
 
@@ -247,6 +294,16 @@ class ModeSelectionConnectFeatureTest {
       assertEquals(0, credentialsRepository.saveCount)
       assertEquals(0, appModeRepository.saveCalls)
       assertEquals(emptyList(), notifications)
+    }
+
+    fun assertOffline() {
+      assertEquals(0, credentialsRepository.saveCount)
+      assertEquals(null, onlineAccountStore.stored)
+      assertEquals(AppMode.OFFLINE, appModeRepository.storedMode)
+      assertEquals(1, appModeRepository.saveCalls)
+      assertEquals(listOf<ModeSelectionEffect.Notification>(ModeSelectionEffect.Notification.ModeSelected(AppMode.OFFLINE)), notifications)
+      assertFalse(state.showQuickOnlineDialog || state.showCredentialsDialog || state.isBusy)
+      assertEquals(null, state.error)
     }
 
     suspend fun assertAsksAndKeeps(account: OnlineAccount?) {
