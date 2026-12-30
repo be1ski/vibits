@@ -21,11 +21,14 @@ import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.theme.LocalWideLayout
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
+import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityRangeDeltaUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.NavigateActivityRangeUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.parseDailyDateFromContent
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
+import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
@@ -268,19 +271,16 @@ private fun handleMemoClick(
   onMemosAction: (MemosAction) -> Unit,
   onHabitsAction: (HabitsAction) -> Unit,
 ) {
-  val postType = ClassifyPostTypeUseCase(memo)
-  val timeZone = TimeZone.currentSystemDefault()
-  val configEntries = ExtractHabitsConfigUseCase(memos, timeZone)
-  val currentConfig = configEntries.lastOrNull()?.habits ?: emptyList()
-
-  when (postType) {
+  when (ClassifyPostTypeUseCase(memo)) {
     PostFilter.CONFIG -> {
       // Parse config from the clicked memo using domain logic
       val clickedConfig = parseConfigFromContent(memo.content)
       onHabitsAction(HabitsAction.Config.OpenConfigDialog(clickedConfig, existingMemo = memo))
     }
     PostFilter.HABIT_TRACKING -> {
-      onHabitsAction(HabitsAction.Editor.OpenEditor(config = currentConfig, memo = memo))
+      val date = parseDailyDateFromContent(memo.content) ?: return
+      val configTimeline = ExtractHabitsConfigUseCase(memos, TimeZone.currentSystemDefault())
+      openDayAction(configTimeline, date, DailyMemo(memo.name, memo.content))?.let(onHabitsAction)
     }
     else -> {
       onMemosAction(MemosAction.EditDialog.ShowEditDialog(memo))

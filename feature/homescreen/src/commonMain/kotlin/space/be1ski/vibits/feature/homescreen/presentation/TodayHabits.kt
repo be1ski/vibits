@@ -6,7 +6,6 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
-import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.view.buildHabitDay
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
@@ -23,13 +22,4 @@ internal fun buildTodayHabits(
   val config = ExtractHabitsConfigUseCase.forDate(habitsTimeline, date)?.habits.orEmpty()
   val dailyMemo = ExtractDailyMemosUseCase.forDate(memos, date)
   return TodayHabits(config = config, day = buildHabitDay(date = date, habitsConfig = config, dailyMemo = dailyMemo))
-}
-
-internal fun todayEditorAction(
-  habitsTimeline: List<HabitsConfigEntry>,
-  memos: List<Memo>,
-  date: LocalDate,
-): HabitsAction.Editor.OpenEditor? {
-  val todayHabits = buildTodayHabits(habitsTimeline, memos, date)
-  return todayHabits.day?.let { HabitsAction.Editor.OpenEditor(day = it, config = todayHabits.config) }
 }

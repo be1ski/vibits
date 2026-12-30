@@ -97,8 +97,8 @@ class TrackTodayUiTest {
 
   private fun assertEditorOpensOnMonday(features: AppFeatures) {
     val editor = (features.habits as RecordingFeature).actions.filterIsInstance<HabitsAction.Editor.OpenEditor>().last()
-    assertEquals(monday, editor.day?.date)
+    assertEquals(monday, editor.day.date)
     assertEquals(listOf("#habits/exercise", "#habits/water"), editor.config.map { it.tag })
-    assertEquals("memos/d30", editor.day?.dailyMemo?.name)
+    assertEquals("memos/d30", editor.day.dailyMemo?.name)
   }
 }

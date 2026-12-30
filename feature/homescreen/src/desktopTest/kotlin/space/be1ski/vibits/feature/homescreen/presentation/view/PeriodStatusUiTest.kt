@@ -263,11 +263,13 @@ class PeriodStatusUiTest {
     }
 
   @Test
-  fun `when fresh memos lost the habits config while the cached grid shows then the badge stays`() =
+  fun `when fresh memos lost the habits config then the matrix goes at once and the badge stays until the statistics are rebuilt`() =
     inBothLayouts { wideLayout ->
       startApp(habitsApp(AppMode.DEMO), memos(habitMemos.filterNot { it.name == "memos/c1" }), cachedHabits(AppMode.DEMO), wideLayout)
 
-      onNodeWithTag(StatsTestTags.WEEK_MATRIX).assertExists()
+      onNodeWithTag(StatsTestTags.WEEK_MATRIX).assertDoesNotExist()
+      onNodeWithText("No habits configured yet.").assertExists()
+      onNodeWithTag(StatsTestTags.SUMMARY_MAP).assertExists()
       onNodeWithText("50%").assertExists()
     }
 
