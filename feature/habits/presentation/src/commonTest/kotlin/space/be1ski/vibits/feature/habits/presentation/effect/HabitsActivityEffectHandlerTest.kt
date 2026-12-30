@@ -23,6 +23,7 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -84,16 +85,15 @@ class HabitsActivityEffectHandlerTest {
   @Test
   fun `when the prewarm throws then PrewarmFailed is emitted`() =
     runTest {
+      Log.clear()
       val handler = HabitsActivityEffectHandler(prewarm = { _, _, _ -> throw IllegalStateException("handler-test prewarm failure") })
 
       val actions = handler(HabitsEffect.RunPrewarmAllRanges(emptyList(), onlineInputs)).toList()
 
       assertEquals(listOf(HabitsAction.Cache.PrewarmFailed(onlineInputs)), actions)
-      assertTrue(
-        Log.logs.any {
-          it.level == LogLevel.ERROR && it.tag == "HabitsActivityEffect" && "handler-test prewarm failure" in it.message
-        },
-      )
+      val error = Log.logs.single { it.level == LogLevel.ERROR && it.tag == "HabitsActivityEffect" }
+      assertTrue("IllegalStateException" in error.message, error.message)
+      assertFalse("handler-test prewarm failure" in error.message, error.message)
     }
 
   @Test

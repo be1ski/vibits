@@ -30,7 +30,7 @@ class HabitsMemoEffectHandler(
 
   private fun handleSaveDailyMarks(effect: HabitsEffect.SaveDailyMarks): Flow<HabitsAction> =
     actions {
-      Log.d(TAG, "Saving marks for ${effect.date}: ${effect.marks}")
+      Log.d(TAG, "Saving marks for ${effect.date}: ${effect.marks.size}")
       val results = saveDailyHabitMemo(effect.date, effect.marks, effect.isDeleteConfirmed)
       if (results.isEmpty()) {
         Log.d(TAG, "The day already has these marks")
@@ -56,7 +56,7 @@ class HabitsMemoEffectHandler(
             emit(HabitsAction.Response.DeleteNotConfirmed(effect.date, effect.marks))
           }
           is SaveDailyMemoResult.Error -> {
-            Log.e(TAG, "Failed to save marks: ${result.message}", result.exception)
+            Log.e(TAG, "Failed to save marks", result.exception)
             emit(HabitsAction.Response.MemoOperationFailed(result.message))
           }
         }
@@ -113,7 +113,7 @@ class HabitsMemoEffectHandler(
           emit(HabitsAction.Response.MemoUpdated(result.memo))
         }
         is SaveConfigMemoResult.Error -> {
-          Log.e(TAG, "Failed to save config memo: ${result.message}", result.exception)
+          Log.e(TAG, "Failed to save config memo", result.exception)
           emit(HabitsAction.Response.MemoOperationFailed(result.message))
         }
       }

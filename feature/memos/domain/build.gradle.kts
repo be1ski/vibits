@@ -8,6 +8,7 @@ kotlin {
   sourceSets {
     commonMain {
       dependencies {
+        implementation(projects.core.utils)
         implementation(projects.feature.auth.domain)
         implementation(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.datetime)

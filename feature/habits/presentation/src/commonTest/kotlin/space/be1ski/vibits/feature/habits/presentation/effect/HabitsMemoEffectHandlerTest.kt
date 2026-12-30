@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.atStartOfDayIn
+import space.be1ski.vibits.core.platform.logging.LogLevel
+import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
@@ -130,6 +132,36 @@ class HabitsMemoEffectHandlerTest {
       val actions = createHandler(repository)(confirmedSave("#habits/exercise" to true)).toList()
 
       assertEquals(listOf<HabitsAction>(HabitsAction.Response.MemoOperationFailed("Network error")), actions)
+    }
+
+  @Test
+  fun `when marks are saved then the log has their number and no habit`() =
+    runTest {
+      Log.clear()
+      val marks = mapOf("#habits/exercise" to true, "#habits/reading" to true)
+
+      createHandler(StatefulRepository())(HabitsEffect.SaveDailyMarks(date, marks, isDeleteConfirmed = true)).toList()
+
+      val log = Log.export()
+      assertTrue("Saving marks for 2026-01-30: 2" in log, log)
+      assertFalse("exercise" in log || "reading" in log, log)
+    }
+
+  @Test
+  fun `when marks and a config cannot be saved then the log has the class of the failure and not its message`() =
+    runTest {
+      Log.clear()
+      val repository = FakeMemosRepository().apply { createMemoResult = Result.failure(Exception("quoted #habits/exercise")) }
+      val handler = createHandler(repository)
+
+      handler(confirmedSave("#habits/exercise" to true)).toList()
+      handler(HabitsEffect.SaveConfig("#habits/config\nExercise | #habits/exercise", openedMemo = null)).toList()
+
+      assertEquals(
+        listOf("Failed to save config memo: Exception", "Failed to save marks: Exception"),
+        Log.logs.filter { it.level == LogLevel.ERROR && it.tag == "HabitsMemoEffect" }.map { it.message },
+      )
+      assertFalse("exercise" in Log.export(), Log.export())
     }
 
   @Test

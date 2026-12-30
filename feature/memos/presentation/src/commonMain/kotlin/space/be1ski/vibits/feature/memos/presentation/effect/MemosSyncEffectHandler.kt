@@ -52,7 +52,7 @@ class MemosSyncEffectHandler(
           emit(MemosAction.Loading.RemoteMemosLoaded(result.memos, result.conflicts))
         }
         is SyncResult.Error -> {
-          Log.e(TAG, "Load error: ${result.message}", result.exception)
+          Log.e(TAG, "Load error", result.exception)
           emit(
             MemosAction.Loading.RemoteMemosFailed(
               result.exception.toServerFailure(ServerFailure.Retry.LOAD),
@@ -99,7 +99,7 @@ class MemosSyncEffectHandler(
         MemosAction.Sync.SyncCompleted(memos, conflicts)
       }
       is SyncResult.Error -> {
-        Log.e(TAG, "Sync error: $message", exception)
+        Log.e(TAG, "Sync error", exception)
         MemosAction.Sync.SyncFailed(exception.toServerFailure(ServerFailure.Retry.SYNC), memos, conflicts)
       }
       is SyncResult.NoCredentials -> {

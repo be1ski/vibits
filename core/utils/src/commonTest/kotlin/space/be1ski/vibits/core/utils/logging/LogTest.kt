@@ -61,14 +61,19 @@ class LogTest {
   }
 
   @Test
-  fun `when e called with throwable then includes exception info`() {
-    val exception = RuntimeException("Something went wrong")
+  fun `when e called with throwable then includes its class and not its message`() {
+    Log.e("TestTag", "Error occurred", RuntimeException("Something went wrong"))
+
+    assertEquals(listOf("Error occurred: RuntimeException"), Log.logs.map { it.message })
+  }
+
+  @Test
+  fun `when e called with a throwable whose message is safe then includes the message and not that of its cause`() {
+    val exception = SafeException("HTTP 409", cause = RuntimeException("Something went wrong"))
+    exception.addSuppressed(RuntimeException("Something else went wrong"))
     Log.e("TestTag", "Error occurred", exception)
 
-    val logs = Log.logs
-    assertEquals(1, logs.size)
-    assertTrue(logs.first().message.contains("RuntimeException"))
-    assertTrue(logs.first().message.contains("Something went wrong"))
+    assertEquals(listOf("Error occurred: SafeException: HTTP 409"), Log.logs.map { it.message })
   }
 
   @Test
@@ -207,6 +212,56 @@ class LogTest {
   }
 
   @Test
+  fun `when maskUrl called on url with credentials then drops them before the cut`() {
+    val masked =
+      mapOf(
+        "https://user:password@example.com" to "https://example.com",
+        "http://user:password@example.com" to "http://example.com",
+        "HTTPS://user:password@example.com" to "https://example.com",
+        "user:password@example.com" to "example.com",
+        "https://token@example.com/path" to "https://example.com/path",
+        "https://user:p@ss@example.com" to "https://example.com",
+        "user:p@ss@example.com" to "example.com",
+        "user:pass://word@example.com" to "example.com",
+        "https://user:${"p".repeat(60)}@example.com" to "https://example.com",
+        "https://user:password@example.com/very/long/path/that/exceeds/fifty/characters/for/sure" to
+          "https://example.com/very/long/path/that/exceeds/fi...",
+      )
+
+    assertEquals(masked, masked.mapValues { (url, _) -> url.maskUrl() })
+  }
+
+  @Test
+  fun `when maskUrl called on url with a query or a fragment then drops it`() {
+    val masked =
+      mapOf(
+        "https://example.com/?access_token=secret" to "https://example.com/",
+        "https://example.com/#access_token=secret" to "https://example.com/",
+        "https://example.com?access_token=secret" to "https://example.com",
+        "https://example.com/path#part?access_token=secret" to "https://example.com/path",
+        "https://user:password@example.com/path?access_token=secret" to "https://example.com/path",
+        "example.com/path?access_token=secret" to "example.com/path",
+      )
+
+    assertEquals(masked, masked.mapValues { (url, _) -> url.maskUrl() })
+  }
+
+  @Test
+  fun `when maskUrl called on url with a query or a fragment sign before the last at sign then leaves only the scheme`() {
+    val masked =
+      mapOf(
+        "https://user:pass?word@example.com" to "https://...",
+        "https://user:pass#word@example.com" to "https://...",
+        "https://example.com/?user=name@secret" to "https://...",
+        "user:pass?word@example.com" to "...",
+        "user:pass#word@example.com" to "...",
+        "example.com/?user=name@secret" to "...",
+      )
+
+    assertEquals(masked, masked.mapValues { (url, _) -> url.maskUrl() })
+  }
+
+  @Test
   fun `when maskUrl called on empty string then returns empty`() {
     val url = ""
 
@@ -223,4 +278,10 @@ class LogTest {
 
     assertEquals(url, masked)
   }
+
+  private class SafeException(
+    message: String,
+    cause: Throwable,
+  ) : Exception(message, cause),
+    LogSafeMessage
 }
