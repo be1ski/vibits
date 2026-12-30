@@ -9,6 +9,7 @@ import space.be1ski.vibits.feature.onboarding.domain.repository.OnboardingStore
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
 import space.be1ski.vibits.feature.settings.domain.repository.PreferencesRepository
+import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
 
 @Inject
 class ResetAppUseCase(
@@ -16,8 +17,11 @@ class ResetAppUseCase(
   private val credentialsRepository: CredentialsRepository,
   private val preferencesRepository: PreferencesRepository,
   private val onboardingStore: OnboardingStore,
+  private val offlineFirstMemoOperations: OfflineFirstMemoOperations,
 ) {
-  operator fun invoke() {
+  suspend operator fun invoke() {
+    // Online data first: if clearing it fails, credentials, preferences, mode and onboarding stay as they were.
+    offlineFirstMemoOperations.clearOnlineData()
     credentialsRepository.save(Credentials(baseUrl = "", token = ""))
     preferencesRepository.save(UserPreferences(TimeRangeTab.WEEKS))
     appModeRepository.saveMode(AppMode.NOT_SELECTED)
