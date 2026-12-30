@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -80,15 +82,8 @@ private fun WeeklyBarChartBars(
         .coerceAtLeast(1)
     val spacing = ChartDimens.spacing(state.compactHeight)
     val legendWidth = if (state.showWeekdayLegend) ChartDimens.legendWidth else 0.dp
-    val legendSpacing = if (state.showWeekdayLegend) spacing else 0.dp
-    val availableWidth = (maxWidth - legendWidth - legendSpacing).coerceAtLeast(0.dp)
-    val layout =
-      calculateLayout(
-        availableWidth,
-        columns,
-        minColumnSize = ChartDimens.minCell(state.compactHeight),
-        spacing = spacing,
-      )
+    val minCell = ChartDimens.minCell(state.compactHeight)
+    val layout = LocalDensity.current.calculateLayout(constraints.maxWidth, columns, minCell, spacing, legendWidth)
 
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -96,12 +91,13 @@ private fun WeeklyBarChartBars(
       verticalAlignment = Alignment.Bottom,
     ) {
       if (state.showWeekdayLegend) {
-        Spacer(modifier = Modifier.width(legendWidth + legendSpacing))
+        Spacer(modifier = Modifier.width(legendWidth))
       }
       Row(
         modifier =
           Modifier
             .width(layout.contentWidth)
+            .testTag(ContributionGridTestTags.WEEKS)
             .then(if (layout.useScroll) Modifier.horizontalScroll(state.scrollState) else Modifier),
         horizontalArrangement = Arrangement.spacedBy(spacing),
         verticalAlignment = Alignment.Bottom,
@@ -194,6 +190,7 @@ private fun WeeklyBar(
     Spacer(
       modifier =
         Modifier
+          .testTag(ContributionGridTestTags.week(weekStart))
           .width(width)
           .height(height)
           .background(color, shape = MaterialTheme.shapes.extraSmall)

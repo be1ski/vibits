@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -252,13 +253,13 @@ private fun WeeklyPostsHeatmap(
   BoxWithConstraints {
     val labelWidth = HABIT_LABEL_WIDTH
     val spacing = ChartDimens.spacing(compactHeight)
-    val availableWidth = (maxWidth - labelWidth - spacing).coerceAtLeast(0.dp)
     val layout =
-      calculateLayout(
-        maxWidth = availableWidth,
+      LocalDensity.current.calculateLayout(
+        widthPx = constraints.maxWidth,
         columns = DAYS_IN_WEEK,
-        minColumnSize = ChartDimens.minCell(compactHeight),
+        minColumnSize = 0.dp,
         spacing = spacing,
+        labelWidth = labelWidth,
       )
     val cellSize = layout.columnSize
 
@@ -304,7 +305,7 @@ private fun HeatmapDayHeaders(
     Spacer(modifier = Modifier.width(labelWidth))
     for (dayOffset in 0 until DAYS_IN_WEEK) {
       val date = weekStart.plus(DatePeriod(days = dayOffset))
-      Box(modifier = Modifier.size(cellSize), contentAlignment = Alignment.Center) {
+      Box(modifier = Modifier.testTag(StatsTestTags.dayHeading(date)).size(cellSize), contentAlignment = Alignment.Center) {
         Text(formatter.dayOfWeekShort(date.dayOfWeek), style = MaterialTheme.typography.labelSmall)
       }
     }
@@ -589,7 +590,6 @@ private fun StatsMainChartGrid(
         compactHeight = derived.useCompactHeight,
         showTimeline = showTimeline,
         calendarLayout = useCalendarLayout,
-        fitColumnsToPixels = derived.fitYearGridsToPixels,
         today = derived.today,
         demoMode = state.demoMode,
       ),
@@ -626,6 +626,7 @@ internal fun StatsWeeklyChart(
         scrollState = chartScrollState,
         showWeekdayLegend = derived.showWeekdayLegend,
         compactHeight = derived.useCompactHeight,
+        modifier = Modifier.testTag(StatsTestTags.WEEKLY_CHART),
       ),
     onWeekSelected = { week ->
       if (habitsState.selectedWeek?.startDate == week.startDate) {
@@ -664,7 +665,6 @@ internal fun StatsHabitSections(
           isActiveSelection = habitsState.activeSelectionId == selectionId,
           showWeekdayLegend = derived.showWeekdayLegend,
           compactHeight = derived.useCompactHeight,
-          fitColumnsToPixels = derived.fitYearGridsToPixels,
           range = derived.state.range,
           demoMode = derived.state.demoMode,
           today = derived.today,
@@ -719,7 +719,6 @@ private fun HabitActivitySection(
           compactHeight = state.compactHeight,
           showTimeline = showTimeline,
           calendarLayout = useCalendarLayout,
-          fitColumnsToPixels = state.fitColumnsToPixels,
           today = state.today,
           habitColor = state.habitColor,
           demoMode = state.demoMode,
@@ -805,13 +804,13 @@ private fun LastSevenDaysMatrix(
   BoxWithConstraints(modifier = Modifier.testTag(StatsTestTags.WEEK_MATRIX)) {
     val labelWidth = HABIT_LABEL_WIDTH
     val spacing = ChartDimens.spacing(compactHeight)
-    val availableWidth = (maxWidth - labelWidth - spacing).coerceAtLeast(0.dp)
     val layout =
-      calculateLayout(
-        maxWidth = availableWidth,
+      LocalDensity.current.calculateLayout(
+        widthPx = constraints.maxWidth,
         columns = days.size.coerceAtLeast(1),
-        minColumnSize = ChartDimens.minCell(compactHeight),
+        minColumnSize = 0.dp,
         spacing = spacing,
+        labelWidth = labelWidth,
       )
     val cellWidth = layout.columnSize
     val cellHeight = cellWidth.coerceAtMost(MAX_MATRIX_CELL_HEIGHT_DP.dp)
@@ -821,7 +820,7 @@ private fun LastSevenDaysMatrix(
         Spacer(modifier = Modifier.width(labelWidth))
         days.forEach { day ->
           Box(
-            modifier = Modifier.size(width = cellWidth, height = cellHeight),
+            modifier = Modifier.testTag(StatsTestTags.dayHeading(day.date)).size(width = cellWidth, height = cellHeight),
             contentAlignment = Alignment.Center,
           ) {
             val isToday = day.date == today
