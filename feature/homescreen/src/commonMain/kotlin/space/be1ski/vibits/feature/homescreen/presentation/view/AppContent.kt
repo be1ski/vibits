@@ -32,6 +32,7 @@ import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.mode.presentation.view.ModeSelectionScreen
 import space.be1ski.vibits.feature.onboarding.presentation.view.OnboardingScreen
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
+import space.be1ski.vibits.feature.settings.presentation.view.ResetConfirmationDialog
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsDialog
 
 @Composable
@@ -170,6 +171,7 @@ private fun FirstLoadFailureScreen(
     )
   }
   SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService)
+  ResetConfirmationDialog(state = settingsState, dispatch = features.settings::send)
 }
 
 private const val FIRST_CLIENT_ERROR = 400

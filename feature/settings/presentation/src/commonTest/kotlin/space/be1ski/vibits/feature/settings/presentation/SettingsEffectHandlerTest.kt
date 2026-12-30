@@ -25,6 +25,7 @@ import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsModeEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsPreferencesEffectHandler
+import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -108,6 +109,39 @@ class SettingsEffectHandlerTest {
     }
 
   @Test
+  fun `when CheckUnsentChanges finds unsent changes then reports unsent changes`() =
+    runTest {
+      val offlineFirstMemoOperations = FakeOfflineFirstMemoOperations().apply { hasUnsentChangesResult = Result.success(true) }
+      val handler = createHandler(offlineFirstMemoOperations = offlineFirstMemoOperations)
+
+      val actions = handler(SettingsEffect.Command.CheckUnsentChanges(checkId = 7)).toList()
+
+      assertEquals(listOf(SettingsAction.Reset.UnsentChangesChecked(checkId = 7, hasUnsentChanges = true)), actions)
+    }
+
+  @Test
+  fun `when CheckUnsentChanges finds none then reports no unsent changes`() =
+    runTest {
+      val handler = createHandler()
+
+      val actions = handler(SettingsEffect.Command.CheckUnsentChanges(checkId = 7)).toList()
+
+      assertEquals(listOf(SettingsAction.Reset.UnsentChangesChecked(checkId = 7, hasUnsentChanges = false)), actions)
+    }
+
+  @Test
+  fun `when CheckUnsentChanges fails then reports unsent changes`() =
+    runTest {
+      val offlineFirstMemoOperations =
+        FakeOfflineFirstMemoOperations().apply { hasUnsentChangesResult = Result.failure(IllegalStateException("database locked")) }
+      val handler = createHandler(offlineFirstMemoOperations = offlineFirstMemoOperations)
+
+      val actions = handler(SettingsEffect.Command.CheckUnsentChanges(checkId = 7)).toList()
+
+      assertEquals(listOf(SettingsAction.Reset.UnsentChangesChecked(checkId = 7, hasUnsentChanges = true)), actions)
+    }
+
+  @Test
   fun `when ResetApp then resets and emits ResetCompleted`() =
     runTest {
       val appModeRepo = FakeAppModeRepository(initial = AppMode.ONLINE)
@@ -117,6 +151,18 @@ class SettingsEffectHandlerTest {
 
       assertEquals(listOf(SettingsAction.Reset.ResetCompleted), actions)
       assertEquals(AppMode.NOT_SELECTED, appModeRepo.storedMode)
+    }
+
+  @Test
+  fun `when ResetApp and clearing the online data fails then emits ResetFailed`() =
+    runTest {
+      val offlineFirstMemoOperations =
+        FakeOfflineFirstMemoOperations().apply { clearOnlineDataFailure = IllegalStateException("database locked") }
+      val handler = createHandler(offlineFirstMemoOperations = offlineFirstMemoOperations)
+
+      val actions = handler(SettingsEffect.Command.ResetApp).toList()
+
+      assertEquals(listOf(SettingsAction.Reset.ResetFailed), actions)
     }
 
   @Test
@@ -183,6 +229,7 @@ class SettingsEffectHandlerTest {
     credentialsRepository: FakeCredentialsRepository = FakeCredentialsRepository(),
     preferencesRepository: FakePreferencesRepository = FakePreferencesRepository(),
     memoStorageManager: FakeMemoStorageManager = FakeMemoStorageManager(),
+    offlineFirstMemoOperations: FakeOfflineFirstMemoOperations = FakeOfflineFirstMemoOperations(),
   ): SettingsEffectHandler {
     val resetApp =
       ResetAppUseCase(
@@ -190,6 +237,7 @@ class SettingsEffectHandlerTest {
         credentialsRepository,
         preferencesRepository,
         FakeOnboardingStore(),
+        offlineFirstMemoOperations,
       )
     return SettingsEffectHandler(
       credentialsHandler =
@@ -202,6 +250,7 @@ class SettingsEffectHandlerTest {
           switchAppMode = SwitchAppModeUseCase(appModeRepository),
           resetApp = resetApp,
           resetAppWithMemos = ResetAppWithMemosUseCase(resetApp, memoStorageManager),
+          offlineFirstMemoOperations = offlineFirstMemoOperations,
         ),
       preferencesHandler =
         SettingsPreferencesEffectHandler(

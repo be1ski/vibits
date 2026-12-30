@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,6 +28,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
+import space.be1ski.vibits.feature.settings.presentation.view.ResetConfirmationDialog
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsDialog
 
 @Composable
@@ -230,6 +232,10 @@ private fun VibitsAppDialogs(
 
   if (!wideLayout) {
     SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService, testLogs = testLogs)
+  }
+  // The dialog opened last lies on top, and SettingsDialog opens when the window narrows: open this one again after it.
+  key(wideLayout) {
+    ResetConfirmationDialog(state = settingsState, dispatch = features.settings::send)
   }
   MemoCreateDialog(state = memosState, dispatch = features.memos::send)
   MemoEditDialog(state = memosState, dispatch = features.memos::send)

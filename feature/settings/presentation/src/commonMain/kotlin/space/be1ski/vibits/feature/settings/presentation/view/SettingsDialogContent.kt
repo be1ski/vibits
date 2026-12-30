@@ -37,6 +37,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -112,6 +113,7 @@ import space.be1ski.vibits.core.strings.generated.msg_logs_empty_hint
 import space.be1ski.vibits.core.strings.generated.msg_no_logs
 import space.be1ski.vibits.core.strings.generated.msg_reset_choose_option
 import space.be1ski.vibits.core.strings.generated.msg_reset_failed
+import space.be1ski.vibits.core.strings.generated.msg_reset_unsent_changes
 import space.be1ski.vibits.core.strings.generated.msg_restart_required
 import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.strings.generated.theme_dark
@@ -160,14 +162,6 @@ fun SettingsDialog(
     LogsDialog(
       onDismiss = { dispatch(SettingsAction.SaveAndLogs.CloseLogs) },
       initialLogs = testLogs ?: Log.logs,
-    )
-  }
-
-  if (state.showResetConfirmation) {
-    ResetConfirmationDialog(
-      onConfirm = { dispatch(SettingsAction.Reset.ConfirmReset) },
-      onConfirmWithMemos = { dispatch(SettingsAction.Reset.ConfirmResetWithMemos) },
-      onDismiss = { dispatch(SettingsAction.Reset.CancelReset) },
     )
   }
 }
@@ -519,19 +513,6 @@ private fun SettingsDialogDismissButton(dispatch: (SettingsAction) -> Unit) {
   }
 }
 
-@Composable
-internal fun ResetConfirmationDialog(
-  onConfirm: () -> Unit,
-  onConfirmWithMemos: () -> Unit,
-  onDismiss: () -> Unit,
-) {
-  ResetOptionsDialog(
-    onResetSettings = onConfirm,
-    onResetAll = onConfirmWithMemos,
-    onDismiss = onDismiss,
-  )
-}
-
 @Suppress("LongMethod")
 @Composable
 private fun ActionsRow(
@@ -614,27 +595,38 @@ private fun ActionsRow(
 
 @Suppress("LongMethod")
 @Composable
-private fun ResetOptionsDialog(
-  onResetSettings: () -> Unit,
-  onResetAll: () -> Unit,
-  onDismiss: () -> Unit,
+fun ResetConfirmationDialog(
+  state: SettingsState,
+  dispatch: (SettingsAction) -> Unit,
 ) {
+  if (!state.showResetConfirmation) {
+    return
+  }
   AlertDialog(
-    onDismissRequest = onDismiss,
+    onDismissRequest = { dispatch(SettingsAction.Reset.CancelReset) },
     modifier = Modifier.testTag(SettingsTestTags.RESET_OPTIONS_DIALOG),
     title = { Text(stringResource(Res.string.action_reset_app)) },
     text = {
-      Column(verticalArrangement = Arrangement.spacedBy(Indent.s)) {
+      Column(
+        // The warning is added at the top: start there again, or it stays above the visible part.
+        modifier = Modifier.verticalScroll(key(state.hasUnsentChanges) { rememberScrollState() }),
+        verticalArrangement = Arrangement.spacedBy(Indent.s),
+      ) {
+        if (state.hasUnsentChanges == true) {
+          Text(
+            text = stringResource(Res.string.msg_reset_unsent_changes),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+          )
+        }
         Text(
           text = stringResource(Res.string.msg_reset_choose_option),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedButton(
-          onClick = {
-            onResetSettings()
-            onDismiss()
-          },
+          onClick = { dispatch(SettingsAction.Reset.ConfirmReset) },
+          enabled = state.canConfirmReset,
           modifier = Modifier.fillMaxWidth(),
         ) {
           Icon(
@@ -648,10 +640,8 @@ private fun ResetOptionsDialog(
           )
         }
         Button(
-          onClick = {
-            onResetAll()
-            onDismiss()
-          },
+          onClick = { dispatch(SettingsAction.Reset.ConfirmResetWithMemos) },
+          enabled = state.canConfirmReset,
           modifier = Modifier.fillMaxWidth(),
           colors =
             ButtonDefaults.buttonColors(
@@ -673,7 +663,10 @@ private fun ResetOptionsDialog(
     },
     confirmButton = {},
     dismissButton = {
-      TextButton(onClick = onDismiss) {
+      TextButton(
+        onClick = { dispatch(SettingsAction.Reset.CancelReset) },
+        enabled = !state.isResetting,
+      ) {
         Text(stringResource(Res.string.action_cancel))
       }
     },

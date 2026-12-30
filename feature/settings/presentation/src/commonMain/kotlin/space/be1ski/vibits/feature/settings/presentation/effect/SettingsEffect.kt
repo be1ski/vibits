@@ -31,6 +31,10 @@ sealed interface SettingsEffect {
       val mode: AppMode,
     ) : Mode
 
+    data class CheckUnsentChanges(
+      val checkId: Int,
+    ) : Mode
+
     data object ResetApp : Mode
 
     data object ResetAppWithMemos : Mode
