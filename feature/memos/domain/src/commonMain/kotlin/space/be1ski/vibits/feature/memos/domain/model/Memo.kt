@@ -21,9 +21,6 @@ val Memo.postType: PostFilter
 val Memo.isConfigPost: Boolean
   get() = postType == PostFilter.CONFIG
 
-val Memo.isTrackingPost: Boolean
-  get() = postType == PostFilter.HABIT_TRACKING
-
 val Memo.isRegularPost: Boolean
   get() = postType == PostFilter.REGULAR
 

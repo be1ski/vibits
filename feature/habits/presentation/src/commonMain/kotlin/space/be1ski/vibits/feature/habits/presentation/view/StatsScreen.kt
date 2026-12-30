@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.material.ExperimentalMaterialApi::class)
-
 package space.be1ski.vibits.feature.habits.presentation.view
 
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +74,8 @@ private fun rememberStatsScreenDerived(
   val range = state.range
   val activityMode = state.activityMode
 
-  val weekData = rememberCachedWeekData(habitsState, range, activityMode, appMode, periodContent)
+  val cachedData = if (periodContent == PeriodContent.DATA) habitsState.getActivityData(range, activityMode, appMode) else null
+  val weekData = if (cachedData == null) EMPTY_SUMMARY else cachedData.weekData
   val habitsConfigTimeline = rememberHabitsConfigTimeline(state.memos)
   val currentHabitsConfig =
     remember(habitsConfigTimeline, state.today) {
@@ -106,28 +105,18 @@ private fun rememberStatsScreenDerived(
       remember(weekData.weeks, habitsState.selectedDate) {
         habitsState.selectedDate?.let { date -> weekData.findDayByDate(date) }
       },
-    today = state.today,
     timeZone = timeZone,
-    periodPosts = remember(state.memos, range, timeZone) { GetPeriodPostsUseCase(state.memos, range, timeZone) },
+    periodPosts =
+      if (activityMode == ActivityMode.POSTS) {
+        remember(state.memos, range, timeZone) { GetPeriodPostsUseCase(state.memos, range, timeZone) }
+      } else {
+        emptyList()
+      },
     dateFormatter = dateFormatter,
   )
 }
 
-@Composable
-private fun rememberCachedWeekData(
-  habitsState: HabitsState,
-  range: ActivityRange,
-  activityMode: ActivityMode,
-  appMode: AppMode,
-  periodContent: PeriodContent,
-): ActivitySummary {
-  val cachedData = if (periodContent == PeriodContent.DATA) habitsState.getActivityData(range, activityMode, appMode) else null
-  val emptyWeekData =
-    remember {
-      ActivitySummary(weeks = emptyList(), maxDaily = 0, maxWeekly = 0)
-    }
-  return if (cachedData == null) emptyWeekData else cachedData.weekData
-}
+private val EMPTY_SUMMARY = ActivitySummary(weeks = emptyList(), maxDaily = 0, maxWeekly = 0)
 
 @Composable
 private fun StatsScreenContent(
@@ -138,13 +127,6 @@ private fun StatsScreenContent(
   onSelectedHabitTagChange: (String?) -> Unit,
 ) {
   val state = derived.state
-  val columnModifier =
-    if (state.useVerticalScroll) {
-      Modifier.verticalScroll(rememberScrollState())
-    } else {
-      Modifier
-    }
-
   val selectedHabitTag = state.selectedHabitTag
   LaunchedEffect(derived.currentHabitsConfig, selectedHabitTag) {
     if (selectedHabitTag != null &&
@@ -157,7 +139,7 @@ private fun StatsScreenContent(
   val verticalSpacing = if (state.wideLayout) Indent.xs else Indent.s
   Column(
     verticalArrangement = Arrangement.spacedBy(verticalSpacing),
-    modifier = Modifier.fillMaxSize().then(columnModifier).testTag(StatsTestTags.STATS_SCREEN),
+    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag(StatsTestTags.STATS_SCREEN),
   ) {
     StatsHabitsEmptyState(derived, dispatch)
     StatsInfoCard(derived, dispatch, onTrackToday)

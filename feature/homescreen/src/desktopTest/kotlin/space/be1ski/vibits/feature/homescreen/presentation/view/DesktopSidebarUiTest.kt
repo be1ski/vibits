@@ -27,7 +27,7 @@ import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.test.setThemedContent
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.presentation.view.buildHabitDay
+import space.be1ski.vibits.feature.habits.domain.usecase.BuildHabitDayUseCase
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -161,7 +161,7 @@ class DesktopSidebarUiTest {
       config = habits,
       configMemo = null,
       day =
-        buildHabitDay(
+        BuildHabitDayUseCase(
           date = LocalDate(2026, 12, 30),
           habitsConfig = habits,
           dailyMemos = listOf(Memo(name = "memos/1", content = "#habits/gym")),

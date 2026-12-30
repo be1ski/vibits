@@ -12,8 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import kotlinx.datetime.TimeZoneContext
-import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.msg_no_habits_tracked
@@ -22,37 +21,20 @@ import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.habits.localizedHabitLabel
 import space.be1ski.vibits.core.ui.icons.Icons
 import space.be1ski.vibits.feature.habits.domain.extractCompletedHabits
-import space.be1ski.vibits.feature.habits.domain.extractDateFromTrackingContent
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.domain.model.demoHabit
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.writtenAt
 
 @Composable
 internal fun HabitsTrackingCard(
   memo: Memo,
+  trackedDate: LocalDate,
   habitsTimeline: List<HabitsConfigEntry>,
   dateFormatter: DateFormatter,
-  demoMode: Boolean = false,
+  demoMode: Boolean,
 ) {
-  // Extract date from tracking memo content
-  val trackedDate = extractDateFromTrackingContent(memo.content)
-  if (trackedDate == null) {
-    // Fallback to plain text if date cannot be extracted
-    val instant = memo.writtenAt
-    if (instant != null) {
-      val dateTime = instant.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
-      val dateLabel = dateFormatter.dateTime(dateTime)
-      if (dateLabel.isNotBlank()) {
-        Text(dateLabel, style = MaterialTheme.typography.labelSmall)
-      }
-    }
-    Text(memo.content, style = MaterialTheme.typography.bodyMedium)
-    return
-  }
-
   // Get active config for this date
   val activeConfig = ExtractHabitsConfigUseCase.forDate(habitsTimeline, trackedDate)?.habits.orEmpty()
 

@@ -174,8 +174,8 @@ internal fun StatsPostsInfoCard(derived: StatsScreenDerivedState) {
 
   val totalPosts = derived.weekData.weeks.sumOf { it.weeklyCount }
   val todayPosts =
-    remember(state.memos, derived.today, derived.timeZone) {
-      CountDailyPostsUseCase(state.memos, derived.timeZone)[derived.today] ?: 0
+    remember(state.memos, state.today, derived.timeZone) {
+      CountDailyPostsUseCase(state.memos, derived.timeZone)[state.today] ?: 0
     }
 
   if (totalPosts == 0 && todayPosts == 0) return
@@ -583,7 +583,7 @@ private fun StatsMainChartMatrix(
     compactHeight = derived.useCompactHeight,
     demoMode = derived.state.demoMode,
     formatter = derived.dateFormatter,
-    today = derived.today,
+    today = derived.state.today,
     onHabitClick = onHabitClick,
   )
 }
@@ -613,11 +613,10 @@ private fun StatsMainChartGrid(
           if (state.activityMode == ActivityMode.POSTS) habitsState.selectedWeek?.startDate else null,
         scrollState = chartScrollState,
         showWeekdayLegend = derived.showWeekdayLegend && !useCalendarLayout,
-        showAllWeekdayLabels = true,
         compactHeight = derived.useCompactHeight,
         showTimeline = showTimeline,
         calendarLayout = useCalendarLayout,
-        today = derived.today,
+        today = state.today,
         demoMode = state.demoMode,
       ),
     dateFormatter = derived.dateFormatter,
@@ -653,7 +652,7 @@ internal fun StatsWeeklyChart(
         scrollState = chartScrollState,
         showWeekdayLegend = derived.showWeekdayLegend,
         compactHeight = derived.useCompactHeight,
-        today = derived.today,
+        today = state.today,
         modifier = Modifier.testTag(StatsTestTags.WEEKLY_CHART),
       ),
     dateFormatter = derived.dateFormatter,
@@ -695,8 +694,7 @@ internal fun StatsHabitSections(
           compactHeight = derived.useCompactHeight,
           range = derived.state.range,
           demoMode = derived.state.demoMode,
-          today = derived.today,
-          habitColor = habit.color,
+          today = derived.state.today,
         ),
       dateFormatter = derived.dateFormatter,
       onDaySelected = onDaySelected,
@@ -742,12 +740,11 @@ private fun HabitActivitySection(
           selectedWeekStart = null,
           scrollState = chartScrollState,
           showWeekdayLegend = state.showWeekdayLegend && !useCalendarLayout,
-          showAllWeekdayLabels = true,
           compactHeight = state.compactHeight,
           showTimeline = showTimeline,
           calendarLayout = useCalendarLayout,
           today = state.today,
-          habitColor = state.habitColor,
+          habitColor = state.habit.color,
           demoMode = state.demoMode,
         ),
       dateFormatter = dateFormatter,
@@ -797,11 +794,10 @@ internal fun StatsSelectedHabitChart(
         selectedWeekStart = null,
         scrollState = chartScrollState,
         showWeekdayLegend = derived.showWeekdayLegend && !useCalendarLayout,
-        showAllWeekdayLabels = true,
         compactHeight = derived.useCompactHeight,
         showTimeline = showTimeline,
         calendarLayout = useCalendarLayout,
-        today = derived.today,
+        today = derived.state.today,
         habitColor = habit.color,
         demoMode = derived.state.demoMode,
       ),

@@ -9,8 +9,8 @@ import kotlinx.datetime.minus
 import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.habits.domain.model.SaveConfigMemoResult
 import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
+import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -228,60 +228,18 @@ class SaveHabitsConfigMemoUseCaseTest {
   @Test
   fun `when stateful repository used then dedup prevents duplicates`() =
     runTest {
-      val repository = StatefulFakeRepository()
+      val repository = FakeStatefulMemosRepository()
       val useCase = SaveHabitsConfigMemoUseCase(repository)
 
       val result1 = useCase("#habits/config\nExercise | #habits/exercise", openedMemo = null)
       assertTrue(result1 is SaveConfigMemoResult.Created)
-      assertEquals(1, repository.createCount)
+      assertEquals(1, repository.createMemoCalls)
 
       // Second call sees the first memo in cachedMemos and updates
       val result2 = useCase("#habits/config\nExercise | #habits/exercise\nReading | #habits/reading", openedMemo = null)
       assertTrue(result2 is SaveConfigMemoResult.Updated)
-      assertEquals(1, repository.createCount)
-      assertEquals(1, repository.updateCount)
+      assertEquals(1, repository.createMemoCalls)
+      assertEquals(1, repository.updateMemoCalls)
+      assertEquals("#habits/config\nExercise | #habits/exercise\nReading | #habits/reading", repository.memos.single().content)
     }
-}
-
-private class StatefulFakeRepository : MemosRepository {
-  val memos = mutableListOf<Memo>()
-  var createCount = 0
-    private set
-  var updateCount = 0
-    private set
-  private var nextId = 1
-  private val timeZone = TimeZoneContext.System.currentTimeZone()
-
-  override suspend fun cachedMemos(): List<Memo> = memos.toList()
-
-  override suspend fun listMemos(): List<Memo> = memos.toList()
-
-  override suspend fun createMemo(content: String): Memo {
-    createCount++
-    val today = currentLocalDate()
-    val memo =
-      Memo(
-        name = "memos/${nextId++}",
-        content = content,
-        createTime = today.atStartOfDayIn(timeZone) + 12.hours,
-      )
-    memos.add(memo)
-    return memo
-  }
-
-  override suspend fun updateMemo(
-    memo: Memo,
-    content: String,
-  ): Memo {
-    updateCount++
-    val index = memos.indexOfFirst { it.name == memo.name }
-    val updated = memos[index].copy(content = content)
-    memos[index] = updated
-    return updated
-  }
-
-  override suspend fun deleteMemo(memo: Memo): String {
-    memos.removeAll { it.name == memo.name }
-    return memo.name
-  }
 }

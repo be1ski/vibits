@@ -41,7 +41,6 @@ kotlin {
         api(projects.feature.sync.data)
         api(projects.feature.sync.domain)
         implementation(libs.compose.foundation)
-        implementation(libs.compose.material)
         implementation(libs.compose.material3)
         implementation(libs.compose.resources)
         implementation(libs.compose.runtime)
