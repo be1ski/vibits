@@ -31,8 +31,8 @@ fun createSettingsFeature(
       SettingsEffectHandler(
         credentialsHandler =
           SettingsCredentialsEffectHandler(
-            connectionTester = dependencies.connectionTester,
-            saveCredentials = dependencies.saveCredentials,
+            checkConnection = dependencies.checkConnection,
+            connectOnline = dependencies.connectOnline,
           ),
         modeHandler =
           SettingsModeEffectHandler(

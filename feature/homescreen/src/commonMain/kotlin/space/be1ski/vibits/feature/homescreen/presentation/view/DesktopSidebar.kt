@@ -12,12 +12,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,10 +91,17 @@ internal fun DesktopSidebar(
   upgradeState: UpgradeState = UpgradeState.IDLE,
 ) {
   Surface(
-    modifier = Modifier.width(SIDEBAR_WIDTH).fillMaxHeight(),
+    modifier = Modifier.fillMaxHeight(),
     tonalElevation = 1.dp,
   ) {
-    Column(modifier = Modifier.padding(Indent.s)) {
+    Column(
+      modifier =
+        Modifier
+          .windowInsetsPadding(paneInsets.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+          .verticalScroll(rememberScrollState())
+          .width(SIDEBAR_WIDTH)
+          .padding(Indent.s),
+    ) {
       SidebarHeader(memosState, dispatchMemos)
       SidebarNavigation(
         selectedScreen = selectedScreen,
@@ -180,7 +194,7 @@ private fun SidebarActions(
         icon = Icons.Filled.AddTask,
         label = stringResource(Res.string.action_track_today),
         subtitle = if (total > 0) stringResource(Res.string.format_habits_progress, done, total) else null,
-        selected = false,
+        selected = null,
         accent = true,
         testTag = AppShellTestTags.SIDEBAR_TRACK_TODAY,
         onClick = onOpenTodayEditor,
@@ -202,7 +216,7 @@ private fun SidebarActions(
     SidebarNavItem(
       icon = Icons.Filled.Edit,
       label = stringResource(Res.string.title_new_memo),
-      selected = false,
+      selected = null,
       testTag = AppShellTestTags.SIDEBAR_NEW_MEMO,
       onClick = onShowCreateMemoDialog,
     )
@@ -239,15 +253,19 @@ private fun SidebarHeader(
       )
     }
     val isRefreshing = memosState.isLoading || memosState.isSyncing
-    val infiniteTransition = rememberInfiniteTransition()
-    val rotationAngle by infiniteTransition.animateFloat(
-      initialValue = 0f,
-      targetValue = 360f,
-      animationSpec =
-        infiniteRepeatable(
-          animation = tween(durationMillis = 1000, easing = LinearEasing),
-        ),
-    )
+    val rotationAngle =
+      if (isRefreshing) {
+        rememberInfiniteTransition().animateFloat(
+          initialValue = 0f,
+          targetValue = 360f,
+          animationSpec =
+            infiniteRepeatable(
+              animation = tween(durationMillis = 1000, easing = LinearEasing),
+            ),
+        )
+      } else {
+        null
+      }
     IconButton(
       onClick = { dispatchMemos(MemosAction.Loading.LoadMemos) },
       enabled = !isRefreshing,
@@ -258,17 +276,18 @@ private fun SidebarHeader(
         modifier =
           Modifier
             .size(20.dp)
-            .graphicsLayer { rotationZ = if (isRefreshing) rotationAngle else 0f },
+            .graphicsLayer { rotationZ = rotationAngle?.value ?: 0f },
       )
     }
   }
 }
 
+/** [selected] is null for an item that starts an action instead of choosing what is shown. */
 @Composable
 private fun SidebarNavItem(
   icon: ImageVector,
   label: String,
-  selected: Boolean,
+  selected: Boolean?,
   testTag: String,
   onClick: () -> Unit,
   accent: Boolean = false,
@@ -281,7 +300,7 @@ private fun SidebarNavItem(
   val backgroundColor =
     when {
       accent -> primaryColor.copy(alpha = 0.12f)
-      selected -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+      selected == true -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
       hovered -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)
       else -> Color.Transparent
     }
@@ -289,6 +308,12 @@ private fun SidebarNavItem(
     when {
       accent -> primaryColor
       else -> MaterialTheme.colorScheme.onSurface
+    }
+  val clickModifier =
+    if (selected == null) {
+      Modifier.clickable(role = Role.Button, onClick = onClick)
+    } else {
+      Modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick)
     }
 
   Row(
@@ -298,14 +323,14 @@ private fun SidebarNavItem(
         .clip(shape)
         .background(backgroundColor, shape)
         .hoverAware { hovered = it }
-        .clickable(onClick = onClick)
+        .then(clickModifier)
         .testTag(testTag)
         .padding(horizontal = Indent.s, vertical = Indent.xs),
     horizontalArrangement = Arrangement.spacedBy(Indent.s),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = contentColor)
-    SidebarNavItemLabel(label, subtitle, accent, selected, contentColor)
+    SidebarNavItemLabel(label, subtitle, accent, selected == true, contentColor)
     if (trailingIcon != null) {
       trailingIcon()
     }
@@ -389,7 +414,7 @@ private fun RowScope.UpdatePillContent(
           stringResource(Res.string.action_upgrade),
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.clickable(onClick = onUpgrade),
+          modifier = Modifier.clickable(role = Role.Button, onClick = onUpgrade),
         )
       }
     }
@@ -406,7 +431,7 @@ private fun RowScope.UpdatePillContent(
         stringResource(Res.string.action_restart_to_update),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.clickable(onClick = onRestart),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onRestart),
       )
     UpgradeState.FAILED -> {
       Text(
@@ -419,7 +444,7 @@ private fun RowScope.UpdatePillContent(
         stringResource(Res.string.action_retry),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.clickable(onClick = onUpgrade),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onUpgrade),
       )
     }
   }

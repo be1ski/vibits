@@ -15,6 +15,7 @@
     <string name="action_continue">続ける</string>
     <string name="action_delete">削除</string>
     <string name="action_details">詳細</string>
+    <string name="action_discard_and_switch">破棄して切り替える</string>
     <string name="action_add_first_habit">最初の習慣を追加</string>
     <string name="action_go_to_dashboard">ダッシュボードへ</string>
     <string name="action_hide_details">詳細を隠す</string>
@@ -154,6 +155,7 @@
     <string name="msg_reset_choose_option">リセットオプションを選択：</string>
     <string name="msg_reset_unsent_changes">サーバーにまだ送信されていない変更は失われます。</string>
     <string name="msg_reset_failed">リセットできませんでした。もう一度お試しください。</string>
+    <string name="msg_discard_unsent_changes">このデバイスには、以前のアカウントに送信されていない変更があります。切り替えると、これらの変更は失われます。</string>
     <string name="msg_select_habit">少なくとも1つの習慣を選択してください。</string>
     <string name="msg_mark_done_confirm">「%1$s」を%2$sに完了としてマークしますか？</string>
     <string name="msg_mark_not_done_confirm">%2$sの「%1$s」の完了を取り消しますか？</string>
@@ -237,6 +239,7 @@
     <string name="title_delete_config">設定を削除しますか？</string>
     <string name="title_delete_day">日を削除しますか？</string>
     <string name="title_delete_memo">メモを削除しますか？</string>
+    <string name="title_discard_unsent_changes">未送信の変更を破棄しますか？</string>
     <string name="title_edit_config_warning">既存の設定を編集しますか？</string>
     <string name="title_edit_day">日を編集</string>
     <string name="title_edit_memo">メモを編集</string>
@@ -280,6 +283,8 @@
     <string name="msg_sync_conflict">ローカルの変更がサーバーと競合しています。どちらのバージョンを保持するか選択してください。</string>
     <string name="msg_sync_failed">同期に失敗しました：%1$s</string>
     <string name="msg_syncing">同期中...</string>
+    <string name="label_sync_failed">同期に失敗しました</string>
+    <string name="label_synced">同期済み</string>
     <string name="title_sync_conflict">同期の競合</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s が利用可能</string>

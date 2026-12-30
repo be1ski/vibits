@@ -15,12 +15,15 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class MemosApiTest {
   @Test
@@ -99,6 +102,25 @@ class MemosApiTest {
     }
 
   @Test
+  fun `when getCurrentUser then sends get with auth`() =
+    runTest {
+      val client =
+        clientWithHandler { request ->
+          assertEquals(HttpMethod.Get, request.method)
+          assertEquals("https://example.com/api/auth/me", request.url.toString())
+          assertEquals("Bearer token", request.headers[HttpHeaders.Authorization])
+          respond(
+            content = """{"user":{"name":"users/alice","role":"USER","createTime":"2026-01-02T03:04:05Z"}}""",
+            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+          )
+        }
+
+      val user = MemosApi(client).getCurrentUser(baseUrl = " https://example.com/ ", token = "token")
+
+      assertEquals(ServerUser("users/alice", Instant.parse("2026-01-02T03:04:05Z")), user)
+    }
+
+  @Test
   fun `when updateMemo then sends patch with body`() =
     runTest {
       val client =
@@ -124,26 +146,72 @@ class MemosApiTest {
     }
 
   @Test
-  fun `when createMemo then sends post with body`() =
+  fun `when createMemo then sends the ID of the memo, its text and the time it was written`() =
     runTest {
       val client =
         clientWithHandler { request ->
           assertEquals(HttpMethod.Post, request.method)
           assertEquals("Bearer token", request.headers[HttpHeaders.Authorization])
-          assertTrue(bodyText(request).contains("\"content\":\"Created\""))
           assertEquals("/api/memos", request.url.encodedPath)
+          assertEquals("memoId=5f0c2c1e-7d0b-4c55-9d5e-2f6f0a1b2c3d", request.url.encodedQuery)
+          assertEquals(
+            Json.parseToJsonElement(
+              """{"content":"Created","createTime":"2026-03-01T10:20:30.456Z","updateTime":"2026-03-01T10:20:30.456Z"}""",
+            ),
+            Json.parseToJsonElement(bodyText(request)),
+          )
           respond(
-            content = """{"name":"memos/2","content":"Created","createTime":"2024-03-01T00:00:00Z"}""",
+            content = """{"name":"memos/5f0c2c1e-7d0b-4c55-9d5e-2f6f0a1b2c3d","content":"Created","createTime":"2026-03-01T10:20:30Z"}""",
             headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
           )
         }
 
-      val api = MemosApi(client)
-      api.createMemo(
-        baseUrl = "https://example.com",
-        token = "token",
-        content = "Created",
-      )
+      val memo =
+        MemosApi(client).createMemo(
+          baseUrl = "https://example.com",
+          token = "token",
+          name = "memos/5f0c2c1e-7d0b-4c55-9d5e-2f6f0a1b2c3d",
+          content = "Created",
+          createdAt = Instant.parse("2026-03-01T10:20:30.456Z"),
+        )
+
+      assertEquals("2026-03-01T10:20:30Z", memo?.createTime)
+    }
+
+  @Test
+  fun `when createMemo gets 409 with the already exists code then returns null`() =
+    runTest {
+      val body = """{"code":6,"message":"memo with ID \"1\" already exists","details":[]}"""
+      val api = MemosApi(clientWithHandler { respondError(HttpStatusCode.Conflict, body) })
+
+      assertNull(api.createNote())
+    }
+
+  @Test
+  fun `when createMemo gets 409 without the already exists code then throws with the status`() =
+    runTest {
+      listOf(
+        """{"code":10,"message":"memo with ID \"1\" already exists"}""",
+        """{"message":"conflict"}""",
+        """{"code":[6]}""",
+        "<html><body>409 Conflict</body></html>",
+        "",
+      ).forEach { body ->
+        val api = MemosApi(clientWithHandler { respondError(HttpStatusCode.Conflict, body) })
+
+        val error = assertFailsWith<MemosHttpException>(body) { api.createNote() }
+
+        assertEquals(409, error.statusCode, body)
+      }
+    }
+
+  @Test
+  fun `when createMemo gets the already exists code with another status then throws with the status`() =
+    runTest {
+      val api =
+        MemosApi(clientWithHandler { respondError(HttpStatusCode.BadGateway, """{"code":6,"message":"already exists"}""") })
+
+      assertEquals(502, assertFailsWith<MemosHttpException> { api.createNote() }.statusCode)
     }
 
   @Test
@@ -185,7 +253,7 @@ class MemosApiTest {
 
       val error =
         kotlin.test.assertFailsWith<RuntimeException> {
-          api.createMemo("https://example.com", "token", "Content")
+          api.createNote()
         }
 
       assertEquals("Network error", error.message)
@@ -256,7 +324,7 @@ class MemosApiTest {
     runTest {
       val api = MemosApi(clientWithHandler { respondUnavailableJson() })
 
-      val error = assertFailsWith<MemosHttpException> { api.createMemo("https://example.com", "token", "Content") }
+      val error = assertFailsWith<MemosHttpException> { api.createNote() }
 
       assertEquals(503, error.statusCode)
     }
@@ -329,6 +397,21 @@ class MemosApiTest {
     }
 
   @Test
+  fun `when deleteMemo gets 404 with only one of the not found code and its message then throws with the status`() =
+    runTest {
+      listOf(
+        """{"code":5}""",
+        """{"code":10,"message":"memo not found"}""",
+      ).forEach { body ->
+        val api = MemosApi(clientWithHandler { respondNotFoundJson(body) })
+
+        val error = assertFailsWith<MemosHttpException>(body) { api.deleteMemo("https://example.com", "token", "memos/1") }
+
+        assertEquals(404, error.statusCode, body)
+      }
+    }
+
+  @Test
   fun `when deleteMemo gets 404 with an object message then throws with the status`() =
     runTest {
       val api = MemosApi(clientWithHandler { respondNotFoundJson("""{"code":5,"message":{"detail":"not found"}}""") })
@@ -396,6 +479,9 @@ class MemosApiTest {
       assertEquals("HTTP 401", error.message)
     }
 
+  private suspend fun MemosApi.createNote() =
+    createMemo("https://example.com", "token", "memos/1", "Content", Instant.parse("2026-03-01T10:20:30Z"))
+
   private fun apiWithFailingClient(): MemosApi {
     val client =
       HttpClient(MockEngine { throw RuntimeException("Network error") }) {
@@ -417,6 +503,15 @@ class MemosApiTest {
         )
       }
     }
+
+  private fun MockRequestHandleScope.respondError(
+    status: HttpStatusCode,
+    body: String,
+  ) = respond(
+    content = body,
+    status = status,
+    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+  )
 
   private fun MockRequestHandleScope.respondNotFoundJson(body: String) =
     respond(

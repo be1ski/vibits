@@ -184,7 +184,7 @@ class CalculateSuccessRateUseCaseTest {
       totalHabits = total,
       completionRatio = if (total > 0) completed.toFloat() / total else 0f,
       habitStatuses = emptyList(),
-      dailyMemo = null,
+      dailyMemos = emptyList(),
       inRange = inRange,
     )
 

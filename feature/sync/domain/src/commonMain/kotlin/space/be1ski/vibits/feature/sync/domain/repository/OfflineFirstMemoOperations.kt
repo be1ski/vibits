@@ -9,7 +9,7 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 interface OfflineFirstMemoOperations {
   /**
    * Queues a new memo for sync.
-   * Returns a memo with a temporary name that will be replaced after sync.
+   * Returns the memo with its final name.
    */
   suspend fun createMemoLocally(content: String): Memo
 
@@ -23,7 +23,7 @@ interface OfflineFirstMemoOperations {
   ): Memo
 
   /**
-   * Queues the deletion of a memo for sync. A memo with a temporary name is only removed locally.
+   * Queues the deletion of a memo for sync.
    */
   suspend fun deleteMemoLocally(name: String)
 
@@ -44,4 +44,12 @@ interface OfflineFirstMemoOperations {
    * It does not run when the clearing fails; when it fails itself, the data is cleared and the caller gets its exception.
    */
   suspend fun clearOnlineData(afterwards: () -> Unit)
+
+  /**
+   * Clears the online data unless there are unsent changes, as [hasUnsentChanges] counts them.
+   * No local write comes between the look at them and the clearing.
+   * @param afterwards as in [clearOnlineData]; it does not run when the data stays
+   * @return whether the data was cleared
+   */
+  suspend fun clearOnlineDataIfSent(afterwards: () -> Unit): Boolean
 }

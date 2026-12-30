@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,11 +28,13 @@ import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
+import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
-import space.be1ski.vibits.feature.auth.domain.usecase.InitializeCredentialsFromEnvUseCase
+import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadKeychainCredentialsUseCase
-import space.be1ski.vibits.feature.auth.domain.usecase.SaveCredentialsUseCase
+import space.be1ski.vibits.feature.auth.domain.usecase.LoadStoredOrConfiguredCredentialsUseCase
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -44,6 +47,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.memos.di.MemosDependencies
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
+import space.be1ski.vibits.feature.memos.domain.repository.ConnectionTester
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoStorageManager
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
@@ -56,6 +60,9 @@ import space.be1ski.vibits.feature.memos.presentation.view.FeedTestTags
 import space.be1ski.vibits.feature.mode.di.ModeSelectionDependencies
 import space.be1ski.vibits.feature.mode.di.createModeSelectionFeature
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
+import space.be1ski.vibits.feature.mode.domain.usecase.CheckConnectionUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.ConnectOnlineUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.LearnOnlineAccountUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.LoadAppModeUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppWithMemosUseCase
@@ -143,12 +150,62 @@ class ModeEntryUiTest {
     }
 
   @Test
-  fun `when new credentials are saved in Online then one more sync runs with them`() =
-    liveAppTest(AppMode.ONLINE) { app ->
+  fun `when the same account takes a new token in Online then its memos stay on the screen during the one sync`() =
+    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Success(listOf(note)) }) { app ->
+      app.features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED))
+      val sync = app.fakes.holdSyncs()
+
       app.saveSettings(AppMode.ONLINE, token = "token-2")
       waitForIdle()
 
       assertEquals(listOf("read", "sync token-1", "sync token-2"), app.calls)
+      onNodeWithText("a note to see").assertExists()
+
+      sync.complete(Unit)
+      waitForIdle()
+
+      assertEquals(listOf("read", "sync token-1", "sync token-2"), app.calls)
+      onNodeWithText("a note to see").assertExists()
+    }
+
+  @Test
+  fun `when another account connects in Online then the old memos leave the screen before its one sync ends`() =
+    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Success(listOf(note)) }) { app ->
+      app.features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED))
+      waitForIdle()
+      onNodeWithText("a note to see").assertExists()
+      app.fakes.user = ServerUser("users/bob", createTime = null)
+      app.fakes.engine.performSyncResult = SyncResult.Success(listOf(Memo(name = "memos/2", content = "a note of the new account")))
+      val sync = app.fakes.holdSyncs()
+
+      app.saveSettings(AppMode.ONLINE, token = "token-2")
+      waitForIdle()
+
+      assertEquals(listOf("read", "sync token-1", "read", "sync token-2"), app.calls)
+      onNodeWithText("a note to see").assertDoesNotExist()
+
+      sync.complete(Unit)
+      waitForIdle()
+
+      assertEquals(listOf("read", "sync token-1", "read", "sync token-2"), app.calls)
+      onNodeWithText("a note to see").assertDoesNotExist()
+      onNodeWithText("a note of the new account").assertExists()
+    }
+
+  @Test
+  fun `when the app starts in Online with data of an unknown account then it asks the server whose they are`() =
+    liveAppTest(AppMode.ONLINE, prepare = { accounts.clear() }) { app ->
+      assertEquals(OnlineAccount("https://memos.example", app.fakes.user), app.fakes.accounts.stored)
+      assertEquals(listOf("read", "sync token-1"), app.calls)
+    }
+
+  @Test
+  fun `when the app starts in another mode then it does not ask the server about the account`() =
+    listOf(AppMode.OFFLINE, AppMode.DEMO, AppMode.NOT_SELECTED).forEach { mode ->
+      liveAppTest(mode, prepare = { accounts.clear() }) { app ->
+        assertEquals(0, app.connectionChecks, "$mode")
+        assertEquals(null, app.fakes.accounts.stored, "$mode")
+      }
     }
 
   @Test
@@ -246,6 +303,15 @@ private class AppFakes(
   val repository = FakeMemosRepository()
   val engine = FakeSyncEngine()
   val queue = FakeSyncQueueRepository()
+  val offlineFirst = FakeOfflineFirstMemoOperations()
+
+  /** Whom the server names for every token. */
+  var user = ServerUser("users/alice", createTime = null)
+  val accounts = FakeOnlineAccountStore(OnlineAccount("https://memos.example", user))
+  var syncGate = CompletableDeferred(Unit)
+    private set
+
+  fun holdSyncs(): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { syncGate = it }
 }
 
 /** The real features over fakes. They run unconfined, so an action has done its work when `send` returns. */
@@ -253,8 +319,18 @@ private class LiveApp(
   val fakes: AppFakes,
 ) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+  private val connectionTester =
+    ConnectionTester { _, _ ->
+      connectionChecks++
+      Result.success(fakes.user)
+    }
+  private val learnOnlineAccount = LearnOnlineAccountUseCase(connectionTester, fakes.credentials, fakes.accounts)
+  private val checkConnection = CheckConnectionUseCase(connectionTester, fakes.credentials, learnOnlineAccount)
+  private val connectOnline = ConnectOnlineUseCase(fakes.credentials, fakes.accounts, fakes.modes, fakes.offlineFirst)
   private val preferences = FakePreferencesRepository()
   val calls = mutableListOf<String>()
+  var connectionChecks = 0
+    private set
   val onboarding =
     RecordingFeature<OnboardingAction, OnboardingState, OnboardingEffect.Command, OnboardingEffect.Notification>(OnboardingState())
   private val recordingRepository =
@@ -268,6 +344,7 @@ private class LiveApp(
     object : SyncEngine by fakes.engine {
       override suspend fun performSync(): SyncResult {
         calls += "sync ${fakes.credentials.stored.token}"
+        fakes.syncGate.await()
         return fakes.engine.performSync()
       }
     }
@@ -286,6 +363,7 @@ private class LiveApp(
           saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(recordingRepository),
         ),
       settingsDependencies = settingsDependencies(),
+      learnOnlineAccount = learnOnlineAccount,
     )
   val modeSelection = createModeSelectionFeature(modeSelectionDependencies())
   lateinit var features: AppFeatures
@@ -321,7 +399,6 @@ private class LiveApp(
       loadMemos = LoadMemosUseCase(recordingRepository),
       loadCachedMemos = LoadCachedMemosUseCase(recordingRepository),
       loadCredentials = LoadCredentialsUseCase(fakes.credentials),
-      saveCredentials = SaveCredentialsUseCase(fakes.credentials),
       createMemo = CreateMemoUseCase(recordingRepository),
       updateMemo = UpdateMemoUseCase(recordingRepository),
       deleteMemo = DeleteMemoUseCase(recordingRepository),
@@ -332,29 +409,25 @@ private class LiveApp(
 
   private fun modeSelectionDependencies() =
     ModeSelectionDependencies(
-      connectionTester = { _, _ -> Result.success(Unit) },
-      initializeCredentialsFromEnv =
-        InitializeCredentialsFromEnvUseCase(
-          LoadCredentialsUseCase(fakes.credentials),
-          SaveCredentialsUseCase(fakes.credentials),
-          localConfigProvider = { null },
-        ),
+      checkConnection = checkConnection,
+      connectOnline = connectOnline,
+      loadStoredOrConfiguredCredentials =
+        LoadStoredOrConfiguredCredentialsUseCase(LoadCredentialsUseCase(fakes.credentials), localConfigProvider = { null }),
       loadCredentials = LoadCredentialsUseCase(fakes.credentials),
       loadKeychainCredentials = LoadKeychainCredentialsUseCase(fakes.credentials),
-      saveCredentials = SaveCredentialsUseCase(fakes.credentials),
       saveAppMode = SaveAppModeUseCase(fakes.modes),
     )
 
   private fun settingsDependencies(): SettingsDependencies {
-    val offlineFirst = FakeOfflineFirstMemoOperations()
-    val resetApp = ResetAppUseCase(fakes.modes, fakes.credentials, preferences, FakeOnboardingStore(), offlineFirst)
+    val resetApp =
+      ResetAppUseCase(fakes.modes, fakes.credentials, preferences, FakeOnboardingStore(), fakes.offlineFirst, fakes.accounts)
     return SettingsDependencies(
-      connectionTester = { _, _ -> Result.success(Unit) },
+      checkConnection = checkConnection,
+      connectOnline = connectOnline,
       switchAppMode = SwitchAppModeUseCase(fakes.modes),
-      saveCredentials = SaveCredentialsUseCase(fakes.credentials),
       resetApp = resetApp,
       resetAppWithMemos = ResetAppWithMemosUseCase(resetApp, FakeMemoStorageManager()),
-      offlineFirstMemoOperations = offlineFirst,
+      offlineFirstMemoOperations = fakes.offlineFirst,
       saveLanguage = SaveLanguageUseCase(preferences, LocaleProvider()),
       saveTheme = SaveThemeUseCase(preferences),
       saveSyncDebounce = SaveSyncDebounceUseCase(preferences),

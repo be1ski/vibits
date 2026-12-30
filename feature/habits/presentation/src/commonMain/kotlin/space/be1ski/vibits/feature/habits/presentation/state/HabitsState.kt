@@ -4,7 +4,6 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
-import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
@@ -48,7 +47,9 @@ data class HabitsState(
   val editorDay: ContributionDay? = null,
   val editorConfig: List<HabitConfig> = emptyList(),
   val editorSelections: Map<HabitTag, IsSelected> = emptyMap(),
-  val editorExisting: DailyMemo? = null,
+  /** Habits the user clicked in the open editor: Save sends only these. */
+  val clickedHabits: Set<HabitTag> = emptySet(),
+  val memoToDelete: Memo? = null,
   val editorError: EditorError? = null,
   // Delete confirmation
   val deleteConfirmation: DeleteConfirmation? = null,
@@ -81,6 +82,6 @@ data class HabitsState(
   val lastSucceededPrewarmRevision: Int = 0,
 ) {
   val isEditorOpen: Boolean get() = editorDay != null
-  val isEditing: Boolean get() = editorExisting != null
+  val isEditing: Boolean get() = memoToDelete != null
   val showSingleToggleConfirm: Boolean get() = singleToggleDay != null
 }

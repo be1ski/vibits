@@ -31,7 +31,7 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.mode.presentation.view.ModeSelectionScreen
 import space.be1ski.vibits.feature.onboarding.presentation.view.OnboardingScreen
-import space.be1ski.vibits.feature.settings.presentation.view.ResetConfirmationDialog
+import space.be1ski.vibits.feature.settings.presentation.view.SettingsConfirmations
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsDialog
 
 @Composable
@@ -113,12 +113,14 @@ private fun AppWithLoadingScreen(
   ObserveSettingsNotifications(features, callbacks)
 
   when {
-    memosState.initialDataLoaded ->
+    memosState.initialDataLoaded -> {
       VibitsApp(
         features = features,
         justFinishedOnboarding = justFinishedOnboarding,
         config = config,
       )
+      LaunchedEffect(Unit) { callbacks.onHomeScreenShown() }
+    }
     firstLoadFailure != null -> FirstLoadFailureScreen(firstLoadFailure, memosState, features, config)
     else -> LoadingScreen()
   }
@@ -158,7 +160,7 @@ private fun FirstLoadFailureScreen(
     )
   }
   SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService)
-  ResetConfirmationDialog(state = settingsState, dispatch = features.settings::send)
+  SettingsConfirmations(state = settingsState, dispatch = features.settings::send)
 }
 
 private const val FIRST_CLIENT_ERROR = 400

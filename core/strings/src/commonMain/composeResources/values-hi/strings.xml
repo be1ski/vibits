@@ -15,6 +15,7 @@
     <string name="action_continue">जारी रखें</string>
     <string name="action_delete">हटाएं</string>
     <string name="action_details">विवरण</string>
+    <string name="action_discard_and_switch">हटाएं और खाता बदलें</string>
     <string name="action_add_first_habit">पहली आदत जोड़ें</string>
     <string name="action_go_to_dashboard">डैशबोर्ड पर जाएं</string>
     <string name="action_hide_details">विवरण छुपाएं</string>
@@ -154,6 +155,7 @@
     <string name="msg_reset_choose_option">रीसेट विकल्प चुनें:</string>
     <string name="msg_reset_unsent_changes">जो परिवर्तन अभी तक सर्वर पर नहीं भेजे गए हैं, वे खो जाएँगे।</string>
     <string name="msg_reset_failed">रीसेट नहीं हो सका। दोबारा प्रयास करें।</string>
+    <string name="msg_discard_unsent_changes">इस डिवाइस के कुछ परिवर्तन पिछले खाते पर नहीं भेजे गए हैं। खाता बदलने पर वे खो जाएँगे।</string>
     <string name="msg_select_habit">कम से कम एक आदत चुनें।</string>
     <string name="msg_mark_done_confirm">"%1$s" को %2$s के लिए पूर्ण के रूप में चिह्नित करें?</string>
     <string name="msg_mark_not_done_confirm">%2$s पर "%1$s" की पूर्णता हटाएं?</string>
@@ -237,6 +239,7 @@
     <string name="title_delete_config">कॉन्फ़िग हटाएं?</string>
     <string name="title_delete_day">दिन हटाएं?</string>
     <string name="title_delete_memo">मेमो हटाएं?</string>
+    <string name="title_discard_unsent_changes">न भेजे गए परिवर्तन हटाएं?</string>
     <string name="title_edit_config_warning">मौजूदा कॉन्फ़िगरेशन संपादित करें?</string>
     <string name="title_edit_day">दिन संपादित करें</string>
     <string name="title_edit_memo">मेमो संपादित करें</string>
@@ -280,6 +283,8 @@
     <string name="msg_sync_conflict">आपके स्थानीय परिवर्तन सर्वर के साथ विरोध में हैं। कौन सा संस्करण रखना है चुनें।</string>
     <string name="msg_sync_failed">सिंक विफल: %1$s</string>
     <string name="msg_syncing">सिंक हो रहा है...</string>
+    <string name="label_sync_failed">सिंक विफल</string>
+    <string name="label_synced">सिंक हो गया</string>
     <string name="title_sync_conflict">सिंक विरोध</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s उपलब्ध</string>

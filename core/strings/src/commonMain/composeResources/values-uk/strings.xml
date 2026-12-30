@@ -15,6 +15,7 @@
     <string name="action_continue">Продовжити</string>
     <string name="action_delete">Видалити</string>
     <string name="action_details">Деталі</string>
+    <string name="action_discard_and_switch">Видалити й переключитися</string>
     <string name="action_add_first_habit">Додати першу звичку</string>
     <string name="action_go_to_dashboard">Перейти до панелі</string>
     <string name="action_hide_details">Сховати деталі</string>
@@ -153,6 +154,7 @@
     <string name="msg_reset_choose_option">Оберіть варіант скидання:</string>
     <string name="msg_reset_unsent_changes">Зміни, які ще не надіслано на сервер, буде втрачено.</string>
     <string name="msg_reset_failed">Не вдалося виконати скидання. Спробуйте знову.</string>
+    <string name="msg_discard_unsent_changes">Деякі зміни на цьому пристрої не надіслано до попереднього облікового запису. Якщо переключитися, їх буде втрачено.</string>
     <string name="msg_select_habit">Оберіть хоча б одну звичку.</string>
     <string name="msg_mark_done_confirm">Позначити «%1$s» як виконану за %2$s?</string>
     <string name="msg_mark_not_done_confirm">Зняти позначку з «%1$s» за %2$s?</string>
@@ -237,6 +239,7 @@
     <string name="title_delete_config">Видалити конфіг?</string>
     <string name="title_delete_day">Видалити день?</string>
     <string name="title_delete_memo">Видалити нотатку?</string>
+    <string name="title_discard_unsent_changes">Видалити ненадіслані зміни?</string>
     <string name="title_edit_config_warning">Редагувати наявну конфігурацію?</string>
     <string name="title_edit_day">Редагувати день</string>
     <string name="title_edit_memo">Редагувати нотатку</string>
@@ -280,6 +283,8 @@
     <string name="msg_sync_conflict">Ваші локальні зміни конфліктують із сервером. Виберіть, яку версію зберегти.</string>
     <string name="msg_sync_failed">Помилка синхронізації: %1$s</string>
     <string name="msg_syncing">Синхронізація...</string>
+    <string name="label_sync_failed">Помилка синхронізації</string>
+    <string name="label_synced">Синхронізовано</string>
     <string name="title_sync_conflict">Конфлікт синхронізації</string>
     <!-- Update -->
     <string name="label_update_available">Доступна v%1$s</string>

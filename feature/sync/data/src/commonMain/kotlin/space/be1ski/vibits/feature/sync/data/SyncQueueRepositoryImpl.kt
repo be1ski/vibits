@@ -33,11 +33,6 @@ internal class SyncQueueRepositoryImpl(
     status: SyncOperationStatus,
   ) = store.updateStatus(id, status)
 
-  override suspend fun updateContent(
-    id: String,
-    content: String,
-  ): Boolean = store.updateContent(id, content)
-
   override suspend fun removeOperation(id: String) = store.removeOperation(id)
 
   override suspend fun clearOperations(syncedOnly: Boolean) = store.clearOperations(syncedOnly)

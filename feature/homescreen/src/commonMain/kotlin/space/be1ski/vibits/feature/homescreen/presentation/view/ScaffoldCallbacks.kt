@@ -8,7 +8,6 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.NavigateActivityRangeUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
@@ -62,8 +61,7 @@ internal fun rememberScaffoldCallbacks(
   val onOpenTodayEditor =
     remember(onHabitsAction, habitsTimeline, memos, clock) {
       {
-        val today = clock()
-        openDayAction(habitsTimeline, today, ExtractDailyMemosUseCase.forDate(memos, today))?.let(onHabitsAction)
+        openDayAction(habitsTimeline, clock(), memos, clickedMemo = null)?.let(onHabitsAction)
         Unit
       }
     }

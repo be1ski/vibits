@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
+import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
@@ -171,15 +172,19 @@ class SyncAccountChangeTest {
     runTest {
       val server = FakeMemosServer()
       val device = deviceOfA(server)
-      device.memos.createMemo("note")
-      server.beforeCreateReturns = { device.credentials.save(accountA.copy(token = "renewed-token")) }
+      val note = device.memos.createMemo("note")
+      val renewed = accountA.copy(token = "renewed-token")
+      server.beforeCreateReturns = { device.credentials.save(renewed) }
 
       assertIs<SyncResult.Success>(device.engine.performSync())
 
-      assertEquals(listOf("memos/new-1" to "note"), device.cache.readMemos().map { it.name to it.content })
+      assertEquals(listOf(note.name to "note"), device.cache.readMemos().map { it.name to it.content })
       assertEquals(emptyList(), device.queue.getAllOperations())
+      server.requests.clear()
       assertIs<SyncResult.Success>(device.engine.performSync())
       assertEquals(listOf("CREATE note"), server.acceptedWrites)
+      // The server would answer a second CREATE with "already there" and not count it as accepted.
+      assertEquals(listOf(renewed), server.requests.toList())
     }
 
   @Test
@@ -240,7 +245,7 @@ class SyncAccountChangeTest {
         SyncOperation(
           "op-1",
           SyncOperationType.CREATE,
-          memoName = "local_1",
+          memoName = "memos/new",
           content = "note of B",
           status = SyncOperationStatus.IN_PROGRESS,
         )
@@ -325,6 +330,7 @@ class SyncAccountChangeTest {
           preferencesRepository = FakePreferencesRepository(),
           onboardingStore = FakeOnboardingStore(),
           offlineFirstMemoOperations = device.offlineFirst,
+          onlineAccountStore = FakeOnlineAccountStore(),
         )
       server.beforeListReturns = { resetApp() }
 

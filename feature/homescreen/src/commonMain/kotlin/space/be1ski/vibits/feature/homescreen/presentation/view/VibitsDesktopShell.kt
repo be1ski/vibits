@@ -4,9 +4,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -37,6 +45,13 @@ import space.be1ski.vibits.feature.settings.presentation.view.SettingsPage
 
 private val DESKTOP_CONTENT_MAX_WIDTH = 900.dp
 
+/**
+ * The edges that the content of both panes keeps clear of. Not `safeDrawing`, which includes the keyboard: Android already moves
+ * the window for it, and a pane that also shrinks pushes the focused field out of sight.
+ */
+internal val paneInsets: WindowInsets
+  @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+
 @Composable
 internal fun VibitsDesktopShell(
   features: AppFeatures,
@@ -52,8 +67,9 @@ internal fun VibitsDesktopShell(
   onRestart: () -> Unit = {},
   today: LocalDate,
   clock: () -> LocalDate,
+  feedListState: LazyListState,
 ) {
-  val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock)
+  val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock, feedListState)
 
   Surface(modifier = Modifier.fillMaxSize()) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -76,7 +92,11 @@ internal fun VibitsDesktopShell(
       )
       VerticalDivider()
       Box(
-        modifier = Modifier.weight(1f).fillMaxSize(),
+        modifier =
+          Modifier
+            .weight(1f)
+            .fillMaxSize()
+            .windowInsetsPadding(paneInsets.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)),
         contentAlignment = Alignment.TopCenter,
       ) {
         DesktopContent(

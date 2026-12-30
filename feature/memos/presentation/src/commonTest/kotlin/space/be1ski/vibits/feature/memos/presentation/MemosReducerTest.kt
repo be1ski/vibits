@@ -93,9 +93,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.LoadMemos)
 
       assertState { isLoading && !credentialsMode && errorMessage == null }
-      assertCommandCount(2)
-      assertHasCommand<MemosEffect.SaveCredentials>()
-      assertHasCommand<MemosEffect.LoadRemoteMemos>()
+      assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
   @Test
@@ -121,7 +119,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.CachedMemosLoaded(listOf(testMemo)))
 
       assertState { memos == listOf(testMemo) && initialDataLoaded && isLoading && remoteLoadsInFlight == 1 }
-      assertCommands(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos)
+      assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
   @Test
@@ -283,7 +281,7 @@ class MemosReducerTest {
 
   @Test
   fun `when MemoCreated and a sync already brought the memo then there is one card with the created text`() {
-    val fromSync = Memo(name = "local_1", content = "text from the sync")
+    val fromSync = Memo(name = "memos/new", content = "text from the sync")
     memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo, fromSync))) {
       val created = fromSync.copy(content = "created text")
 
@@ -993,7 +991,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.CachedMemosLoaded(emptyList()))
 
       assertEquals(1, state.remoteLoadsInFlight)
-      assertCommands(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos)
+      assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
   @Test
@@ -1157,7 +1155,7 @@ class MemosReducerTest {
 
   @Test
   fun `when Retry follows a failed sync then the sync runs instead of a list reload`() {
-    val pendingLocalMemo = testMemo.copy(name = "local_1_2", content = "Created offline")
+    val pendingLocalMemo = testMemo.copy(name = "memos/new", content = "Created offline")
     memosReducer.test(onlineState.copy(memos = listOf(testMemo, pendingLocalMemo), syncStatus = SyncStatus(pendingCount = 1))) {
       send(MemosAction.Sync.SyncFailed(syncFailure, null))
       send(MemosAction.Loading.Retry)
@@ -1192,7 +1190,7 @@ class MemosReducerTest {
     memosReducer.test(onlineState.copy(serverFailure = loadFailure)) {
       send(MemosAction.Loading.Retry)
 
-      assertCommands(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos)
+      assertCommands(MemosEffect.LoadRemoteMemos)
       assertEquals(1, state.remoteLoadsInFlight)
     }
 
@@ -1211,7 +1209,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.Retry)
       send(MemosAction.Loading.Retry)
 
-      assertEquals(listOf(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos), allEmittedCommands)
+      assertEquals(listOf<MemosEffect>(MemosEffect.LoadRemoteMemos), allEmittedCommands)
       assertEquals(1, state.remoteLoadsInFlight)
     }
 

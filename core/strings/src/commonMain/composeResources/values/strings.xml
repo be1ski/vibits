@@ -14,6 +14,7 @@
     <string name="action_continue">Continue</string>
     <string name="action_delete">Delete</string>
     <string name="action_details">Details</string>
+    <string name="action_discard_and_switch">Discard and switch</string>
     <string name="action_add_first_habit">Add your first habit</string>
     <string name="action_edit_anyway">Edit anyway</string>
     <string name="action_go_to_dashboard">Go to dashboard</string>
@@ -160,6 +161,7 @@
     <string name="msg_reset_choose_option">Choose reset option:</string>
     <string name="msg_reset_unsent_changes">Changes that haven't been sent to the server yet will be lost.</string>
     <string name="msg_reset_failed">Couldn't reset. Try again.</string>
+    <string name="msg_discard_unsent_changes">Some changes on this device weren't sent to the previous account. If you switch, they will be lost.</string>
     <string name="msg_select_habit">Select at least one habit.</string>
     <string name="msg_mark_done_confirm">Mark "%1$s" as completed for %2$s?</string>
     <string name="msg_mark_not_done_confirm">Remove completion for "%1$s" on %2$s?</string>
@@ -237,6 +239,7 @@
     <string name="title_delete_config">Delete config?</string>
     <string name="title_delete_day">Delete day?</string>
     <string name="title_delete_memo">Delete memo?</string>
+    <string name="title_discard_unsent_changes">Discard unsent changes?</string>
     <string name="title_edit_config_warning">Edit Existing Config?</string>
     <string name="title_edit_day">Edit day</string>
     <string name="title_edit_memo">Edit memo</string>
@@ -280,6 +283,8 @@
     <string name="msg_sync_conflict">Your local changes conflict with the server. Choose which version to keep.</string>
     <string name="msg_sync_failed">Sync failed: %1$s</string>
     <string name="msg_syncing">Syncing...</string>
+    <string name="label_sync_failed">Sync failed</string>
+    <string name="label_synced">Synced</string>
     <string name="title_sync_conflict">Sync conflict</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s available</string>

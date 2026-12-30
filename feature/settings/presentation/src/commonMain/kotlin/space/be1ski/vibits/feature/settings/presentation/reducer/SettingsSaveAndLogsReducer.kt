@@ -24,22 +24,23 @@ internal val saveAndLogsReducer: Reducer<SettingsAction.SaveAndLogs, SettingsSta
       }
 
       is SettingsAction.SaveAndLogs.Save -> {
+        if (!state.isOpen) return@reducer
         if (state.appMode == AppMode.ONLINE) {
           val credentials = Credentials(state.editBaseUrl, state.editToken).trimmed()
           if (!credentials.isFilled) {
-            state { state.copy(isValidating = false, validationError = CredentialValidationError.FILL_ALL_FIELDS) }
+            state { state.withoutConnection().copy(isValidating = false, validationError = CredentialValidationError.FILL_ALL_FIELDS) }
           } else if (state.openedMode == AppMode.ONLINE && credentials == state.openedCredentials) {
-            state { state.copy(isOpen = false) }
+            state { state.withoutConnection().copy(isOpen = false) }
             savePreferences(state)
           } else {
             val validationId = state.validationId + 1
             state {
-              state.copy(isValidating = true, validationError = null, validationId = validationId, checkedCredentials = credentials)
+              state.withoutConnection().copy(isValidating = true, validationError = null, validationId = validationId)
             }
             command(SettingsEffect.Command.ValidateCredentials(credentials.baseUrl, credentials.token, AppMode.ONLINE, validationId))
           }
         } else {
-          state { state.copy(isOpen = false) }
+          state { state.withoutConnection().copy(isOpen = false) }
           command(SettingsEffect.Command.SwitchMode(state.appMode))
           savePreferences(state)
         }

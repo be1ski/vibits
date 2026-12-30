@@ -12,12 +12,13 @@ import space.be1ski.vibits.feature.sync.domain.model.OperationId
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
-import space.be1ski.vibits.feature.sync.domain.model.TempMemoName
 import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import space.be1ski.vibits.feature.sync.domain.usecase.ApplyUnsentOperationsUseCase
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 private const val TAG = SyncLogTags.OFFLINE_FIRST_MEMOS
 
@@ -36,7 +37,7 @@ class OfflineFirstMemosRepository(
   override suspend fun createMemoLocally(content: String): Memo =
     write {
       val now = Clock.System.now()
-      val memo = Memo(name = TempMemoName.generate(), content = content, createTime = now, updateTime = now)
+      val memo = Memo(name = newMemoName(), content = content, createTime = now, updateTime = now)
       syncQueue.addOperation(newOperation(SyncOperationType.CREATE, memo.name, content, now))
       Log.d(TAG, "Queued CREATE: ${memo.name}")
       memo
@@ -48,37 +49,17 @@ class OfflineFirstMemosRepository(
   ): Memo =
     write {
       val queued = syncQueue.getAllOperations()
-      val pendingOfMemo = queued.filter { it.memoName == name && it.status == SyncOperationStatus.PENDING }
-      val pendingCreate = pendingOfMemo.find { it.type == SyncOperationType.CREATE && TempMemoName.isTemporary(name) }
-
-      val edit =
-        if (pendingCreate != null && syncQueue.updateContent(pendingCreate.id, content)) {
-          // An UPDATE queued after the CREATE now holds older text, and the last operation of a memo wins.
-          pendingOfMemo.filter { it.type == SyncOperationType.UPDATE }.forEach { syncQueue.removeOperation(it.id) }
-          Log.d(TAG, "Updated content in pending CREATE: $name")
-          pendingCreate.copy(content = content)
-        } else {
-          val update = newOperation(SyncOperationType.UPDATE, name, content, Clock.System.now())
-          syncQueue.addOperation(update)
-          Log.d(TAG, "Queued UPDATE: $name")
-          update
-        }
+      val update = newOperation(SyncOperationType.UPDATE, name, content, Clock.System.now())
+      syncQueue.addOperation(update)
+      Log.d(TAG, "Queued UPDATE: $name")
       // Not read back: the Web build keeps neither the cache nor the queue.
-      ApplyUnsentOperationsUseCase(memoCache.readMemos(), queued + edit).first { it.name == name }
+      ApplyUnsentOperationsUseCase(memoCache.readMemos(), queued + update).first { it.name == name }
     }
 
   override suspend fun deleteMemoLocally(name: String) =
     write {
-      if (TempMemoName.isTemporary(name)) {
-        // No operation would hide a row left by an older version of the app or by a rejected CREATE.
-        memoCache.deleteMemo(name)
-        // An UPDATE left behind would bring the deleted memo back when the user keeps the local version.
-        syncQueue.getPendingOperations().filter { it.memoName == name }.forEach { syncQueue.removeOperation(it.id) }
-        Log.d(TAG, "Removed temp memo with its pending operations: $name")
-      } else {
-        syncQueue.addOperation(newOperation(SyncOperationType.DELETE, name, content = null, Clock.System.now()))
-        Log.d(TAG, "Queued DELETE: $name")
-      }
+      syncQueue.addOperation(newOperation(SyncOperationType.DELETE, name, content = null, Clock.System.now()))
+      Log.d(TAG, "Queued DELETE: $name")
     }
 
   override suspend fun getCachedMemos(): List<Memo> =
@@ -86,21 +67,40 @@ class OfflineFirstMemosRepository(
       ApplyUnsentOperationsUseCase(memoCache.readMemos(), syncQueue.getAllOperations())
     }
 
-  override suspend fun hasUnsentChanges(): Boolean =
-    write.whileIdle {
-      syncQueue.getAllOperations().any { it.status != SyncOperationStatus.SYNCED }
-    }
+  override suspend fun hasUnsentChanges(): Boolean = write.whileIdle { hasUnsentOperations() }
 
-  override suspend fun clearOnlineData(afterwards: () -> Unit) =
+  override suspend fun clearOnlineData(afterwards: () -> Unit) {
+    clearIf(isAllowed = { true }, afterwards)
+  }
+
+  override suspend fun clearOnlineDataIfSent(afterwards: () -> Unit): Boolean = clearIf(isAllowed = { !hasUnsentOperations() }, afterwards)
+
+  private suspend fun clearIf(
+    isAllowed: suspend () -> Boolean,
+    afterwards: () -> Unit,
+  ): Boolean =
     write.clear(
       block = {
-        memoCache.clear()
-        syncQueue.clearOperations(syncedOnly = false)
-        Log.i(TAG, "Cleared online data (cache and pending operations)")
+        isAllowed().also { if (it) clearCacheAndQueue() }
       },
-      afterwards = afterwards,
+      afterwards = {
+        // Not inside the transaction: until the commit the clearing can still be rolled back.
+        Log.i(TAG, "Cleared online data (cache and pending operations)")
+        afterwards()
+      },
     )
+
+  private suspend fun hasUnsentOperations(): Boolean = syncQueue.getAllOperations().any { it.status != SyncOperationStatus.SYNCED }
+
+  private suspend fun clearCacheAndQueue() {
+    memoCache.clear()
+    syncQueue.clearOperations(syncedOnly = false)
+  }
 }
+
+/** The server takes the part after "memos/" as the ID of the memo, so the name never changes. */
+@OptIn(ExperimentalUuidApi::class)
+internal fun newMemoName(): String = "memos/${Uuid.random()}"
 
 internal fun newOperation(
   type: SyncOperationType,

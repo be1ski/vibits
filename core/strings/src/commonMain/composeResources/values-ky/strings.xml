@@ -16,6 +16,7 @@
     <string name="action_create_memo">Жазуу түзүү</string>
     <string name="action_delete">Өчүрүү</string>
     <string name="action_details">Кеңири</string>
+    <string name="action_discard_and_switch">Өчүрүп, алмаштыруу</string>
     <string name="action_hide_details">Деталдарды жашыруу</string>
     <string name="action_mark_first_checkin">Биринчи белгини коюу</string>
     <string name="action_maybe_later">Кийинчерээк</string>
@@ -161,6 +162,7 @@
     <string name="msg_reset_choose_option">Калыбына келтирүү вариантын тандаңыз:</string>
     <string name="msg_reset_unsent_changes">Серверге али жөнөтүлө элек өзгөртүүлөр жоголот.</string>
     <string name="msg_reset_failed">Баштапкыга кайтаруу мүмкүн болбоду. Кайра аракет кылыңыз.</string>
+    <string name="msg_discard_unsent_changes">Бул түзмөктөгү айрым өзгөртүүлөр мурунку эсепке жөнөтүлгөн эмес. Эсепти алмаштырсаңыз, алар жоголот.</string>
     <string name="msg_select_habit">Жок дегенде бир адатты тандаңыз.</string>
     <string name="msg_mark_done_confirm">«%1$s» %2$s үчүн аткарылды деп белгилөө керекпи?</string>
     <string name="msg_mark_not_done_confirm">%2$s күнү «%1$s» белгисин алып салуу керекпи?</string>
@@ -237,6 +239,7 @@
     <string name="title_delete_config">Конфигди өчүрүү керекпи?</string>
     <string name="title_delete_day">Күндү өчүрүү?</string>
     <string name="title_delete_memo">Жазууну өчүрүү?</string>
+    <string name="title_discard_unsent_changes">Жөнөтүлбөгөн өзгөртүүлөрдү өчүрүү?</string>
     <string name="title_edit_config_warning">Бар болгон конфигурацияны түзөтөлү?</string>
     <string name="title_edit_day">Күндү түзөтүү</string>
     <string name="title_edit_memo">Жазууну түзөтүү</string>
@@ -280,6 +283,8 @@
     <string name="msg_sync_conflict">Жергиликтүү өзгөртүүлөрүңүз сервер менен карама-каршы келет. Кайсы версияны сактоо керектигин тандаңыз.</string>
     <string name="msg_sync_failed">Шайкештирүү ийгиликсиз: %1$s</string>
     <string name="msg_syncing">Шайкештирүүдө...</string>
+    <string name="label_sync_failed">Шайкештирүү ийгиликсиз</string>
+    <string name="label_synced">Шайкештирилди</string>
     <string name="title_sync_conflict">Шайкештирүү карама-каршылыгы</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s жеткиликтүү</string>

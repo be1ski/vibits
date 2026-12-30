@@ -11,11 +11,6 @@ sealed interface MemosEffect {
 
   data object LoadCredentials : Credentials
 
-  data class SaveCredentials(
-    val baseUrl: String,
-    val token: String,
-  ) : Credentials
-
   data object LoadCachedMemos : Load
 
   data object LoadLocalMemos : Load

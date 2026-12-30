@@ -39,22 +39,11 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
         }
       }
 
-      is SettingsAction.Dialog.Close -> {
+      is SettingsAction.Dialog.Close,
+      is SettingsAction.Dialog.Dismiss,
+      -> {
         state {
-          state.copy(
-            isOpen = false,
-            isValidating = false,
-            validationError = null,
-            showResetConfirmation = false,
-            showLogsDialog = false,
-          )
-        }
-        notify(SettingsEffect.Notification.DialogClosed)
-      }
-
-      is SettingsAction.Dialog.Dismiss -> {
-        state {
-          state.copy(
+          state.withoutConnection().copy(
             isOpen = false,
             isValidating = false,
             validationError = null,

@@ -77,12 +77,28 @@ class ExtractDailyMemosUseCaseTest {
 
     val result = ExtractDailyMemosUseCase.forDate(listOf(memo), LocalDate(2024, 1, 15))
 
-    assertNotNull(result)
-    assertEquals("#daily 2024-01-15\n- task", result.content)
+    assertEquals(listOf("#daily 2024-01-15\n- task"), result.map { it.content })
   }
 
   @Test
-  fun `when forDate called with non-existing date then returns null`() {
+  fun `when a date has several memos then they are ordered by create time and name with a missing time last`() {
+    val early = KtInstant.parse("2026-12-30T08:00:00Z")
+    val late = KtInstant.parse("2026-12-30T09:00:00Z")
+    val expected =
+      listOf(
+        Memo("memos/5", "#habits/daily 2026-12-30", createTime = early, updateTime = late),
+        Memo("memos/6", "#habits/daily 2026-12-30", createTime = early, updateTime = early),
+        Memo("memos/1", "#habits/daily 2026-12-30", createTime = late),
+        Memo("memos/0", "#habits/daily 2026-12-30", createTime = null, updateTime = early),
+        Memo("memos/2", "#habits/daily 2026-12-30", createTime = null),
+      )
+
+    assertEquals(expected, ExtractDailyMemosUseCase.forDate(expected.reversed(), LocalDate(2026, 12, 30)))
+    assertEquals(mapOf(LocalDate(2026, 12, 30) to expected), ExtractDailyMemosUseCase(expected))
+  }
+
+  @Test
+  fun `when forDate called with non-existing date then returns nothing`() {
     val memo =
       createMemo(
         content = "#daily 2024-01-15\n- task",
@@ -91,7 +107,7 @@ class ExtractDailyMemosUseCaseTest {
 
     val result = ExtractDailyMemosUseCase.forDate(listOf(memo), LocalDate(2024, 1, 20))
 
-    assertNull(result)
+    assertEquals(emptyList(), result)
   }
 
   @Test
@@ -122,7 +138,7 @@ class ExtractDailyMemosUseCaseTest {
 
     val result = ExtractDailyMemosUseCase.forDate(listOf(dailyMemo, configMemo), LocalDate(2026, 11, 29))
 
-    assertEquals("memos/daily", result?.name)
+    assertEquals(listOf("memos/daily"), result.map { it.name })
   }
 
   @Test
@@ -193,7 +209,7 @@ class ExtractDailyMemosUseCaseTest {
 
     val result = ExtractDailyMemosUseCase.forDate(listOf(memo), LocalDate(2026, 11, 29))
 
-    assertNull(result)
+    assertEquals(emptyList(), result)
   }
 
   @Test

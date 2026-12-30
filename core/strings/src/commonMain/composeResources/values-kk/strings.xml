@@ -15,6 +15,7 @@
     <string name="action_continue">Жалғастыру</string>
     <string name="action_delete">Жою</string>
     <string name="action_details">Толығырақ</string>
+    <string name="action_discard_and_switch">Жою және ауысу</string>
     <string name="action_add_first_habit">Бірінші әдетті қосу</string>
     <string name="action_go_to_dashboard">Панельге өту</string>
     <string name="action_hide_details">Мәліметтерді жасыру</string>
@@ -153,6 +154,7 @@
     <string name="msg_reset_choose_option">Қалпына келтіру нұсқасын таңдаңыз:</string>
     <string name="msg_reset_unsent_changes">Серверге әлі жіберілмеген өзгерістер жоғалады.</string>
     <string name="msg_reset_failed">Қалпына келтіру мүмкін болмады. Қайталап көріңіз.</string>
+    <string name="msg_discard_unsent_changes">Осы құрылғыдағы кейбір өзгерістер алдыңғы тіркелгіге жіберілмеген. Ауыссаңыз, олар жоғалады.</string>
     <string name="msg_select_habit">Кем дегенде бір әдетті таңдаңыз.</string>
     <string name="msg_mark_done_confirm">«%1$s» %2$s үшін орындалды деп белгілеу керек пе?</string>
     <string name="msg_mark_not_done_confirm">%2$s күні «%1$s» белгісін алып тастау керек пе?</string>
@@ -237,6 +239,7 @@
     <string name="title_delete_config">Конфигті жою керек пе?</string>
     <string name="title_delete_day">Күнді жою?</string>
     <string name="title_delete_memo">Жазбаны жою?</string>
+    <string name="title_discard_unsent_changes">Жіберілмеген өзгерістерді жою?</string>
     <string name="title_edit_config_warning">Қолданыстағы конфигурацияны өңдеу керек пе?</string>
     <string name="title_edit_day">Күнді өңдеу</string>
     <string name="title_edit_memo">Жазбаны өңдеу</string>
@@ -280,6 +283,8 @@
     <string name="msg_sync_conflict">Жергілікті өзгерістеріңіз сервермен қайшы келеді. Қай нұсқаны сақтау керектігін таңдаңыз.</string>
     <string name="msg_sync_failed">Синхрондау сәтсіз аяқталды: %1$s</string>
     <string name="msg_syncing">Синхрондалуда...</string>
+    <string name="label_sync_failed">Синхрондау сәтсіз аяқталды</string>
+    <string name="label_synced">Синхрондалды</string>
     <string name="title_sync_conflict">Синхрондау қайшылығы</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s қол жетімді</string>

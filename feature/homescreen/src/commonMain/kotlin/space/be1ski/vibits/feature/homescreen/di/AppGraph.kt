@@ -20,8 +20,10 @@ import space.be1ski.vibits.core.platform.export.createFileExporter
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.network.createHttpClient
 import space.be1ski.vibits.core.platform.storage.createKeyValueStore
+import space.be1ski.vibits.feature.auth.data.OnlineAccountStoreImpl
 import space.be1ski.vibits.feature.auth.data.platform.CredentialsStore
 import space.be1ski.vibits.feature.auth.data.platform.createCredentialsStore
+import space.be1ski.vibits.feature.auth.domain.repository.OnlineAccountStore
 import space.be1ski.vibits.feature.changelog.data.GitHubReleasesApi
 import space.be1ski.vibits.feature.changelog.data.LastSeenVersionStoreImpl
 import space.be1ski.vibits.feature.changelog.data.platform.createInstallationSource
@@ -110,6 +112,10 @@ abstract class AppGraph {
   @Provides
   @SingleIn(AppScope::class)
   fun onboardingStore(): OnboardingStore = OnboardingStoreImpl(createKeyValueStore())
+
+  @Provides
+  @SingleIn(AppScope::class)
+  fun onlineAccountStore(): OnlineAccountStore = OnlineAccountStoreImpl(createKeyValueStore())
 
   @Provides
   @SingleIn(AppScope::class)

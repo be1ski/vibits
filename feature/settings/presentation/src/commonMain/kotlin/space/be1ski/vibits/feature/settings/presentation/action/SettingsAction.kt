@@ -4,6 +4,7 @@ import space.be1ski.vibits.core.elm.Action
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
+import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 
 sealed interface SettingsAction : Action {
@@ -64,12 +65,30 @@ sealed interface SettingsAction : Action {
 
     data class ValidationSucceeded(
       override val validationId: Int,
+      val checked: CheckedCredentials,
     ) : Validation
 
     data class ValidationFailed(
       override val validationId: Int,
       val error: CredentialValidationError,
     ) : Validation
+  }
+
+  /**
+   * Connect step after a successful check, and its question about unsent changes.
+   */
+  sealed interface Connection : SettingsAction {
+    data class Connected(
+      val accountChanged: Boolean,
+    ) : Connection
+
+    data object UnsentChangesFound : Connection
+
+    data object Failed : Connection
+
+    data object ConfirmDiscard : Connection
+
+    data object CancelDiscard : Connection
   }
 
   /**

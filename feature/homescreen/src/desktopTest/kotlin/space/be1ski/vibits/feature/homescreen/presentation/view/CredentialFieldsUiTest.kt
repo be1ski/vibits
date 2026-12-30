@@ -409,7 +409,8 @@ class CredentialFieldsUiTest {
         waitForIdle()
 
         val loaded = ModeSelectionAction.Keychain.Loaded(baseUrl = "https://saved.example", token = "saved")
-        feature.setState(modeSelectionReducer(loaded, feature.state.value).state)
+        val loading = modeSelectionReducer(ModeSelectionAction.Keychain.Restore, feature.state.value).state
+        feature.setState(modeSelectionReducer(loaded, loading).state)
         field(SERVER_ADDRESS).assertTextContains("https://saved.example")
       }
     }

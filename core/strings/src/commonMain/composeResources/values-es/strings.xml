@@ -15,6 +15,7 @@
     <string name="action_continue">Continuar</string>
     <string name="action_delete">Eliminar</string>
     <string name="action_details">Detalles</string>
+    <string name="action_discard_and_switch">Descartar y cambiar</string>
     <string name="action_add_first_habit">Añadir tu primer hábito</string>
     <string name="action_go_to_dashboard">Ir al panel</string>
     <string name="action_hide_details">Ocultar detalles</string>
@@ -154,6 +155,7 @@
     <string name="msg_reset_choose_option">Elige la opción de restablecimiento:</string>
     <string name="msg_reset_unsent_changes">Se perderán los cambios que aún no se han enviado al servidor.</string>
     <string name="msg_reset_failed">No se pudo restablecer. Intenta de nuevo.</string>
+    <string name="msg_discard_unsent_changes">Algunos cambios de este dispositivo no se enviaron a la cuenta anterior. Si cambias de cuenta, se perderán.</string>
     <string name="msg_select_habit">Seleccione al menos un hábito.</string>
     <string name="msg_mark_done_confirm">¿Marcar "%1$s" como completado para %2$s?</string>
     <string name="msg_mark_not_done_confirm">¿Quitar la marca de "%1$s" para %2$s?</string>
@@ -237,6 +239,7 @@
     <string name="title_delete_config">¿Eliminar configuración?</string>
     <string name="title_delete_day">¿Eliminar día?</string>
     <string name="title_delete_memo">¿Eliminar nota?</string>
+    <string name="title_discard_unsent_changes">¿Descartar los cambios no enviados?</string>
     <string name="title_edit_config_warning">¿Editar Configuración Existente?</string>
     <string name="title_edit_day">Editar día</string>
     <string name="title_edit_memo">Editar nota</string>
@@ -280,6 +283,8 @@
     <string name="msg_sync_conflict">Sus cambios locales están en conflicto con el servidor. Elija qué versión mantener.</string>
     <string name="msg_sync_failed">Error de sincronización: %1$s</string>
     <string name="msg_syncing">Sincronizando...</string>
+    <string name="label_sync_failed">Error de sincronización</string>
+    <string name="label_synced">Sincronizado</string>
     <string name="title_sync_conflict">Conflicto de sincronización</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s disponible</string>

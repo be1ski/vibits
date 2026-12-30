@@ -5,4 +5,6 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CreateMemoRequestDto(
   val content: String,
+  val createTime: String,
+  val updateTime: String,
 )

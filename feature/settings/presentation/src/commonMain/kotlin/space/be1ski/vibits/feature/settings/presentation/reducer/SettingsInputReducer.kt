@@ -10,15 +10,15 @@ internal val inputReducer: Reducer<SettingsAction.Input, SettingsState, Settings
   reducer { action, state ->
     when (action) {
       is SettingsAction.Input.UpdateBaseUrl -> {
-        state { state.copy(editBaseUrl = action.value, validationError = null, isValidating = false) }
+        state { state.withoutConnection().copy(editBaseUrl = action.value, validationError = null, isValidating = false) }
       }
 
       is SettingsAction.Input.UpdateToken -> {
-        state { state.copy(editToken = action.value, validationError = null, isValidating = false) }
+        state { state.withoutConnection().copy(editToken = action.value, validationError = null, isValidating = false) }
       }
 
       is SettingsAction.Input.SelectMode -> {
-        state { state.copy(appMode = action.mode, validationError = null) }
+        state { state.withoutConnection().copy(appMode = action.mode, validationError = null, isValidating = false) }
       }
 
       is SettingsAction.Input.SelectLanguage -> {

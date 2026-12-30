@@ -11,7 +11,6 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
-import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.model.DayBuildContext
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -23,7 +22,7 @@ class BuildActivityDataUseCase(
   @Suppress("LongParameterList")
   fun buildWeekData(
     configTimeline: List<HabitsConfigEntry>,
-    dailyMemos: Map<LocalDate, DailyMemo>,
+    dailyMemos: Map<LocalDate, List<Memo>>,
     timeZone: TimeZone,
     memos: List<Memo>,
     range: ActivityRange,

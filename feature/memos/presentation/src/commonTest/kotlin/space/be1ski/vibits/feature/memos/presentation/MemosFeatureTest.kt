@@ -16,7 +16,6 @@ import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
-import space.be1ski.vibits.feature.auth.domain.usecase.SaveCredentialsUseCase
 import space.be1ski.vibits.feature.memos.di.MemosDependencies
 import space.be1ski.vibits.feature.memos.di.createMemosFeature
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -45,6 +44,7 @@ import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -54,6 +54,8 @@ import kotlin.time.Instant
 class MemosFeatureTest {
   private val memosRepository = FakeMemosRepository()
   private val syncEngine = FakeSyncEngine()
+  private val credentialsRepository =
+    FakeCredentialsRepository(Credentials(baseUrl = "https://memos.example.com", token = "test-token"))
   private val queueStatus = MutableStateFlow(SyncStatus())
   private val memo = Memo(name = "memos/1", content = "note", createTime = Instant.parse("2026-12-01T10:00:00Z"))
   private val privateMemo = memo.copy(content = "private note")
@@ -197,6 +199,51 @@ class MemosFeatureTest {
   @Test
   fun `when a create of A ends after the list of B has loaded then the note is not shown and no sync follows`() =
     assertDroppedAfterTokenChange(MemosAction.Crud.CreateMemo("private note"))
+
+  @Test
+  fun `when another account connects in Online then the old memos are gone at once and a failed load leaves the list empty`() =
+    runTest {
+      memosRepository.cachedMemosResult = listOf(privateMemo)
+      syncEngine.performSyncResult = SyncResult.Success(listOf(privateMemo))
+      val feature = launchFeature()
+      assertEquals(listOf(privateMemo), feature.state.value.memos)
+
+      memosRepository.cachedMemosResult = emptyList()
+      syncEngine.performSyncResult = SyncResult.Error("connection lost", exception = null, memos = null)
+      val gateOfRead = closeGate()
+      feature.send(MemosAction.Credentials.UpdateBaseUrl("https://b.example"))
+      feature.send(MemosAction.Credentials.UpdateToken("token-b"))
+      feature.send(MemosAction.Loading.ResetForModeChange(AppMode.ONLINE))
+      runCurrent()
+      assertEquals(emptyList(), feature.state.value.memos)
+
+      val gateOfLoad = closeGate()
+      gateOfRead.complete(Unit)
+      runCurrent()
+      assertEquals(emptyList(), feature.state.value.memos)
+      assertTrue(feature.state.value.isLoading)
+
+      gateOfLoad.complete(Unit)
+      runCurrent()
+      assertEquals(emptyList(), feature.state.value.memos)
+      assertFalse(feature.state.value.initialDataLoaded)
+      assertNotNull(feature.state.value.firstLoadFailure)
+    }
+
+  @Test
+  fun `when a load runs while the screen still holds the old pair then the stored pair stays the new one`() =
+    runTest {
+      val feature = launchFeature()
+      val pairOfB = Credentials("https://b.example", "token-b")
+      credentialsRepository.save(pairOfB)
+
+      feature.send(MemosAction.Loading.LoadMemos)
+      runCurrent()
+
+      assertEquals(2, syncEngine.performSyncCallCount)
+      assertEquals(pairOfB, credentialsRepository.stored)
+      assertEquals(1, credentialsRepository.saveCount)
+    }
 
   @Test
   fun `when a load of A ends after the list of B has loaded then the list of B stays`() =
@@ -463,12 +510,10 @@ class MemosFeatureTest {
 
   private fun createDependencies(observeQueue: () -> Flow<SyncStatus>): MemosDependencies {
     val repository = GatedMemosRepository()
-    val credentialsRepository = FakeCredentialsRepository(Credentials(baseUrl = "https://memos.example.com", token = "test-token"))
     return MemosDependencies(
       loadMemos = LoadMemosUseCase(repository),
       loadCachedMemos = LoadCachedMemosUseCase(repository),
       loadCredentials = LoadCredentialsUseCase(credentialsRepository),
-      saveCredentials = SaveCredentialsUseCase(credentialsRepository),
       createMemo = CreateMemoUseCase(repository),
       updateMemo = UpdateMemoUseCase(repository),
       deleteMemo = DeleteMemoUseCase(repository),

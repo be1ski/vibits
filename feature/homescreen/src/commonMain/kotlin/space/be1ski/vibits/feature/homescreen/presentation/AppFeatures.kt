@@ -38,9 +38,9 @@ class AppFeatures internal constructor(
     )
   }
 
-  /** Shows [screen] in place of open Settings. Settings do not close during a reset, so nothing changes then. */
+  /** Shows [screen] in place of open Settings, unless they are busy. */
   fun selectScreen(screen: Screen) {
-    if (settings.state.value.isResetting) return
+    if (settings.state.value.isBusy) return
     settings.send(SettingsAction.Dialog.Dismiss)
     app.send(AppAction.Navigation.SelectScreen(screen))
   }

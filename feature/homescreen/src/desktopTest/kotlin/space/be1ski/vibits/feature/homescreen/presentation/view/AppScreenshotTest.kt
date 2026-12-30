@@ -2,11 +2,16 @@
 
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.Month
@@ -14,9 +19,9 @@ import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.logging.LogLevel
 import space.be1ski.vibits.core.platform.mode.AppMode
-import space.be1ski.vibits.core.ui.celebration.CELEBRATION_OVERLAY_TEST_TAG
 import space.be1ski.vibits.core.ui.celebration.CelebrationAnimation
 import space.be1ski.vibits.core.ui.celebration.CelebrationOverlay
+import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.core.ui.test.captureAllVariants
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
@@ -402,6 +407,7 @@ class AppScreenshotTest {
           ),
         callbacks =
           AppContentCallbacks(
+            onHomeScreenShown = {},
             onResetApp = {},
             onThemeChanged = {},
             onLanguageChanged = {},
@@ -667,6 +673,28 @@ class AppScreenshotTest {
       settingsState = SettingsState(isOpen = true, appMode = AppMode.OFFLINE, resetFailed = true),
     )
 
+  @Test
+  fun `when connecting would lose unsent changes then captures the question`() =
+    captureSettingsVariants(
+      name = "app_settings_discard_question",
+      settingsState = editedConnection.copy(showDiscardQuestion = true),
+    )
+
+  @Test
+  fun `when connecting failed then captures the save error`() =
+    captureSettingsVariants(
+      name = "app_settings_save_failed",
+      settingsState = editedConnection.copy(validationError = CredentialValidationError.SAVE_FAILED),
+    )
+
+  private val editedConnection =
+    SettingsState(
+      isOpen = true,
+      appMode = AppMode.ONLINE,
+      editBaseUrl = "https://memos.example.com",
+      editToken = "test-token-123",
+    )
+
   // endregion
 
   // region Habit dialogs
@@ -686,7 +714,7 @@ class AppScreenshotTest {
             HabitStatus(tag = "#habits/reading", label = "Reading", done = false),
             HabitStatus(tag = "#habits/meditation", label = "Meditation", done = false),
           ),
-        dailyMemo = null,
+        dailyMemos = emptyList(),
         inRange = true,
       )
     val range = ActivityRange.Week(LocalDate(2024, 12, 9))
@@ -741,7 +769,7 @@ class AppScreenshotTest {
             HabitStatus(tag = "#habits/reading", label = "Reading", done = false),
             HabitStatus(tag = "#habits/meditation", label = "Meditation", done = false),
           ),
-        dailyMemo = null,
+        dailyMemos = emptyList(),
         inRange = true,
       )
     val range = ActivityRange.Week(LocalDate(2024, 12, 9))
@@ -771,7 +799,7 @@ class AppScreenshotTest {
             HabitStatus(tag = "#habits/reading", label = "Reading", done = false),
             HabitStatus(tag = "#habits/meditation", label = "Meditation", done = false),
           ),
-        dailyMemo = null,
+        dailyMemos = emptyList(),
         inRange = true,
       )
     val range = ActivityRange.Week(LocalDate(2024, 12, 9))
@@ -907,6 +935,7 @@ class AppScreenshotTest {
   ) {
     for (darkTheme in listOf(false, true)) {
       val theme = if (darkTheme) "dark" else "light"
+      var animation by mutableStateOf<CelebrationAnimation?>(null)
       val features =
         AppFeatures(
           app = RecordingFeature(appState),
@@ -931,19 +960,21 @@ class AppScreenshotTest {
             today = today,
           )
           CelebrationOverlay(
-            animation = CelebrationAnimation.Confetti,
+            animation = animation,
             onFinished = {},
             frozenProgress = CELEBRATION_SCREENSHOT_PROGRESS,
           )
         }
       }
-      waitUntil(timeoutMillis = LOTTIE_LOAD_TIMEOUT_MS) {
-        onAllNodesWithTag(CELEBRATION_OVERLAY_TEST_TAG).fetchSemanticsNodes().isNotEmpty()
-      }
       waitForIdle()
+      val withoutConfetti = capturePixels()
+      animation = CelebrationAnimation.Confetti
+      waitUntil(timeoutMillis = LOTTIE_LOAD_TIMEOUT_MS) { !capturePixels().contentEquals(withoutConfetti) }
       saveScreenshot("${platform}_${theme}_app_celebration_confetti")
     }
   }
+
+  private fun ComposeUiTest.capturePixels(): IntArray = onRoot().captureToImage().toPixelMap().buffer
 
   // endregion
 

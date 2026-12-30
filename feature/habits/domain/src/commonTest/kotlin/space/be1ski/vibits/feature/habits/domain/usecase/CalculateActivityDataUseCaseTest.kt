@@ -47,6 +47,25 @@ class CalculateActivityDataUseCaseTest {
   }
 
   @Test
+  fun `when a day has two memos then the statistics count the marks of both`() {
+    val config =
+      createMemo(
+        content = "#habits/config\n\nGym | #habits/gym\nRead | #habits/read\nWater | #habits/water",
+        createTime = Instant.parse("2026-12-28T12:00:00Z"),
+      )
+    val gym = Memo("memos/1", "#habits/daily 2026-12-30\n\n#habits/gym\n", createTime = Instant.parse("2026-12-30T08:00:00Z"))
+    val read = Memo("memos/2", "#habits/daily 2026-12-30\n\n#habits/read\n", createTime = Instant.parse("2026-12-30T09:00:00Z"))
+    val range = ActivityRange.Week(startDate = LocalDate(2026, 12, 28))
+
+    listOf(listOf(config, gym, read), listOf(read, gym, config)).forEach { memos ->
+      val day = useCase(range, ActivityMode.HABITS, memos, LocalDate(2026, 12, 30)).day(LocalDate(2026, 12, 30))
+
+      assertEquals(listOf(true, true, false), day.habitStatuses.map { it.done })
+      assertEquals(2, day.count)
+    }
+  }
+
+  @Test
   fun `when memos is empty then returns empty week data`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
 

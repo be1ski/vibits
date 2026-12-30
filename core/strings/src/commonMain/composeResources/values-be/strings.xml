@@ -15,6 +15,7 @@
     <string name="action_continue">Працягнуць</string>
     <string name="action_delete">Выдаліць</string>
     <string name="action_details">Падрабязнасці</string>
+    <string name="action_discard_and_switch">Выдаліць і пераключыцца</string>
     <string name="action_add_first_habit">Дадаць першую звычку</string>
     <string name="action_go_to_dashboard">Перайсці да панэлі</string>
     <string name="action_hide_details">Схаваць дэталі</string>
@@ -153,6 +154,7 @@
     <string name="msg_reset_choose_option">Абярыце варыянт скіду:</string>
     <string name="msg_reset_unsent_changes">Змены, якія яшчэ не адпраўлены на сервер, прападуць.</string>
     <string name="msg_reset_failed">Не ўдалося скінуць. Паспрабуйце зноў.</string>
+    <string name="msg_discard_unsent_changes">Некаторыя змены на гэтай прыладзе не адпраўлены ў папярэдні ўліковы запіс. Калі пераключыцца, яны прападуць.</string>
     <string name="msg_select_habit">Абярыце хаця б адну звычку.</string>
     <string name="msg_mark_done_confirm">Пазначыць «%1$s» як выкананую за %2$s?</string>
     <string name="msg_mark_not_done_confirm">Зняць пазнаку з «%1$s» за %2$s?</string>
@@ -237,6 +239,7 @@
     <string name="title_delete_config">Выдаліць канфіг?</string>
     <string name="title_delete_day">Выдаліць дзень?</string>
     <string name="title_delete_memo">Выдаліць нататку?</string>
+    <string name="title_discard_unsent_changes">Выдаліць неадпраўленыя змены?</string>
     <string name="title_edit_config_warning">Рэдагаваць існуючую канфігурацыю?</string>
     <string name="title_edit_day">Рэдагаваць дзень</string>
     <string name="title_edit_memo">Рэдагаваць нататку</string>
@@ -280,6 +283,8 @@
     <string name="msg_sync_conflict">Вашы лакальныя змены канфліктуюць з серверам. Выберыце, якую версію захаваць.</string>
     <string name="msg_sync_failed">Памылка сінхранізацыі: %1$s</string>
     <string name="msg_syncing">Сінхранізацыя...</string>
+    <string name="label_sync_failed">Памылка сінхранізацыі</string>
+    <string name="label_synced">Сінхранізавана</string>
     <string name="title_sync_conflict">Канфлікт сінхранізацыі</string>
     <!-- Update -->
     <string name="label_update_available">Даступна v%1$s</string>

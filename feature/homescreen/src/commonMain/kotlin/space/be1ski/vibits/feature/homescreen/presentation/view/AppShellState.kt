@@ -1,7 +1,6 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -48,6 +47,7 @@ internal fun rememberAppShellState(
   habitsState: HabitsState,
   today: LocalDate,
   clock: () -> LocalDate,
+  feedListState: LazyListState,
 ): AppShellState {
   val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
   val dateFormatter = rememberDateFormatter()
@@ -56,7 +56,6 @@ internal fun rememberAppShellState(
 
   val activityRange = activityRangeForAppState(appState, today)
   val prewarmInputs = PrewarmInputs(memosState.memosRevision, appState.appMode, today)
-  val feedListState = rememberLazyListState()
   val scope = rememberCoroutineScope()
   val callbacks =
     rememberScaffoldCallbacks(
