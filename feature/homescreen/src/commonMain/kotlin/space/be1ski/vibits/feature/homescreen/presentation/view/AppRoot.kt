@@ -83,8 +83,6 @@ private class AppRootState(
 
   fun buildConfig(dependencies: AppDependencies) =
     AppContentConfig(
-      appTheme = appTheme,
-      appLanguage = appLanguage,
       exportService = dependencies.settingsDependencies.exportService,
       currentVersion = currentVersion,
       getChangelog = dependencies.getChangelog,

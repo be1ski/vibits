@@ -31,7 +31,6 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.mode.presentation.view.ModeSelectionScreen
 import space.be1ski.vibits.feature.onboarding.presentation.view.OnboardingScreen
-import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.view.ResetConfirmationDialog
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsDialog
 
@@ -143,7 +142,6 @@ private fun FirstLoadFailureScreen(
   features: AppFeatures,
   config: AppContentConfig,
 ) {
-  val appState by features.app.state.collectAsState()
   val settingsState by features.settings.state.collectAsState()
   val offline = memosState.isOfflineMode
   val retrying = memosState.hasRequestInFlight
@@ -156,18 +154,7 @@ private fun FirstLoadFailureScreen(
       primaryActionLabel = if (retrying) null else stringResource(Res.string.action_retry),
       onPrimaryAction = { features.memos.send(MemosAction.Loading.Retry) },
       secondaryActionLabel = stringResource(Res.string.nav_settings),
-      onSecondaryAction = {
-        features.settings.send(
-          SettingsAction.Dialog.Open(
-            baseUrl = memosState.baseUrl,
-            token = memosState.token,
-            appMode = appState.appMode,
-            language = config.appLanguage,
-            theme = config.appTheme,
-            syncDebounceSeconds = settingsState.selectedSyncDebounceSeconds,
-          ),
-        )
-      },
+      onSecondaryAction = features::openSettings,
     )
   }
   SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService)

@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.platform.date.currentLocalDate
-import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_refresh
 import space.be1ski.vibits.core.strings.generated.app_name
@@ -39,18 +38,12 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.view.SyncConflictDialog
 import space.be1ski.vibits.feature.memos.presentation.view.SyncDot
 import space.be1ski.vibits.feature.memos.presentation.view.SyncLogDialog
-import space.be1ski.vibits.feature.settings.domain.model.AppTheme
-import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 
 @Composable
 internal fun MemosHeader(
   memosState: MemosState,
-  appState: AppState,
   dispatchMemos: (MemosAction) -> Unit,
-  dispatchSettings: (SettingsAction) -> Unit,
-  language: AppLanguage,
-  theme: AppTheme,
-  syncDebounceSeconds: Int,
+  onSettingsClick: () -> Unit,
 ) {
   val wideLayout = LocalWideLayout.current
   Row(
@@ -89,20 +82,7 @@ internal fun MemosHeader(
           onClick = { dispatchMemos(MemosAction.Sync.ShowSyncLogDialog) },
         )
       }
-      TextButton(
-        onClick = {
-          dispatchSettings(
-            SettingsAction.Dialog.Open(
-              baseUrl = memosState.baseUrl,
-              token = memosState.token,
-              appMode = appState.appMode,
-              language = language,
-              theme = theme,
-              syncDebounceSeconds = syncDebounceSeconds,
-            ),
-          )
-        },
-      ) {
+      TextButton(onClick = onSettingsClick) {
         Text(stringResource(Res.string.nav_settings))
       }
     }

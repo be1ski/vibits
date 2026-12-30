@@ -59,6 +59,32 @@ class SettingsReducerTest {
     }
 
   @Test
+  fun `when Open is sent while settings are open then nothing changes`() {
+    val open =
+      SettingsState(
+        isOpen = true,
+        openedMode = AppMode.OFFLINE,
+        openedCredentials = Credentials("https://saved.com", "saved"),
+        editBaseUrl = "https://typed.com",
+        editToken = "typed",
+        credentialsFillId = 3,
+        appMode = AppMode.DEMO,
+        selectedLanguage = AppLanguage.RUSSIAN,
+        languageChanged = true,
+        selectedTheme = AppTheme.DARK,
+        selectedSyncDebounceSeconds = 20,
+        isValidating = true,
+        showLogsDialog = true,
+      )
+    settingsReducer.test(open) {
+      send(openSettings)
+
+      assertState(open)
+      assertNoEffects()
+    }
+  }
+
+  @Test
   fun `when Close then closes dialog and emits NotifyDialogClosed`() =
     settingsReducer.test(
       SettingsState(
