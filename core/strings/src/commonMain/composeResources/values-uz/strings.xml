@@ -69,7 +69,7 @@
 
     <!-- Format strings -->
     <string name="format_app_version">Versiya: %1$s</string>
-    <string name="format_credentials">Hisob ma\'lumotlari: %1$s</string>
+    <string name="format_credentials">Hisob ma'lumotlari: %1$s</string>
     <string name="format_environment">Muhit: %1$s</string>
     <string name="format_habits_progress">%2$d ta odatdan %1$d bajarildi</string>
     <string name="format_memos_db">Eslatmalar bazasi: %1$s</string>
@@ -81,17 +81,17 @@
     <string name="format_memos_in_month">%2$s oyida %1$d ta eslatma</string>
     <string name="format_memos_in_quarter">%2$s choragida %1$d ta eslatma</string>
     <string name="format_memos_in_year">%2$d yilda %1$d ta eslatma</string>
-    <string name="action_show_memos">Eslatmalarni ko\'rsatish</string>
+    <string name="action_show_memos">Eslatmalarni ko'rsatish</string>
     <string name="action_hide_memos">Eslatmalarni yashirish</string>
     <string name="action_write">Yozish</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d odat</string>
     <string name="format_tooltip_memos">%1$s: %2$d ta eslatma</string>
 
     <!-- Hints -->
-    <string name="hint_add_habits_config">Kuzatuvni boshlash uchun odatlar konfiguratsiyasini qo\'shing.</string>
+    <string name="hint_add_habits_config">Kuzatuvni boshlash uchun odatlar konfiguratsiyasini qo'shing.</string>
     <string name="hint_base_url">https://memos.example.com</string>
     <string name="hint_habit_name">masalan, Ertalabki mashqlar</string>
-    <string name="hint_habits_config">Gimnastika | #habits/gym\nO\'qish | #habits/reading</string>
+    <string name="hint_habits_config">Gimnastika | #habits/gym\nO'qish | #habits/reading</string>
     <string name="hint_write_memo">Eslatma yozing...</string>
 
     <!-- Labels -->
@@ -100,7 +100,7 @@
     <string name="label_all_habits">Hammasi</string>
     <string name="label_app_mode">Ilova rejimi</string>
     <string name="label_base_url">Base URL</string>
-    <string name="label_credentials">Hisob ma\'lumotlari</string>
+    <string name="label_credentials">Hisob ma'lumotlari</string>
     <string name="label_demo_mode">Demo rejim</string>
     <string name="label_environment">Muhit</string>
     <string name="label_habits_config">Odatlar konfiguratsiyasi</string>
@@ -138,18 +138,18 @@
     <string name="msg_delete_config_warning">Ushbu konfigni o'chirishga ishonchingiz komilmi? Bu konfiguratsiya postini eslatmalaringizdan butunlay o'chiradi.</string>
     <string name="msg_checkins_calc_failed">Belgilarni hisoblab boʻlmadi</string>
     <string name="msg_memo_save_failed">Eslatmani saqlab boʻlmadi. Qaytadan urinib koʻring.</string>
-    <string name="msg_delete_day_confirm">Odatlar tanlanmagan. Kunlik yozuv o\'chiriladi.</string>
-    <string name="msg_delete_day_warning">Ushbu kunning yozuvini o\'chirishga aminmisiz? Bu kuzatuv postini eslatmalaringizdan butunlay olib tashlaydi.</string>
+    <string name="msg_delete_day_confirm">Odatlar tanlanmagan. Kunlik yozuv o'chiriladi.</string>
+    <string name="msg_delete_day_warning">Ushbu kunning yozuvini o'chirishga aminmisiz? Bu kuzatuv postini eslatmalaringizdan butunlay olib tashlaydi.</string>
     <string name="msg_empty_state_no_habits">Oflayn rejimda kuzatuvni boshlash uchun odat yarating.</string>
-    <string name="msg_fill_all_fields">Barcha maydonlarni to\'ldiring</string>
+    <string name="msg_fill_all_fields">Barcha maydonlarni to'ldiring</string>
     <string name="msg_habit_name_required">Odat nomi majburiy</string>
-    <string name="msg_habit_setup">Odatingiz uchun mazmunli nom o\'ylab toping.</string>
+    <string name="msg_habit_setup">Odatingiz uchun mazmunli nom o'ylab toping.</string>
     <string name="msg_loading_checkins">Belgilar yuklanmoqda…</string>
     <string name="msg_no_habits_tracked">Odatlar kuzatilmagan</string>
     <string name="msg_no_habits_yet">Odatlar hali sozlanmagan.</string>
-    <string name="msg_no_logs">Loglar hali yo\'q</string>
-    <string name="msg_no_memos_yet">Bu davrda eslatmalar yo\'q.</string>
-    <string name="msg_reset_confirm">Ilovani tiklamoqchimisiz? Barcha ma\'lumotlar o\'chiriladi.</string>
+    <string name="msg_no_logs">Loglar hali yo'q</string>
+    <string name="msg_no_memos_yet">Bu davrda eslatmalar yo'q.</string>
+    <string name="msg_reset_confirm">Ilovani tiklamoqchimisiz? Barcha ma'lumotlar o'chiriladi.</string>
     <string name="msg_reset_choose_option">Tiklash variantini tanlang:</string>
     <string name="msg_reset_unsent_changes">Serverga hali yuborilmagan oʻzgarishlar yoʻqoladi.</string>
     <string name="msg_reset_failed">Tiklab boʻlmadi. Qaytadan urinib koʻring.</string>
@@ -163,7 +163,7 @@
     <string name="format_server_failure_http">Serverdan ma'lumotlarni yangilab bo'lmadi (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Oxirgi yuklangan ma'lumotlar ko'rsatilmoqda</string>
     <string name="msg_data_load_failure">Ma'lumotlarni yuklab bo'lmadi</string>
-    <string name="msg_restart_required">Til o\'zgarishini qo\'llash uchun qayta ishga tushirish kerak</string>
+    <string name="msg_restart_required">Til o'zgarishini qo'llash uchun qayta ishga tushirish kerak</string>
 
     <!-- Language selection -->
     <string name="language_system">Tizim</string>
@@ -190,20 +190,20 @@
 
     <!-- Theme selection -->
     <string name="theme_system">Tizim</string>
-    <string name="theme_light">Yorug\'</string>
-    <string name="theme_dark">Qorong\'i</string>
+    <string name="theme_light">Yorug'</string>
+    <string name="theme_dark">Qorong'i</string>
 
     <!-- Mode selection -->
     <string name="mode_select_title">Rejimni tanlang</string>
     <string name="mode_select_subtitle">Ilovani qanday ishlatmoqchisiz?</string>
     <string name="mode_online_title">Onlayn</string>
-    <string name="mode_online_desc">To\'liq sinxronlash uchun Memos serveriga ulanish</string>
+    <string name="mode_online_desc">To'liq sinxronlash uchun Memos serveriga ulanish</string>
     <string name="mode_offline_title">Oflayn</string>
-    <string name="mode_offline_desc">Serverga ulanmasdan ma\'lumotlarni mahalliy saqlash</string>
+    <string name="mode_offline_desc">Serverga ulanmasdan ma'lumotlarni mahalliy saqlash</string>
     <string name="mode_demo_title">Demo</string>
-    <string name="mode_demo_desc">Ilovani namuna ma\'lumotlar bilan sinab ko\'rish</string>
-    <string name="mode_quick_online_title">Hisob ma\'lumotlari topildi</string>
-    <string name="mode_quick_online_desc">Saqlangan hisob ma\'lumotlari aniqlandi. Ularni tez ulanish uchun ishlatilsinmi?</string>
+    <string name="mode_demo_desc">Ilovani namuna ma'lumotlar bilan sinab ko'rish</string>
+    <string name="mode_quick_online_title">Hisob ma'lumotlari topildi</string>
+    <string name="mode_quick_online_desc">Saqlangan hisob ma'lumotlari aniqlandi. Ularni tez ulanish uchun ishlatilsinmi?</string>
     <string name="action_use_saved">Saqlanganni ishlat</string>
 
     <!-- Menu -->
@@ -235,8 +235,8 @@
     <string name="title_choose_starter_habit">Boshlang'ich odatni tanlash</string>
     <string name="title_create_day">Kun yaratish</string>
     <string name="title_delete_config">Konfigni o'chirish kerakmi?</string>
-    <string name="title_delete_day">Kunni o\'chirish?</string>
-    <string name="title_delete_memo">Eslatmani o\'chirish?</string>
+    <string name="title_delete_day">Kunni o'chirish?</string>
+    <string name="title_delete_memo">Eslatmani o'chirish?</string>
     <string name="title_edit_config_warning">Mavjud konfiguratsiyani tahrirlash kerakmi?</string>
     <string name="title_edit_day">Kunni tahrirlash</string>
     <string name="title_edit_memo">Eslatmani tahrirlash</string>
@@ -253,10 +253,10 @@
 
     <!-- Demo habits -->
     <string name="demo_habit_exercise">Mashq</string>
-    <string name="demo_habit_reading">O\'qish</string>
+    <string name="demo_habit_reading">O'qish</string>
     <string name="demo_habit_meditation">Meditatsiya</string>
     <string name="demo_habit_water">Suv ichish</string>
-    <string name="demo_habit_learning">O\'rganish</string>
+    <string name="demo_habit_learning">O'rganish</string>
     <string name="demo_habit_walking">10K qadam</string>
     <string name="demo_habit_no_sugar">Shakarsiz</string>
     <string name="demo_habit_early_sleep">23:00 gacha uxlash</string>
@@ -275,9 +275,9 @@
     <string name="action_sync">Sinxronlash</string>
     <string name="action_keep_local">Mahalliyni saqlash</string>
     <string name="action_keep_server">Serverni saqlash</string>
-    <string name="format_pending_sync">%1$d ta kutilayotgan o\'zgarish</string>
+    <string name="format_pending_sync">%1$d ta kutilayotgan o'zgarish</string>
     <string name="format_sync_debounce_seconds">%1$d soniya</string>
-    <string name="msg_sync_conflict">Mahalliy o\'zgarishlaringiz server bilan ziddiyatda. Qaysi versiyani saqlash kerakligini tanlang.</string>
+    <string name="msg_sync_conflict">Mahalliy o'zgarishlaringiz server bilan ziddiyatda. Qaysi versiyani saqlash kerakligini tanlang.</string>
     <string name="msg_sync_failed">Sinxronlash muvaffaqiyatsiz: %1$s</string>
     <string name="msg_syncing">Sinxronlanmoqda...</string>
     <string name="title_sync_conflict">Sinxronlash ziddiyati</string>
