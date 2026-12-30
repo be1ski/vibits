@@ -36,7 +36,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
       is MemosAction.Loading.ResetForModeChange -> {
         val isOffline = action.newMode == AppMode.OFFLINE || action.newMode == AppMode.DEMO
         state {
-          state.withNewLoadGeneration().copy(
+          state.withNewLoadGeneration().withEditDialogClosed().copy(
             memos = emptyList(),
             memosRevision = state.memosRevision + 1,
             initialDataLoaded = false,
@@ -44,6 +44,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
             isSyncing = false,
             isOfflineMode = isOffline,
             serverFailure = null,
+            editDrafts = emptyMap(),
           )
         }
       }
