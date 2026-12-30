@@ -26,20 +26,17 @@ class ModeConnectionReducerTest {
     )
   private val quickEntry =
     Entry(
-      idle = ModeSelectionState(showQuickOnlineDialog = true, hasStoredCredentials = true, baseUrl = "https://typed.example"),
+      idle = ModeSelectionState(showQuickOnlineDialog = true, baseUrl = "https://typed.example"),
       start = ModeSelectionAction.QuickOnline.UseStoredCredentials,
       check = Command.UseStoredCredentialsWithValidation,
       submitted = null,
     )
   private val entries = listOf(typedPair, quickEntry)
-  private val loadingFromKeychain = typedPair.idle.copy(isValidating = true)
 
   private val checkResults =
     listOf(
       ModeSelectionAction.Validation.Succeeded(checked),
       ModeSelectionAction.Validation.Failed,
-      ModeSelectionAction.Keychain.Loaded(baseUrl = "https://keychain.example", token = "token-k"),
-      ModeSelectionAction.Keychain.NotFound,
     )
   private val connectResults =
     listOf(
@@ -81,32 +78,13 @@ class ModeConnectionReducerTest {
     }
 
   @Test
-  fun `when the pair comes from the keychain then it is connected like a typed one`() =
-    modeSelectionReducer.test(ModeSelectionState(showCredentialsDialog = true)) {
-      send(ModeSelectionAction.Keychain.Restore)
-      send(ModeSelectionAction.Keychain.Loaded(baseUrl = " https://b.example ", token = " token-b "))
-      assertNoEffects()
-
-      send(ModeSelectionAction.Validation.Submit)
-      assertCommands(Command.ValidateCredentials("https://b.example", "token-b"))
-
-      send(ModeSelectionAction.Validation.Succeeded(checked))
-      assertCommands(Command.Connect(checked, discardUnsent = false))
-    }
-
-  @Test
   fun `when the app is connected then the dialogs close, the fields are empty and Online is announced once`() =
     entries.forEach { entry ->
       listOf(entry.connecting, entry.discarding).forEach { running ->
         modeSelectionReducer.test(running) {
           send(ModeSelectionAction.Connection.Connected)
 
-          val closed =
-            ModeSelectionState(
-              hasStoredCredentials = entry.idle.hasStoredCredentials,
-              credentialsFillId =
-                running.credentialsFillId + 1,
-            )
+          val closed = ModeSelectionState(credentialsFillId = running.credentialsFillId + 1)
           assertState(closed)
           assertNoCommands()
           assertNotifications(Notification.ModeSelected(AppMode.ONLINE))
@@ -211,7 +189,6 @@ class ModeConnectionReducerTest {
       ModeSelectionAction.QuickOnline.Dismiss,
       ModeSelectionAction.Dialog.Show,
       ModeSelectionAction.Dialog.Dismiss,
-      ModeSelectionAction.Keychain.Restore,
       ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE),
       ModeSelectionAction.Selection.SelectMode(AppMode.DEMO),
       ModeSelectionAction.Connection.ConfirmDiscard,
@@ -323,7 +300,6 @@ class ModeConnectionReducerTest {
         ModeSelectionAction.QuickOnline.Dismiss,
         ModeSelectionAction.QuickOnline.UseStoredCredentials,
         ModeSelectionAction.Validation.Submit,
-        ModeSelectionAction.Keychain.Restore,
         ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE),
       ).forEach { action ->
         modeSelectionReducer.test(entry.asking.copy(showQuickOnlineDialog = true)) {
@@ -339,7 +315,7 @@ class ModeConnectionReducerTest {
       }
     }
 
-  private fun allRunning() = entries.flatMap { listOf(it.validating, it.connecting, it.discarding) } + loadingFromKeychain
+  private fun allRunning() = entries.flatMap { listOf(it.validating, it.connecting, it.discarding) }
 
   private fun assertIgnored(
     state: ModeSelectionState,

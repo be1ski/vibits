@@ -400,7 +400,7 @@ class CredentialFieldsUiTest {
     }
 
   @Test
-  fun `when the keychain answers in mode selection then its credentials replace the typed ones on the screen`() =
+  fun `when the dialog of mode selection is opened again then the typed credentials are gone from the screen`() =
     withEnglishLocale {
       runWideUiTest {
         val feature = modeSelection()
@@ -408,10 +408,10 @@ class CredentialFieldsUiTest {
         field(SERVER_ADDRESS).performTextInput("https://typed.example")
         waitForIdle()
 
-        val loaded = ModeSelectionAction.Keychain.Loaded(baseUrl = "https://saved.example", token = "saved")
-        val loading = modeSelectionReducer(ModeSelectionAction.Keychain.Restore, feature.state.value).state
-        feature.setState(modeSelectionReducer(loaded, loading).state)
-        field(SERVER_ADDRESS).assertTextContains("https://saved.example")
+        val closed = modeSelectionReducer(ModeSelectionAction.Dialog.Dismiss, feature.state.value).state
+        feature.setState(modeSelectionReducer(ModeSelectionAction.Dialog.Show, closed).state)
+        field(SERVER_ADDRESS).assertExists()
+        onNodeWithText("https://typed.example").assertDoesNotExist()
       }
     }
 
@@ -554,7 +554,7 @@ private class CredentialsHost {
   val reported = mutableListOf<String>()
   val heldAnswers = mutableListOf<() -> Unit>()
 
-  /** Fills a value in from outside, as the keychain does; the answers to typing leave [fillId] alone. */
+  /** Fills a value in from outside, as opening Settings does; the answers to typing leave [fillId] alone. */
   fun fill(
     label: String,
     value: String,

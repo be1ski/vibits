@@ -15,7 +15,6 @@ import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
-import space.be1ski.vibits.feature.auth.domain.usecase.LoadKeychainCredentialsUseCase
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadStoredOrConfiguredCredentialsUseCase
 import space.be1ski.vibits.feature.memos.domain.repository.ConnectionTester
 import space.be1ski.vibits.feature.mode.di.ModeSelectionDependencies
@@ -67,11 +66,12 @@ class ModeSelectionConnectFeatureTest {
     }
 
   @Test
-  fun `when the pair comes from the keychain then it is stored only after the connect step`() =
+  fun `when a pair is typed then it is checked trimmed and stored only after the connect step`() =
     runTest {
-      val device = Device(this, inKeychain = pairWithSpaces)
+      val device = Device(this)
       device.send(ModeSelectionAction.Dialog.Show)
-      device.send(ModeSelectionAction.Keychain.Restore)
+      device.send(ModeSelectionAction.Input.UpdateBaseUrl(pairWithSpaces.baseUrl))
+      device.send(ModeSelectionAction.Input.UpdateToken(pairWithSpaces.token))
       device.assertNothingStored()
 
       device.send(ModeSelectionAction.Validation.Submit)
@@ -188,12 +188,11 @@ class ModeSelectionConnectFeatureTest {
   private inner class Device(
     private val testScope: TestScope,
     configured: Credentials? = null,
-    inKeychain: Credentials? = null,
     account: OnlineAccount? = null,
     private val hasUnsentChanges: Boolean = false,
   ) {
     val memoOperations = FakeOfflineFirstMemoOperations().apply { hasUnsentChangesResult = Result.success(hasUnsentChanges) }
-    val credentialsRepository = FakeCredentialsRepository(secureStorageCredentials = inKeychain)
+    val credentialsRepository = FakeCredentialsRepository()
     val askedPairs = mutableListOf<Credentials>()
     val state: ModeSelectionState get() = feature.state.value
 
@@ -283,8 +282,6 @@ class ModeSelectionConnectFeatureTest {
         connectOnline = ConnectOnlineUseCase(credentialsRepository, onlineAccountStore, appModeRepository, memoOperations),
         loadStoredOrConfiguredCredentials =
           LoadStoredOrConfiguredCredentialsUseCase(loadCredentials, createFakeLocalConfigProvider(config)),
-        loadCredentials = loadCredentials,
-        loadKeychainCredentials = LoadKeychainCredentialsUseCase(credentialsRepository),
         saveAppMode = SaveAppModeUseCase(appModeRepository),
       )
     }

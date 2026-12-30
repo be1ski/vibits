@@ -8,8 +8,6 @@ import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 data class ModeSelectionState(
   val showCredentialsDialog: Boolean = false,
   val showQuickOnlineDialog: Boolean = false,
-  val hasStoredCredentials: Boolean = false,
-  val isKeychainAvailable: Boolean = false,
   val baseUrl: String = "",
   val token: String = "",
   val credentialsFillId: Int = 0,
@@ -37,11 +35,6 @@ data class ModeSelectionState(
 internal fun ModeSelectionState.withoutConnection(): ModeSelectionState =
   copy(submittedCredentials = null, checked = null, isConnecting = false, showDiscardQuestion = false)
 
-/** Every change of the pair other than typing goes through here: the fields take a new text only with a new fill id. */
-internal fun ModeSelectionState.withFilledCredentials(
-  baseUrl: String,
-  token: String,
-): ModeSelectionState = copy(baseUrl = baseUrl, token = token, credentialsFillId = credentialsFillId + 1)
-
+/** The fields take a text that was not typed only with a new fill id. */
 internal fun ModeSelectionState.withCredentialsDialogClosed(): ModeSelectionState =
-  withFilledCredentials(baseUrl = "", token = "").copy(showCredentialsDialog = false, error = null)
+  copy(baseUrl = "", token = "", credentialsFillId = credentialsFillId + 1, showCredentialsDialog = false, error = null)

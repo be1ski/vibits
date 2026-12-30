@@ -10,6 +10,10 @@ import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
 internal val quickOnlineReducer: Reducer<ModeSelectionAction.QuickOnline, ModeSelectionState, Command, Notification> =
   reducer { action, state ->
     when (action) {
+      is ModeSelectionAction.QuickOnline.Show -> {
+        state { state.copy(showQuickOnlineDialog = true) }
+      }
+
       is ModeSelectionAction.QuickOnline.Dismiss -> {
         state { state.copy(showQuickOnlineDialog = false, error = null) }
       }
