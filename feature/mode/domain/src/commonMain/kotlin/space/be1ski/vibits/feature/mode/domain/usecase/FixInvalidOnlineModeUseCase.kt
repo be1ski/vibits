@@ -6,9 +6,7 @@ import space.be1ski.vibits.feature.auth.domain.model.isFilled
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
 
 /**
- * TEMPORARY: Fixes invalid state where Online mode is selected but credentials are missing.
- * This can happen for users who switched to Online mode before validation was added.
- * Remove this use case after a few releases when all users have migrated.
+ * The Android cloud backup holds the mode but not the token, so after a restore Online mode has no credentials.
  */
 @Inject
 class FixInvalidOnlineModeUseCase(
