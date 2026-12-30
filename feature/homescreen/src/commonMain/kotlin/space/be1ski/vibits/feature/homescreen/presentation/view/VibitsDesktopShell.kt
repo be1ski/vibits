@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -66,8 +67,9 @@ internal fun VibitsDesktopShell(
   onRestart: () -> Unit = {},
   today: LocalDate,
   clock: () -> LocalDate,
+  feedListState: LazyListState,
 ) {
-  val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock)
+  val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock, feedListState)
 
   Surface(modifier = Modifier.fillMaxSize()) {
     Row(modifier = Modifier.fillMaxSize()) {

@@ -29,7 +29,7 @@ fun AppRoot(
   onFeaturesReady: ((AppFeatures) -> Unit)? = null,
 ) {
   val rootState = rememberAppRootState(dependencies)
-  val darkTheme = resolveDarkTheme(rootState.appTheme)
+  val darkTheme = resolveDarkTheme(rootState.appTheme) { rememberSystemDarkTheme() }
   val featuresState =
     rememberFeaturesState(
       dependencies = dependencies,
@@ -92,6 +92,7 @@ private class AppRootState(
 
   fun buildCallbacks(dependencies: AppDependencies) =
     AppContentCallbacks(
+      onHomeScreenShown = { justFinishedOnboarding = false },
       onResetApp = {
         resetApp(
           dependencies = dependencies,
@@ -126,14 +127,15 @@ private fun rememberAppRootState(dependencies: AppDependencies): AppRootState {
 }
 
 @Composable
-private fun resolveDarkTheme(theme: AppTheme): Boolean {
-  val systemDarkTheme = rememberSystemDarkTheme()
-  return when (theme) {
-    AppTheme.SYSTEM -> systemDarkTheme
+internal fun resolveDarkTheme(
+  theme: AppTheme,
+  systemDarkTheme: @Composable () -> Boolean,
+): Boolean =
+  when (theme) {
+    AppTheme.SYSTEM -> systemDarkTheme()
     AppTheme.LIGHT -> false
     AppTheme.DARK -> true
   }
-}
 
 @Suppress("LongParameterList")
 private fun resetApp(

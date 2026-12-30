@@ -113,12 +113,14 @@ private fun AppWithLoadingScreen(
   ObserveSettingsNotifications(features, callbacks)
 
   when {
-    memosState.initialDataLoaded ->
+    memosState.initialDataLoaded -> {
       VibitsApp(
         features = features,
         justFinishedOnboarding = justFinishedOnboarding,
         config = config,
       )
+      LaunchedEffect(Unit) { callbacks.onHomeScreenShown() }
+    }
     firstLoadFailure != null -> FirstLoadFailureScreen(firstLoadFailure, memosState, features, config)
     else -> LoadingScreen()
   }

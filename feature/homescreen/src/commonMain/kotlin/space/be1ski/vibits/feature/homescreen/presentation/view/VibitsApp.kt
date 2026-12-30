@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -104,6 +105,7 @@ private fun VibitsAppShell(
   today: LocalDate,
   clock: () -> LocalDate,
 ) {
+  val feedListState = rememberLazyListState()
   if (wideLayout) {
     VibitsDesktopShell(
       features = features,
@@ -119,6 +121,7 @@ private fun VibitsAppShell(
       onRestart = updateState.onRestart,
       today = today,
       clock = clock,
+      feedListState = feedListState,
     )
   } else {
     VibitsAppScaffold(
@@ -128,6 +131,7 @@ private fun VibitsAppShell(
       habitsState = habitsState,
       today = today,
       clock = clock,
+      feedListState = feedListState,
     )
   }
 }
