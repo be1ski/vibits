@@ -144,14 +144,6 @@ class MemosFeatureTest {
   fun `when a create fails after the change to Demo then nothing changes`() =
     assertDroppedInDemo(MemosAction.Crud.CreateMemo("private note"), createResult = Result.failure(IllegalStateException("disk I/O error")))
 
-  @Test
-  fun `when a keep-local sync fails after the change to Demo then nothing changes`() =
-    assertDroppedInDemo(MemosAction.Sync.ResolveKeepLocal)
-
-  @Test
-  fun `when a keep-server sync ends in a conflict after the change to Demo then nothing changes`() =
-    assertDroppedInDemo(MemosAction.Sync.ResolveKeepServer(setOf("op-1")))
-
   private fun assertDroppedInDemo(
     action: MemosAction,
     createResult: Result<Memo> = Result.success(privateMemo.copy(name = "memos/2")),
@@ -161,8 +153,6 @@ class MemosFeatureTest {
     memosRepository.createMemoResult = createResult
     memosRepository.updateMemoResult = Result.success(privateMemo)
     syncEngine.performSyncResult = syncResult
-    syncEngine.forceLocalSyncResult = SyncResult.Error("connection lost", exception = null, memos = listOf(privateMemo))
-    syncEngine.forceServerSyncResult = SyncResult.Conflict(listOf(conflict), memos = listOf(privateMemo))
     val feature = launchFeature()
     val onlineGate = closeGate()
     feature.send(action)
@@ -219,17 +209,35 @@ class MemosFeatureTest {
       syncResult = SyncResult.Error("connection lost", exception = null, memos = null),
     )
 
+  @Test
+  fun `when a keep-local sync of A fails after the list of B has loaded then the list of B stays and no failure is shown`() =
+    assertDroppedAfterTokenChange(
+      MemosAction.Sync.ResolveKeepLocal,
+      assertRunning = { assertEquals(1, syncEngine.forceLocalSyncCallCount) },
+    )
+
+  @Test
+  fun `when a keep-server sync of A ends in a conflict after the list of B has loaded then the list of B stays and no dialog opens`() =
+    assertDroppedAfterTokenChange(
+      MemosAction.Sync.ResolveKeepServer(setOf("op-1")),
+      assertRunning = { assertEquals(1, syncEngine.forceServerSyncCallCount) },
+    )
+
   private fun assertDroppedAfterTokenChange(
     action: MemosAction,
     syncResult: SyncResult = SyncResult.Success(listOf(privateMemo)),
+    assertRunning: () -> Unit = {},
   ) = runTest {
     memosRepository.cachedMemosResult = listOf(privateMemo)
     memosRepository.createMemoResult = Result.success(privateMemo.copy(name = "memos/2"))
     syncEngine.performSyncResult = syncResult
+    syncEngine.forceLocalSyncResult = SyncResult.Error("connection lost", exception = null, memos = listOf(privateMemo))
+    syncEngine.forceServerSyncResult = SyncResult.Conflict(listOf(conflict), memos = listOf(privateMemo))
     val feature = launchFeature()
     val gateOfA = closeGate()
     feature.send(action)
     waitForDebounce()
+    assertRunning()
 
     gate = CompletableDeferred(Unit)
     syncEngine.performSyncResult = SyncResult.Success(listOf(memoOfB))
@@ -420,6 +428,8 @@ class MemosFeatureTest {
       memosRepository.updateMemoCalls,
       memosRepository.deleteMemoCalls,
       syncEngine.performSyncCallCount,
+      syncEngine.forceLocalSyncCallCount,
+      syncEngine.forceServerSyncCallCount,
     )
 
   private inner class GatedMemosRepository : MemosRepository {

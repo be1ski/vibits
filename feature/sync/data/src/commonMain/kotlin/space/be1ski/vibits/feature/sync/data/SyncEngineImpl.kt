@@ -61,14 +61,16 @@ internal class SyncEngineImpl(
   private suspend fun sync(
     discardedOperationIds: Set<String>,
     keepLocal: Boolean,
-  ): SyncResult =
-    syncMutex.withLock {
+  ): SyncResult {
+    // Before the wait: the online data can be cleared while another sync runs, and this one was not asked for the new data.
+    val generation = localWrites.currentGeneration()
+    return syncMutex.withLock {
       _isSyncing.value = true
       var changedStore: SyncLocalStore? = null
       try {
         runSuspendCatching {
           val attempt =
-            localWrites.withGeneration { generation ->
+            localWrites.withGeneration(generation) {
               SyncAttempt(credentialsRepository.load(), SyncLocalStore(memoCache, syncQueue, localWrites, generation))
             }
           if (!attempt.credentials.isFilled) {
@@ -93,6 +95,7 @@ internal class SyncEngineImpl(
         _isSyncing.value = false
       }
     }
+  }
 
   private suspend fun sendPendingOperations(
     attempt: SyncAttempt,
