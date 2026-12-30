@@ -31,16 +31,19 @@ fun AppRoot(
 ) {
   val rootState = rememberAppRootState(dependencies)
   val darkTheme = resolveDarkTheme(rootState.appTheme) { rememberSystemDarkTheme() }
+  val onboarding = rememberOnboardingVisibility(rootState.appMode) { dependencies.shouldShowOnboarding() }
   val featuresState =
     rememberFeaturesState(
-      dependencies = dependencies,
+      modeSelectionDependencies = dependencies.modeSelectionDependencies,
+      onboardingDependencies = dependencies.onboardingDependencies,
+      featuresHolder = AppGraph.Companion::getFeaturesHolder,
       featuresVersion = rootState.featuresVersion,
       onModeSelected = {
         rootState.featuresVersion++
         rootState.appMode = it
       },
       onOnboardingCompleted = {
-        rootState.showOnboarding = false
+        onboarding.end()
         rootState.justFinishedOnboarding = true
       },
     )
@@ -53,7 +56,6 @@ fun AppRoot(
   }
 
   SyncAppMode(featuresState, rootState.appMode) { rootState.appMode = it }
-  ObserveOnboardingCheck(rootState.appMode, dependencies) { rootState.showOnboarding = it }
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val wideLayout = maxWidth >= DESKTOP_BREAKPOINT
@@ -61,7 +63,7 @@ fun AppRoot(
       VibitsTheme(darkTheme = darkTheme, wideLayout = wideLayout) {
         AppContent(
           appMode = rootState.appMode,
-          showOnboarding = rootState.showOnboarding,
+          showOnboarding = onboarding.isShown,
           justFinishedOnboarding = rootState.justFinishedOnboarding,
           featuresState = featuresState,
           config = rootState.buildConfig(dependencies),
@@ -82,7 +84,6 @@ private class AppRootState(
   var appTheme by mutableStateOf(initialTheme)
   var appLanguage by mutableStateOf(initialLanguage)
   var featuresVersion by mutableIntStateOf(0)
-  var showOnboarding by mutableStateOf(false)
   var justFinishedOnboarding by mutableStateOf(false)
 
   fun buildConfig(dependencies: AppDependencies) =
@@ -104,7 +105,6 @@ private class AppRootState(
           onLanguageReset = { appLanguage = AppLanguage.SYSTEM },
           onVersionIncrement = { featuresVersion++ },
           onModeReset = { appMode = AppMode.NOT_SELECTED },
-          onOnboardingReset = { showOnboarding = false },
         )
       },
       onThemeChanged = { appTheme = it },
@@ -141,14 +141,12 @@ internal fun resolveDarkTheme(
     AppTheme.DARK -> true
   }
 
-@Suppress("LongParameterList")
 private fun resetApp(
   dependencies: AppDependencies,
   onThemeReset: () -> Unit,
   onLanguageReset: () -> Unit,
   onVersionIncrement: () -> Unit,
   onModeReset: () -> Unit,
-  onOnboardingReset: () -> Unit,
 ) {
   onThemeReset()
   onLanguageReset()
@@ -156,5 +154,4 @@ private fun resetApp(
   AppGraph.resetGraph()
   onVersionIncrement()
   onModeReset()
-  onOnboardingReset()
 }

@@ -42,10 +42,15 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
       }
 
       is MemosAction.Crud.MemoUpdated -> {
+        // A draft restored after the process died can belong to a memo that is gone. Online its write is in the queue, so
+        // the feed shows it. The other modes can report a write that did not happen, and only their store knows better
+        val isMissing = state.memos.none { it.name == action.memo.name }
         val updatedMemos =
           sortedMemos(
-            state.memos.map { memo ->
-              if (memo.name == action.memo.name) action.memo else memo
+            if (isMissing && !state.isOfflineMode) {
+              state.memos + action.memo
+            } else {
+              state.memos.map { memo -> if (memo.name == action.memo.name) action.memo else memo }
             },
           )
         state {
@@ -56,9 +61,11 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
             updated
           }
         }
-        // Trigger sync to push local changes to server in online mode
         if (!state.isOfflineMode) {
+          // Trigger sync to push local changes to server in online mode
           command(MemosEffect.PerformSync)
+        } else if (isMissing) {
+          command(MemosEffect.RefreshMemos)
         }
       }
 

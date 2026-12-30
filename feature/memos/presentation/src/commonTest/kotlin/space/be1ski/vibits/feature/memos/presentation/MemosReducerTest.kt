@@ -302,6 +302,27 @@ class MemosReducerTest {
     }
 
   @Test
+  fun `when MemoUpdated Online for a memo that is not in the list then it is in its place there and one sync follows`() {
+    val newest = testMemo.copy(name = "memos/2", createTime = Instant.fromEpochMilliseconds(3000L))
+    val saved = Memo(name = "memos/gone", content = "a restored edit", createTime = Instant.fromEpochMilliseconds(2000L))
+    memosReducer.test(MemosState(isLoading = true, memos = listOf(newest, testMemo))) {
+      send(MemosAction.Crud.MemoUpdated(saved, null))
+
+      assertState { memos == listOf(newest, saved, testMemo) && !isLoading }
+      assertCommands(MemosEffect.PerformSync)
+    }
+  }
+
+  @Test
+  fun `when MemoUpdated without a server for a memo that is not in the list then the list stays and the stored memos are read`() =
+    memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo), isOfflineMode = true)) {
+      send(MemosAction.Crud.MemoUpdated(Memo(name = "memos/gone", content = "a restored edit"), null))
+
+      assertState { memos == listOf(testMemo) && !isLoading }
+      assertCommands(MemosEffect.RefreshMemos)
+    }
+
+  @Test
   fun `when MemoDeleted then removes memo stops loading and triggers sync`() =
     memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo))) {
       send(MemosAction.Crud.MemoDeleted("memos/1"))

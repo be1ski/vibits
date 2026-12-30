@@ -12,23 +12,27 @@ import space.be1ski.vibits.feature.memos.presentation.effect.MemosLoadEffectHand
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosSyncEffectHandler
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosWriteEffectHandler
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.state.restoreDrafts
 
 fun createMemosFeature(
   dependencies: MemosDependencies,
   appMode: AppMode,
-  initialState: MemosState = MemosState(),
+  savedDrafts: String? = null,
 ): Feature<MemosAction, MemosState, MemosEffect, Nothing> {
   val creds = dependencies.loadCredentials()
+  val account = dependencies.onlineAccountStore.load()
   val isOfflineMode = appMode == AppMode.OFFLINE || appMode == AppMode.DEMO
 
+  val emptyState =
+    MemosState(
+      baseUrl = creds.baseUrl,
+      token = creds.token,
+      credentialsMode = !isOfflineMode && !creds.isFilled,
+      isOfflineMode = isOfflineMode,
+    )
+
   return MemosFeature(
-    initialState =
-      initialState.copy(
-        baseUrl = creds.baseUrl,
-        token = creds.token,
-        credentialsMode = !isOfflineMode && !creds.isFilled,
-        isOfflineMode = isOfflineMode,
-      ),
+    initialState = savedDrafts?.let { emptyState.restoreDrafts(it, account?.user) } ?: emptyState,
     effectHandler =
       MemosEffectHandler(
         credentialsHandler =

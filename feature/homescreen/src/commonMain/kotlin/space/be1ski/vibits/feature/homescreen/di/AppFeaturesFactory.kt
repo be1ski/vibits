@@ -37,6 +37,7 @@ class AppFeaturesFactory(
   fun create(
     scope: CoroutineScope,
     appDetails: AppDetails,
+    savedDrafts: String?,
   ): AppFeatures {
     val initialPrefs = loadPreferences()
     val initialMode = loadAppMode()
@@ -53,6 +54,7 @@ class AppFeaturesFactory(
       createMemosFeature(
         dependencies = memosDependencies,
         appMode = initialMode,
+        savedDrafts = savedDrafts,
       )
 
     val habitsFeature =

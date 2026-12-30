@@ -1,14 +1,14 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import kotlinx.datetime.LocalDate
-import space.be1ski.vibits.core.elm.Feature
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
@@ -23,11 +23,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.memos.domain.model.ExportResult
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
-import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
-import space.be1ski.vibits.feature.onboarding.presentation.action.OnboardingAction
-import space.be1ski.vibits.feature.onboarding.presentation.effect.OnboardingEffect
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
@@ -107,26 +103,20 @@ fun ComposeUiTest.setAppContentForTest(
 fun AppContentForTest(
   appMode: AppMode,
   features: AppFeatures,
-  onboarding: Feature<OnboardingAction, OnboardingState, OnboardingEffect.Command, OnboardingEffect.Notification> =
-    remember { RecordingFeature(OnboardingState()) },
-  startWithOnboarding: Boolean = false,
-  modeSelection: Feature<ModeSelectionAction, ModeSelectionState, ModeSelectionEffect.Command, ModeSelectionEffect.Notification> =
-    remember { RecordingFeature(ModeSelectionState()) },
   justFinishedOnboarding: Boolean = false,
   onHomeScreenShown: () -> Unit = {},
 ) {
   val config = remember { testConfig() }
-  var showOnboarding by remember { mutableStateOf(startWithOnboarding) }
-  ObserveOnboardingNotifications(onboarding, features) { showOnboarding = false }
   AppContent(
     appMode = appMode,
-    showOnboarding = showOnboarding,
+    showOnboarding = false,
     justFinishedOnboarding = justFinishedOnboarding,
     featuresState =
       FeaturesState(
-        modeSelection = modeSelection,
-        onboarding = onboarding,
+        modeSelection = RecordingFeature(ModeSelectionState()),
+        onboarding = RecordingFeature(OnboardingState()),
         app = features,
+        isCatchingUp = remember { mutableStateOf(false) },
       ),
     config = config,
     callbacks =
@@ -137,6 +127,15 @@ fun AppContentForTest(
         onLanguageChanged = {},
       ),
   )
+}
+
+/** A test stops the app by moving [lifecycle] to `CREATED`. */
+internal class ResumedLifecycleOwner : LifecycleOwner {
+  override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(this)
+
+  init {
+    lifecycle.currentState = Lifecycle.State.RESUMED
+  }
 }
 
 internal fun testConfig() =

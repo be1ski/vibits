@@ -31,6 +31,7 @@ import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
+import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
@@ -396,6 +397,7 @@ private fun offlineMemosDependencies(repository: MemosRepository): MemosDependen
     loadMemos = LoadMemosUseCase(repository),
     loadCachedMemos = LoadCachedMemosUseCase(repository),
     loadCredentials = LoadCredentialsUseCase(credentialsRepository),
+    onlineAccountStore = FakeOnlineAccountStore(),
     createMemo = CreateMemoUseCase(repository),
     updateMemo = UpdateMemoUseCase(repository),
     deleteMemo = DeleteMemoUseCase(repository),

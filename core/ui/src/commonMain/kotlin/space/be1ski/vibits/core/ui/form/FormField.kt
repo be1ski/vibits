@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
 /**
  * A text field that owns its text and undo history and reports the text on the screen. Pass [state] and the object
@@ -63,5 +65,7 @@ fun rememberFormField(
   if (field.hasUnreportedText) {
     SideEffect { field.flush() }
   }
+  // Undo and redo are reported with the next frame, and Android can save the state of a stopped app before it
+  LifecycleEventEffect(Lifecycle.Event.ON_STOP) { field.flush() }
   return field
 }

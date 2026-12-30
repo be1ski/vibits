@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -24,7 +25,6 @@ import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.strings.generated.title_state_loading
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.StatePanel
-import space.be1ski.vibits.feature.homescreen.di.AppDependencies
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
@@ -50,21 +50,6 @@ internal fun SyncAppMode(
 }
 
 @Composable
-internal fun ObserveOnboardingCheck(
-  appMode: AppMode,
-  dependencies: AppDependencies,
-  onShowOnboarding: (Boolean) -> Unit,
-) {
-  LaunchedEffect(appMode) {
-    if (appMode == AppMode.OFFLINE) {
-      onShowOnboarding(dependencies.shouldShowOnboarding())
-    } else {
-      onShowOnboarding(false)
-    }
-  }
-}
-
-@Composable
 internal fun AppContent(
   appMode: AppMode,
   showOnboarding: Boolean,
@@ -73,6 +58,17 @@ internal fun AppContent(
   config: AppContentConfig,
   callbacks: AppContentCallbacks,
 ) {
+  // For every mode: a reset that ended while no screen was shown has already stored NOT_SELECTED
+  ObserveSettingsNotifications(featuresState.app, callbacks)
+
+  // Starts after the observer above, so what waited for this screen is handled by then and no frame shows the old list
+  var isCatchingUp by featuresState.isCatchingUp
+  LaunchedEffect(featuresState.isCatchingUp) { isCatchingUp = false }
+  if (isCatchingUp) {
+    LoadingScreen()
+    return
+  }
+
   when (appMode) {
     AppMode.NOT_SELECTED -> ModeSelectionScreen(feature = featuresState.modeSelection)
     AppMode.OFFLINE ->
@@ -110,7 +106,6 @@ private fun AppWithLoadingScreen(
 ) {
   val memosState by features.memos.state.collectAsState()
   val firstLoadFailure = memosState.firstLoadFailure
-  ObserveSettingsNotifications(features, callbacks)
 
   when {
     memosState.initialDataLoaded -> {

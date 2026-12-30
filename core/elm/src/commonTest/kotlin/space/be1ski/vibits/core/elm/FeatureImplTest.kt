@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -328,6 +329,49 @@ class FeatureImplTest {
 
       assertFalse(running)
     }
+
+  @Test
+  fun `when a notification is sent to a waiting collector then it arrives once`() =
+    runTest {
+      val feature = notifyingFeature()
+      feature.launchIn(backgroundScope + UnconfinedTestDispatcher(testScheduler))
+      val received = mutableListOf<Int>()
+      backgroundScope.launch { feature.notifications.collect { received += it } }
+      runCurrent()
+
+      feature.send(Action.SetCount(7))
+      runCurrent()
+
+      assertEquals(listOf(7), received)
+    }
+
+  @Test
+  fun `when a collector is cancelled before it handles a notification then the next collector gets it once`() =
+    runTest {
+      val feature = notifyingFeature()
+      feature.launchIn(backgroundScope + UnconfinedTestDispatcher(testScheduler))
+      val first = mutableListOf<Int>()
+      val second = mutableListOf<Int>()
+      val firstCollector = launch { feature.notifications.collect { first += it } }
+      runCurrent()
+
+      // The channel gives the notification to the first collector, whose dispatcher has not run it yet.
+      feature.send(Action.SetCount(7))
+      firstCollector.cancel()
+      backgroundScope.launch { feature.notifications.collect { second += it } }
+      runCurrent()
+
+      assertEquals(emptyList(), first)
+      assertEquals(listOf(7), second)
+    }
+
+  private fun notifyingFeature(): Feature<Action, State, Effect, Int> =
+    FeatureImpl(
+      name = "counter",
+      initialState = State(),
+      reducer = reducer { action, _ -> if (action is Action.SetCount) notify(action.value) },
+      effectHandler = createEffectHandler(),
+    )
 
   @Test
   fun `when the reducer throws then the exception reaches the scope`() =

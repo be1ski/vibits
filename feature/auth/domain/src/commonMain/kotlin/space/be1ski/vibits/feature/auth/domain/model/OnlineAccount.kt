@@ -21,5 +21,6 @@ fun isSameAccount(
   }
 }
 
-private fun ServerUser.isSameUser(other: ServerUser): Boolean =
+/** A user deleted and created again under the same name is another one. An unknown time of creation tells nothing. */
+fun ServerUser.isSameUser(other: ServerUser): Boolean =
   name == other.name && (createTime == null || other.createTime == null || createTime == other.createTime)

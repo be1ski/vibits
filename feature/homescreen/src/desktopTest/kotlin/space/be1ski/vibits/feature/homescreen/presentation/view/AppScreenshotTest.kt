@@ -4,6 +4,7 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
@@ -396,6 +397,7 @@ class AppScreenshotTest {
             modeSelection = RecordingFeature(ModeSelectionState()),
             onboarding = RecordingFeature(OnboardingState()),
             app = features,
+            isCatchingUp = remember { mutableStateOf(false) },
           ),
         config =
           AppContentConfig(

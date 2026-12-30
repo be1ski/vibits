@@ -69,7 +69,10 @@ public open class FeatureImpl<Action, State, Command, Notification>(
 
   private val actionChannel: Channel<Action> = Channel(Channel.UNLIMITED)
   private val commandQueue: Channel<Command> = Channel(Channel.UNLIMITED)
-  private val notificationBroadcast: Channel<Notification> = Channel(Channel.UNLIMITED)
+
+  // A collector cancelled between getting a notification and running loses it, so the next collector gets it instead
+  private val notificationBroadcast: Channel<Notification> =
+    Channel(Channel.UNLIMITED, onUndeliveredElement = ::emitNotification)
   override val notifications: Flow<Notification> = notificationBroadcast.receiveAsFlow()
 
   @OptIn(ExperimentalCoroutinesApi::class)
