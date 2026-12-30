@@ -26,7 +26,7 @@ class CheckForUpdateUseCaseTest {
   @Test
   fun `when current is web then returns null`() =
     runTest {
-      assertNull(useCase("web"))
+      assertNull(useCase("web 1.8.1"))
       assertEquals(0, repository.getReleaseCalls)
     }
 

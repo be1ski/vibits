@@ -16,7 +16,10 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
+import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
+import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import space.be1ski.vibits.feature.sync.domain.usecase.DetectSyncConflictsUseCase
 
@@ -30,160 +33,106 @@ internal class SyncEngineImpl(
   private val memosRemoteSource: MemosRemoteSource,
   private val credentialsRepository: CredentialsRepository,
   private val syncQueue: SyncQueueRepository,
-  private val offlineFirstRepository: OfflineFirstMemosRepository,
+  private val localStore: SyncLocalStore,
+  private val offlineFirstRepository: OfflineFirstMemoOperations,
 ) : SyncEngine {
   private val syncMutex = Mutex()
   private val _isSyncing = atomic(false)
   override val isSyncing: Boolean get() = _isSyncing.value
 
   private val operationApplier by lazy {
-    SyncOperationApplier(memosRemoteSource, syncQueue, offlineFirstRepository)
+    SyncOperationApplier(memosRemoteSource, syncQueue, localStore)
   }
 
-  override suspend fun performSync(): SyncResult = withSyncLock { performSyncInternal() }
+  override suspend fun performSync(): SyncResult = sync(discardedOperationIds = emptySet(), keepLocal = false)
 
-  override suspend fun forceServerSync(operationIds: Set<String>): SyncResult = withSyncLock { forceServerSyncInternal(operationIds) }
+  override suspend fun forceServerSync(operationIds: Set<String>): SyncResult =
+    sync(discardedOperationIds = operationIds, keepLocal = false)
 
-  override suspend fun forceLocalSync(): SyncResult = withSyncLock { forceLocalSyncInternal() }
+  override suspend fun forceLocalSync(): SyncResult = sync(discardedOperationIds = emptySet(), keepLocal = true)
 
-  private suspend inline fun withSyncLock(crossinline block: suspend () -> SyncResult): SyncResult =
+  private suspend fun sync(
+    discardedOperationIds: Set<String>,
+    keepLocal: Boolean,
+  ): SyncResult =
     syncMutex.withLock {
       _isSyncing.value = true
+      var isViewChanged = false
       try {
-        runSuspendCatching { block() }.getOrElse { e ->
-          Log.e(TAG, "Sync could not start", e)
-          SyncResult.Error("Sync could not start", e)
+        runSuspendCatching {
+          if (!credentialsRepository.load().isFilled) {
+            Log.w(TAG, "No credentials configured")
+            return@runSuspendCatching SyncResult.NoCredentials
+          }
+          Log.i(TAG, "Starting sync: ${discardedOperationIds.size} operations to discard, keep local: $keepLocal")
+          syncQueue.resetInProgressToPending()
+          if (discardedOperationIds.isNotEmpty()) {
+            localStore.discardOperations(discardedOperationIds)
+            isViewChanged = true
+          }
+          val serverMemos = fetchServerMemos()
+          val local = localStore.storeServerMemos(serverMemos, recreateMissing = keepLocal)
+          isViewChanged = true
+          sendPendingOperations(local, serverMemos, keepLocal)
+        }.getOrElse { e ->
+          Log.e(TAG, "Sync failed", e)
+          SyncResult.Error(e.message ?: "Sync failed", e, if (isViewChanged) readMemosAfterFailure() else null)
         }
       } finally {
         _isSyncing.value = false
       }
     }
 
-  private suspend fun performSyncInternal(): SyncResult {
-    val credentials = credentialsRepository.load()
-    if (!credentials.isFilled) {
-      Log.w(TAG, "No credentials configured")
-      return SyncResult.NoCredentials
-    }
-
-    // Reset any IN_PROGRESS operations from previous crash/kill
-    syncQueue.resetInProgressToPending()
-
-    return runSuspendCatching {
-      Log.i(TAG, "Starting sync...")
-      executeSyncFlow(fetchServerMemos())
-    }.getOrElse { e ->
-      Log.e(TAG, "Sync failed", e)
-      SyncResult.Error(e.message ?: "Sync failed", e)
-    }
-  }
-
-  private suspend fun executeSyncFlow(serverMemos: List<Memo>): SyncResult {
-    Log.d(TAG, "Fetched ${serverMemos.size} memos from server")
-
-    val pendingOperations = syncQueue.getPendingOperations()
-    if (pendingOperations.isNotEmpty()) {
-      Log.d(TAG, "Found ${pendingOperations.size} pending operations:")
-      pendingOperations.forEach { op ->
-        val content = op.content?.take(LOG_CONTENT_PREVIEW_LENGTH)?.replace("\n", " ") ?: "null"
-        Log.d(TAG, "  - ${op.type.name} '${op.memoName}': '$content...'")
+  private suspend fun sendPendingOperations(
+    local: LocalMemos,
+    serverMemos: List<Memo>,
+    keepLocal: Boolean,
+  ): SyncResult {
+    logPendingOperations(local.pendingOperations)
+    val conflicts = if (keepLocal) emptyList() else DetectSyncConflictsUseCase(local.pendingOperations, local.memos, serverMemos)
+    return when {
+      local.pendingOperations.isEmpty() -> SyncResult.Success(local.memos)
+      conflicts.isNotEmpty() -> {
+        logConflicts(conflicts)
+        SyncResult.Conflict(conflicts, local.memos)
       }
-    } else {
-      Log.d(TAG, "No pending operations")
-    }
-
-    if (pendingOperations.isEmpty()) {
-      offlineFirstRepository.replaceAllMemos(serverMemos)
-      return SyncResult.Success(serverMemos)
-    }
-
-    val localMemos = offlineFirstRepository.getCachedMemos()
-    val conflicts = DetectSyncConflictsUseCase(pendingOperations, localMemos, serverMemos)
-
-    return if (conflicts.isNotEmpty()) {
-      Log.w(TAG, "Detected ${conflicts.size} conflicts:")
-      conflicts.forEach { conflict ->
-        val memoName = conflict.operation.memoName ?: "unknown"
-        val opType = conflict.operation.type.name
-        val conflictType = conflict.conflictType.name
-        val localContent =
-          conflict.localMemo
-            ?.content
-            ?.take(LOG_CONTENT_PREVIEW_LENGTH)
-            ?.replace("\n", " ") ?: "null"
-        val serverContent =
-          conflict.serverMemo
-            ?.content
-            ?.take(LOG_CONTENT_PREVIEW_LENGTH)
-            ?.replace("\n", " ") ?: "null"
-        Log.w(
-          TAG,
-          "  - [$conflictType] $opType '$memoName': local='$localContent...', server='$serverContent...'",
-        )
+      else -> {
+        operationApplier.applyOperations(local.pendingOperations)
+        val updatedServerMemos = fetchServerMemos()
+        syncQueue.clearOperations(syncedOnly = true)
+        val updatedLocal = localStore.storeServerMemos(updatedServerMemos, recreateMissing = false)
+        Log.i(TAG, "Sync completed successfully")
+        SyncResult.Success(updatedLocal.memos)
       }
-      SyncResult.Conflict(conflicts)
-    } else {
-      operationApplier.applyOperations(pendingOperations)
-      val updatedMemos = fetchServerMemos()
-      offlineFirstRepository.replaceAllMemos(updatedMemos)
-      syncQueue.clearOperations(syncedOnly = true)
-      Log.i(TAG, "Sync completed successfully")
-      SyncResult.Success(updatedMemos)
     }
   }
 
-  private suspend fun forceServerSyncInternal(operationIds: Set<String>): SyncResult {
-    val credentials = credentialsRepository.load()
-    if (!credentials.isFilled) {
-      return SyncResult.NoCredentials
-    }
+  private suspend fun readMemosAfterFailure(): List<Memo>? =
+    runSuspendCatching { offlineFirstRepository.getCachedMemos() }
+      .onFailure { e -> Log.e(TAG, "Memos cannot be read after a failed sync", e) }
+      .getOrNull()
 
-    return runSuspendCatching {
-      Log.i(TAG, "Forcing server sync...")
-      val serverMemos = fetchServerMemos()
+  private fun logPendingOperations(operations: List<SyncOperation>) {
+    Log.d(TAG, "Found ${operations.size} pending operations")
+    operations.forEach { Log.d(TAG, "  - ${it.type.name} '${it.memoName}': '${it.content.preview()}'") }
+  }
 
-      val discardedOperations = syncQueue.getPendingOperations().filter { it.id in operationIds }
-      discardedOperations.forEach { syncQueue.removeOperation(it.id) }
-      Log.d(TAG, "Discarded ${discardedOperations.size} conflicting operations")
-
-      val serverMemosByName = serverMemos.associateBy { it.name }
-      discardedOperations.mapNotNull { it.memoName }.distinct().forEach { name ->
-        offlineFirstRepository.restoreServerMemo(name, serverMemosByName[name])
-      }
-
-      executeSyncFlow(serverMemos)
-    }.getOrElse { e ->
-      Log.e(TAG, "Force server sync failed", e)
-      SyncResult.Error(e.message ?: "Force sync failed", e)
+  private fun logConflicts(conflicts: List<SyncConflict>) {
+    Log.w(TAG, "Detected ${conflicts.size} conflicts:")
+    conflicts.forEach { conflict ->
+      Log.w(
+        TAG,
+        "  - [${conflict.conflictType.name}] ${conflict.operation.type.name} '${conflict.operation.memoName}': " +
+          "local='${conflict.localMemo?.content.preview()}', server='${conflict.serverMemo?.content.preview()}'",
+      )
     }
   }
 
-  private suspend fun forceLocalSyncInternal(): SyncResult {
-    val credentials = credentialsRepository.load()
-    if (!credentials.isFilled) {
-      return SyncResult.NoCredentials
-    }
-
-    return runSuspendCatching {
-      Log.i(TAG, "Forcing local sync...")
-      val serverMemoNames = fetchServerMemos().map { it.name }.toSet()
-      offlineFirstRepository.recreateMemosMissingOnServer(serverMemoNames)
-
-      operationApplier.applyOperations(syncQueue.getPendingOperations())
-      val updatedMemos = fetchServerMemos()
-      offlineFirstRepository.replaceAllMemos(updatedMemos)
-      syncQueue.clearOperations(syncedOnly = true)
-
-      Log.i(TAG, "Force local sync completed")
-      SyncResult.Success(updatedMemos)
-    }.getOrElse { e ->
-      Log.e(TAG, "Force local sync failed", e)
-      SyncResult.Error(e.message ?: "Force local sync failed", e)
-    }
-  }
+  private fun String?.preview(): String = this?.take(LOG_CONTENT_PREVIEW_LENGTH)?.replace("\n", " ").toString()
 
   private suspend fun fetchServerMemos(): List<Memo> {
     val allMemos = mutableListOf<Memo>()
+    val seenPageTokens = mutableSetOf<String>()
     var nextPageToken: String? = null
 
     do {
@@ -194,6 +143,7 @@ internal class SyncEngineImpl(
         )
       allMemos += page.memos
       nextPageToken = page.nextPageToken
+      check(nextPageToken == null || seenPageTokens.add(nextPageToken)) { "The server repeated a page token" }
     } while (nextPageToken != null)
 
     return allMemos

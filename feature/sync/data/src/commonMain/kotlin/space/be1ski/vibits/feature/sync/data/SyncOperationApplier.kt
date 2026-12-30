@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.sync.data
 import kotlinx.coroutines.delay
 import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
@@ -27,7 +28,7 @@ private const val UNAUTHORIZED = 401
 private const val REQUEST_TIMEOUT = 408
 private const val TOO_MANY_REQUESTS = 429
 
-private fun Exception?.isRejection(): Boolean =
+private fun Throwable.isRejection(): Boolean =
   this is MemosHttpException &&
     statusCode in FIRST_CLIENT_ERROR..LAST_CLIENT_ERROR &&
     statusCode !in setOf(UNAUTHORIZED, REQUEST_TIMEOUT, TOO_MANY_REQUESTS)
@@ -47,87 +48,90 @@ data class RetryConfig(
 internal class SyncOperationApplier(
   private val memosRemoteSource: MemosRemoteSource,
   private val syncQueue: SyncQueueRepository,
-  private val offlineFirstRepository: OfflineFirstMemosRepository,
+  private val localStore: SyncLocalStore,
   private val retryConfig: RetryConfig = RetryConfig(),
 ) {
   suspend fun applyOperations(operations: List<SyncOperation>) {
-    operations.forEach { operation -> applyOperation(operation) }
+    operations.forEach { operation -> applyWithRetries(operation.id) }
   }
 
-  private suspend fun applyOperation(operation: SyncOperation) {
-    syncQueue.updateStatus(operation.id, SyncOperationStatus.IN_PROGRESS)
-
-    var lastException: Exception? = null
+  private suspend fun applyWithRetries(id: String) {
     var currentDelay = retryConfig.initialDelay
-
-    for (attempt in 0..retryConfig.maxRetries) {
-      val result =
-        runSuspendCatching {
-          when (operation.type) {
-            SyncOperationType.CREATE -> applyCreateOperation(operation)
-            SyncOperationType.UPDATE -> applyUpdateOperation(operation)
-            SyncOperationType.DELETE -> applyDeleteOperation(operation)
-          }
-        }
-
-      if (result.isSuccess) {
-        val applied = result.getOrThrow()
-        syncQueue.updateStatus(operation.id, SyncOperationStatus.SYNCED)
-        if (applied) {
-          Log.d(TAG, "Synced operation: ${operation.id}")
-        } else {
-          Log.d(TAG, "Skipped operation (marked as synced): ${operation.id}")
-        }
+    var attempt = 0
+    while (true) {
+      // Before every attempt: the memo can have been changed or deleted during the wait.
+      val operation = localStore.claimOperation(id)
+      if (operation == null) {
+        Log.d(TAG, "Skipped operation removed or overridden in the queue: $id")
         return
       }
-
-      lastException = result.exceptionOrNull() as? Exception
-      if (attempt < retryConfig.maxRetries) {
-        Log.w(TAG, "Operation ${operation.id} failed, retrying in $currentDelay (attempt ${attempt + 1}/${retryConfig.maxRetries})")
-        delay(currentDelay)
-        currentDelay = (currentDelay * 2).coerceAtMost(retryConfig.maxDelay)
+      val failure = applyOnce(operation) ?: return
+      if (attempt == retryConfig.maxRetries) {
+        keepAfterFailure(operation, failure)
+        throw failure
       }
+      attempt += 1
+      Log.w(TAG, "Operation $id failed, retrying in $currentDelay (attempt $attempt/${retryConfig.maxRetries})")
+      delay(currentDelay)
+      currentDelay = (currentDelay * 2).coerceAtMost(retryConfig.maxDelay)
     }
-
-    // A FAILED operation is never sent again, and the next sync replaces its local change with the server version.
-    // Only a rejection ends there: kept PENDING, it would block every operation queued after it.
-    val status = if (lastException.isRejection()) SyncOperationStatus.FAILED else SyncOperationStatus.PENDING
-    syncQueue.updateStatus(operation.id, status)
-    Log.e(TAG, "Failed to sync operation after ${retryConfig.maxRetries} retries: ${operation.id}", lastException)
-    throw lastException ?: Exception("Unknown error syncing operation ${operation.id}")
   }
 
-  private suspend fun applyCreateOperation(operation: SyncOperation): Boolean {
-    val content = operation.content ?: return false
-    val serverMemo = memosRemoteSource.createMemo(content)
-
-    operation.memoName?.let { tempName ->
-      offlineFirstRepository.updateLocalMemo(tempName, serverMemo)
-      syncQueue.updateMemoName(operation.id, serverMemo.name)
+  /** @return why the request failed, or null when the operation is done */
+  private suspend fun applyOnce(operation: SyncOperation): Throwable? {
+    val request = requestFor(operation)
+    if (request == null) {
+      syncQueue.updateStatus(operation.id, SyncOperationStatus.SYNCED)
+      Log.d(TAG, "Skipped operation (marked as synced): ${operation.id}")
+      return null
     }
-    return true
+    val result = runSuspendCatching { request() }
+    result.onSuccess { serverMemo ->
+      // Not a reason for a retry when it fails: the server has accepted the operation, another request would repeat it.
+      localStore.completeOperation(operation, serverMemo)
+      Log.d(TAG, "Synced operation: ${operation.id}")
+    }
+    return result.exceptionOrNull()
   }
 
-  private suspend fun applyUpdateOperation(operation: SyncOperation): Boolean {
+  // Only a rejection ends as FAILED, which is never sent again: kept PENDING, it would block every operation queued after it.
+  private suspend fun keepAfterFailure(
+    operation: SyncOperation,
+    failure: Throwable,
+  ) {
+    Log.e(TAG, "Failed to sync operation after ${retryConfig.maxRetries} retries: ${operation.id}", failure)
+    runSuspendCatching {
+      if (failure.isRejection()) {
+        localStore.rejectOperation(operation)
+      } else {
+        syncQueue.updateStatus(operation.id, SyncOperationStatus.PENDING)
+      }
+    }.onFailure { e ->
+      // The caller throws the failure of the request: it has the status code of the server.
+      Log.e(TAG, "Operation ${operation.id} stays IN_PROGRESS until the next sync", e)
+      failure.addSuppressed(e)
+    }
+  }
+
+  /** @return null for an operation that has nothing to send */
+  private fun requestFor(operation: SyncOperation): (suspend () -> Memo?)? {
     val name = operation.memoName
     val content = operation.content
-
-    return when {
-      name == null || content == null -> false
-      TempMemoName.isTemporary(name) -> {
-        Log.d(TAG, "Skipping update for temp memo: $name")
-        false
-      }
-      else -> {
-        memosRemoteSource.updateMemo(name, content)
-        true
-      }
+    return when (operation.type) {
+      SyncOperationType.CREATE -> content?.let { suspend { memosRemoteSource.createMemo(it) } }
+      SyncOperationType.UPDATE ->
+        if (name == null || content == null || TempMemoName.isTemporary(name)) {
+          null
+        } else {
+          suspend { memosRemoteSource.updateMemo(name, content) }
+        }
+      SyncOperationType.DELETE ->
+        name?.let {
+          suspend {
+            memosRemoteSource.deleteMemo(it)
+            null
+          }
+        }
     }
-  }
-
-  private suspend fun applyDeleteOperation(operation: SyncOperation): Boolean {
-    val name = operation.memoName ?: return false
-    memosRemoteSource.deleteMemo(name)
-    return true
   }
 }

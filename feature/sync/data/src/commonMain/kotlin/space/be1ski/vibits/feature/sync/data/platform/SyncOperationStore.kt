@@ -32,14 +32,6 @@ interface SyncOperationStore {
   )
 
   /**
-   * Updates the memo name of an operation.
-   */
-  suspend fun updateMemoName(
-    id: String,
-    memoName: String,
-  )
-
-  /**
    * Updates the content of a pending operation.
    * @return true if the operation was found and updated, false otherwise
    */
@@ -74,16 +66,6 @@ interface SyncOperationStore {
    * Observes the count of failed operations.
    */
   fun observeFailedCount(): Flow<Int>
-
-  /**
-   * Returns the count of pending operations.
-   */
-  suspend fun getPendingCount(): Int
-
-  /**
-   * Returns the count of failed operations.
-   */
-  suspend fun getFailedCount(): Int
 }
 
 /**
