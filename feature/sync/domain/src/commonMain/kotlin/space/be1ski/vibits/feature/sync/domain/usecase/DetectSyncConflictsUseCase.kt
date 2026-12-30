@@ -7,10 +7,15 @@ import space.be1ski.vibits.feature.sync.domain.model.ConflictType
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
-import space.be1ski.vibits.feature.sync.domain.model.TempMemoName
+import kotlin.time.Instant
 
 private const val TAG = SyncLogTags.SYNC_ENGINE
 
+/**
+ * Checks the last operation of each memo, because it decides what the memo becomes.
+ * Its text goes back to the first of them, so a change on the server is newer if it came after that one:
+ * after the CREATE, whose time the server stores, or after the earliest one, because the clock can have been set back.
+ */
 object DetectSyncConflictsUseCase {
   operator fun invoke(
     pendingOperations: List<SyncOperation>,
@@ -20,54 +25,34 @@ object DetectSyncConflictsUseCase {
     val serverMemosByName = serverMemos.associateBy { it.name }
     val localMemosByName = localMemos.associateBy { it.name }
 
-    return pendingOperations.mapNotNull { operation ->
+    return pendingOperations.groupBy { it.memoName }.values.mapNotNull { operations ->
+      val operation = operations.last()
       val memoName = operation.memoName ?: return@mapNotNull null
-      detectOperationConflict(operation, memoName, serverMemosByName, localMemosByName)
-    }
-  }
-
-  private fun detectOperationConflict(
-    operation: SyncOperation,
-    memoName: String,
-    serverMemosByName: Map<String, Memo>,
-    localMemosByName: Map<String, Memo>,
-  ): SyncConflict? =
-    when (operation.type) {
-      SyncOperationType.CREATE -> detectCreateConflict(operation, memoName, serverMemosByName, localMemosByName)
-      SyncOperationType.UPDATE -> detectUpdateConflict(operation, memoName, serverMemosByName, localMemosByName)
-      SyncOperationType.DELETE -> detectDeleteConflict(operation, memoName, serverMemosByName)
-    }
-
-  private fun detectCreateConflict(
-    operation: SyncOperation,
-    memoName: String,
-    serverMemosByName: Map<String, Memo>,
-    localMemosByName: Map<String, Memo>,
-  ): SyncConflict? {
-    if (TempMemoName.isTemporary(memoName)) return null
-    return serverMemosByName[memoName]?.let { serverMemo ->
-      Log.d(TAG, "CREATE conflict: '$memoName' already exists on server (BOTH_MODIFIED)")
-      SyncConflict(
-        operation = operation,
-        localMemo = localMemosByName[memoName],
-        serverMemo = serverMemo,
-        conflictType = ConflictType.BOTH_MODIFIED,
-      )
+      val create = operations.find { it.type == SyncOperationType.CREATE }
+      val changedAt = create?.createdAt ?: operations.minOf { it.createdAt }
+      val serverMemo = serverMemosByName[memoName]
+      when (operation.type) {
+        SyncOperationType.CREATE -> null
+        SyncOperationType.UPDATE ->
+          if (serverMemo == null && create != null) {
+            null
+          } else {
+            detectUpdateConflict(operation, changedAt, serverMemo, localMemosByName[memoName])
+          }
+        SyncOperationType.DELETE -> detectDeleteConflict(operation, changedAt, serverMemo)
+      }
     }
   }
 
   private fun detectUpdateConflict(
     operation: SyncOperation,
-    memoName: String,
-    serverMemosByName: Map<String, Memo>,
-    localMemosByName: Map<String, Memo>,
-  ): SyncConflict? {
-    val serverMemo = serverMemosByName[memoName]
-    val localMemo = localMemosByName[memoName]
-
-    return when {
+    changedAt: Instant,
+    serverMemo: Memo?,
+    localMemo: Memo?,
+  ): SyncConflict? =
+    when {
       serverMemo == null -> {
-        Log.d(TAG, "UPDATE conflict: '$memoName' deleted on server but modified locally")
+        Log.d(TAG, "UPDATE conflict: '${operation.memoName}' deleted on server but modified locally")
         SyncConflict(
           operation = operation,
           localMemo = localMemo,
@@ -75,10 +60,11 @@ object DetectSyncConflictsUseCase {
           conflictType = ConflictType.DELETED_ON_SERVER,
         )
       }
-      isServerNewerThanOperation(serverMemo, operation, localMemo) -> {
+      serverMemo.content == operation.content -> null
+      localMemo != null && serverMemo.isNewerThan(changedAt) -> {
         Log.d(
           TAG,
-          "UPDATE conflict: '$memoName' server newer (server=${serverMemo.updateTime}, op=${operation.createdAt})",
+          "UPDATE conflict: '${operation.memoName}' server newer (server=${serverMemo.updateTime}, op=$changedAt)",
         )
         SyncConflict(
           operation = operation,
@@ -89,28 +75,18 @@ object DetectSyncConflictsUseCase {
       }
       else -> null
     }
-  }
-
-  private fun isServerNewerThanOperation(
-    serverMemo: Memo,
-    operation: SyncOperation,
-    localMemo: Memo?,
-  ): Boolean {
-    val serverUpdateTime = serverMemo.updateTime ?: return false
-    return localMemo != null && serverUpdateTime > operation.createdAt
-  }
 
   private fun detectDeleteConflict(
     operation: SyncOperation,
-    memoName: String,
-    serverMemosByName: Map<String, Memo>,
+    changedAt: Instant,
+    serverMemo: Memo?,
   ): SyncConflict? =
-    serverMemosByName[memoName]
-      ?.takeIf { it.updateTime?.let { time -> time > operation.createdAt } == true }
-      ?.let { serverMemo ->
+    serverMemo
+      ?.takeIf { it.isNewerThan(changedAt) }
+      ?.let {
         Log.d(
           TAG,
-          "DELETE conflict: '$memoName' modified on server after delete (server=${serverMemo.updateTime}, op=${operation.createdAt})",
+          "DELETE conflict: '${operation.memoName}' modified on server after delete (server=${serverMemo.updateTime}, op=$changedAt)",
         )
         SyncConflict(
           operation = operation,
@@ -119,4 +95,6 @@ object DetectSyncConflictsUseCase {
           conflictType = ConflictType.SERVER_NEWER,
         )
       }
+
+  private fun Memo.isNewerThan(time: Instant): Boolean = updateTime?.let { it > time } == true
 }

@@ -39,6 +39,14 @@ kotlin {
       }
     }
 
+    desktopTest {
+      // The migration tests build a file of an old version from its exported schema.
+      resources.srcDir(rootProject.file("feature/memos/data/schemas"))
+      dependencies {
+        implementation(libs.kotlinx.serialization.json)
+      }
+    }
+
     androidMain {
       dependsOn(nonWasmMain)
     }

@@ -11,7 +11,6 @@ import space.be1ski.vibits.feature.sync.domain.SyncLogTags
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
-import space.be1ski.vibits.feature.sync.domain.model.TempMemoName
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -117,22 +116,15 @@ internal class SyncOperationApplier(
 
   /** @return null for an operation that has nothing to send */
   private fun requestFor(operation: SyncOperation): (suspend () -> Memo?)? {
-    val name = operation.memoName
+    val name = operation.memoName ?: return null
     val content = operation.content
     return when (operation.type) {
-      SyncOperationType.CREATE -> content?.let { suspend { memosRemoteSource.createMemo(credentials, it) } }
-      SyncOperationType.UPDATE ->
-        if (name == null || content == null || TempMemoName.isTemporary(name)) {
-          null
-        } else {
-          suspend { memosRemoteSource.updateMemo(credentials, name, content) }
-        }
+      SyncOperationType.CREATE -> content?.let { suspend { memosRemoteSource.createMemo(credentials, name, it, operation.createdAt) } }
+      SyncOperationType.UPDATE -> content?.let { suspend { memosRemoteSource.updateMemo(credentials, name, it) } }
       SyncOperationType.DELETE ->
-        name?.let {
-          suspend {
-            memosRemoteSource.deleteMemo(credentials, it)
-            null
-          }
+        suspend {
+          memosRemoteSource.deleteMemo(credentials, name)
+          null
         }
     }
   }

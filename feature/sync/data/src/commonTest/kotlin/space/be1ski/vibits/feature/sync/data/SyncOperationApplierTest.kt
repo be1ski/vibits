@@ -20,6 +20,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 
 class SyncOperationApplierTest {
   private val credentials = Credentials(baseUrl = "https://memos.example.com", token = "test-token")
@@ -51,7 +52,7 @@ class SyncOperationApplierTest {
         SyncOperation(
           id = "op-1",
           type = SyncOperationType.CREATE,
-          memoName = "local_123_456",
+          memoName = "memos/new",
           content = "new content",
           createdAt = Clock.System.now(),
           status = SyncOperationStatus.PENDING,
@@ -71,7 +72,7 @@ class SyncOperationApplierTest {
         SyncOperation(
           id = "op-1",
           type = SyncOperationType.CREATE,
-          memoName = "local_123_456",
+          memoName = "memos/new",
           content = "new content",
           createdAt = Clock.System.now(),
           status = SyncOperationStatus.PENDING,
@@ -91,7 +92,7 @@ class SyncOperationApplierTest {
         SyncOperation(
           id = "op-1",
           type = SyncOperationType.CREATE,
-          memoName = "local_123_456",
+          memoName = "memos/new",
           content = null,
           createdAt = Clock.System.now(),
           status = SyncOperationStatus.PENDING,
@@ -105,16 +106,17 @@ class SyncOperationApplierTest {
     }
 
   @Test
-  fun `when CREATE operation has no name then it is sent and the server memo is stored`() =
+  fun `when CREATE operation has no name then it is not sent`() =
     runTest {
       val cache = FakeMemoCache()
-      val (applier, fakeQueue, _) = createApplier(cache = cache)
+      val (applier, fakeQueue, remoteSource) = createApplier(cache = cache)
       val operation = SyncOperation(id = "op-1", type = SyncOperationType.CREATE, memoName = null, content = "new content")
       fakeQueue.operations.add(operation)
 
       applier.applyOperations(listOf(operation))
 
-      assertEquals(listOf(Memo(name = "memos/created-1", content = "new content")), cache.readMemos())
+      assertEquals(0, remoteSource.createCalls)
+      assertEquals(emptyList(), cache.readMemos())
       assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
     }
 
@@ -203,35 +205,13 @@ class SyncOperationApplierTest {
     }
 
   @Test
-  fun `when UPDATE operation has temp name then skips update`() =
-    runTest {
-      val (applier, fakeQueue, remoteSource) = createApplier()
-      val operation =
-        SyncOperation(
-          id = "op-1",
-          type = SyncOperationType.UPDATE,
-          memoName = "local_123456_789",
-          content = "updated content",
-          createdAt = Clock.System.now(),
-          status = SyncOperationStatus.PENDING,
-        )
-      fakeQueue.operations.add(operation)
-
-      applier.applyOperations(listOf(operation))
-
-      assertEquals(0, remoteSource.updateCalls)
-      assertEquals(SyncOperationStatus.SYNCED, fakeQueue.operations.single().status)
-    }
-
-  @Test
   fun `when an operation is skipped then the cache stays as it is`() =
     runTest {
       listOf(
-        SyncOperation(id = "op-1", type = SyncOperationType.CREATE, memoName = "local_1", content = null),
-        SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "local_1", content = "updated content"),
+        SyncOperation(id = "op-1", type = SyncOperationType.CREATE, memoName = "memos/2", content = null),
         SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = null),
       ).forEach { operation ->
-        val cachedMemos = listOf(Memo(name = "local_1", content = "temporary"), Memo(name = "memos/1", content = "stored"))
+        val cachedMemos = listOf(Memo(name = "memos/2", content = "stored too"), Memo(name = "memos/1", content = "stored"))
         val cache = FakeMemoCache(cachedMemos)
         val (applier, fakeQueue, _) = createApplier(cache = cache)
         fakeQueue.operations.add(operation)
@@ -317,7 +297,7 @@ class SyncOperationApplierTest {
         SyncOperation(
           id = "op-1",
           type = SyncOperationType.CREATE,
-          memoName = "local_123_456",
+          memoName = "memos/new",
           content = "content",
           createdAt = Clock.System.now(),
           status = SyncOperationStatus.PENDING,
@@ -344,7 +324,7 @@ class SyncOperationApplierTest {
           SyncOperation(
             id = "op-1",
             type = SyncOperationType.CREATE,
-            memoName = "local_1",
+            memoName = "memos/new",
             content = "content 1",
             createdAt = Clock.System.now(),
             status = SyncOperationStatus.PENDING,
@@ -400,7 +380,7 @@ class SyncOperationApplierTest {
         }
       val retryConfig = RetryConfig(maxRetries = 3, initialDelay = 1.milliseconds, maxDelay = 10.milliseconds)
       val (applier, fakeQueue, remoteSource) = createApplierWithRetry(retryConfig, cache = brokenCache)
-      val operation = SyncOperation(id = "op-1", type = SyncOperationType.CREATE, memoName = "local_1", content = "content")
+      val operation = SyncOperation(id = "op-1", type = SyncOperationType.CREATE, memoName = "memos/new", content = "content")
       fakeQueue.operations.add(operation)
 
       val failure = assertFailsWith<IllegalStateException> { applier.applyOperations(listOf(operation)) }
@@ -422,7 +402,7 @@ class SyncOperationApplierTest {
         SyncOperation(
           id = "op-1",
           type = SyncOperationType.CREATE,
-          memoName = "local_123_456",
+          memoName = "memos/new",
           content = "content",
           createdAt = Clock.System.now(),
           status = SyncOperationStatus.PENDING,
@@ -445,7 +425,7 @@ class SyncOperationApplierTest {
         SyncOperation(
           id = "op-1",
           type = SyncOperationType.CREATE,
-          memoName = "local_123_456",
+          memoName = "memos/new",
           content = "content",
           createdAt = Clock.System.now(),
           status = SyncOperationStatus.PENDING,
@@ -474,7 +454,7 @@ class SyncOperationApplierTest {
         SyncOperation(
           id = "op-1",
           type = SyncOperationType.CREATE,
-          memoName = "local_123_456",
+          memoName = "memos/new",
           content = "content",
           createdAt = Clock.System.now(),
           status = SyncOperationStatus.PENDING,
@@ -497,7 +477,7 @@ class SyncOperationApplierTest {
         SyncOperation(
           id = "op-1",
           type = SyncOperationType.CREATE,
-          memoName = "local_123_456",
+          memoName = "memos/new",
           content = "content",
           createdAt = Clock.System.now(),
           status = SyncOperationStatus.PENDING,
@@ -520,21 +500,29 @@ class SyncOperationApplierTest {
   fun `when server rejects the operation then status becomes FAILED`() =
     runTest {
       listOf(400, 403, 404, 413).forEach { statusCode ->
-        assertEquals(SyncOperationStatus.FAILED, statusAfterHttpError(statusCode), "HTTP $statusCode")
+        assertEquals(SyncOperationStatus.FAILED, statusAfterHttpError(SyncOperationType.UPDATE, statusCode), "UPDATE, HTTP $statusCode")
+      }
+      listOf(400, 403, 409, 413).forEach { statusCode ->
+        assertEquals(SyncOperationStatus.FAILED, statusAfterHttpError(SyncOperationType.CREATE, statusCode), "CREATE, HTTP $statusCode")
       }
     }
 
   @Test
   fun `when server cannot take the operation now then status becomes PENDING`() =
     runTest {
-      listOf(302, 401, 408, 429, 500, 503).forEach { statusCode ->
-        assertEquals(SyncOperationStatus.PENDING, statusAfterHttpError(statusCode), "HTTP $statusCode")
+      listOf(SyncOperationType.CREATE, SyncOperationType.UPDATE).forEach { type ->
+        listOf(302, 401, 408, 429, 500, 503).forEach { statusCode ->
+          assertEquals(SyncOperationStatus.PENDING, statusAfterHttpError(type, statusCode), "$type, HTTP $statusCode")
+        }
       }
     }
 
-  private suspend fun statusAfterHttpError(statusCode: Int): SyncOperationStatus? {
+  private suspend fun statusAfterHttpError(
+    type: SyncOperationType,
+    statusCode: Int,
+  ): SyncOperationStatus? {
     val (applier, fakeQueue, _) = createApplier(FakeMemosRemoteSource(exceptionToThrow = MemosHttpException(statusCode)))
-    val operation = SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "content")
+    val operation = SyncOperation(id = "op-1", type = type, memoName = "memos/1", content = "content")
     fakeQueue.operations.add(operation)
 
     assertFailsWith<MemosHttpException> { applier.applyOperations(listOf(operation)) }
@@ -615,7 +603,7 @@ class SyncOperationApplierTest {
         SyncOperation(
           id = "op-1",
           type = SyncOperationType.CREATE,
-          memoName = "local_123_456",
+          memoName = "memos/new",
           content = "content",
           createdAt = Clock.System.now(),
           status = SyncOperationStatus.PENDING,
@@ -665,11 +653,13 @@ class SyncOperationApplierTest {
 
     override suspend fun createMemo(
       credentials: Credentials,
+      name: String,
       content: String,
+      createdAt: Instant,
     ): Memo {
       createCalls++
       checkFail()
-      return Memo(name = "memos/created-1", content = content)
+      return Memo(name = name, content = content)
     }
 
     override suspend fun updateMemo(

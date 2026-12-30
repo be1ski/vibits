@@ -9,7 +9,7 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 interface OfflineFirstMemoOperations {
   /**
    * Queues a new memo for sync.
-   * Returns a memo with a temporary name that will be replaced after sync.
+   * Returns the memo with its final name.
    */
   suspend fun createMemoLocally(content: String): Memo
 
@@ -23,7 +23,7 @@ interface OfflineFirstMemoOperations {
   ): Memo
 
   /**
-   * Queues the deletion of a memo for sync. A memo with a temporary name is only removed locally.
+   * Queues the deletion of a memo for sync.
    */
   suspend fun deleteMemoLocally(name: String)
 

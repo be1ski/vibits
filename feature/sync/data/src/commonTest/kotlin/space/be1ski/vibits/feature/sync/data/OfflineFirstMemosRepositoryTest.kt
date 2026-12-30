@@ -21,6 +21,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
+internal val NEW_MEMO_NAME = Regex("memos/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
 class OfflineFirstMemosRepositoryTest {
   private val june = Instant.parse("2026-06-01T08:00:00Z")
   private val july = Instant.parse("2026-07-01T08:00:00Z")
@@ -42,7 +44,7 @@ class OfflineFirstMemosRepositoryTest {
 
       val memo = repository.createMemoLocally("Test content")
 
-      assertTrue(memo.name.startsWith("local_"))
+      assertTrue(NEW_MEMO_NAME.matches(memo.name), memo.name)
       assertEquals("Test content", memo.content)
       assertNotNull(memo.createTime)
       assertNotNull(memo.updateTime)
@@ -75,7 +77,7 @@ class OfflineFirstMemosRepositoryTest {
     }
 
   @Test
-  fun `when deleteMemoLocally with server memo then only queues a DELETE and the view has no memo`() =
+  fun `when deleteMemoLocally then only queues a DELETE and the view has no memo`() =
     runTest {
       val cache = FakeMemoCache(listOf(stored))
       val repository = repository(cache)
@@ -90,71 +92,47 @@ class OfflineFirstMemosRepositoryTest {
     }
 
   @Test
-  fun `when deleteMemoLocally with temp memo then deletes its cached row without queuing`() =
+  fun `when a new memo is updated and deleted while its CREATE is unsent then both operations are queued after the CREATE`() =
     runTest {
-      val cache = FakeMemoCache(listOf(stored, Memo(name = "local_123456_78901", content = "Content")))
+      listOf(SyncOperationStatus.PENDING, SyncOperationStatus.IN_PROGRESS).forEach { status ->
+        queue.operations.clear()
+        queue.operations += operation("op-other", SyncOperationType.UPDATE, "memos/other", "Other edit")
+        val repository = repository()
+        val memo = repository.createMemoLocally("First text")
+        queue.updateStatus(queue.operations.last().id, status)
+        val queuedBefore = queue.operations.toList()
 
-      repository(cache).deleteMemoLocally("local_123456_78901")
+        val updated = repository.updateMemoLocally(memo.name, "Second text")
 
-      assertEquals(listOf(stored), cache.readMemos())
-      assertEquals(emptyList(), queue.operations.toList())
-    }
+        assertEquals("Second text", updated.content)
+        assertEquals(memo.createTime, updated.createTime)
+        assertEquals(listOf("Other edit", "Second text"), repository.getCachedMemos().map { it.content })
 
-  @Test
-  fun `when deleteMemoLocally with temp memo then removes pending CREATE operation`() =
-    runTest {
-      val repository = repository()
-      val memo = repository.createMemoLocally("Content")
+        repository.deleteMemoLocally(memo.name)
 
-      repository.deleteMemoLocally(memo.name)
-
-      assertEquals(emptyList(), queue.operations.toList())
-      assertEquals(emptyList(), repository.getCachedMemos())
-    }
-
-  @Test
-  fun `when deleteMemoLocally with temp memo then keeps pending operations of other memos`() =
-    runTest {
-      val repository = repository()
-      val otherCreate = operation("op-1", SyncOperationType.CREATE, "local_other", "Other new memo")
-      val otherUpdate = operation("op-2", SyncOperationType.UPDATE, "memos/other", "Other edit")
-      queue.operations.addAll(listOf(otherCreate, otherUpdate))
-      val memo = repository.createMemoLocally("Content")
-
-      repository.deleteMemoLocally(memo.name)
-
-      assertEquals(listOf(otherCreate, otherUpdate), queue.operations.toList())
-    }
-
-  @Test
-  fun `when updateMemoLocally with temp memo then coalesces into pending CREATE`() =
-    runTest {
-      val repository = repository()
-      val memo = repository.createMemoLocally("Original content")
-
-      val updated = repository.updateMemoLocally(memo.name, "Updated content")
-
-      val operation = queue.operations.single()
-      assertEquals(SyncOperationType.CREATE, operation.type)
-      assertEquals("Updated content", operation.content)
-      assertEquals("Updated content", updated.content)
-      assertEquals(listOf(updated), repository.getCachedMemos())
-    }
-
-  @Test
-  fun `when updateMemoLocally with temp memo then finds correct CREATE among multiple operations`() =
-    runTest {
-      val repository = repository()
-      queue.operations +=
-        listOf(
-          operation("other-1", SyncOperationType.UPDATE, "memos/other", "other"),
-          operation("other-2", SyncOperationType.CREATE, "local_different_name", "different"),
+        assertEquals(listOf("Other edit"), repository.getCachedMemos().map { it.content })
+        assertEquals(queuedBefore, queue.operations.take(2))
+        assertEquals(
+          listOf(Triple(SyncOperationType.UPDATE, memo.name, "Second text"), Triple(SyncOperationType.DELETE, memo.name, null)),
+          queue.operations.drop(2).map { Triple(it.type, it.memoName, it.content) },
         )
-      val memo = repository.createMemoLocally("Original content")
+      }
+    }
 
-      repository.updateMemoLocally(memo.name, "Updated content")
+  @Test
+  fun `when the card of a rejected memo is deleted then a DELETE is queued and the cache stays`() =
+    runTest {
+      val cache = FakeMemoCache()
+      val repository = repository(cache)
+      val memo = repository.createMemoLocally("Rejected")
+      queue.updateStatus(queue.operations.single().id, SyncOperationStatus.FAILED)
+      cache.upsertMemo(memo)
 
-      assertEquals(listOf("other", "different", "Updated content"), queue.operations.map { it.content })
+      repository.deleteMemoLocally(memo.name)
+
+      assertEquals(listOf(SyncOperationType.CREATE, SyncOperationType.DELETE), queue.operations.map { it.type })
+      assertEquals(listOf(memo), cache.readMemos())
+      assertEquals(emptyList(), repository.getCachedMemos())
     }
 
   @Test
@@ -176,78 +154,6 @@ class OfflineFirstMemosRepositoryTest {
 
       assertEquals(june, memo.createTime)
       assertEquals("Updated", memo.content)
-    }
-
-  @Test
-  fun `when updateMemoLocally with temp memo while its CREATE is sent then queues an UPDATE`() =
-    runTest {
-      val repository = repository()
-      val memo = repository.createMemoLocally("Original content")
-      queue.updateStatus(queue.operations.single().id, SyncOperationStatus.IN_PROGRESS)
-
-      val updated = repository.updateMemoLocally(memo.name, "Updated content")
-
-      assertEquals(
-        listOf(SyncOperationType.CREATE to "Original content", SyncOperationType.UPDATE to "Updated content"),
-        queue.operations.map { it.type to it.content },
-      )
-      assertEquals(memo.name, queue.operations.last().memoName)
-      assertEquals(listOf(updated), repository.getCachedMemos())
-    }
-
-  @Test
-  fun `when the CREATE of a temp memo refuses the new text then it is queued as an UPDATE`() =
-    runTest {
-      val refusingQueue =
-        object : SyncQueueRepository by queue {
-          override suspend fun updateContent(
-            id: String,
-            content: String,
-          ): Boolean = false
-        }
-      val repository = repository(queue = refusingQueue)
-      val memo = repository.createMemoLocally("Original content")
-
-      val updated = repository.updateMemoLocally(memo.name, "Updated content")
-
-      assertEquals(
-        listOf(SyncOperationType.CREATE to "Original content", SyncOperationType.UPDATE to "Updated content"),
-        queue.operations.map { it.type to it.content },
-      )
-      assertEquals("Updated content", updated.content)
-    }
-
-  @Test
-  fun `when an edit is coalesced into the pending CREATE then removes the outdated UPDATE of that memo only`() =
-    runTest {
-      val repository = repository()
-      queue.operations +=
-        listOf(
-          operation("other", SyncOperationType.UPDATE, "memos/other", "Other"),
-          operation("create", SyncOperationType.CREATE, "local_1", "First text"),
-          operation("outdated", SyncOperationType.UPDATE, "local_1", "Second text"),
-        )
-
-      val updated = repository.updateMemoLocally("local_1", "Third text")
-
-      assertEquals(
-        listOf(SyncOperationType.UPDATE to "Other", SyncOperationType.CREATE to "Third text"),
-        queue.operations.map { it.type to it.content },
-      )
-      assertEquals("Third text", updated.content)
-    }
-
-  @Test
-  fun `when updateMemoLocally with temp memo and no CREATE in queue then enqueues UPDATE`() =
-    runTest {
-      val repository = repository(FakeMemoCache(listOf(Memo(name = "local_123456_78901", content = "Original"))))
-
-      repository.updateMemoLocally("local_123456_78901", "Updated content")
-
-      val operation = queue.operations.single()
-      assertEquals(SyncOperationType.UPDATE, operation.type)
-      assertEquals("local_123456_78901", operation.memoName)
-      assertEquals(listOf("Updated content"), repository.getCachedMemos().map { it.content })
     }
 
   @Test
