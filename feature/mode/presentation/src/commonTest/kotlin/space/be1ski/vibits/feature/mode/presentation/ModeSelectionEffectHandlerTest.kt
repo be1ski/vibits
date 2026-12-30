@@ -8,7 +8,6 @@ import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
-import space.be1ski.vibits.feature.auth.domain.usecase.LoadKeychainCredentialsUseCase
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadStoredOrConfiguredCredentialsUseCase
 import space.be1ski.vibits.feature.memos.domain.repository.ConnectionTester
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
@@ -110,7 +109,7 @@ class ModeSelectionEffectHandlerTest {
     }
 
   @Test
-  fun `when InitializeFromLocalConfig with credentials then emits StoredCredentialsFound and stores nothing`() =
+  fun `when InitializeFromLocalConfig with credentials then emits QuickOnlineShow and stores nothing`() =
     runTest {
       val credentialsRepo = FakeCredentialsRepository()
       val configProvider =
@@ -125,12 +124,12 @@ class ModeSelectionEffectHandlerTest {
 
       val actions = handler(Command.InitializeFromLocalConfig).toList()
 
-      assertEquals(listOf(ModeSelectionAction.StoredCredentials.Found(isKeychainAvailable = false)), actions)
+      assertEquals(listOf(ModeSelectionAction.QuickOnline.Show), actions)
       assertEquals(0, credentialsRepo.saveCount)
     }
 
   @Test
-  fun `when InitializeFromLocalConfig without credentials then emits StoredCredentialsNotFound`() =
+  fun `when InitializeFromLocalConfig without credentials then emits nothing`() =
     runTest {
       val credentialsRepo = FakeCredentialsRepository()
       val configProvider =
@@ -140,47 +139,7 @@ class ModeSelectionEffectHandlerTest {
 
       val actions = handler(Command.InitializeFromLocalConfig).toList()
 
-      assertEquals(listOf(ModeSelectionAction.StoredCredentials.NotFound(isKeychainAvailable = false)), actions)
-    }
-
-  @Test
-  fun `when InitializeFromLocalConfig then passes keychain availability`() =
-    runTest {
-      val credentialsRepo = FakeCredentialsRepository(secureStorageAvailable = true)
-      val handler = createHandler(credentialsRepository = credentialsRepo)
-
-      val actions = handler(Command.InitializeFromLocalConfig).toList()
-
-      assertEquals(listOf(ModeSelectionAction.StoredCredentials.NotFound(isKeychainAvailable = true)), actions)
-    }
-
-  @Test
-  fun `when CheckStoredCredentials with credentials then emits StoredCredentialsFound`() =
-    runTest {
-      val credentialsRepo =
-        FakeCredentialsRepository(
-          initial =
-            space.be1ski.vibits.feature.auth.domain.model.Credentials(
-              baseUrl = "https://existing.com",
-              token = "existing-token",
-            ),
-        )
-      val handler = createHandler(credentialsRepository = credentialsRepo)
-
-      val actions = handler(Command.CheckStoredCredentials).toList()
-
-      assertEquals(listOf(ModeSelectionAction.StoredCredentials.Found(isKeychainAvailable = false)), actions)
-    }
-
-  @Test
-  fun `when CheckStoredCredentials without credentials then emits StoredCredentialsNotFound`() =
-    runTest {
-      val credentialsRepo = FakeCredentialsRepository()
-      val handler = createHandler(credentialsRepository = credentialsRepo)
-
-      val actions = handler(Command.CheckStoredCredentials).toList()
-
-      assertEquals(listOf(ModeSelectionAction.StoredCredentials.NotFound(isKeychainAvailable = false)), actions)
+      assertEquals(emptyList(), actions)
     }
 
   @Test
@@ -220,37 +179,6 @@ class ModeSelectionEffectHandlerTest {
       assertEquals(listOf(ModeSelectionAction.Validation.Failed), actions)
     }
 
-  @Test
-  fun `when LoadFromKeychain with credentials then emits KeychainLoaded`() =
-    runTest {
-      val credentialsRepo =
-        FakeCredentialsRepository(
-          secureStorageCredentials =
-            space.be1ski.vibits.feature.auth.domain.model.Credentials(
-              baseUrl = "https://keychain.com",
-              token = "keychain-token",
-            ),
-        )
-      val handler = createHandler(credentialsRepository = credentialsRepo)
-
-      val actions = handler(Command.LoadFromKeychain).toList()
-
-      assertEquals(
-        listOf(ModeSelectionAction.Keychain.Loaded(baseUrl = "https://keychain.com", token = "keychain-token")),
-        actions,
-      )
-    }
-
-  @Test
-  fun `when LoadFromKeychain without credentials then emits KeychainNotFound`() =
-    runTest {
-      val handler = createHandler()
-
-      val actions = handler(Command.LoadFromKeychain).toList()
-
-      assertEquals(listOf(ModeSelectionAction.Keychain.NotFound), actions)
-    }
-
   private fun createHandler(
     connectionResult: Result<ServerUser?> = Result.success(null),
     credentialsRepository: FakeCredentialsRepository = FakeCredentialsRepository(),
@@ -274,8 +202,6 @@ class ModeSelectionEffectHandlerTest {
             ),
           connectOnline = ConnectOnlineUseCase(credentialsRepository, onlineAccountStore, appModeRepository, memoOperations),
           loadStoredOrConfiguredCredentials = LoadStoredOrConfiguredCredentialsUseCase(loadCredentials, localConfigProvider),
-          loadCredentials = loadCredentials,
-          loadKeychainCredentials = LoadKeychainCredentialsUseCase(credentialsRepository),
         ),
       modeHandler =
         ModeSelectionModeEffectHandler(

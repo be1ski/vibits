@@ -76,7 +76,7 @@ class SettingsConnectionCheckFeatureTest {
       assertEquals(0, appModeRepository.saveCalls)
       assertEquals(Credentials(baseUrl = "", token = ""), credentialsRepository.stored)
       assertEquals(0, credentialsRepository.saveCount)
-      assertEquals(listOf<SettingsEffect.Notification>(SettingsEffect.Notification.DialogClosed), notifications)
+      assertEquals(emptyList(), notifications)
     }
 
   @Test

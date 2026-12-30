@@ -25,8 +25,6 @@ fun createModeSelectionFeature(
             checkConnection = dependencies.checkConnection,
             connectOnline = dependencies.connectOnline,
             loadStoredOrConfiguredCredentials = dependencies.loadStoredOrConfiguredCredentials,
-            loadCredentials = dependencies.loadCredentials,
-            loadKeychainCredentials = dependencies.loadKeychainCredentials,
           ),
         modeHandler =
           ModeSelectionModeEffectHandler(

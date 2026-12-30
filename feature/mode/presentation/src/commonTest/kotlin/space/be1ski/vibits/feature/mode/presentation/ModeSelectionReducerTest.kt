@@ -115,16 +115,13 @@ class ModeSelectionReducerTest {
 
   @Test
   fun `when credentials change other than by typing then the fields are told to take them`() =
-    modeSelectionReducer.test(ModeSelectionState(isValidating = true)) {
-      send(ModeSelectionAction.Keychain.Loaded(baseUrl = "https://api.com", token = "saved"))
-      assertState { credentialsFillId == 1 }
-
+    modeSelectionReducer.test(ModeSelectionState()) {
       send(ModeSelectionAction.Input.UpdateBaseUrl("https://typed.com"))
       send(ModeSelectionAction.Input.UpdateToken("typed"))
-      assertState { credentialsFillId == 1 }
+      assertState { credentialsFillId == 0 }
 
       send(ModeSelectionAction.Dialog.Dismiss)
-      assertState { credentialsFillId == 2 }
+      assertState { credentialsFillId == 1 }
     }
 
   @Test
@@ -163,38 +160,11 @@ class ModeSelectionReducerTest {
     }
 
   @Test
-  fun `when StoredCredentials Found then sets flag and shows quick online dialog`() =
+  fun `when QuickOnline Show then shows dialog`() =
     modeSelectionReducer.test(ModeSelectionState()) {
-      send(ModeSelectionAction.StoredCredentials.Found(isKeychainAvailable = false))
+      send(ModeSelectionAction.QuickOnline.Show)
 
-      assertState { hasStoredCredentials && showQuickOnlineDialog && !isKeychainAvailable }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when StoredCredentials Found with keychain then sets keychainAvailable`() =
-    modeSelectionReducer.test(ModeSelectionState()) {
-      send(ModeSelectionAction.StoredCredentials.Found(isKeychainAvailable = true))
-
-      assertState { hasStoredCredentials && showQuickOnlineDialog && isKeychainAvailable }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when StoredCredentials NotFound then clears flag`() =
-    modeSelectionReducer.test(ModeSelectionState(hasStoredCredentials = true)) {
-      send(ModeSelectionAction.StoredCredentials.NotFound(isKeychainAvailable = false))
-
-      assertState { !hasStoredCredentials && !isKeychainAvailable }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when StoredCredentials NotFound with keychain then sets keychainAvailable`() =
-    modeSelectionReducer.test(ModeSelectionState()) {
-      send(ModeSelectionAction.StoredCredentials.NotFound(isKeychainAvailable = true))
-
-      assertState { !hasStoredCredentials && isKeychainAvailable }
+      assertState { showQuickOnlineDialog }
       assertNoEffects()
     }
 
@@ -214,37 +184,5 @@ class ModeSelectionReducerTest {
 
       assertState { !showQuickOnlineDialog }
       assertCommandCount(1)
-    }
-
-  @Test
-  fun `when Keychain Restore then starts validating and loads from keychain`() =
-    modeSelectionReducer.test(ModeSelectionState(showCredentialsDialog = true)) {
-      send(ModeSelectionAction.Keychain.Restore)
-
-      assertState { isValidating && error == null }
-      assertCommands(Command.LoadFromKeychain)
-    }
-
-  @Test
-  fun `when Keychain Loaded then fills credentials and stops validating`() =
-    modeSelectionReducer.test(ModeSelectionState(isValidating = true)) {
-      send(ModeSelectionAction.Keychain.Loaded(baseUrl = "https://memos.example.com", token = "secret-token"))
-
-      assertState {
-        baseUrl == "https://memos.example.com" &&
-          token == "secret-token" &&
-          !isValidating &&
-          error == null
-      }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when Keychain NotFound then stops validating and shows error`() =
-    modeSelectionReducer.test(ModeSelectionState(isValidating = true)) {
-      send(ModeSelectionAction.Keychain.NotFound)
-
-      assertState { !isValidating && error == CredentialValidationError.CONNECTION_FAILED }
-      assertNoEffects()
     }
 }

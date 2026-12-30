@@ -90,7 +90,7 @@ class SettingsReducerTest {
   }
 
   @Test
-  fun `when Close then closes dialog and emits NotifyDialogClosed`() =
+  fun `when Close then closes dialog`() =
     settingsReducer.test(
       SettingsState(
         isOpen = true,
@@ -101,16 +101,16 @@ class SettingsReducerTest {
       send(SettingsAction.Dialog.Close)
 
       assertState { !isOpen && !showLogsDialog && validationError == null }
-      assertNotifications(SettingsEffect.Notification.DialogClosed)
+      assertNoEffects()
     }
 
   @Test
-  fun `when Dismiss then closes dialog and emits NotifyDialogClosed`() =
+  fun `when Dismiss then closes dialog`() =
     settingsReducer.test(SettingsState(isOpen = true)) {
       send(SettingsAction.Dialog.Dismiss)
 
       assertState { !isOpen }
-      assertNotifications(SettingsEffect.Notification.DialogClosed)
+      assertNoEffects()
     }
 
   @Test
@@ -465,7 +465,7 @@ class SettingsReducerTest {
       send(SettingsAction.SaveAndLogs.Save)
 
       assertState { isOpen && isValidating }
-      assertCommands(SettingsEffect.Command.ValidateCredentials("https://api.com", "other", AppMode.ONLINE, validationId = 1))
+      assertCommands(SettingsEffect.Command.ValidateCredentials("https://api.com", "other", validationId = 1))
       assertNoNotifications()
     }
 
@@ -477,7 +477,7 @@ class SettingsReducerTest {
       send(SettingsAction.SaveAndLogs.Save)
 
       assertState { isOpen && isValidating }
-      assertCommands(SettingsEffect.Command.ValidateCredentials("https://other.com", "secret", AppMode.ONLINE, validationId = 1))
+      assertCommands(SettingsEffect.Command.ValidateCredentials("https://other.com", "secret", validationId = 1))
       assertNoNotifications()
     }
 
@@ -490,7 +490,7 @@ class SettingsReducerTest {
         send(SettingsAction.SaveAndLogs.Save)
 
         assertState { isOpen && isValidating }
-        assertCommands(SettingsEffect.Command.ValidateCredentials("https://api.com", "secret", AppMode.ONLINE, validationId = 1))
+        assertCommands(SettingsEffect.Command.ValidateCredentials("https://api.com", "secret", validationId = 1))
         assertNoNotifications()
       }
     }
@@ -665,6 +665,6 @@ class SettingsReducerTest {
     ) {
       send(SettingsAction.SaveAndLogs.Save)
 
-      assertCommands(SettingsEffect.Command.ValidateCredentials("https://api.com", "token123", AppMode.ONLINE, validationId = 1))
+      assertCommands(SettingsEffect.Command.ValidateCredentials("https://api.com", "token123", validationId = 1))
     }
 }

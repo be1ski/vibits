@@ -5,33 +5,10 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 
 sealed interface ModeSelectionAction : Action {
-  /** Stored credentials detection actions. */
-  sealed interface StoredCredentials : ModeSelectionAction {
-    val isKeychainAvailable: Boolean
-
-    data class Found(
-      override val isKeychainAvailable: Boolean,
-    ) : StoredCredentials
-
-    data class NotFound(
-      override val isKeychainAvailable: Boolean,
-    ) : StoredCredentials
-  }
-
-  /** Keychain restore actions. */
-  sealed interface Keychain : ModeSelectionAction {
-    data object Restore : Keychain
-
-    data class Loaded(
-      val baseUrl: String,
-      val token: String,
-    ) : Keychain
-
-    data object NotFound : Keychain
-  }
-
   /** Quick online dialog actions. */
   sealed interface QuickOnline : ModeSelectionAction {
+    data object Show : QuickOnline
+
     data object Dismiss : QuickOnline
 
     data object UseStoredCredentials : QuickOnline

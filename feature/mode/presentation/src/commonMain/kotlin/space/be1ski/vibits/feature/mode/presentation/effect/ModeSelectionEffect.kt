@@ -14,8 +14,6 @@ sealed interface ModeSelectionEffect {
 
     data object InitializeFromLocalConfig : Credentials
 
-    data object CheckStoredCredentials : Credentials
-
     data object UseStoredCredentialsWithValidation : Credentials
 
     data class ValidateCredentials(
@@ -27,8 +25,6 @@ sealed interface ModeSelectionEffect {
       val checked: CheckedCredentials,
       val discardUnsent: Boolean,
     ) : Credentials
-
-    data object LoadFromKeychain : Credentials
 
     data class SaveMode(
       val mode: AppMode,

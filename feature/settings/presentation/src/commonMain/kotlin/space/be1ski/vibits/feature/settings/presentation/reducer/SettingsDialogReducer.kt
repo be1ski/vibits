@@ -51,7 +51,6 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
             showLogsDialog = false,
           )
         }
-        notify(SettingsEffect.Notification.DialogClosed)
       }
     }
   }

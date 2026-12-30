@@ -20,7 +20,6 @@ sealed interface SettingsEffect {
     data class ValidateCredentials(
       val baseUrl: String,
       val token: String,
-      val targetMode: AppMode,
       val validationId: Int,
     ) : Credentials
 
@@ -76,7 +75,5 @@ sealed interface SettingsEffect {
     data class ThemeChanged(
       val theme: AppTheme,
     ) : Notification
-
-    data object DialogClosed : Notification
   }
 }

@@ -64,22 +64,6 @@ class ModeSelectionScreenshotTest {
     }
 
   @Test
-  fun `when credentials dialog with keychain available then captures keychain button`() =
-    captureAllVariants(
-      "mode_selection_credentials_keychain",
-      assertions = { onNodeWithTag(ModeSelectionTestTags.CREDENTIALS_DIALOG).assertIsDisplayed() },
-    ) {
-      ModeSelectionScreen(
-        createFeature(
-          ModeSelectionState(
-            showCredentialsDialog = true,
-            isKeychainAvailable = true,
-          ),
-        ),
-      )
-    }
-
-  @Test
   fun `when unsent changes would be lost then captures the question over the credentials dialog`() =
     captureAllVariants(
       "mode_selection_discard_question",

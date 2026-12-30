@@ -92,7 +92,6 @@ private fun handleNotification(
     }
     is SettingsEffect.Notification.ThemeChanged -> callbacks.onThemeChanged(effect.theme)
     is SettingsEffect.Notification.LanguageChanged -> callbacks.onLanguageChanged(effect.language)
-    is SettingsEffect.Notification.DialogClosed -> Unit
   }
 }
 
