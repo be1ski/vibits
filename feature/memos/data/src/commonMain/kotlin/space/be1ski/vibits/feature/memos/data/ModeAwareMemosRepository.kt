@@ -5,12 +5,10 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import space.be1ski.vibits.core.platform.di.AppScope
 import space.be1ski.vibits.core.platform.mode.AppMode
-import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.data.demo.DemoMemosRepository
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosRepository
 import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.mode.domain.repository.AppModeRepository
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
@@ -25,7 +23,6 @@ internal class ModeAwareMemosRepository(
   private val appModeRepository: AppModeRepository,
   private val offlineRepository: OfflineMemosRepository,
   private val demoRepository: DemoMemosRepository,
-  private val memoCache: MemoCache,
   private val offlineFirstRepository: OfflineFirstMemoOperations,
 ) : MemosRepository {
   private var lastKnownMode: AppMode? = null
@@ -72,22 +69,10 @@ internal class ModeAwareMemosRepository(
       AppMode.DEMO -> demoRepository.deleteMemo(name)
     }
 
-  private suspend fun checkModeChange() {
+  private fun checkModeChange() {
     val currentMode = appModeRepository.loadMode()
     if (lastKnownMode != null && lastKnownMode != currentMode) {
       Log.i(TAG, "Mode changed: $lastKnownMode -> $currentMode")
-
-      // When switching FROM ONLINE mode, clear the entire online data
-      // (cache + pending operations) to prevent data leakage
-      if (lastKnownMode == AppMode.ONLINE) {
-        Log.i(TAG, "Clearing online data on mode switch")
-        offlineFirstRepository.clearOnlineData(afterwards = {})
-      } else {
-        // Failing here would leave the old mode as the last known one; the load that follows replaces rows that stay.
-        runSuspendCatching { memoCache.clear() }
-          .onFailure { e -> Log.e(TAG, "Failed to clear the cache on mode switch", e) }
-      }
-
       if (currentMode == AppMode.DEMO) {
         demoRepository.reset()
       }

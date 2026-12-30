@@ -7,6 +7,8 @@ class FakeOfflineFirstMemoOperations : OfflineFirstMemoOperations {
   private val cachedMemos = mutableListOf<Memo>()
   var clearOnlineDataFailure: Throwable? = null
   var hasUnsentChangesResult: Result<Boolean> = Result.success(false)
+  var clearOnlineDataCalls: Int = 0
+    private set
 
   override suspend fun createMemoLocally(content: String): Memo =
     Memo(name = "memos/new-${cachedMemos.size}", content = content).also { cachedMemos += it }
@@ -28,8 +30,15 @@ class FakeOfflineFirstMemoOperations : OfflineFirstMemoOperations {
   override suspend fun hasUnsentChanges(): Boolean = hasUnsentChangesResult.getOrThrow()
 
   override suspend fun clearOnlineData(afterwards: () -> Unit) {
+    clearOnlineDataCalls += 1
     clearOnlineDataFailure?.let { throw it }
     cachedMemos.clear()
     afterwards()
+  }
+
+  override suspend fun clearOnlineDataIfSent(afterwards: () -> Unit): Boolean {
+    if (hasUnsentChanges()) return false
+    clearOnlineData(afterwards)
+    return true
   }
 }

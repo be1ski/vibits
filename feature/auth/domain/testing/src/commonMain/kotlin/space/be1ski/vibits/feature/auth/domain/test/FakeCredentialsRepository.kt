@@ -12,8 +12,12 @@ class FakeCredentialsRepository(
     private set
   var saveCount: Int = 0
     private set
+  var loadFailure: Throwable? = null
 
-  override fun load(): Credentials = stored
+  override fun load(): Credentials {
+    loadFailure?.let { throw it }
+    return stored
+  }
 
   override fun save(credentials: Credentials) {
     stored = credentials

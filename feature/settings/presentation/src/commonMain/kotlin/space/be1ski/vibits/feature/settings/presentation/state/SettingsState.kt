@@ -5,6 +5,7 @@ import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_SYNC_DEBOUNCE_SECONDS
 
@@ -31,8 +32,15 @@ data class SettingsState(
   val showLogsDialog: Boolean = false,
   val appDetails: AppDetails? = null,
   val validationId: Int = 0,
-  val checkedCredentials: Credentials = Credentials(baseUrl = "", token = ""),
+  /** The pair of the running connect step or of the open question. */
+  val checked: CheckedCredentials? = null,
+  val isConnecting: Boolean = false,
+  val showDiscardQuestion: Boolean = false,
 ) {
   val canConfirmReset: Boolean
     get() = showResetConfirmation && hasUnsentChanges != null && !isResetting
+
+  /** Nothing can stop what runs, so Settings neither close nor take input. */
+  val isBusy: Boolean
+    get() = isResetting || isConnecting
 }

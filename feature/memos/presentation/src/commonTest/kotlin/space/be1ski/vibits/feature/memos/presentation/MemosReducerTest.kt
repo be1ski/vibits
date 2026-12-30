@@ -93,9 +93,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.LoadMemos)
 
       assertState { isLoading && !credentialsMode && errorMessage == null }
-      assertCommandCount(2)
-      assertHasCommand<MemosEffect.SaveCredentials>()
-      assertHasCommand<MemosEffect.LoadRemoteMemos>()
+      assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
   @Test
@@ -121,7 +119,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.CachedMemosLoaded(listOf(testMemo)))
 
       assertState { memos == listOf(testMemo) && initialDataLoaded && isLoading && remoteLoadsInFlight == 1 }
-      assertCommands(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos)
+      assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
   @Test
@@ -993,7 +991,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.CachedMemosLoaded(emptyList()))
 
       assertEquals(1, state.remoteLoadsInFlight)
-      assertCommands(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos)
+      assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
   @Test
@@ -1192,7 +1190,7 @@ class MemosReducerTest {
     memosReducer.test(onlineState.copy(serverFailure = loadFailure)) {
       send(MemosAction.Loading.Retry)
 
-      assertCommands(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos)
+      assertCommands(MemosEffect.LoadRemoteMemos)
       assertEquals(1, state.remoteLoadsInFlight)
     }
 
@@ -1211,7 +1209,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.Retry)
       send(MemosAction.Loading.Retry)
 
-      assertEquals(listOf(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos), allEmittedCommands)
+      assertEquals(listOf<MemosEffect>(MemosEffect.LoadRemoteMemos), allEmittedCommands)
       assertEquals(1, state.remoteLoadsInFlight)
     }
 

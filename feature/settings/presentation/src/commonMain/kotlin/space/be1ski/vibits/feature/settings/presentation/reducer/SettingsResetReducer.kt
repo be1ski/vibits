@@ -11,7 +11,7 @@ internal val resetReducer: Reducer<SettingsAction.Reset, SettingsState, Settings
     when (action) {
       is SettingsAction.Reset.RequestReset -> {
         val checkId = state.resetCheckId + 1
-        state { state.copy(showResetConfirmation = true, hasUnsentChanges = null, resetCheckId = checkId) }
+        state { state.withoutConnection().copy(showResetConfirmation = true, hasUnsentChanges = null, resetCheckId = checkId) }
         command(SettingsEffect.Command.CheckUnsentChanges(checkId))
       }
 

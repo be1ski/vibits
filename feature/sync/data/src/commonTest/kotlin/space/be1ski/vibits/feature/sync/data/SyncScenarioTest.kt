@@ -18,6 +18,7 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.time.Clock
@@ -69,6 +70,23 @@ class SyncScenarioTest {
       assertIs<SyncResult.Success>(restarted.engine.performSync())
 
       assertEquals(listOf("ab"), server.memos.marks())
+    }
+
+  @Test
+  fun `when a note is created offline then after a start one sync sends it once and the next sync adds nothing`() =
+    runTest {
+      val server = FakeMemosServer()
+      val attempts = server.recordAttempts()
+      val device = SyncDevice(server)
+      device.memos.createMemo("offline note")
+
+      val restarted = device.restarted()
+      assertIs<SyncResult.Success>(restarted.engine.performSync())
+      assertEquals(listOf("CREATE offline note"), attempts)
+
+      assertIs<SyncResult.Success>(restarted.engine.performSync())
+      assertEquals(listOf("CREATE offline note"), attempts)
+      assertEquals(listOf("offline note"), server.memos.map { it.content })
     }
 
   @Test
@@ -1044,6 +1062,34 @@ class SyncScenarioTest {
       assertEquals(listOf("web, 10:30"), assertIs<SyncResult.Success>(device.keepServer()).syncedMemos.map { it.content })
       assertEquals(emptyList(), device.queue.getAllOperations())
     }
+
+  @Test
+  fun `when a clearing is refused while a CREATE waits for its answer then the CREATE is acknowledged and not sent again`() =
+    runTest {
+      val server = FakeMemosServer()
+      val attempts = server.recordAttempts()
+      val device = SyncDevice(server)
+      device.memos.createMemo("note")
+      server.beforeCreateReturns = { assertFalse(device.offlineFirst.clearOnlineDataIfSent(afterwards = {})) }
+
+      assertEquals(setOf("note"), assertIs<SyncResult.Success>(device.engine.performSync()).syncedMemos.texts())
+      assertEquals(listOf("CREATE note"), attempts)
+      assertEquals(emptyList(), device.queue.getAllOperations())
+      assertIs<SyncResult.Success>(device.engine.performSync())
+
+      assertEquals(listOf("CREATE note"), attempts)
+      assertEquals(setOf("note"), device.memos.cachedMemos().texts())
+    }
+
+  /** Every write the server is asked for, also one it refuses or has stored already. */
+  private fun FakeMemosServer.recordAttempts(): List<String> {
+    val attempts = mutableListOf<String>()
+    writeFailure = { write ->
+      attempts += write
+      null
+    }
+    return attempts
+  }
 
   /** The server stores the memo, the answer does not arrive, and the retries do not reach the server. */
   private suspend fun SyncDevice.loseAnswerAndEndSync(server: FakeMemosServer) {

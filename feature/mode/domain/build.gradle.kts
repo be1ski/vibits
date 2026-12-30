@@ -8,12 +8,12 @@ kotlin {
     commonMain {
       dependencies {
         implementation(projects.core.platform)
+        implementation(projects.core.utils)
         implementation(projects.feature.auth.domain)
         implementation(projects.feature.memos.domain)
         implementation(projects.feature.onboarding.domain)
         implementation(projects.feature.settings.domain)
         implementation(projects.feature.sync.domain)
-        implementation(libs.kotlinx.coroutines.core)
       }
     }
     commonTest {

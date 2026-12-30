@@ -15,6 +15,7 @@
     <string name="action_continue">Continuar</string>
     <string name="action_delete">Excluir</string>
     <string name="action_details">Detalhes</string>
+    <string name="action_discard_and_switch">Descartar e trocar</string>
     <string name="action_add_first_habit">Adicione seu primeiro hábito</string>
     <string name="action_go_to_dashboard">Ir para painel</string>
     <string name="action_hide_details">Ocultar detalhes</string>
@@ -154,6 +155,7 @@
     <string name="msg_reset_choose_option">Escolha a opção de redefinição:</string>
     <string name="msg_reset_unsent_changes">As alterações que ainda não foram enviadas ao servidor serão perdidas.</string>
     <string name="msg_reset_failed">Não foi possível redefinir. Tente novamente.</string>
+    <string name="msg_discard_unsent_changes">Algumas alterações neste dispositivo não foram enviadas para a conta anterior. Se você trocar de conta, elas serão perdidas.</string>
     <string name="msg_select_habit">Selecione pelo menos um hábito.</string>
     <string name="msg_mark_done_confirm">Marcar "%1$s" como concluído para %2$s?</string>
     <string name="msg_mark_not_done_confirm">Remover conclusão de "%1$s" em %2$s?</string>
@@ -238,6 +240,7 @@
     <string name="title_delete_config">Excluir configuração?</string>
     <string name="title_delete_day">Excluir dia?</string>
     <string name="title_delete_memo">Excluir nota?</string>
+    <string name="title_discard_unsent_changes">Descartar as alterações não enviadas?</string>
     <string name="title_edit_config_warning">Editar configuração existente?</string>
     <string name="title_edit_day">Editar dia</string>
     <string name="title_edit_memo">Editar nota</string>

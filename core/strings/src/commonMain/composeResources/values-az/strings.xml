@@ -15,6 +15,7 @@
     <string name="action_continue">Davam et</string>
     <string name="action_delete">Sil</string>
     <string name="action_details">Təfərrüatlar</string>
+    <string name="action_discard_and_switch">Sil və hesabı dəyiş</string>
     <string name="action_add_first_habit">İlk vərdişi əlavə et</string>
     <string name="action_go_to_dashboard">Panelə get</string>
     <string name="action_hide_details">Detalları gizlət</string>
@@ -154,6 +155,7 @@
     <string name="msg_reset_choose_option">Sıfırlama variantını seçin:</string>
     <string name="msg_reset_unsent_changes">Serverə hələ göndərilməmiş dəyişikliklər itəcək.</string>
     <string name="msg_reset_failed">Sıfırlamaq mümkün olmadı. Yenidən cəhd edin.</string>
+    <string name="msg_discard_unsent_changes">Bu cihazdakı bəzi dəyişikliklər əvvəlki hesaba göndərilməyib. Hesabı dəyişsəniz, onlar itəcək.</string>
     <string name="msg_select_habit">Ən azı bir vərdiş seçin.</string>
     <string name="msg_mark_done_confirm">«%1$s» %2$s üçün tamamlanmış kimi qeyd edilsin?</string>
     <string name="msg_mark_not_done_confirm">%2$s tarixində «%1$s» qeydini silmək istəyirsiniz?</string>
@@ -238,6 +240,7 @@
     <string name="title_delete_config">Konfiqurasiyanı silinsin?</string>
     <string name="title_delete_day">Günü sil?</string>
     <string name="title_delete_memo">Qeydi sil?</string>
+    <string name="title_discard_unsent_changes">Göndərilməmiş dəyişiklikləri sil?</string>
     <string name="title_edit_config_warning">Mövcud konfiqurasiyanı redaktə edək?</string>
     <string name="title_edit_day">Günü redaktə et</string>
     <string name="title_edit_memo">Qeydi redaktə et</string>

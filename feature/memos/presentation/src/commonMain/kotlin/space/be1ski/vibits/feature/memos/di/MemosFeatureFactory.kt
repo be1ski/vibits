@@ -34,7 +34,6 @@ fun createMemosFeature(
         credentialsHandler =
           MemosCredentialsEffectHandler(
             loadCredentials = dependencies.loadCredentials,
-            saveCredentials = dependencies.saveCredentials,
           ),
         loadHandler =
           MemosLoadEffectHandler(
