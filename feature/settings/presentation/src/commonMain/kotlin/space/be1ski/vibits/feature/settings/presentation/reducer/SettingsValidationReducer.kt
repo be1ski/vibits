@@ -17,11 +17,7 @@ internal val validationReducer: Reducer<SettingsAction.Validation, SettingsState
         state { state.copy(isValidating = false, isOpen = false, showResetConfirmation = false, appMode = AppMode.ONLINE) }
         command(SettingsEffect.Command.SaveCredentials(state.checkedCredentials.baseUrl, state.checkedCredentials.token))
         command(SettingsEffect.Command.SwitchMode(AppMode.ONLINE))
-        command(SettingsEffect.Command.SaveLanguage(state.selectedLanguage))
-        command(SettingsEffect.Command.SaveTheme(state.selectedTheme))
-        command(SettingsEffect.Command.SaveSyncDebounce(state.selectedSyncDebounceSeconds))
-        notify(SettingsEffect.Notification.LanguageChanged(state.selectedLanguage))
-        notify(SettingsEffect.Notification.ThemeChanged(state.selectedTheme))
+        savePreferences(state)
         notify(SettingsEffect.Notification.CredentialsSaved(state.checkedCredentials.baseUrl, state.checkedCredentials.token))
       }
 

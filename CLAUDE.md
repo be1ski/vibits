@@ -49,6 +49,10 @@ Each feature: `domain/model/`, `domain/usecase/`, `domain/repository/` → `data
 - **Never** `catch (e: Exception)` without preceding `catch (ce: CancellationException) { throw ce }`
 - `TimeoutCancellationException` always rethrown
 
+## Class Names (enforced by `checkConventions`)
+
+- **Never** `simpleName`, `qualifiedName`, `javaClass` or `::class.java.name` in production code: R8 renames classes in the Android release → use a constant; for an exception `Throwable.logName()` from `core/utils`, or the exception itself where `core/utils` is out of reach
+
 ## TEA Pattern
 
 Actions split into sealed subtypes (one per sub-reducer). Sub-reducers are `internal val` (~30-60 lines), exhaustive `when`, no `else`. Main reducer routes by action type. Reference: `feature/habits/presentation/reducer/`.

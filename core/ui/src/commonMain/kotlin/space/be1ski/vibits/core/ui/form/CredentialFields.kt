@@ -1,18 +1,12 @@
 package space.be1ski.vibits.core.ui.form
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import kotlinx.coroutines.flow.filter
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.hint_base_url
@@ -23,37 +17,24 @@ import space.be1ski.vibits.core.strings.generated.msg_fill_all_fields
 
 @Composable
 fun CredentialFields(
-  baseUrl: String,
-  token: String,
-  onBaseUrlChange: (String) -> Unit,
-  onTokenChange: (String) -> Unit,
+  fields: CredentialFormFields,
   enabled: Boolean = true,
 ) {
   TextField(
-    value = baseUrl,
-    onValueChange = onBaseUrlChange,
+    state = fields.baseUrl.state,
     label = { Text(stringResource(Res.string.label_base_url)) },
     placeholder = { Text(stringResource(Res.string.hint_base_url)) },
     enabled = enabled,
     modifier = Modifier.fillMaxWidth(),
-    singleLine = true,
+    inputTransformation = fields.baseUrl,
+    lineLimits = TextFieldLineLimits.SingleLine,
   )
-  val tokenState = rememberTextFieldState(token)
-  val latestToken by rememberUpdatedState(token)
-  val latestOnTokenChange by rememberUpdatedState(onTokenChange)
-  LaunchedEffect(token) {
-    if (tokenState.text.toString() != token) tokenState.setTextAndPlaceCursorAtEnd(token)
-  }
-  LaunchedEffect(tokenState) {
-    snapshotFlow { tokenState.text.toString() }
-      .filter { it != latestToken }
-      .collect { latestOnTokenChange(it) }
-  }
   SecureTextField(
-    state = tokenState,
+    state = fields.token.state,
     label = { Text(stringResource(Res.string.label_access_token)) },
     enabled = enabled,
     modifier = Modifier.fillMaxWidth(),
+    inputTransformation = fields.token,
   )
 }
 

@@ -109,7 +109,13 @@ class DesktopOfflineMemoStorageTest {
         assertTrue(Files.isSymbolicLink(memosPath))
         assertEquals(saved, Json.decodeFromString<OfflineMemosFileDto>(target.readText()))
         assertEquals(listOf("synced.json"), targetDir.list()?.toList())
-        assertEquals(listOf("memos.json"), memosPath.parent.toFile().list()?.toList())
+        assertEquals(
+          listOf("memos.json"),
+          memosPath.parent
+            .toFile()
+            .list()
+            ?.toList(),
+        )
       } finally {
         targetDir.deleteRecursively()
       }
@@ -127,7 +133,13 @@ class DesktopOfflineMemoStorageTest {
       }
 
       assertTrue(Files.isSymbolicLink(memosPath))
-      assertEquals(listOf("memos.json"), memosPath.parent.toFile().list()?.toList())
+      assertEquals(
+        listOf("memos.json"),
+        memosPath.parent
+          .toFile()
+          .list()
+          ?.toList(),
+      )
     }
 
   @Test
