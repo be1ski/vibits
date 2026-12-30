@@ -411,6 +411,23 @@ class HabitContentBuilderTest {
     assertEquals("#habits/config\n\n", result)
   }
 
+  @Test
+  fun `when labels have bars and tags then built config is read back equal`() {
+    val entries =
+      listOf(
+        HabitConfig("#habits/gym", "Gym | evening", HabitColor(0xFF4CAF50L)),
+        HabitConfig("#habits/legs", "Gym |  legs || evening", HabitColor(0xFF2196F3L)),
+        HabitConfig("#habits/end", "Gym |", HabitColor(0xFFFF9800L)),
+        HabitConfig("#habits/start", "| Gym", HabitColor(0xFF9C27B0L)),
+        HabitConfig("#habits/tight", "Gym|evening", HabitColor(0xFF00BCD4L)),
+        HabitConfig("#habits/x", "see #habits/read | x", HabitColor(0xFFE91E63L)),
+        HabitConfig("#habits/read_more", "#habits/read", HabitColor(0xFF607D8BL)),
+        HabitConfig("#habits/singular", "Read | #habit/read", HabitColor(0xFFF44336L)),
+      )
+
+    assertEquals(entries, parseConfigFromContent(buildHabitsConfigContentFromList(entries)))
+  }
+
   // extractDateFromTrackingContent tests
 
   @Test
