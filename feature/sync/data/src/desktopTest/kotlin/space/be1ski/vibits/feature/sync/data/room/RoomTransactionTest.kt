@@ -17,6 +17,7 @@ import space.be1ski.vibits.feature.memos.data.room.MemoDatabase
 import space.be1ski.vibits.feature.memos.data.room.MemoDatabaseConstructor
 import space.be1ski.vibits.feature.memos.data.room.RoomMemoCache
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.sync.data.FakeMemosServer
 import space.be1ski.vibits.feature.sync.data.LocalWrites
@@ -43,11 +44,7 @@ import kotlin.time.Instant
 
 class RoomTransactionTest {
   private val directory = createTempDirectory("vibits-transaction").toFile()
-  private val database: MemoDatabase =
-    Room
-      .databaseBuilder<MemoDatabase>(name = File(directory, "memos.db").path, factory = MemoDatabaseConstructor::initialize)
-      .setDriver(BundledSQLiteDriver())
-      .build()
+  private var database = openDatabase()
   private val cache = RoomMemoCache { database.memoDao() }
   private val queue = SyncQueueRepositoryImpl(RoomSyncOperationStore { database.syncOperationDao() })
   private val localWrites = LocalWrites(RoomLocalTransaction { database })
@@ -70,10 +67,9 @@ class RoomTransactionTest {
     runTest {
       val server = FakeMemosServer(stored.copy(content = "Web text", updateTime = august), webMemo)
       storeEditedMemo()
-      cache.upsertMemo(Memo(name = "local_1", content = "Row of an older version", createTime = june, updateTime = june))
-      queue.addOperation(update.copy(id = "op-2", memoName = "local_1"))
+      queue.addOperation(update.copy(id = "op-2", memoName = "memos/2"))
       val before = tables()
-      failOn("DELETE ON memos WHEN OLD.name = 'local_1'")
+      failOn("DELETE ON sync_operations WHEN OLD.id = 'op-2'")
 
       val result = assertWriteRefused(engine(server).forceServerSync(setOf("op-1", "op-2")))
 
@@ -135,6 +131,55 @@ class RoomTransactionTest {
     }
 
   @Test
+  fun `when the CREATE was accepted but cannot be stored then after a restart there is one memo on the server and one card`() =
+    runTest {
+      val server = FakeMemosServer()
+      val note = OfflineFirstMemosRepository(cache, queue, localWrites).createMemoLocally("New note")
+      failOn("UPDATE ON sync_operations WHEN NEW.status = 'SYNCED'")
+
+      assertWriteRefused(engine(server).performSync())
+
+      assertEquals(listOf(SyncOperationStatus.IN_PROGRESS), queue.getAllOperations().map { it.status })
+      assertEquals(listOf("CREATE New note"), server.acceptedWrites)
+      database.useWriterConnection { it.execSQL("DROP TRIGGER failure") }
+      database.close()
+      database = openDatabase()
+
+      val result = assertIs<SyncResult.Success>(engine(server).performSync())
+
+      assertEquals(listOf(note.name to "New note"), result.syncedMemos.map { it.name to it.content })
+      assertEquals(listOf(note.name to "New note"), server.memos.map { it.name to it.content })
+      assertEquals(listOf("CREATE New note"), server.acceptedWrites)
+      assertEquals(result.syncedMemos to emptyList(), tables())
+    }
+
+  @Test
+  fun `when Keep server drops a rejected note then it is gone during the request, after its failure and after a restart`() =
+    runTest {
+      val server = FakeMemosServer()
+      val repository = OfflineFirstMemosRepository(cache, queue, localWrites)
+      val note = repository.createMemoLocally("New note")
+      repository.updateMemoLocally(note.name, "Edited")
+      server.writeFailure = { MemosHttpException(400) }
+      assertIs<SyncResult.Error>(engine(server).performSync())
+      assertEquals(listOf("Edited"), cache.readMemos().map { it.content })
+      val conflict = assertIs<SyncResult.Conflict>(engine(server).performSync()).conflicts.single()
+      var duringRequest: List<Memo>? = null
+      server.beforeListReturns = {
+        duringRequest = repository.getCachedMemos()
+        throw RuntimeException("connection lost")
+      }
+
+      val result = assertIs<SyncResult.Error>(engine(server).forceServerSync(setOf(conflict.operation.id)))
+
+      assertEquals<List<Memo>?>(emptyList(), duringRequest)
+      assertEquals<List<Memo>?>(emptyList(), result.memos)
+      database.close()
+      database = openDatabase()
+      assertEquals(emptyList<Memo>() to emptyList(), tables())
+    }
+
+  @Test
   fun `when the queue and a memo are changed during a transaction then both wait for its end and nothing is lost`() =
     runTest {
       val insideTransaction = CompletableDeferred<Unit>()
@@ -175,6 +220,12 @@ class RoomTransactionTest {
         queue.getAllOperations().map { it.content to it.status }.toSet(),
       )
     }
+
+  private fun openDatabase(): MemoDatabase =
+    Room
+      .databaseBuilder<MemoDatabase>(name = File(directory, "memos.db").path, factory = MemoDatabaseConstructor::initialize)
+      .setDriver(BundledSQLiteDriver())
+      .build()
 
   private fun engine(server: FakeMemosServer) = SyncDevice(server, cache, queue, localWrites).engine
 

@@ -25,11 +25,6 @@ internal class RoomSyncOperationStore(
     syncOperationDao().updateStatus(id, status.name)
   }
 
-  override suspend fun updateContent(
-    id: String,
-    content: String,
-  ): Boolean = syncOperationDao().updateContent(id, content) > 0
-
   override suspend fun removeOperation(id: String) {
     syncOperationDao().deleteById(id)
   }

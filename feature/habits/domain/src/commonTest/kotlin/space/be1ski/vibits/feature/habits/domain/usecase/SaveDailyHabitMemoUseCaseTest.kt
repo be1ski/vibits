@@ -139,7 +139,7 @@ class SaveDailyHabitMemoUseCaseTest {
     runTest {
       val repository = repositoryWith("memos/server" to "#habits/daily 2026-12-30\n\n#habits/gym\n")
 
-      val result = SaveDailyHabitMemoUseCase(repository)(date, mapOf("#habits/read" to true), "local_1")
+      val result = SaveDailyHabitMemoUseCase(repository)(date, mapOf("#habits/read" to true), "memos/old")
 
       assertIs<SaveDailyMemoResult.Updated>(result)
       assertEquals("memos/server", result.memo.name)

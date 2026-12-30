@@ -283,7 +283,7 @@ class MemosReducerTest {
 
   @Test
   fun `when MemoCreated and a sync already brought the memo then there is one card with the created text`() {
-    val fromSync = Memo(name = "local_1", content = "text from the sync")
+    val fromSync = Memo(name = "memos/new", content = "text from the sync")
     memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo, fromSync))) {
       val created = fromSync.copy(content = "created text")
 
@@ -1157,7 +1157,7 @@ class MemosReducerTest {
 
   @Test
   fun `when Retry follows a failed sync then the sync runs instead of a list reload`() {
-    val pendingLocalMemo = testMemo.copy(name = "local_1_2", content = "Created offline")
+    val pendingLocalMemo = testMemo.copy(name = "memos/new", content = "Created offline")
     memosReducer.test(onlineState.copy(memos = listOf(testMemo, pendingLocalMemo), syncStatus = SyncStatus(pendingCount = 1))) {
       send(MemosAction.Sync.SyncFailed(syncFailure, null))
       send(MemosAction.Loading.Retry)

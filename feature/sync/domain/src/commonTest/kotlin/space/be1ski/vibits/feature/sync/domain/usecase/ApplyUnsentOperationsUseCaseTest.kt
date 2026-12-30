@@ -18,10 +18,10 @@ class ApplyUnsentOperationsUseCaseTest {
 
   @Test
   fun `when a CREATE is unsent then its memo is added with the time of the operation`() {
-    val view = ApplyUnsentOperationsUseCase(listOf(neighbour), listOf(create("local_1", "New", july)))
+    val view = ApplyUnsentOperationsUseCase(listOf(neighbour), listOf(create("memos/new", "New", july)))
 
     assertEquals(
-      setOf(neighbour, Memo(name = "local_1", content = "New", createTime = july, updateTime = july)),
+      setOf(neighbour, Memo(name = "memos/new", content = "New", createTime = july, updateTime = july)),
       view.toSet(),
     )
   }
@@ -52,10 +52,10 @@ class ApplyUnsentOperationsUseCaseTest {
     val view =
       ApplyUnsentOperationsUseCase(
         emptyList(),
-        listOf(create("local_1", "First", july), update("Last", august, name = "local_1")),
+        listOf(create("memos/new", "First", july), update("Last", august, name = "memos/new")),
       )
 
-    assertEquals(listOf(Memo(name = "local_1", content = "Last", createTime = july, updateTime = august)), view)
+    assertEquals(listOf(Memo(name = "memos/new", content = "Last", createTime = july, updateTime = august)), view)
   }
 
   @Test

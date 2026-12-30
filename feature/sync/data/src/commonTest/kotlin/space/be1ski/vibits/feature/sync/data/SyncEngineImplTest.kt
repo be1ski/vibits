@@ -30,7 +30,7 @@ import kotlin.time.Instant
 class SyncEngineImplTest {
   private val localWrites = LocalWrites(FakeLocalTransaction)
   private val localEditedMemo = Memo(name = "memos/1", content = "local content")
-  private val localNewMemo = Memo(name = "local_123_456", content = "new memo")
+  private val localNewMemo = Memo(name = "memos/new", content = "new memo")
   private val newerServerMemo =
     Memo(name = "memos/1", content = "server content", updateTime = Instant.parse("2024-01-02T00:00:00Z"))
   private val conflictingUpdate =
@@ -45,7 +45,7 @@ class SyncEngineImplTest {
     SyncOperation(
       id = "op-create",
       type = SyncOperationType.CREATE,
-      memoName = "local_123_456",
+      memoName = "memos/new",
       content = "new memo",
     )
   private val newerServerMemo2 =
@@ -169,13 +169,13 @@ class SyncEngineImplTest {
       val (engine, _, _) =
         createEngine(
           remoteSource = remoteSource,
-          initialCachedMemos = listOf(Memo(name = "local_123_456", content = "new content")),
+          initialCachedMemos = listOf(Memo(name = "memos/new", content = "new content")),
           pendingOperations =
             listOf(
               SyncOperation(
                 id = "op-1",
                 type = SyncOperationType.CREATE,
-                memoName = "local_123_456",
+                memoName = "memos/new",
                 content = "new content",
                 createdAt = Clock.System.now(),
                 status = SyncOperationStatus.PENDING,
@@ -264,7 +264,7 @@ class SyncEngineImplTest {
         )
 
       assertIs<SyncResult.Error>(engine.performSync())
-      OfflineFirstMemosRepository(memoCache, syncQueue, localWrites).deleteMemoLocally("local_123_456")
+      OfflineFirstMemosRepository(memoCache, syncQueue, localWrites).deleteMemoLocally("memos/new")
       remoteSource.failWrites = false
       val result = engine.performSync()
 
@@ -356,7 +356,7 @@ class SyncEngineImplTest {
       assertEquals(1, remoteSource.createCalls)
       assertEquals(1, remoteSource.updateCalls)
       assertEquals(1, remoteSource.deleteCalls)
-      val expectedMemos = mapOf("memos/1" to "server content", "memos/5" to "edited 5", "memos/new-1" to "new memo")
+      val expectedMemos = mapOf("memos/1" to "server content", "memos/5" to "edited 5", "memos/new" to "new memo")
       assertEquals(expectedMemos, result.syncedMemos.associate { it.name to it.content })
       assertEquals(expectedMemos, cache.readMemos().associate { it.name to it.content })
       assertTrue(syncQueue.operations.isEmpty())
@@ -397,7 +397,7 @@ class SyncEngineImplTest {
 
       assertIs<SyncResult.Error>(result)
       assertEquals(
-        mapOf("memos/1" to "server content", "local_123_456" to "new memo"),
+        mapOf("memos/1" to "server content", "memos/new" to "new memo"),
         result.memos?.associate { it.name to it.content },
       )
     }
@@ -504,7 +504,7 @@ class SyncEngineImplTest {
         SyncOperation(
           id = "op-1",
           type = SyncOperationType.CREATE,
-          memoName = "local_123_456",
+          memoName = "memos/new",
           content = "local content",
           createdAt = Clock.System.now(),
           status = SyncOperationStatus.PENDING,
@@ -574,7 +574,7 @@ class SyncEngineImplTest {
     runTest {
       val remoteSource = FakeMemosRemoteSource()
       val laterUpdate =
-        SyncOperation(id = "op-later", type = SyncOperationType.UPDATE, memoName = "local_123_456", content = "last text")
+        SyncOperation(id = "op-later", type = SyncOperationType.UPDATE, memoName = "memos/new", content = "last text")
       val (engine, cache, _) =
         createEngine(
           remoteSource = remoteSource,
@@ -614,7 +614,7 @@ class SyncEngineImplTest {
     runTest {
       val remoteSource = FakeMemosRemoteSource()
       val updateAfterCreate =
-        SyncOperation(id = "op-update", type = SyncOperationType.UPDATE, memoName = "local_123_456", content = "edited memo")
+        SyncOperation(id = "op-update", type = SyncOperationType.UPDATE, memoName = "memos/new", content = "edited memo")
       val (engine, memoCache, syncQueue) =
         createEngine(
           remoteSource = remoteSource,
@@ -622,7 +622,7 @@ class SyncEngineImplTest {
           pendingOperations = listOf(updateAfterCreate),
         )
 
-      OfflineFirstMemosRepository(memoCache, syncQueue, localWrites).deleteMemoLocally("local_123_456")
+      OfflineFirstMemosRepository(memoCache, syncQueue, localWrites).deleteMemoLocally("memos/new")
       val result = engine.forceLocalSync()
 
       assertIs<SyncResult.Success>(result)
@@ -635,7 +635,7 @@ class SyncEngineImplTest {
     runTest {
       val remoteSource = FakeMemosRemoteSource()
       val olderUpdate =
-        SyncOperation(id = "op-older", type = SyncOperationType.UPDATE, memoName = "local_123_456", content = "second text")
+        SyncOperation(id = "op-older", type = SyncOperationType.UPDATE, memoName = "memos/new", content = "second text")
       val (engine, memoCache, syncQueue) =
         createEngine(
           remoteSource = remoteSource,
@@ -643,7 +643,7 @@ class SyncEngineImplTest {
           pendingOperations = listOf(unrelatedCreate, olderUpdate),
         )
 
-      OfflineFirstMemosRepository(memoCache, syncQueue, localWrites).updateMemoLocally("local_123_456", "third text")
+      OfflineFirstMemosRepository(memoCache, syncQueue, localWrites).updateMemoLocally("memos/new", "third text")
       val result = engine.forceLocalSync()
 
       assertIs<SyncResult.Success>(result)
@@ -1024,7 +1024,7 @@ class SyncEngineImplTest {
       assertEquals("The server repeated a page token", assertIs<SyncResult.Error>(result).message)
       assertEquals(listOf(null, null, "A", "B"), remoteSource.requestedTokens)
       assertEquals(1, remoteSource.createCalls)
-      assertTrue(Memo(name = "memos/new-1", content = "new memo") in cache.readMemos())
+      assertTrue(Memo(name = "memos/new", content = "new memo") in cache.readMemos())
     }
 
   @Test
@@ -1089,11 +1089,13 @@ class SyncEngineImplTest {
 
     override suspend fun createMemo(
       credentials: Credentials,
+      name: String,
       content: String,
+      createdAt: Instant,
     ): Memo {
       createCalls++
       if (shouldFail || failWrites) throw RuntimeException("Remote source error")
-      return Memo(name = "memos/new-1", content = content).also { serverMemos += it }
+      return Memo(name = name, content = content).also { serverMemos += it }
     }
 
     override suspend fun updateMemo(

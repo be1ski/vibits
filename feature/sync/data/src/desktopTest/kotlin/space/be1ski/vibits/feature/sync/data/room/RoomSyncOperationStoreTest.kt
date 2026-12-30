@@ -19,8 +19,6 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class RoomSyncOperationStoreTest {
@@ -87,35 +85,6 @@ class RoomSyncOperationStoreTest {
       addOperationWithEachStatus()
 
       assertEquals(listOf("PENDING"), store.getPendingOperations().map { it.id })
-    }
-
-  @Test
-  fun `when the content of a pending operation is updated then it is stored and reported`() =
-    runTest {
-      store.upsertOperation(operation("op1", content = "Old"))
-      store.upsertOperation(operation("op2", content = "Other"))
-
-      assertTrue(store.updateContent("op1", "New"))
-
-      assertEquals(listOf("New", "Other"), store.getAllOperations().map { it.content })
-    }
-
-  @Test
-  fun `when the operation is not pending then its content stays and the update is reported as not done`() =
-    runTest {
-      listOf(SyncOperationStatus.IN_PROGRESS, SyncOperationStatus.FAILED, SyncOperationStatus.SYNCED).forEach { status ->
-        store.upsertOperation(operation(status.name, content = "Old", status = status))
-
-        assertFalse(store.updateContent(status.name, "New"), status.name)
-      }
-
-      assertEquals(listOf("Old", "Old", "Old"), store.getAllOperations().map { it.content })
-    }
-
-  @Test
-  fun `when the operation does not exist then the content update is reported as not done`() =
-    runTest {
-      assertFalse(store.updateContent("missing", "New"))
     }
 
   @Test
@@ -201,7 +170,6 @@ class RoomSyncOperationStoreTest {
 
       store.updateStatus("first", SyncOperationStatus.IN_PROGRESS)
       store.updateStatus("first", SyncOperationStatus.PENDING)
-      store.updateContent("second", "Changed")
       store.updateStatus("second", SyncOperationStatus.IN_PROGRESS)
       store.resetInProgressToPending()
 
@@ -278,7 +246,7 @@ class RoomSyncOperationStoreTest {
 }
 
 // A table scan returns rows in insertion order by itself, which would hide a missing ORDER BY.
-private class ReverseUnorderedSelectsDriver : SQLiteDriver {
+internal class ReverseUnorderedSelectsDriver : SQLiteDriver {
   override fun open(fileName: String): SQLiteConnection =
     BundledSQLiteDriver().open(fileName).also { it.execSQL("PRAGMA reverse_unordered_selects = ON") }
 }

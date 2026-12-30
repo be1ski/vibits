@@ -10,6 +10,7 @@ import space.be1ski.vibits.feature.memos.data.mapper.MemoMapper
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
+import kotlin.time.Instant
 
 @Inject
 @SingleIn(AppScope::class)
@@ -32,10 +33,12 @@ internal class MemosRemoteSourceImpl(
 
   override suspend fun createMemo(
     credentials: Credentials,
+    name: String,
     content: String,
-  ): Memo {
+    createdAt: Instant,
+  ): Memo? {
     val (baseUrl, token) = credentials.requireFilled()
-    return MemoMapper.toDomain(memosApi.createMemo(baseUrl, token, content))
+    return memosApi.createMemo(baseUrl, token, name, content, createdAt)?.let(MemoMapper::toDomain)
   }
 
   override suspend fun updateMemo(

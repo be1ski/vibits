@@ -21,15 +21,6 @@ interface SyncQueueRepository : SyncStatusProvider {
     status: SyncOperationStatus,
   )
 
-  /**
-   * Coalesces updates to temporary memos into the pending CREATE operation.
-   * @return true if the operation was found and updated
-   */
-  suspend fun updateContent(
-    id: String,
-    content: String,
-  ): Boolean
-
   suspend fun removeOperation(id: String)
 
   /**
