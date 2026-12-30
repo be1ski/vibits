@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
@@ -23,13 +24,18 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.height
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import space.be1ski.vibits.core.elm.test.RecordingFeature
+import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_cancel
 import space.be1ski.vibits.core.strings.generated.action_discard_and_switch
 import space.be1ski.vibits.core.strings.generated.action_use_saved
+import space.be1ski.vibits.core.strings.generated.mode_demo_desc
+import space.be1ski.vibits.core.strings.generated.mode_offline_desc
 import space.be1ski.vibits.core.strings.generated.msg_connection_failed
 import space.be1ski.vibits.core.strings.generated.msg_connection_failed_hint
 import space.be1ski.vibits.core.strings.generated.msg_https_required
@@ -41,8 +47,10 @@ import space.be1ski.vibits.core.ui.test.setThemedContent
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ModeSelectionConnectionUiTest {
@@ -164,6 +172,68 @@ class ModeSelectionConnectionUiTest {
         textIn(dialogTag, Res.string.msg_connection_failed_hint).assertDoesNotExist()
       }
     }
+
+  /** In Russian the descriptions take two lines on a phone and the message takes one. */
+  @Test
+  fun `when a chosen mode could not be stored then its card says so instead of the description and no card moves`() =
+    listOf(true, false).forEach { wideLayout ->
+      cardTest("ru", wideLayout) {
+        start(ModeSelectionState(), wideLayout)
+        val boundsBefore = cardBounds()
+
+        mapOf(
+          AppMode.OFFLINE to Res.string.mode_offline_desc,
+          AppMode.DEMO to Res.string.mode_demo_desc,
+        ).forEach { (mode, description) ->
+          start(ModeSelectionState(unsavedMode = mode), wideLayout)
+
+          onAllNodes(hasText(getString(Res.string.msg_save_failed)), useUnmergedTree = true).assertCountEquals(1)
+          messageIn(cards.getValue(mode)).assertIsDisplayed()
+          onNode(hasText(getString(description)), useUnmergedTree = true).assertDoesNotExist()
+          assertEquals(boundsBefore, cardBounds(), "$mode, wide $wideLayout")
+        }
+      }
+    }
+
+  /** In German the description of Demo takes one line on a phone and the message takes two. */
+  @Test
+  fun `when the message is longer than the description then the card grows for it`() =
+    cardTest("de", wideLayout = false) {
+      start(ModeSelectionState(), wideLayout = false)
+      val heightBefore = onNodeWithTag(ModeSelectionTestTags.DEMO_CARD).getUnclippedBoundsInRoot().height
+
+      start(ModeSelectionState(unsavedMode = AppMode.DEMO), wideLayout = false)
+
+      assertTrue(onNodeWithTag(ModeSelectionTestTags.DEMO_CARD).getUnclippedBoundsInRoot().height > heightBefore)
+      val buttonTop = onNodeWithTag(ModeSelectionTestTags.DEMO_BUTTON).getUnclippedBoundsInRoot().top
+      assertTrue(messageIn(ModeSelectionTestTags.DEMO_CARD).getUnclippedBoundsInRoot().bottom <= buttonTop)
+    }
+
+  private val cards =
+    mapOf(
+      AppMode.ONLINE to ModeSelectionTestTags.ONLINE_CARD,
+      AppMode.OFFLINE to ModeSelectionTestTags.OFFLINE_CARD,
+      AppMode.DEMO to ModeSelectionTestTags.DEMO_CARD,
+    )
+
+  private fun ComposeUiTest.cardBounds() = cards.mapValues { (_, card) -> onNodeWithTag(card).getUnclippedBoundsInRoot() }
+
+  private suspend fun ComposeUiTest.messageIn(card: String): SemanticsNodeInteraction =
+    onNode(hasText(getString(Res.string.msg_save_failed)) and hasAnyAncestor(hasTestTag(card)), useUnmergedTree = true)
+
+  private fun cardTest(
+    languageTag: String,
+    wideLayout: Boolean,
+    test: suspend ComposeUiTest.() -> Unit,
+  ) {
+    val previous = Locale.getDefault()
+    Locale.setDefault(Locale.forLanguageTag(languageTag))
+    try {
+      if (wideLayout) runWideUiTest(test) else runDesktopComposeUiTest(width = 360, height = 840, block = test)
+    } finally {
+      Locale.setDefault(previous)
+    }
+  }
 
   private fun inBothLayouts(test: suspend ComposeUiTest.(Boolean) -> Unit) =
     listOf(true, false).forEach { wideLayout -> runWideUiTest { test(wideLayout) } }

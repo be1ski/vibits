@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.mode.presentation
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -25,6 +26,7 @@ import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionModeEff
 import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class ModeSelectionEffectHandlerTest {
   private val bob = ServerUser("users/bob", createTime = null)
@@ -101,14 +103,38 @@ class ModeSelectionEffectHandlerTest {
     }
 
   @Test
-  fun `when SaveMode effect then saves mode to repository`() =
+  fun `when SaveMode effect then saves mode to repository and emits Saved`() =
     runTest {
       val appModeRepo = FakeAppModeRepository()
       val handler = createHandler(appModeRepository = appModeRepo)
 
-      handler(Command.SaveMode(mode = AppMode.OFFLINE)).toList()
+      val actions = handler(Command.SaveMode(mode = AppMode.OFFLINE)).toList()
 
       assertEquals(AppMode.OFFLINE, appModeRepo.storedMode)
+      assertEquals(listOf(ModeSelectionAction.Selection.Saved(AppMode.OFFLINE)), actions)
+    }
+
+  @Test
+  fun `when SaveMode fails then emits its failure`() =
+    runTest {
+      val appModeRepo = FakeAppModeRepository().apply { saveFailure = IllegalStateException("the storage is full") }
+      val handler = createHandler(appModeRepository = appModeRepo)
+
+      val actions = handler(Command.SaveMode(mode = AppMode.OFFLINE)).toList()
+
+      assertEquals(listOf(ModeSelectionAction.Selection.SaveFailed(AppMode.OFFLINE)), actions)
+    }
+
+  @Test
+  fun `when SaveMode is cancelled then it is not reported as a failure`() =
+    runTest {
+      val appModeRepo = FakeAppModeRepository().apply { saveFailure = CancellationException("the screen is gone") }
+      val handler = createHandler(appModeRepository = appModeRepo)
+      val actions = mutableListOf<ModeSelectionAction>()
+
+      assertFailsWith<CancellationException> { handler(Command.SaveMode(mode = AppMode.OFFLINE)).toList(actions) }
+
+      assertEquals(emptyList(), actions)
     }
 
   @Test
