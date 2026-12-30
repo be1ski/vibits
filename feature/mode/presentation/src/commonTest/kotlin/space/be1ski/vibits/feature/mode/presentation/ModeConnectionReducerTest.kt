@@ -130,6 +130,24 @@ class ModeConnectionReducerTest {
     }
 
   @Test
+  fun `when neither Offline nor then the connection can be stored then the dialog has the error and no card has it`() =
+    entries.forEach { entry ->
+      modeSelectionReducer.test(ModeSelectionState()) {
+        send(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE))
+        send(ModeSelectionAction.Selection.SaveFailed(AppMode.OFFLINE))
+        entry.open.forEach(::send)
+        send(entry.start)
+        send(ModeSelectionAction.Validation.Succeeded(validationId = 1, checked = checked))
+        assertCommands(Command.Connect(checked, discardUnsent = false))
+
+        send(ModeSelectionAction.Connection.Failed)
+
+        assertState { error == CredentialValidationError.SAVE_FAILED && unsavedMode == null }
+        assertState { showCredentialsDialog || showQuickOnlineDialog }
+      }
+    }
+
+  @Test
   fun `when unsent changes are found then the question opens over the dialog and nothing else changes`() =
     entries.forEach { entry ->
       modeSelectionReducer.test(entry.connecting) {
