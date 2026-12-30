@@ -84,6 +84,7 @@ class MemosSyncEffectHandler(
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Force local sync error: ${result.message}")
+          emitCachedMemos()
           emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.FORCE_LOCAL_SYNC)))
         }
         is SyncResult.Conflict -> {

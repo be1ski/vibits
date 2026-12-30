@@ -65,7 +65,7 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
       }
 
       is MemosAction.Sync.ResolveKeepLocal -> {
-        state { state.copy(isSyncing = true) }
+        state { state.copy(isSyncing = true, showConflictDialog = false) }
         command(MemosEffect.ForceLocalSync)
       }
 

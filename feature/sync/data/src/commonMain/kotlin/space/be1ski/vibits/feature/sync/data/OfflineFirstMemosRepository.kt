@@ -114,6 +114,11 @@ class OfflineFirstMemosRepository(
           // Atomically update content only if still PENDING (avoids race with concurrent sync)
           val updated = syncQueue.updateContent(pendingCreate.id, content)
           if (updated) {
+            // An UPDATE queued after the CREATE now holds older text, and the last operation of a memo wins.
+            syncQueue
+              .getPendingOperations()
+              .filter { it.type == SyncOperationType.UPDATE && it.memoName == name }
+              .forEach { syncQueue.removeOperation(it.id) }
             Log.d(TAG, "Updated content in pending CREATE: ${pendingCreate.id}")
           } else {
             // CREATE is no longer pending (being synced), fall back to UPDATE
@@ -150,7 +155,7 @@ class OfflineFirstMemosRepository(
 
   /**
    * Deletes a memo locally and queues it for sync.
-   * For temporary memos, removes the pending CREATE operation instead of enqueueing DELETE.
+   * For temporary memos, removes their pending operations instead of enqueueing DELETE.
    * Thread-safe.
    */
   override suspend fun deleteMemoLocally(name: String) =
@@ -172,17 +177,10 @@ class OfflineFirstMemosRepository(
         syncQueue.addOperation(operation)
         Log.d(TAG, "Queued DELETE operation: ${operation.id}")
       } else {
-        // For temp memos that were never synced, remove any pending CREATE operation
-        val pendingCreate =
-          syncQueue.getPendingOperations().find {
-            it.type == SyncOperationType.CREATE && it.memoName == name
-          }
-        if (pendingCreate != null) {
-          syncQueue.removeOperation(pendingCreate.id)
-          Log.d(TAG, "Removed pending CREATE for temp memo: ${pendingCreate.id}")
-        } else {
-          Log.d(TAG, "No pending CREATE found for temp memo: $name")
-        }
+        // An UPDATE left behind would bring the deleted memo back when the user keeps the local version.
+        val pendingOperations = syncQueue.getPendingOperations().filter { it.memoName == name }
+        pendingOperations.forEach { syncQueue.removeOperation(it.id) }
+        Log.d(TAG, "Removed ${pendingOperations.size} pending operations for temp memo: $name")
       }
     }
 
@@ -253,6 +251,48 @@ class OfflineFirstMemosRepository(
       Log.d(TAG, "Restored server version of memo: $name")
     }
   }
+
+  /**
+   * Queues a CREATE with the latest local text for every memo that has a pending UPDATE but is not on the server.
+   * A memo that was deleted here too only loses its UPDATEs.
+   * Used when the user keeps the local version of a conflict.
+   * Thread-safe.
+   */
+  suspend fun recreateMemosMissingOnServer(serverMemoNames: Set<String>) =
+    mutex.withLock {
+      val pendingOperations = syncQueue.getPendingOperations()
+      val updatedNames = pendingOperations.filter { it.type == SyncOperationType.UPDATE }.mapNotNull { it.memoName }
+
+      (updatedNames.toSet() - serverMemoNames).forEach { name ->
+        val operations = pendingOperations.filter { it.memoName == name }
+        val localText = operations.last().content
+        // The queue is ordered by the device clock, so a DELETE is final wherever it stands.
+        val isDeletedHere = operations.any { it.type == SyncOperationType.DELETE }
+        if (isDeletedHere || localText == null) {
+          operations.filter { it.type == SyncOperationType.UPDATE }.forEach { syncQueue.removeOperation(it.id) }
+          Log.d(TAG, "Dropped updates of a memo deleted on both sides: $name")
+        } else {
+          val now = Clock.System.now()
+          val tempName = TempMemoName.generate()
+          val createTime = memoCache.readMemos().find { it.name == name }?.createTime ?: now
+
+          // The CREATE is stored first: a crash before the removal can double the memo but never lose its text.
+          syncQueue.addOperation(
+            SyncOperation(
+              id = OperationId.generate(),
+              type = SyncOperationType.CREATE,
+              memoName = tempName,
+              content = localText,
+              createdAt = now,
+            ),
+          )
+          memoCache.upsertMemo(Memo(name = tempName, content = localText, createTime = createTime, updateTime = now))
+          memoCache.deleteMemo(name)
+          operations.forEach { syncQueue.removeOperation(it.id) }
+          Log.d(TAG, "Queued CREATE for a memo missing on the server: $name -> $tempName")
+        }
+      }
+    }
 
   /**
    * Clears all online mode data (cache and pending operations).
