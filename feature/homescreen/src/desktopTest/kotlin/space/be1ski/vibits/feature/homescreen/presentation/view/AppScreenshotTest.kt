@@ -660,7 +660,16 @@ class AppScreenshotTest {
   fun `when reset confirmation open then captures reset dialog`() =
     captureSettingsVariants(
       name = "app_settings_reset",
-      settingsState = SettingsState(isOpen = true, appMode = AppMode.DEMO, showResetConfirmation = true),
+      settingsState =
+        SettingsState(isOpen = true, appMode = AppMode.DEMO, showResetConfirmation = true, hasUnsentChanges = false),
+    )
+
+  @Test
+  fun `when reset confirmation open with unsent changes then captures the warning`() =
+    captureSettingsVariants(
+      name = "app_settings_reset_unsent_changes",
+      settingsState =
+        SettingsState(isOpen = true, appMode = AppMode.ONLINE, showResetConfirmation = true, hasUnsentChanges = true),
     )
 
   @Test

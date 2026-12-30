@@ -211,6 +211,15 @@ class FirstLoadFailureUiTest {
     }
 
   @Test
+  fun `when a reset is requested after the first load failed then the reset dialog is displayed over the settings`() =
+    inBothLayouts { wideLayout ->
+      val settingsState = SettingsState(isOpen = true, appMode = AppMode.ONLINE, showResetConfirmation = true)
+      startApp(failedFirstLoad, settingsState = settingsState, wideLayout = wideLayout)
+
+      onNodeWithTag(SettingsTestTags.RESET_OPTIONS_DIALOG).assertIsDisplayed()
+    }
+
+  @Test
   fun `when the settings dialog is open in a short wide window then the token field can be scrolled to`() =
     withEnglishLocale {
       runDesktopComposeUiTest(width = 960, height = 480) {

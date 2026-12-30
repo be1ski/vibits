@@ -201,7 +201,8 @@ class PeriodStatusUiTest {
   @Test
   fun `when a server load failed over earlier data then the localized failure, the last-data mark and Retry show`() =
     inBothLayouts { wideLayout ->
-      val features = startApp(habitsApp(AppMode.ONLINE), memos().copy(serverFailure = loadFailure), cachedHabits(AppMode.ONLINE), wideLayout)
+      val features =
+        startApp(habitsApp(AppMode.ONLINE), memos().copy(serverFailure = loadFailure), cachedHabits(AppMode.ONLINE), wideLayout)
 
       onNodeWithText("Couldn't refresh data from the server (HTTP 503)").assertExists()
       onNodeWithText("Showing the last loaded data").assertExists()

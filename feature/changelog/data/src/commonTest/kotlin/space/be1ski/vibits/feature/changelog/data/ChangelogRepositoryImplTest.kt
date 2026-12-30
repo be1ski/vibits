@@ -74,7 +74,8 @@ class ChangelogRepositoryImplTest {
   @Test
   fun `when release has dmg asset then hasDmgAsset is true`() =
     runTest {
-      val json = """
+      val json =
+        """
         [
           {
             "tag_name": "v1.2.0",
@@ -87,7 +88,7 @@ class ChangelogRepositoryImplTest {
             ]
           }
         ]
-      """.trimIndent()
+        """.trimIndent()
       val client =
         HttpClient(MockEngine { respond(json, headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())) }) {
           install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }

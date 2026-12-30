@@ -8,6 +8,9 @@ import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 
 internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, SettingsEffect.Command, SettingsEffect.Notification> =
   reducer { action, state ->
+    if (state.isResetting) {
+      return@reducer
+    }
     when (action) {
       is SettingsAction.Dialog.Open -> {
         state {
@@ -23,7 +26,6 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
             isValidating = false,
             validationError = null,
             showResetConfirmation = false,
-            isResetting = false,
             resetFailed = false,
             showLogsDialog = false,
           )
