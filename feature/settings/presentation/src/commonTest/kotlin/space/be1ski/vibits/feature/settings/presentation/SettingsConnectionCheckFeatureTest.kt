@@ -217,6 +217,38 @@ class SettingsConnectionCheckFeatureTest {
       assertEquals(AppMode.NOT_SELECTED, appModeRepository.storedMode)
     }
 
+  @Test
+  fun `when every check fails then a new theme is still stored in Online`() =
+    runTest {
+      val feature = launchFeature()
+      feature.openWithSavedConnection()
+      feature.send(SettingsAction.Input.SelectTheme(AppTheme.DARK))
+      feature.send(SettingsAction.SaveAndLogs.Save)
+      runCurrent()
+      pendingChecks.forEach { it.complete(Result.failure(IllegalStateException("timeout"))) }
+      runCurrent()
+
+      assertEquals(AppTheme.DARK, preferencesRepository.stored.theme)
+      assertFalse(feature.state.value.isOpen)
+      assertEquals(Credentials(baseUrl = "https://saved.example", token = "saved-token"), credentialsRepository.stored)
+      assertEquals(AppMode.ONLINE, appModeRepository.storedMode)
+    }
+
+  @Test
+  fun `when a half-edited token is saved in Demo then the stored connection stays`() =
+    runTest {
+      val feature = launchFeature()
+      feature.openWithSavedConnection()
+      feature.send(SettingsAction.Input.UpdateToken("saved-tok"))
+      feature.send(SettingsAction.Input.SelectMode(AppMode.DEMO))
+      feature.send(SettingsAction.SaveAndLogs.Save)
+      runCurrent()
+
+      assertEquals(Credentials(baseUrl = "https://saved.example", token = "saved-token"), credentialsRepository.stored)
+      assertEquals(AppMode.DEMO, appModeRepository.storedMode)
+      assertFalse(feature.state.value.isOpen)
+    }
+
   private fun TestScope.launchFeature(): FeatureImpl<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification> {
     val feature =
       FeatureImpl(
@@ -245,6 +277,21 @@ class SettingsConnectionCheckFeatureTest {
     send(SettingsAction.Input.UpdateBaseUrl(baseUrl))
     send(SettingsAction.Input.UpdateToken("token"))
     send(SettingsAction.SaveAndLogs.Save)
+  }
+
+  private fun FeatureImpl<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>.openWithSavedConnection() {
+    appModeRepository.saveMode(AppMode.ONLINE)
+    credentialsRepository.save(Credentials(baseUrl = "https://saved.example", token = "saved-token"))
+    send(
+      SettingsAction.Dialog.Open(
+        baseUrl = "https://saved.example",
+        token = "saved-token",
+        appMode = AppMode.ONLINE,
+        language = AppLanguage.SYSTEM,
+        theme = AppTheme.SYSTEM,
+        syncDebounceSeconds = 30,
+      ),
+    )
   }
 
   private fun effectHandler(): SettingsEffectHandler {
