@@ -8,7 +8,6 @@ kotlin {
     commonMain {
       dependencies {
         implementation(projects.core.platform)
-        implementation(projects.feature.memos.domain)
         implementation(projects.feature.mode.domain)
       }
     }

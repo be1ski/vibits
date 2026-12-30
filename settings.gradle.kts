@@ -58,7 +58,6 @@ include(
   ":feature:memos:domain",
   ":feature:memos:domain:testing",
   ":feature:memos:data",
-  ":feature:memos:data:testing",
   ":feature:memos:presentation",
 
   ":feature:habits:domain",

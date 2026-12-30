@@ -5,7 +5,6 @@ plugins {
   alias(libs.plugins.detekt) apply false
   alias(libs.plugins.firebase.appdistribution) apply false
   alias(libs.plugins.google.services) apply false
-  alias(libs.plugins.kotlin.android) apply false
   alias(libs.plugins.kotlin.compose) apply false
   alias(libs.plugins.kotlin.multiplatform) apply false
   alias(libs.plugins.kotlin.serialization) apply false

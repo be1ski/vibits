@@ -19,7 +19,6 @@ kotlin {
     }
     commonTest {
       dependencies {
-        implementation(projects.feature.changelog.domain.testing)
         implementation(libs.ktor.client.mock)
       }
     }

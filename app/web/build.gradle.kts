@@ -16,7 +16,7 @@ kotlin {
   }
 
   sourceSets {
-    val wasmJsMain by getting {
+    wasmJsMain {
       dependencies {
         implementation(libs.compose.foundation)
         implementation(libs.compose.material3)

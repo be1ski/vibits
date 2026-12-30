@@ -10,10 +10,10 @@ kotlin {
   jvm("desktop")
 
   sourceSets {
-    val desktopMain by getting {
+    getByName("desktopMain") {
       dependencies {
-        implementation(compose.desktop.currentOs)
         implementation(libs.compose.resources)
+        implementation(libs.compose.ui)
         implementation(libs.kotlinx.coroutines.swing)
         implementation(project(":core:strings"))
         implementation(project(":feature:homescreen"))

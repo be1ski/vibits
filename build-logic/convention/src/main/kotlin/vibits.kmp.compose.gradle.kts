@@ -8,10 +8,9 @@ val libs = the<org.gradle.accessors.dm.LibrariesForLibs>()
 
 kotlin {
   sourceSets {
-    val desktopTest by getting {
+    getByName("desktopTest") {
       dependencies {
         implementation(libs.compose.ui.test)
-        implementation(compose.desktop.currentOs)
       }
     }
   }
