@@ -20,10 +20,16 @@ data class SettingsState(
   val isValidating: Boolean = false,
   val validationError: CredentialValidationError? = null,
   val showResetConfirmation: Boolean = false,
+  /** Null while the check for unsent changes has not answered. */
+  val hasUnsentChanges: Boolean? = null,
+  val resetCheckId: Int = 0,
   val isResetting: Boolean = false,
   val resetFailed: Boolean = false,
   val showLogsDialog: Boolean = false,
   val appDetails: AppDetails? = null,
   val validationId: Int = 0,
   val checkedCredentials: Credentials = Credentials(baseUrl = "", token = ""),
-)
+) {
+  val canConfirmReset: Boolean
+    get() = showResetConfirmation && hasUnsentChanges != null && !isResetting
+}

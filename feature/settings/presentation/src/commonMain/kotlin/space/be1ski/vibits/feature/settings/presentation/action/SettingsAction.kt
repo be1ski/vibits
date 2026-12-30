@@ -78,6 +78,11 @@ sealed interface SettingsAction : Action {
   sealed interface Reset : SettingsAction {
     data object RequestReset : Reset
 
+    data class UnsentChangesChecked(
+      val checkId: Int,
+      val hasUnsentChanges: Boolean,
+    ) : Reset
+
     data object ConfirmReset : Reset
 
     data object ConfirmResetWithMemos : Reset

@@ -117,12 +117,17 @@ private fun SettingsSyncEffect(
   settingsState: SettingsState,
   appState: AppState,
 ) {
-  LaunchedEffect(settingsState.isOpen, appState.selectedScreen) {
+  LaunchedEffect(settingsState.isOpen, settingsState.isResetting, appState.selectedScreen) {
     if (!settingsState.isOpen && appState.selectedScreen == Screen.SETTINGS) {
       features.app.send(AppAction.Navigation.SelectScreen(Screen.HABITS))
     }
     if (settingsState.isOpen && appState.selectedScreen != Screen.SETTINGS) {
-      features.settings.send(SettingsAction.Dialog.Dismiss)
+      if (settingsState.isResetting) {
+        // Settings refuse to close during a reset, and a failed reset is reported there.
+        features.app.send(AppAction.Navigation.SelectScreen(Screen.SETTINGS))
+      } else {
+        features.settings.send(SettingsAction.Dialog.Dismiss)
+      }
     }
   }
 }

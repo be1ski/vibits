@@ -14,6 +14,7 @@ import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
 import space.be1ski.vibits.feature.sync.domain.model.OperationId
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import space.be1ski.vibits.feature.sync.domain.model.TempMemoName
 import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
@@ -123,35 +124,18 @@ class OfflineFirstMemosRepository(
           } else {
             // CREATE is no longer pending (being synced), fall back to UPDATE
             Log.d(TAG, "CREATE no longer pending, enqueueing UPDATE: ${pendingCreate.id}")
-            enqueueUpdateOperation(name, content, now)
+            syncQueue.enqueueUpdateOperation(name, content, now)
           }
         } else {
           Log.w(TAG, "No pending CREATE found for temp memo: $name, enqueueing UPDATE")
-          enqueueUpdateOperation(name, content, now)
+          syncQueue.enqueueUpdateOperation(name, content, now)
         }
       } else {
-        enqueueUpdateOperation(name, content, now)
+        syncQueue.enqueueUpdateOperation(name, content, now)
       }
 
       memo
     }
-
-  private suspend fun enqueueUpdateOperation(
-    name: String,
-    content: String,
-    createdAt: kotlin.time.Instant,
-  ) {
-    val operation =
-      SyncOperation(
-        id = OperationId.generate(),
-        type = SyncOperationType.UPDATE,
-        memoName = name,
-        content = content,
-        createdAt = createdAt,
-      )
-    syncQueue.addOperation(operation)
-    Log.d(TAG, "Queued UPDATE operation: ${operation.id}")
-  }
 
   /**
    * Deletes a memo locally and queues it for sync.
@@ -252,6 +236,11 @@ class OfflineFirstMemosRepository(
     }
   }
 
+  override suspend fun hasUnsentChanges(): Boolean =
+    mutex.withLock {
+      syncQueue.getAllOperations().any { it.status != SyncOperationStatus.SYNCED }
+    }
+
   /**
    * Queues a CREATE with the latest local text for every memo that has a pending UPDATE but is not on the server.
    * A memo that was deleted here too only loses its UPDATEs.
@@ -305,4 +294,21 @@ class OfflineFirstMemosRepository(
       syncQueue.clearOperations(syncedOnly = false)
       Log.i(TAG, "Cleared online data (cache and pending operations)")
     }
+}
+
+private suspend fun SyncQueueRepository.enqueueUpdateOperation(
+  name: String,
+  content: String,
+  createdAt: kotlin.time.Instant,
+) {
+  val operation =
+    SyncOperation(
+      id = OperationId.generate(),
+      type = SyncOperationType.UPDATE,
+      memoName = name,
+      content = content,
+      createdAt = createdAt,
+    )
+  addOperation(operation)
+  Log.d(TAG, "Queued UPDATE operation: ${operation.id}")
 }

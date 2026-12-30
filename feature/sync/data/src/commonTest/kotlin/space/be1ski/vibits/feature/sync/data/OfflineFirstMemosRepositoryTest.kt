@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.sync.data
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.joinAll
@@ -17,6 +18,7 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -552,11 +554,86 @@ class OfflineFirstMemosRepositoryTest {
       )
     }
 
+  @Test
+  fun `when queue is empty then there are no unsent changes`() =
+    runTest {
+      assertFalse(hasUnsentChangesWith())
+    }
+
+  @Test
+  fun `when every operation is synced then there are no unsent changes`() =
+    runTest {
+      assertFalse(hasUnsentChangesWith(SyncOperationStatus.SYNCED, SyncOperationStatus.SYNCED))
+    }
+
+  @Test
+  fun `when an operation is pending then there are unsent changes`() =
+    runTest {
+      assertTrue(hasUnsentChangesWith(SyncOperationStatus.SYNCED, SyncOperationStatus.PENDING))
+    }
+
+  @Test
+  fun `when an operation is in progress then there are unsent changes`() =
+    runTest {
+      assertTrue(hasUnsentChangesWith(SyncOperationStatus.SYNCED, SyncOperationStatus.IN_PROGRESS))
+    }
+
+  @Test
+  fun `when an operation is rejected then there are unsent changes`() =
+    runTest {
+      assertTrue(hasUnsentChangesWith(SyncOperationStatus.SYNCED, SyncOperationStatus.FAILED))
+    }
+
+  private suspend fun hasUnsentChangesWith(vararg statuses: SyncOperationStatus): Boolean {
+    val (repository, _, queue) = createRepository()
+    statuses.forEachIndexed { index, status ->
+      queue.operations.add(SyncOperation(id = "op-$index", type = SyncOperationType.UPDATE, status = status))
+    }
+    return repository.hasUnsentChanges()
+  }
+
+  @Test
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun `when a local delete is not queued yet then the check waits for it and finds an unsent change`() =
+    runTest {
+      val (repository, cache, _) = createRepository()
+      cache.memos.add(Memo(name = "memos/1", content = "Content"))
+      val deleteGate = CompletableDeferred<Unit>()
+      cache.deleteMemoGate = deleteGate
+
+      launch { repository.deleteMemoLocally("memos/1") }
+      runCurrent()
+      val check = async { repository.hasUnsentChanges() }
+      runCurrent()
+      assertFalse(check.isCompleted)
+      deleteGate.complete(Unit)
+
+      assertTrue(check.await())
+    }
+
+  @Test
+  fun `when clearOnlineData then empties the cache and the queue whatever the operation status`() =
+    runTest {
+      val (repository, cache, queue) = createRepository()
+      cache.memos.add(Memo(name = "memos/1", content = "Content"))
+      SyncOperationStatus.entries.forEach { status ->
+        queue.operations.add(SyncOperation(id = "op-$status", type = SyncOperationType.UPDATE, memoName = "memos/1", status = status))
+      }
+
+      repository.clearOnlineData()
+
+      assertEquals(emptyList(), cache.memos.toList())
+      assertEquals(emptyList(), queue.operations.toList())
+    }
+
   // ========== Fake Implementations ==========
 
   private class FakeMemoCache : MemoCache {
     val memos = mutableListOf<Memo>()
     val deletedNames = mutableListOf<String>()
+
+    /** When set, deleteMemo suspends until it completes, so a local delete holds the repository lock */
+    var deleteMemoGate: CompletableDeferred<Unit>? = null
 
     override suspend fun readMemos(): List<Memo> = memos.toList()
 
@@ -575,6 +652,7 @@ class OfflineFirstMemosRepositoryTest {
     }
 
     override suspend fun deleteMemo(name: String) {
+      deleteMemoGate?.await()
       deletedNames.add(name)
       memos.removeAll { it.name == name }
     }

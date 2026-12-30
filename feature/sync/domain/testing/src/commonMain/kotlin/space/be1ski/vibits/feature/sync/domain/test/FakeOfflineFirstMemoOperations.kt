@@ -1,0 +1,34 @@
+package space.be1ski.vibits.feature.sync.domain.test
+
+import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
+
+class FakeOfflineFirstMemoOperations : OfflineFirstMemoOperations {
+  private val cachedMemos = mutableListOf<Memo>()
+  var clearOnlineDataFailure: Throwable? = null
+  var hasUnsentChangesResult: Result<Boolean> = Result.success(false)
+
+  override suspend fun createMemoLocally(content: String): Memo =
+    Memo(name = "local_${cachedMemos.size}", content = content).also { cachedMemos += it }
+
+  override suspend fun updateMemoLocally(
+    name: String,
+    content: String,
+  ): Memo {
+    deleteMemoLocally(name)
+    return Memo(name = name, content = content).also { cachedMemos += it }
+  }
+
+  override suspend fun deleteMemoLocally(name: String) {
+    cachedMemos.removeAll { it.name == name }
+  }
+
+  override suspend fun getCachedMemos(): List<Memo> = cachedMemos.toList()
+
+  override suspend fun hasUnsentChanges(): Boolean = hasUnsentChangesResult.getOrThrow()
+
+  override suspend fun clearOnlineData() {
+    clearOnlineDataFailure?.let { throw it }
+    cachedMemos.clear()
+  }
+}

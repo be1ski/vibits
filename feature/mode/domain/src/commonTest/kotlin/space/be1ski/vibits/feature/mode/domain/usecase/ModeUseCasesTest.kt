@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.mode.domain.usecase
 
+import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
@@ -8,6 +9,7 @@ import space.be1ski.vibits.feature.memos.domain.test.FakeMemoStorageManager
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
 import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -55,51 +57,94 @@ class ResetAppUseCaseTest {
     credentialsRepository: FakeCredentialsRepository = FakeCredentialsRepository(),
     preferencesRepository: FakePreferencesRepository = FakePreferencesRepository(),
     onboardingStore: FakeOnboardingStore = FakeOnboardingStore(),
-  ) = ResetAppUseCase(appModeRepository, credentialsRepository, preferencesRepository, onboardingStore)
+    offlineFirstMemoOperations: FakeOfflineFirstMemoOperations = FakeOfflineFirstMemoOperations(),
+  ) = ResetAppUseCase(appModeRepository, credentialsRepository, preferencesRepository, onboardingStore, offlineFirstMemoOperations)
 
   @Test
-  fun `when invoke then clears credentials`() {
-    val credentialsRepository =
-      FakeCredentialsRepository(
-        initial = Credentials(baseUrl = "https://example.com", token = "token"),
-      )
-    val useCase = createUseCase(credentialsRepository = credentialsRepository)
+  fun `when invoke then clears the online data`() =
+    runTest {
+      val offlineFirstMemoOperations = FakeOfflineFirstMemoOperations().apply { createMemoLocally("Old account memo") }
+      val useCase = createUseCase(offlineFirstMemoOperations = offlineFirstMemoOperations)
 
-    useCase()
+      useCase()
 
-    assertEquals(Credentials(baseUrl = "", token = ""), credentialsRepository.stored)
-  }
+      assertEquals(emptyList(), offlineFirstMemoOperations.getCachedMemos())
+    }
 
   @Test
-  fun `when invoke then sets mode to NotSelected`() {
-    val appModeRepository = FakeAppModeRepository(initial = AppMode.ONLINE)
-    val useCase = createUseCase(appModeRepository = appModeRepository)
+  fun `when clearing the online data fails then the failure propagates and the app is not reset`() =
+    runTest {
+      val credentials = Credentials(baseUrl = "https://example.com", token = "token")
+      val appModeRepository = FakeAppModeRepository(initial = AppMode.ONLINE)
+      val credentialsRepository = FakeCredentialsRepository(initial = credentials)
+      val preferencesRepository = FakePreferencesRepository()
+      val onboardingStore = FakeOnboardingStore(completed = true)
+      val useCase =
+        createUseCase(
+          appModeRepository = appModeRepository,
+          credentialsRepository = credentialsRepository,
+          preferencesRepository = preferencesRepository,
+          onboardingStore = onboardingStore,
+          offlineFirstMemoOperations =
+            FakeOfflineFirstMemoOperations().apply { clearOnlineDataFailure = IllegalStateException("database locked") },
+        )
 
-    useCase()
+      val error = assertFailsWith<IllegalStateException> { useCase() }
 
-    assertEquals(AppMode.NOT_SELECTED, appModeRepository.storedMode)
-  }
+      assertEquals("database locked", error.message)
+      assertEquals(AppMode.ONLINE, appModeRepository.storedMode)
+      assertEquals(credentials, credentialsRepository.stored)
+      assertEquals(0, preferencesRepository.saveCalls)
+      assertTrue(onboardingStore.isOnboardingCompleted())
+    }
 
   @Test
-  fun `when invoke then resets preferences`() {
-    val preferencesRepository = FakePreferencesRepository()
-    val useCase = createUseCase(preferencesRepository = preferencesRepository)
+  fun `when invoke then clears credentials`() =
+    runTest {
+      val credentialsRepository =
+        FakeCredentialsRepository(
+          initial = Credentials(baseUrl = "https://example.com", token = "token"),
+        )
+      val useCase = createUseCase(credentialsRepository = credentialsRepository)
 
-    useCase()
+      useCase()
 
-    assertEquals(1, preferencesRepository.saveCalls)
-  }
+      assertEquals(Credentials(baseUrl = "", token = ""), credentialsRepository.stored)
+    }
 
   @Test
-  fun `when invoke then resets onboarding`() {
-    val onboardingStore = FakeOnboardingStore()
-    onboardingStore.markOnboardingCompleted()
-    val useCase = createUseCase(onboardingStore = onboardingStore)
+  fun `when invoke then sets mode to NotSelected`() =
+    runTest {
+      val appModeRepository = FakeAppModeRepository(initial = AppMode.ONLINE)
+      val useCase = createUseCase(appModeRepository = appModeRepository)
 
-    useCase()
+      useCase()
 
-    assertEquals(1, onboardingStore.resetCalls)
-  }
+      assertEquals(AppMode.NOT_SELECTED, appModeRepository.storedMode)
+    }
+
+  @Test
+  fun `when invoke then resets preferences`() =
+    runTest {
+      val preferencesRepository = FakePreferencesRepository()
+      val useCase = createUseCase(preferencesRepository = preferencesRepository)
+
+      useCase()
+
+      assertEquals(1, preferencesRepository.saveCalls)
+    }
+
+  @Test
+  fun `when invoke then resets onboarding`() =
+    runTest {
+      val onboardingStore = FakeOnboardingStore()
+      onboardingStore.markOnboardingCompleted()
+      val useCase = createUseCase(onboardingStore = onboardingStore)
+
+      useCase()
+
+      assertEquals(1, onboardingStore.resetCalls)
+    }
 }
 
 class SwitchAppModeUseCaseTest {
@@ -265,6 +310,7 @@ class ResetAppWithMemosUseCaseTest {
     preferencesRepository: FakePreferencesRepository = FakePreferencesRepository(),
     onboardingStore: FakeOnboardingStore = FakeOnboardingStore(),
     memoStorageManager: FakeMemoStorageManager = FakeMemoStorageManager(),
+    offlineFirstMemoOperations: FakeOfflineFirstMemoOperations = FakeOfflineFirstMemoOperations(),
   ): Pair<ResetAppWithMemosUseCase, FakeMemoStorageManager> {
     val resetAppUseCase =
       ResetAppUseCase(
@@ -272,52 +318,68 @@ class ResetAppWithMemosUseCaseTest {
         credentialsRepository,
         preferencesRepository,
         onboardingStore,
+        offlineFirstMemoOperations,
       )
     val useCase = ResetAppWithMemosUseCase(resetAppUseCase, memoStorageManager)
     return useCase to memoStorageManager
   }
 
   @Test
-  fun `when invoke then calls resetApp`() {
-    val appModeRepository = FakeAppModeRepository(initial = AppMode.ONLINE)
-    val (useCase, _) = createUseCase(appModeRepository = appModeRepository)
+  fun `when invoke then calls resetApp`() =
+    runTest {
+      val appModeRepository = FakeAppModeRepository(initial = AppMode.ONLINE)
+      val (useCase, _) = createUseCase(appModeRepository = appModeRepository)
 
-    useCase()
+      useCase()
 
-    assertEquals(AppMode.NOT_SELECTED, appModeRepository.storedMode)
-  }
-
-  @Test
-  fun `when invoke then clears all memos`() {
-    val (useCase, memoStorageManager) = createUseCase()
-
-    useCase()
-
-    assertEquals(1, memoStorageManager.clearAllCalls)
-  }
+      assertEquals(AppMode.NOT_SELECTED, appModeRepository.storedMode)
+    }
 
   @Test
-  fun `when clearing memos fails then the failure propagates and the app is not reset`() {
-    val appModeRepository = FakeAppModeRepository(initial = AppMode.OFFLINE)
-    val credentialsRepository = FakeCredentialsRepository()
-    val preferencesRepository = FakePreferencesRepository()
-    val onboardingStore = FakeOnboardingStore(completed = true)
-    val memoStorageManager = FakeMemoStorageManager().apply { clearAllFailure = IllegalStateException("disk full") }
-    val (useCase, _) =
-      createUseCase(
-        appModeRepository = appModeRepository,
-        credentialsRepository = credentialsRepository,
-        preferencesRepository = preferencesRepository,
-        onboardingStore = onboardingStore,
-        memoStorageManager = memoStorageManager,
-      )
+  fun `when invoke then clears all memos`() =
+    runTest {
+      val (useCase, memoStorageManager) = createUseCase()
 
-    val error = assertFailsWith<IllegalStateException> { useCase() }
+      useCase()
 
-    assertEquals("disk full", error.message)
-    assertEquals(AppMode.OFFLINE, appModeRepository.storedMode)
-    assertEquals(0, credentialsRepository.saveCount)
-    assertEquals(0, preferencesRepository.saveCalls)
-    assertEquals(0, onboardingStore.resetCalls)
-  }
+      assertEquals(1, memoStorageManager.clearAllCalls)
+    }
+
+  @Test
+  fun `when invoke then clears the offline memos and the online data`() =
+    runTest {
+      val offlineFirstMemoOperations = FakeOfflineFirstMemoOperations().apply { createMemoLocally("Old account memo") }
+      val (useCase, memoStorageManager) = createUseCase(offlineFirstMemoOperations = offlineFirstMemoOperations)
+
+      useCase()
+
+      assertEquals(1, memoStorageManager.clearAllCalls)
+      assertEquals(emptyList(), offlineFirstMemoOperations.getCachedMemos())
+    }
+
+  @Test
+  fun `when clearing memos fails then the failure propagates and the app is not reset`() =
+    runTest {
+      val appModeRepository = FakeAppModeRepository(initial = AppMode.OFFLINE)
+      val credentialsRepository = FakeCredentialsRepository()
+      val preferencesRepository = FakePreferencesRepository()
+      val onboardingStore = FakeOnboardingStore(completed = true)
+      val memoStorageManager = FakeMemoStorageManager().apply { clearAllFailure = IllegalStateException("disk full") }
+      val (useCase, _) =
+        createUseCase(
+          appModeRepository = appModeRepository,
+          credentialsRepository = credentialsRepository,
+          preferencesRepository = preferencesRepository,
+          onboardingStore = onboardingStore,
+          memoStorageManager = memoStorageManager,
+        )
+
+      val error = assertFailsWith<IllegalStateException> { useCase() }
+
+      assertEquals("disk full", error.message)
+      assertEquals(AppMode.OFFLINE, appModeRepository.storedMode)
+      assertEquals(0, credentialsRepository.saveCount)
+      assertEquals(0, preferencesRepository.saveCalls)
+      assertEquals(0, onboardingStore.resetCalls)
+    }
 }
