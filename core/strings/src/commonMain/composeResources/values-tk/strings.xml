@@ -281,6 +281,8 @@
     <string name="msg_sync_conflict">Ýerli üýtgeşmeleriňiz server bilen gapma-garşy. Haýsy wersiýany saklamalydygyny saýlaň.</string>
     <string name="msg_sync_failed">Sinhronizasiýa şowsuz: %1$s</string>
     <string name="msg_syncing">Sinhronizasiýa edilýär...</string>
+    <string name="label_sync_failed">Sinhronizasiýa şowsuz</string>
+    <string name="label_synced">Sinhronizasiýa edildi</string>
     <string name="title_sync_conflict">Sinhronizasiýa gapma-garşylygy</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s elýeterli</string>

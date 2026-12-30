@@ -19,6 +19,11 @@ kotlin {
         implementation(project(":feature:homescreen"))
       }
     }
+    getByName("desktopTest") {
+      dependencies {
+        implementation(kotlin("test"))
+      }
+    }
   }
 }
 
