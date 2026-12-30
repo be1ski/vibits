@@ -15,7 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.elm.test.test
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -359,7 +359,7 @@ class OpenDayUiTest {
     name: String,
     content: String,
     created: LocalDate,
-  ) = noonMemo(name, content, created, TimeZone.currentSystemDefault())
+  ) = noonMemo(name, content, created, TimeZoneContext.System.currentTimeZone())
 
   private fun runApp(
     appState: AppState,

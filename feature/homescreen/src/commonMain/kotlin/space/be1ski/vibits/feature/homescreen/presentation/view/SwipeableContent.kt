@@ -15,7 +15,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.theme.LocalWideLayout
@@ -279,7 +279,7 @@ private fun handleMemoClick(
     }
     PostFilter.HABIT_TRACKING -> {
       val date = parseDailyDateFromContent(memo.content) ?: return
-      val configTimeline = ExtractHabitsConfigUseCase(memos, TimeZone.currentSystemDefault())
+      val configTimeline = ExtractHabitsConfigUseCase(memos, TimeZoneContext.System.currentTimeZone())
       openDayAction(configTimeline, date, DailyMemo(memo.name, memo.content))?.let(onHabitsAction)
     }
     else -> {
