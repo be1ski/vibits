@@ -8,8 +8,12 @@ import kotlinx.datetime.atStartOfDayIn
 import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
 import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
+import space.be1ski.vibits.feature.habits.domain.repository.DailyMarksQueue
+import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
 import space.be1ski.vibits.feature.onboarding.data.HabitPresetsDataSourceImpl
@@ -19,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class OnboardingUseCasesTest {
@@ -114,8 +119,7 @@ class OnboardingUseCasesTest {
             )
           createMemoResult = Result.success(Memo("memos/2", "daily content"))
         }
-      val createMemo = CreateMemoUseCase(memosRepository)
-      val useCase = CreateFirstCheckInUseCase(memosRepository, createMemo)
+      val useCase = firstCheckIn(memosRepository)
 
       val result = useCase(LocalDate(2026, 1, 29))
 
@@ -128,11 +132,66 @@ class OnboardingUseCasesTest {
     }
 
   @Test
+  fun `when the first check-in is made in a mode with a queue then its mark is queued and no memo is written`() =
+    runTest {
+      val memosRepository = repositoryWithWaterHabit()
+      val queued = mutableListOf<Pair<LocalDate, Map<String, Boolean>>>()
+      val useCase =
+        firstCheckIn(memosRepository) { date, marks, _ ->
+          queued += date to marks
+          listOf(SaveDailyMemoResult.Created(Memo("memos/day", "the text the queue shows")))
+        }
+
+      val result = useCase(LocalDate(2026, 1, 29))
+
+      assertTrue(result.isSuccess, "Expected success but got $result")
+      assertEquals(listOf(LocalDate(2026, 1, 29) to mapOf("#habits/water" to true)), queued)
+      assertEquals(0, memosRepository.createMemoCalls)
+    }
+
+  @Test
+  fun `when the first check-in cannot be saved then returns the exception of the write`() =
+    runTest {
+      val failure = Exception("disk full")
+      val memosRepository = repositoryWithWaterHabit().apply { createMemoResult = Result.failure(failure) }
+
+      val result = firstCheckIn(memosRepository)(LocalDate(2026, 1, 29))
+
+      assertSame(failure, result.exceptionOrNull())
+    }
+
+  @Test
+  fun `when the first check-in fails without an exception then returns the message`() =
+    runTest {
+      val failed = listOf(SaveDailyMemoResult.Error("not saved", exception = null))
+
+      val result = firstCheckIn(repositoryWithWaterHabit()) { _, _, _ -> failed }(LocalDate(2026, 1, 29))
+
+      assertEquals("not saved", result.exceptionOrNull()?.message)
+    }
+
+  private fun repositoryWithWaterHabit() =
+    FakeMemosRepository().apply {
+      cachedMemosResult =
+        listOf(
+          Memo(
+            name = "memos/1",
+            content = "#habits/config\nWater | #habits/water",
+            createTime = LocalDate(2026, 1, 28).atStartOfDayIn(TimeZone.UTC),
+          ),
+        )
+    }
+
+  private fun firstCheckIn(
+    memosRepository: MemosRepository,
+    queue: DailyMarksQueue = DailyMarksQueue { _, _, _ -> null },
+  ) = CreateFirstCheckInUseCase(memosRepository, SaveDailyHabitMemoUseCase(memosRepository, queue))
+
+  @Test
   fun `when create first check-in without habits then returns error`() =
     runTest {
       val memosRepository = FakeMemosRepository().apply { cachedMemosResult = emptyList() }
-      val createMemo = CreateMemoUseCase(memosRepository)
-      val useCase = CreateFirstCheckInUseCase(memosRepository, createMemo)
+      val useCase = firstCheckIn(memosRepository)
 
       val result = useCase(LocalDate(2026, 1, 29))
 
@@ -332,8 +391,7 @@ class OnboardingUseCasesTest {
             )
           createMemoResult = Result.failure(CancellationException("cancelled"))
         }
-      val createMemo = CreateMemoUseCase(memosRepository)
-      val useCase = CreateFirstCheckInUseCase(memosRepository, createMemo)
+      val useCase = firstCheckIn(memosRepository)
 
       assertFailsWith<CancellationException> {
         useCase(LocalDate(2026, 1, 29))

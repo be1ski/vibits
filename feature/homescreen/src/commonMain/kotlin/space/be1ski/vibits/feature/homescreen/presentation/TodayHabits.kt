@@ -11,6 +11,7 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 internal class TodayHabits(
   val config: List<HabitConfig>,
+  val configMemo: Memo?,
   val day: ContributionDay?,
 )
 
@@ -21,5 +22,9 @@ internal fun buildTodayHabits(
 ): TodayHabits {
   val config = ExtractHabitsConfigUseCase.forDate(habitsTimeline, date)?.habits.orEmpty()
   val dailyMemos = ExtractDailyMemosUseCase.forDate(memos, date)
-  return TodayHabits(config = config, day = buildHabitDay(date = date, habitsConfig = config, dailyMemos = dailyMemos))
+  return TodayHabits(
+    config = config,
+    configMemo = ExtractHabitsConfigUseCase.memoOf(habitsTimeline, date),
+    day = buildHabitDay(date = date, habitsConfig = config, dailyMemos = dailyMemos),
+  )
 }

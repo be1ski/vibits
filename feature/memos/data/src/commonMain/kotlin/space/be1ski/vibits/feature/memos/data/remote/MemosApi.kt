@@ -48,7 +48,7 @@ private const val MEMO_NAME_PREFIX = "memos/"
 
 private fun HttpResponse.requireSuccess(): HttpResponse = apply { if (!status.isSuccess()) throw MemosHttpException(status.value) }
 
-// DeleteMemo answers a missing memo with 404, gRPC NOT_FOUND and "memo not found" (Memos 26.10.0, 26.11.0, 26.11.2).
+// UpdateMemo (Memos 26.11.3) and DeleteMemo (26.10.0 to 26.11.3) answer a missing memo with 404, gRPC NOT_FOUND and "memo not found".
 // grpc-gateway answers an unknown route with the same code but "Not Found"; a proxy page has no JSON at all.
 // The body is read only for these two fields and never logged; any other shape counts as a plain 404.
 private suspend fun HttpResponse.isMemoNotFound(): Boolean =
@@ -136,26 +136,31 @@ class MemosApi(
     }.getOrThrow()
   }
 
+  /** @return null when the server has no memo of this name */
   suspend fun updateMemo(
     baseUrl: String,
     token: String,
     name: String,
     content: String,
-  ): MemoDto {
+  ): MemoDto? {
     val fullUrl = "${baseUrl.normalizeBaseUrl()}/api/$name"
     Log.i(TAG, "PATCH $fullUrl")
     return runSuspendCatching {
-      val response: MemoDto =
-        httpClient
-          .patch(fullUrl) {
-            header(HttpHeaders.Authorization, "Bearer $token")
-            parameter("updateMask", "content")
-            contentType(ContentType.Application.Json)
-            setBody(UpdateMemoRequestDto(content = content))
-          }.requireSuccess()
-          .body()
-      Log.i(TAG, "PATCH $fullUrl -> OK")
-      response
+      val response =
+        httpClient.patch(fullUrl) {
+          header(HttpHeaders.Authorization, "Bearer $token")
+          parameter("updateMask", "content")
+          contentType(ContentType.Application.Json)
+          setBody(UpdateMemoRequestDto(content = content))
+        }
+      if (response.isMemoNotFound()) {
+        Log.i(TAG, "PATCH $fullUrl -> no such memo")
+        null
+      } else {
+        val memo: MemoDto = response.requireSuccess().body()
+        Log.i(TAG, "PATCH $fullUrl -> OK")
+        memo
+      }
     }.onFailure { e ->
       Log.e(TAG, "PATCH $fullUrl -> FAILED", e)
     }.getOrThrow()

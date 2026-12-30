@@ -34,7 +34,7 @@ class SaveHabitsConfigMemoUseCaseTest {
         }
       val useCase = SaveHabitsConfigMemoUseCase(repository)
 
-      val result = useCase("#habits/config\nExercise | #habits/exercise")
+      val result = useCase("#habits/config\nExercise | #habits/exercise", openedMemo = null)
 
       assertTrue(result is SaveConfigMemoResult.Created)
       assertEquals(expectedMemo, result.memo)
@@ -63,12 +63,53 @@ class SaveHabitsConfigMemoUseCaseTest {
         }
       val useCase = SaveHabitsConfigMemoUseCase(repository)
 
-      val result = useCase("#habits/config\nExercise | #habits/exercise\nReading | #habits/reading")
+      val result = useCase("#habits/config\nExercise | #habits/exercise\nReading | #habits/reading", openedMemo = null)
 
       assertTrue(result is SaveConfigMemoResult.Updated)
       assertEquals(updatedMemo, result.memo)
       assertEquals(0, repository.createMemoCalls)
       assertEquals(1, repository.updateMemoCalls)
+    }
+
+  @Test
+  fun `when the settings changed on another device while the dialog was open then the update starts from their present text`() =
+    runTest {
+      val opened = Memo("memos/config", "#habits/config\n\nGym | #habits/gym", createTime = todayInstant)
+      val present = opened.copy(content = "#habits/config\n\nRead | #habits/read")
+      val repository = FakeMemosRepository().apply { cachedMemosResult = listOf(present) }
+
+      SaveHabitsConfigMemoUseCase(repository)("#habits/config\n\nWater | #habits/water", opened)
+
+      assertEquals(present to "#habits/config\n\nWater | #habits/water", repository.lastUpdate)
+      assertEquals(0, repository.createMemoCalls)
+    }
+
+  @Test
+  fun `when the settings were deleted while the dialog was open and others of today arrived then the opened ones are updated`() =
+    runTest {
+      val opened = Memo("memos/config", "#habits/config\n\nGym | #habits/gym", createTime = todayInstant)
+      val arrived = Memo("memos/other", "#habits/config\n\nRead | #habits/read", createTime = todayInstant + 1.hours)
+      val repository = FakeMemosRepository().apply { cachedMemosResult = listOf(arrived) }
+
+      SaveHabitsConfigMemoUseCase(repository)("#habits/config\n\nWater | #habits/water", opened)
+
+      assertEquals(opened to "#habits/config\n\nWater | #habits/water", repository.lastUpdate)
+      assertEquals(0, repository.createMemoCalls)
+    }
+
+  @Test
+  fun `when midnight passed while the dialog was open then the new day gets a memo of its own, also when the opened one is gone`() =
+    runTest {
+      val opened = Memo("memos/config", "#habits/config\n\nGym | #habits/gym", createTime = yesterdayInstant)
+      val ofToday = Memo("memos/other", "#habits/config\n\nRead | #habits/read", createTime = todayInstant)
+      listOf(listOf(opened), emptyList(), listOf(ofToday), listOf(opened, ofToday)).forEach { cachedMemos ->
+        val repository = FakeMemosRepository().apply { cachedMemosResult = cachedMemos }
+
+        val result = SaveHabitsConfigMemoUseCase(repository)("#habits/config\n\nWater | #habits/water", opened)
+
+        assertTrue(result is SaveConfigMemoResult.Created)
+        assertEquals(0, repository.updateMemoCalls)
+      }
     }
 
   @Test
@@ -89,7 +130,7 @@ class SaveHabitsConfigMemoUseCaseTest {
         }
       val useCase = SaveHabitsConfigMemoUseCase(repository)
 
-      val result = useCase("#habits/config\nExercise | #habits/exercise\nReading | #habits/reading")
+      val result = useCase("#habits/config\nExercise | #habits/exercise\nReading | #habits/reading", openedMemo = null)
 
       assertTrue(result is SaveConfigMemoResult.Created)
       assertEquals(expectedMemo, result.memo)
@@ -107,7 +148,7 @@ class SaveHabitsConfigMemoUseCaseTest {
         }
       val useCase = SaveHabitsConfigMemoUseCase(repository)
 
-      val result = useCase("#habits/config\nExercise | #habits/exercise")
+      val result = useCase("#habits/config\nExercise | #habits/exercise", openedMemo = null)
 
       assertTrue(result is SaveConfigMemoResult.Error)
       assertEquals("Network error", result.message)
@@ -124,7 +165,7 @@ class SaveHabitsConfigMemoUseCaseTest {
       val useCase = SaveHabitsConfigMemoUseCase(repository)
 
       assertFailsWith<CancellationException> {
-        useCase("#habits/config\nExercise | #habits/exercise")
+        useCase("#habits/config\nExercise | #habits/exercise", openedMemo = null)
       }
     }
 
@@ -155,7 +196,7 @@ class SaveHabitsConfigMemoUseCaseTest {
         }
       val useCase = SaveHabitsConfigMemoUseCase(repository)
 
-      val result = useCase("#habits/config\nExercise | #habits/exercise\nReading | #habits/reading")
+      val result = useCase("#habits/config\nExercise | #habits/exercise\nReading | #habits/reading", openedMemo = null)
 
       assertTrue(result is SaveConfigMemoResult.Updated)
       assertEquals(updatedMemo, result.memo)
@@ -178,7 +219,7 @@ class SaveHabitsConfigMemoUseCaseTest {
         }
       val useCase = SaveHabitsConfigMemoUseCase(repository)
 
-      val result = useCase("#habits/config\nExercise | #habits/exercise")
+      val result = useCase("#habits/config\nExercise | #habits/exercise", openedMemo = null)
 
       assertTrue(result is SaveConfigMemoResult.Created)
       assertEquals(1, repository.createMemoCalls)
@@ -190,12 +231,12 @@ class SaveHabitsConfigMemoUseCaseTest {
       val repository = StatefulFakeRepository()
       val useCase = SaveHabitsConfigMemoUseCase(repository)
 
-      val result1 = useCase("#habits/config\nExercise | #habits/exercise")
+      val result1 = useCase("#habits/config\nExercise | #habits/exercise", openedMemo = null)
       assertTrue(result1 is SaveConfigMemoResult.Created)
       assertEquals(1, repository.createCount)
 
       // Second call sees the first memo in cachedMemos and updates
-      val result2 = useCase("#habits/config\nExercise | #habits/exercise\nReading | #habits/reading")
+      val result2 = useCase("#habits/config\nExercise | #habits/exercise\nReading | #habits/reading", openedMemo = null)
       assertTrue(result2 is SaveConfigMemoResult.Updated)
       assertEquals(1, repository.createCount)
       assertEquals(1, repository.updateCount)
@@ -229,17 +270,18 @@ private class StatefulFakeRepository : MemosRepository {
   }
 
   override suspend fun updateMemo(
-    name: String,
+    memo: Memo,
     content: String,
   ): Memo {
     updateCount++
-    val index = memos.indexOfFirst { it.name == name }
+    val index = memos.indexOfFirst { it.name == memo.name }
     val updated = memos[index].copy(content = content)
     memos[index] = updated
     return updated
   }
 
-  override suspend fun deleteMemo(name: String) {
-    memos.removeAll { it.name == name }
+  override suspend fun deleteMemo(memo: Memo): String {
+    memos.removeAll { it.name == memo.name }
+    return memo.name
   }
 }

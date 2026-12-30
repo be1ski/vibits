@@ -21,28 +21,19 @@ class OfflineMemosRepository(
   override suspend fun cachedMemos(): List<Memo> = loadMemos()
 
   override suspend fun updateMemo(
-    name: String,
+    memo: Memo,
     content: String,
   ): Memo {
     val data = storage.load()
-    val now = Clock.System.now()
-    val nowString = now.toString()
-
-    val updatedMemos =
-      data.memos.map { dto ->
-        if (dto.name == name) {
-          dto.copy(content = content, updateTime = nowString)
-        } else {
-          dto
-        }
-      }
+    // Deleted while its editor was open: the text the user saves is kept.
+    val isDeleted = data.memos.none { it.name == memo.name }
+    val storedMemos = if (isDeleted) data.memos + OfflineMemoDto(memo.name, createTime = memo.createTime?.toString()) else data.memos
+    val now = Clock.System.now().toString()
+    val updatedMemos = storedMemos.map { if (it.name == memo.name) it.copy(content = content, updateTime = now) else it }
 
     storage.save(data.copy(memos = updatedMemos))
 
-    return updatedMemos
-      .find { it.name == name }
-      ?.let { toDomain(it) }
-      ?: Memo(name = name, content = content, updateTime = now)
+    return toDomain(updatedMemos.first { it.name == memo.name })
   }
 
   @OptIn(ExperimentalUuidApi::class)
@@ -66,10 +57,11 @@ class OfflineMemosRepository(
     return toDomain(newMemo)
   }
 
-  override suspend fun deleteMemo(name: String) {
+  override suspend fun deleteMemo(memo: Memo): String {
     val data = storage.load()
-    val filteredMemos = data.memos.filter { it.name != name }
+    val filteredMemos = data.memos.filter { it.name != memo.name }
     storage.save(data.copy(memos = filteredMemos))
+    return memo.name
   }
 
   private fun loadMemos(): List<Memo> {

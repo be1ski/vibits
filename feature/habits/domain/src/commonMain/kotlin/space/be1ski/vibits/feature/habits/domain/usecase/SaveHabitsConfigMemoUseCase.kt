@@ -8,6 +8,7 @@ import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.habits.domain.model.SaveConfigMemoResult
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 
 private const val TAG = "SaveHabitsConfigMemo"
@@ -17,17 +18,28 @@ private const val TAG = "SaveHabitsConfigMemo"
 class SaveHabitsConfigMemoUseCase(
   private val memosRepository: MemosRepository,
 ) {
-  suspend operator fun invoke(content: String): SaveConfigMemoResult =
+  /**
+   * @param openedMemo Config memo of today when the user opened the settings, null when there was none
+   */
+  suspend operator fun invoke(
+    content: String,
+    openedMemo: Memo?,
+  ): SaveConfigMemoResult =
     runSuspendCatching {
-      val timeZone = TimeZoneContext.System.currentTimeZone()
-      val today = currentLocalDate()
       val cachedMemos = memosRepository.cachedMemos()
-      val configEntries = ExtractHabitsConfigUseCase(cachedMemos, timeZone)
-      val todayEntry = configEntries.lastOrNull { it.date == today }
+      val memo =
+        when {
+          openedMemo == null -> memoOfToday(cachedMemos)
+          // Midnight has passed since the opening: settings of today from another device are not what the user has changed.
+          memoOfToday(listOf(openedMemo)) == null -> null
+          // Deleted on another device meanwhile: another memo would hide that from the user, a change of the opened one makes the sync ask.
+          cachedMemos.none { it.name == openedMemo.name } -> openedMemo
+          else -> memoOfToday(cachedMemos)
+        }
 
-      if (todayEntry != null) {
-        Log.d(TAG, "Found today's config memo: ${todayEntry.memo.name}, updating")
-        val updated = memosRepository.updateMemo(todayEntry.memo.name, content)
+      if (memo != null) {
+        Log.d(TAG, "Updating today's config memo: ${memo.name}")
+        val updated = memosRepository.updateMemo(memo, content)
         SaveConfigMemoResult.Updated(updated)
       } else {
         Log.d(TAG, "No config memo for today, creating new one")
@@ -38,4 +50,9 @@ class SaveHabitsConfigMemoUseCase(
       Log.e(TAG, "Failed to save config memo", e)
       SaveConfigMemoResult.Error(e.message ?: "Failed to save config memo", e)
     }
+
+  private fun memoOfToday(memos: List<Memo>): Memo? {
+    val entries = ExtractHabitsConfigUseCase(memos, TimeZoneContext.System.currentTimeZone())
+    return ExtractHabitsConfigUseCase.memoOf(entries, currentLocalDate())
+  }
 }

@@ -4,15 +4,15 @@ import dev.zacsweers.metro.Inject
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
-import space.be1ski.vibits.feature.habits.domain.buildDailyContent
+import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
-import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
 
 @Inject
 class CreateFirstCheckInUseCase(
   private val memosRepository: MemosRepository,
-  private val createMemo: CreateMemoUseCase,
+  private val saveDailyHabitMemo: SaveDailyHabitMemoUseCase,
 ) {
   suspend operator fun invoke(date: LocalDate): Result<Unit> =
     runSuspendCatching {
@@ -27,8 +27,7 @@ class CreateFirstCheckInUseCase(
         latestConfig.habits.firstOrNull()
           ?: error("Config has no habits")
 
-      val selections = mapOf(firstHabit.tag to true)
-      val content = buildDailyContent(date, latestConfig.habits, selections)
-      createMemo(content)
+      val results = saveDailyHabitMemo(date, mapOf(firstHabit.tag to true), isDeleteConfirmed = false)
+      results.filterIsInstance<SaveDailyMemoResult.Error>().forEach { throw it.exception ?: IllegalStateException(it.message) }
     }
 }

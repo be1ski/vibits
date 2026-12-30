@@ -6,6 +6,7 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
+import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 
@@ -59,21 +60,13 @@ sealed interface MemosAction : Action {
     data class RemoteMemosFailed(
       val failure: ServerFailure,
       val memos: List<Memo>?,
+      val conflicts: List<SyncConflict>?,
     ) : Loading
   }
 
   sealed interface Crud : MemosAction {
-    data class CreateMemo(
-      val content: String,
-    ) : Crud
-
-    data class UpdateMemo(
-      val name: String,
-      val content: String,
-    ) : Crud
-
     data class DeleteMemo(
-      val name: String,
+      val memo: Memo,
     ) : Crud
 
     data class MemoCreated(
@@ -81,13 +74,17 @@ sealed interface MemosAction : Action {
       val attemptId: Int?,
     ) : Crud
 
+    /** [shownName] is the one the screen has: a sync can have given the memo another name meanwhile. */
     data class MemoUpdated(
       val memo: Memo,
+      val shownName: String,
       val attemptId: Int?,
     ) : Crud
 
+    /** [name] and [shownName] differ as in [MemoUpdated]. */
     data class MemoDeleted(
       val name: String,
+      val shownName: String,
     ) : Crud
 
     data class OperationFailed(
@@ -137,33 +134,28 @@ sealed interface MemosAction : Action {
 
     data class SyncCompleted(
       val memos: List<Memo>,
-    ) : Sync
-
-    data class SyncConflictDetected(
       val conflicts: List<SyncConflict>,
-      val memos: List<Memo>,
     ) : Sync
 
     data class SyncFailed(
       val failure: ServerFailure,
       val memos: List<Memo>?,
+      val conflicts: List<SyncConflict>?,
     ) : Sync
 
     data class SyncStatusUpdated(
       val status: SyncStatus,
     ) : Sync
 
-    /** User chose to keep local changes. */
-    data object ResolveKeepLocal : Sync
-
-    /** User chose to keep server data for the conflicts the dialog showed. */
-    data class ResolveKeepServer(
-      val operationIds: Set<String>,
+    /** The answer of the user to the conflicts the dialog showed. */
+    data class ResolveConflicts(
+      val conflicts: List<SyncConflict>,
+      val choice: ConflictChoice,
     ) : Sync
 
     data object DismissConflictDialog : Sync
 
-    data object ShowSyncLogDialog : Sync
+    data object SyncStatusClicked : Sync
 
     data object DismissSyncLogDialog : Sync
   }

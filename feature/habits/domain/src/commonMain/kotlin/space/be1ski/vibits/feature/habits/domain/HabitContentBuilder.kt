@@ -15,15 +15,6 @@ private val EMPTY_LINE_REGEX = Regex("(?:[-*]\\s*(?:\\[[ xX]\\])?)?")
 fun emptyDailyContent(date: LocalDate): String = "${PostTags.HABITS_DAILY} $date\n\n"
 
 /**
- * Builds the content for a daily habits memo.
- */
-fun buildDailyContent(
-  date: LocalDate,
-  habitsConfig: List<HabitConfig>,
-  selections: Map<HabitTag, IsSelected>,
-): String = setHabitMarks(emptyDailyContent(date), habitsConfig.associate { it.tag to (selections[it.tag] == true) })
-
-/**
  * Sets [marks] in the content of a daily memo. Only marks in another state are edited; everything else stays as it is.
  */
 fun setHabitMarks(
@@ -34,7 +25,10 @@ fun setHabitMarks(
   val changes = marks.filter { (tag, selected) -> selected != (tag in done) }
   if (changes.isEmpty()) return content
   val normalized = content.lines().joinToString("\n")
-  return appendTags(removeTags(normalized, changes.keys), changes.filterValues { it }.keys)
+  val edited = removeTags(normalized, changes.keys)
+  // Without the tag before it a box can start the line, and then the habit behind the box would no longer be done.
+  val wanted = done - changes.keys + changes.filterValues { it }.keys
+  return appendTags(edited, wanted - extractDoneHabitTags(edited))
 }
 
 private fun removeTags(

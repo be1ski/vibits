@@ -30,7 +30,7 @@ class WriteFailureUiTest {
       writeTest(language) { graph ->
         graph.fakes.repository.deleteMemoResult = Result.failure(diskFull)
 
-        send(graph, MemosAction.Crud.DeleteMemo("memos/1"))
+        send(graph, MemosAction.Crud.DeleteMemo(memo))
 
         onNodeWithText(line).assertExists()
         onNode(hasText("No space left on device", substring = true)).assertDoesNotExist()
@@ -61,11 +61,11 @@ class WriteFailureUiTest {
   fun `when a failed delete is repeated without a server and works then the line is gone`() =
     writeTest("en") { graph ->
       graph.fakes.repository.deleteMemoResult = Result.failure(diskFull)
-      send(graph, MemosAction.Crud.DeleteMemo("memos/1"))
+      send(graph, MemosAction.Crud.DeleteMemo(memo))
       onNodeWithText("Couldn't delete the memo. Try again.").assertExists()
 
-      graph.fakes.repository.deleteMemoResult = Result.success(Unit)
-      send(graph, MemosAction.Crud.DeleteMemo("memos/1"))
+      graph.fakes.repository.deleteMemoResult = null
+      send(graph, MemosAction.Crud.DeleteMemo(memo))
 
       onNodeWithText("Couldn't delete the memo. Try again.").assertDoesNotExist()
     }

@@ -66,7 +66,7 @@ class MemosEffectHandlerTest {
   fun `when the server load succeeds then RemoteMemosLoaded has the memos of the sync`() =
     runTest {
       val expectedMemos = listOf(Memo(name = "memos/1", content = "remote"))
-      val syncEngine = FakeSyncEngine().apply { performSyncResult = SyncResult.Success(expectedMemos) }
+      val syncEngine = FakeSyncEngine().apply { performSyncResult = SyncResult.Success(expectedMemos, emptyList()) }
 
       val actions = createHandler(syncEngine = syncEngine)(MemosEffect.LoadRemoteMemos).toList()
 
@@ -76,11 +76,15 @@ class MemosEffectHandlerTest {
   @Test
   fun `when the server load fails then RemoteMemosFailed carries no status`() =
     runTest {
-      val syncEngine = FakeSyncEngine().apply { performSyncResult = SyncResult.Error("boom", IllegalStateException("boom"), memos = null) }
+      val syncEngine =
+        FakeSyncEngine().apply {
+          performSyncResult =
+            SyncResult.Error("boom", IllegalStateException("boom"), memos = null, conflicts = null)
+        }
 
       val actions = createHandler(syncEngine = syncEngine)(MemosEffect.LoadRemoteMemos).toList()
 
-      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD), null)), actions)
+      assertEquals(listOf(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD), null, null)), actions)
     }
 
   @Test
@@ -125,10 +129,11 @@ class MemosEffectHandlerTest {
 
       val actions =
         handler(
-          MemosEffect.UpdateMemo(name = "memos/1", content = "updated", attemptId = 8),
+          MemosEffect.UpdateMemo(Memo("memos/1", "opened text"), content = "updated", attemptId = 8),
         ).toList()
 
-      assertEquals(listOf(MemosAction.Crud.MemoUpdated(expectedMemo, 8)), actions)
+      assertEquals(listOf(MemosAction.Crud.MemoUpdated(expectedMemo, "memos/1", 8)), actions)
+      assertEquals(Memo("memos/1", "opened text") to "updated", memosRepo.lastUpdate)
     }
 
   @Test
@@ -142,7 +147,7 @@ class MemosEffectHandlerTest {
 
       val actions =
         handler(
-          MemosEffect.UpdateMemo(name = "memos/1", content = "updated", attemptId = 8),
+          MemosEffect.UpdateMemo(Memo("memos/1", "opened text"), content = "updated", attemptId = 8),
         ).toList()
 
       assertTrue(actions[0] is MemosAction.Crud.OperationFailed)
@@ -153,13 +158,14 @@ class MemosEffectHandlerTest {
     runTest {
       val memosRepo =
         FakeMemosRepository().apply {
-          deleteMemoResult = Result.success(Unit)
+          deleteMemoResult = Result.success("memos/1")
         }
       val handler = createHandler(memosRepository = memosRepo)
 
-      val actions = handler(MemosEffect.DeleteMemo(name = "memos/1")).toList()
+      val actions = handler(MemosEffect.DeleteMemo(Memo("memos/1", "opened text"))).toList()
 
-      assertEquals(listOf(MemosAction.Crud.MemoDeleted("memos/1")), actions)
+      assertEquals(listOf(MemosAction.Crud.MemoDeleted("memos/1", "memos/1")), actions)
+      assertEquals(Memo("memos/1", "opened text"), memosRepo.lastDelete)
     }
 
   @Test
@@ -171,7 +177,7 @@ class MemosEffectHandlerTest {
         }
       val handler = createHandler(memosRepository = memosRepo)
 
-      val actions = handler(MemosEffect.DeleteMemo(name = "memos/1")).toList()
+      val actions = handler(MemosEffect.DeleteMemo(Memo("memos/1", "opened text"))).toList()
 
       assertTrue(actions[0] is MemosAction.Crud.OperationFailed)
     }

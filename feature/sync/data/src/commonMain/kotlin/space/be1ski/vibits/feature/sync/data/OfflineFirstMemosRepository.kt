@@ -3,15 +3,24 @@ package space.be1ski.vibits.feature.sync.data
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.platform.di.AppScope
 import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.feature.habits.domain.dailyMemoChanges
+import space.be1ski.vibits.feature.habits.domain.model.HabitTag
+import space.be1ski.vibits.feature.habits.domain.model.IsSelected
+import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
+import space.be1ski.vibits.feature.sync.domain.model.DayMarks
 import space.be1ski.vibits.feature.sync.domain.model.OperationId
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
+import space.be1ski.vibits.feature.sync.domain.model.dayMarks
+import space.be1ski.vibits.feature.sync.domain.model.days
+import space.be1ski.vibits.feature.sync.domain.model.unsentInEffect
 import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import space.be1ski.vibits.feature.sync.domain.usecase.ApplyUnsentOperationsUseCase
@@ -38,28 +47,61 @@ class OfflineFirstMemosRepository(
     write {
       val now = Clock.System.now()
       val memo = Memo(name = newMemoName(), content = content, createTime = now, updateTime = now)
-      syncQueue.addOperation(newOperation(SyncOperationType.CREATE, memo.name, content, now))
+      syncQueue.addOperation(newOperation(SyncOperationType.CREATE, memo.name, content, baseContent = null, now))
       Log.d(TAG, "Queued CREATE: ${memo.name}")
       memo
     }
 
   override suspend fun updateMemoLocally(
-    name: String,
+    memo: Memo,
     content: String,
   ): Memo =
     write {
+      val cachedMemos = memoCache.readMemos()
       val queued = syncQueue.getAllOperations()
-      val update = newOperation(SyncOperationType.UPDATE, name, content, Clock.System.now())
+      val name = write.presentName(memo, cachedMemos, queued)
+      val update = newOperation(SyncOperationType.UPDATE, name, content, baseContent = memo.content, Clock.System.now())
+      // Without the deletes that this update takes back: the memo has its date from the operation that made it.
+      val dated = cachedMemos + ApplyUnsentOperationsUseCase(cachedMemos, (queued + update).unsentInEffect() - update)
+      // A load has removed the memo under its open editor: the view and the question of the sync need its date.
+      val removedMemo = if (dated.any { it.name == name }) null else memo.copy(name = name).also { memoCache.upsertMemo(it) }
       syncQueue.addOperation(update)
       Log.d(TAG, "Queued UPDATE: $name")
       // Not read back: the Web build keeps neither the cache nor the queue.
-      ApplyUnsentOperationsUseCase(memoCache.readMemos(), queued + update).first { it.name == name }
+      ApplyUnsentOperationsUseCase(cachedMemos + listOfNotNull(removedMemo), queued + update).first { it.name == name }
     }
 
-  override suspend fun deleteMemoLocally(name: String) =
+  override suspend fun deleteMemoLocally(memo: Memo): String =
     write {
-      syncQueue.addOperation(newOperation(SyncOperationType.DELETE, name, content = null, Clock.System.now()))
+      val name = write.presentName(memo, memoCache.readMemos(), syncQueue.getAllOperations())
+      syncQueue.addOperation(newOperation(SyncOperationType.DELETE, name, content = null, baseContent = memo.content, Clock.System.now()))
       Log.d(TAG, "Queued DELETE: $name")
+      name
+    }
+
+  override suspend fun queueMarks(
+    date: LocalDate,
+    marks: Map<HabitTag, IsSelected>,
+    isDeleteConfirmed: Boolean,
+  ): List<SaveDailyMemoResult> =
+    write {
+      val cachedMemos = memoCache.readMemos()
+      val queued = syncQueue.getAllOperations()
+      val shown = ApplyUnsentOperationsUseCase(cachedMemos, queued)
+      // The view can have what the click asks for by now. Queued all the same, it would undo a later change of another device.
+      val newMarks = marks.filter { (tag, isSelected) -> dailyMemoChanges(shown, date, mapOf(tag to isSelected)).isNotEmpty() }
+      val operation = queued.marksOperation(cachedMemos, date, newMarks)
+      // Not read back after the write: the Web build keeps neither the cache nor the queue.
+      val changes = changesBetween(shown, ApplyUnsentOperationsUseCase(cachedMemos, queued.with(operation)))
+      when {
+        newMarks.isEmpty() -> emptyList()
+        !isDeleteConfirmed && changes.any { it is SaveDailyMemoResult.Deleted } -> listOf(SaveDailyMemoResult.DeleteNotConfirmed)
+        else -> {
+          syncQueue.addOperation(operation)
+          Log.d(TAG, "Queued MARKS of $date: ${operation.id}")
+          changes
+        }
+      }
     }
 
   override suspend fun getCachedMemos(): List<Memo> =
@@ -81,7 +123,12 @@ class OfflineFirstMemosRepository(
   ): Boolean =
     write.clear(
       block = {
-        isAllowed().also { if (it) clearCacheAndQueue() }
+        isAllowed().also {
+          if (it) {
+            memoCache.clear()
+            syncQueue.clearOperations(syncedOnly = false)
+          }
+        }
       },
       afterwards = {
         // Not inside the transaction: until the commit the clearing can still be rolled back.
@@ -91,20 +138,63 @@ class OfflineFirstMemosRepository(
     )
 
   private suspend fun hasUnsentOperations(): Boolean = syncQueue.getAllOperations().any { it.status != SyncOperationStatus.SYNCED }
+}
 
-  private suspend fun clearCacheAndQueue() {
-    memoCache.clear()
-    syncQueue.clearOperations(syncedOnly = false)
-  }
+private fun LocalWrites.presentName(
+  memo: Memo,
+  cachedMemos: List<Memo>,
+  queued: List<SyncOperation>,
+): String = presentName(memo.name) { name -> cachedMemos.any { it.name == name } || queued.any { it.isUnsent && it.memoName == name } }
+
+private fun List<SyncOperation>.marksOperation(
+  cachedMemos: List<Memo>,
+  date: LocalDate,
+  marks: Map<HabitTag, IsSelected>,
+): SyncOperation =
+  waitingMarksWith(date, marks)
+    // A load can move a memo to this day under an open editor: its change names the old day, but would hide the marks.
+    ?.takeIf { dailyMemoChanges(ApplyUnsentOperationsUseCase(cachedMemos, with(it)), date, marks).isEmpty() }
+    ?: newOperation(SyncOperationType.MARKS, newMemoName(), DayMarks(date, marks).toContent(), baseContent = null, Clock.System.now())
+
+/** Marks behind a change of the day's text must stay behind it, so only the last operation of the day can take them in. */
+private fun List<SyncOperation>.waitingMarksWith(
+  date: LocalDate,
+  marks: Map<HabitTag, IsSelected>,
+): SyncOperation? {
+  val last = lastOrNull { it.isUnsent && date in it.days() }?.takeIf { it.status == SyncOperationStatus.PENDING }
+  return last?.dayMarks()?.let { last.copy(content = DayMarks(date, it.marks + marks).toContent()) }
+}
+
+/** An operation of a known ID keeps its place, as in the queue. */
+private fun List<SyncOperation>.with(operation: SyncOperation): List<SyncOperation> =
+  if (any { it.id == operation.id }) map { if (it.id == operation.id) operation else it } else this + operation
+
+private fun changesBetween(
+  before: List<Memo>,
+  after: List<Memo>,
+): List<SaveDailyMemoResult> {
+  val oldTexts = before.associate { it.name to it.content }
+  val written = after.filter { it.content != oldTexts[it.name] }
+  val deletedNames = oldTexts.keys - after.map { it.name }.toSet()
+  return written.map { if (it.name in oldTexts) SaveDailyMemoResult.Updated(it) else SaveDailyMemoResult.Created(it) } +
+    deletedNames.map { SaveDailyMemoResult.Deleted(it) }
 }
 
 /** The server takes the part after "memos/" as the ID of the memo, so the name never changes. */
 @OptIn(ExperimentalUuidApi::class)
 internal fun newMemoName(): String = "memos/${Uuid.random()}"
 
-internal fun newOperation(
+private fun newOperation(
   type: SyncOperationType,
   name: String,
   content: String?,
+  baseContent: String?,
   createdAt: Instant,
-) = SyncOperation(id = OperationId.generate(), type = type, memoName = name, content = content, createdAt = createdAt)
+) = SyncOperation(
+  id = OperationId.generate(),
+  type = type,
+  memoName = name,
+  content = content,
+  baseContent = baseContent,
+  createdAt = createdAt,
+)

@@ -28,7 +28,7 @@ class MemosWriteEffectHandlerTest {
   private fun createHandler(
     createMemoResult: Result<Memo> = Result.success(testMemo),
     updateMemoResult: Result<Memo> = Result.success(testMemo),
-    deleteMemoResult: Result<Unit> = Result.success(Unit),
+    deleteMemoResult: Result<String>? = null,
   ): MemosWriteEffectHandler {
     val repository = FakeMemosRepository()
     repository.createMemoResult = createMemoResult
@@ -73,19 +73,14 @@ class MemosWriteEffectHandlerTest {
   // ========== UpdateMemo Tests ==========
 
   @Test
-  fun `when UpdateMemo succeeds then emits MemoUpdated`() =
+  fun `when UpdateMemo succeeds then MemoUpdated has the updated memo and the name on the screen`() =
     runTest {
-      val updatedMemo = Memo(name = "memos/1", content = "updated content")
-      val handler = createHandler(updateMemoResult = Result.success(updatedMemo))
+      val renamed = Memo(name = "memos/renamed", content = "updated content")
+      val handler = createHandler(updateMemoResult = Result.success(renamed))
 
-      val actions = handler(MemosEffect.UpdateMemo("memos/1", "updated content", 8)).toList()
+      val actions = handler(MemosEffect.UpdateMemo(Memo("memos/1", "test content"), "updated content", 8)).toList()
 
-      assertEquals(1, actions.size)
-      assertIs<MemosAction.Crud.MemoUpdated>(actions[0])
-      val action = actions[0] as MemosAction.Crud.MemoUpdated
-      assertEquals("memos/1", action.memo.name)
-      assertEquals("updated content", action.memo.content)
-      assertEquals(8, action.attemptId)
+      assertEquals(listOf<MemosAction>(MemosAction.Crud.MemoUpdated(renamed, "memos/1", 8)), actions)
     }
 
   @Test
@@ -93,7 +88,7 @@ class MemosWriteEffectHandlerTest {
     runTest {
       val handler = createHandler(updateMemoResult = Result.failure(RuntimeException("No space left on device")))
 
-      val actions = handler(MemosEffect.UpdateMemo("memos/1", "content", 8)).toList()
+      val actions = handler(MemosEffect.UpdateMemo(Memo("memos/1", "test content"), "content", 8)).toList()
 
       assertEquals(listOf<MemosAction>(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 8)), actions)
     }
@@ -101,16 +96,13 @@ class MemosWriteEffectHandlerTest {
   // ========== DeleteMemo Tests ==========
 
   @Test
-  fun `when DeleteMemo succeeds then emits MemoDeleted with name`() =
+  fun `when DeleteMemo succeeds then MemoDeleted has the name of the deleted memo and the name on the screen`() =
     runTest {
-      val handler = createHandler(deleteMemoResult = Result.success(Unit))
+      val handler = createHandler(deleteMemoResult = Result.success("memos/renamed"))
 
-      val actions = handler(MemosEffect.DeleteMemo("memos/1")).toList()
+      val actions = handler(MemosEffect.DeleteMemo(Memo("memos/1", "test content"))).toList()
 
-      assertEquals(1, actions.size)
-      assertIs<MemosAction.Crud.MemoDeleted>(actions[0])
-      val action = actions[0] as MemosAction.Crud.MemoDeleted
-      assertEquals("memos/1", action.name)
+      assertEquals(listOf<MemosAction>(MemosAction.Crud.MemoDeleted("memos/renamed", shownName = "memos/1")), actions)
     }
 
   @Test
@@ -118,7 +110,7 @@ class MemosWriteEffectHandlerTest {
     runTest {
       val handler = createHandler(deleteMemoResult = Result.failure(RuntimeException("No space left on device")))
 
-      val actions = handler(MemosEffect.DeleteMemo("memos/1")).toList()
+      val actions = handler(MemosEffect.DeleteMemo(Memo("memos/1", "test content"))).toList()
 
       assertEquals(listOf<MemosAction>(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null)), actions)
     }
@@ -141,7 +133,7 @@ class MemosWriteEffectHandlerTest {
       val handler = createHandler(updateMemoResult = Result.failure(CancellationException("cancelled")))
 
       assertFailsWith<CancellationException> {
-        handler(MemosEffect.UpdateMemo("memos/1", "content", null)).toList()
+        handler(MemosEffect.UpdateMemo(Memo("memos/1", "test content"), "content", null)).toList()
       }
     }
 
@@ -151,7 +143,7 @@ class MemosWriteEffectHandlerTest {
       val handler = createHandler(deleteMemoResult = Result.failure(CancellationException("cancelled")))
 
       assertFailsWith<CancellationException> {
-        handler(MemosEffect.DeleteMemo("memos/1")).toList()
+        handler(MemosEffect.DeleteMemo(Memo("memos/1", "test content"))).toList()
       }
     }
 
@@ -164,12 +156,11 @@ class MemosWriteEffectHandlerTest {
         createHandler(
           createMemoResult = Result.success(testMemo),
           updateMemoResult = Result.success(testMemo),
-          deleteMemoResult = Result.success(Unit),
         )
 
       val createActions = handler(MemosEffect.CreateMemo("content", null)).toList()
-      val updateActions = handler(MemosEffect.UpdateMemo("memos/1", "content", null)).toList()
-      val deleteActions = handler(MemosEffect.DeleteMemo("memos/1")).toList()
+      val updateActions = handler(MemosEffect.UpdateMemo(Memo("memos/1", "test content"), "content", null)).toList()
+      val deleteActions = handler(MemosEffect.DeleteMemo(Memo("memos/1", "test content"))).toList()
 
       assertIs<MemosAction.Crud.MemoCreated>(createActions[0])
       assertIs<MemosAction.Crud.MemoUpdated>(updateActions[0])

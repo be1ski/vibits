@@ -46,8 +46,10 @@ sealed interface HabitsAction : Action {
    * Config dialog management.
    */
   sealed interface Config : HabitsAction {
+    /** [todayConfigMemo] is the memo that saving changes, null when today has none. An [existingMemo] was opened itself. */
     data class OpenConfigDialog(
       val currentConfig: List<HabitConfig>,
+      val todayConfigMemo: Memo?,
       val existingMemo: Memo? = null,
     ) : Config
 

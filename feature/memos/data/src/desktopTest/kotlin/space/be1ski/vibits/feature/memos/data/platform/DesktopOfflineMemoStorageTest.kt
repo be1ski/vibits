@@ -10,6 +10,7 @@ import space.be1ski.vibits.feature.memos.data.MemoStorageManagerImpl
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemoDto
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosFileDto
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosRepository
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import java.io.File
 import java.io.IOException
 import java.nio.charset.CharacterCodingException
@@ -358,8 +359,8 @@ class DesktopOfflineMemoStorageTest {
       runTest {
         assertFailsWith<SerializationException>("read") { repository.listMemos() }
         assertFailsWith<SerializationException>("create") { repository.createMemo("New") }
-        assertFailsWith<SerializationException>("update") { repository.updateMemo("memos/1", "New") }
-        assertFailsWith<SerializationException>("delete") { repository.deleteMemo("memos/1") }
+        assertFailsWith<SerializationException>("update") { repository.updateMemo(Memo("memos/1"), "New") }
+        assertFailsWith<SerializationException>("delete") { repository.deleteMemo(Memo("memos/1")) }
       }
 
       assertContentEquals(before, file.readBytes())

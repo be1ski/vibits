@@ -35,10 +35,11 @@ class UpdateMemoUseCaseTest {
         }
       val useCase = UpdateMemoUseCase(repository)
 
-      val result = useCase("memos/1", "updated")
+      val result = useCase(Memo("memos/1", "opened text"), "updated")
 
       assertEquals(expectedMemo, result)
       assertEquals(1, repository.updateMemoCalls)
+      assertEquals(Memo("memos/1", "opened text") to "updated", repository.lastUpdate)
     }
 }
 
@@ -49,9 +50,10 @@ class DeleteMemoUseCaseTest {
       val repository = FakeMemosRepository()
       val useCase = DeleteMemoUseCase(repository)
 
-      useCase("memos/1")
+      useCase(Memo("memos/1", "opened text"))
 
       assertEquals(1, repository.deleteMemoCalls)
+      assertEquals(Memo("memos/1", "opened text"), repository.lastDelete)
     }
 }
 

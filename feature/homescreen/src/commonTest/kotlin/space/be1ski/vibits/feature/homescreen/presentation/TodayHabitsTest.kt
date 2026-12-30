@@ -32,6 +32,16 @@ class TodayHabitsTest {
 
     assertEquals(listOf("#habits/exercise" to true, "#habits/water" to true), today.day?.habitStatuses?.map { it.tag to it.done })
   }
+
+  @Test
+  fun `when the habit set is of an earlier day then today has its habits but no config memo`() {
+    val configDay = buildTodayHabits(fixture.timeline, fixture.memos, LocalDate(2026, 11, 30))
+    val nextDay = buildTodayHabits(fixture.timeline, fixture.memos, LocalDate(2026, 12, 1))
+
+    assertEquals("memos/c30", configDay.configMemo?.name)
+    assertEquals(configDay.config, nextDay.config)
+    assertEquals(null, nextDay.configMemo)
+  }
 }
 
 internal class ClickDateFixture(

@@ -3,25 +3,23 @@ package space.be1ski.vibits.feature.sync.domain.model
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 /**
- * Represents a sync conflict between local and server data.
+ * A memo that has another text on the server than the one it was changed from here.
+ * @property operation the first change of the memo that does not fit
+ * @property operationIds all its unsent text changes, [operation] included; marks of its day are not part of the question
+ * @property localMemo the memo as [operation] leaves it here, null for a DELETE
+ * @property serverMemo null when the server lacks the memo
  */
 data class SyncConflict(
   val operation: SyncOperation,
+  val operationIds: Set<String>,
   val localMemo: Memo?,
   val serverMemo: Memo?,
-  val conflictType: ConflictType,
 )
 
-/**
- * Type of conflict detected during sync.
- */
-enum class ConflictType {
-  /** Server has a newer version of the memo. */
-  SERVER_NEWER,
+enum class ConflictChoice {
+  /** The changes made here are sent over the version of the server. */
+  KEEP_LOCAL,
 
-  /** Memo was deleted on server but modified locally. */
-  DELETED_ON_SERVER,
-
-  /** Memo was modified on both server and locally. */
-  BOTH_MODIFIED,
+  /** The changes made here are dropped. */
+  KEEP_SERVER,
 }

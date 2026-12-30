@@ -432,9 +432,17 @@ class MemosApiTest {
     }
 
   @Test
-  fun `when updateMemo gets 404 with the memos not found code then throws with the status`() =
+  fun `when updateMemo gets 404 with the memos not found code then returns null`() =
     runTest {
       val api = MemosApi(clientWithHandler { respondNotFoundJson("""{"code":5,"message":"memo not found","details":[]}""") })
+
+      assertNull(api.updateMemo("https://example.com", "token", "memos/1", "Updated"))
+    }
+
+  @Test
+  fun `when updateMemo gets the gateway route not found body then throws with the status`() =
+    runTest {
+      val api = MemosApi(clientWithHandler { respondNotFoundJson("""{"code":5,"message":"Not Found","details":[]}""") })
 
       val error = assertFailsWith<MemosHttpException> { api.updateMemo("https://example.com", "token", "memos/1", "Updated") }
 

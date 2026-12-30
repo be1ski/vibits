@@ -68,7 +68,6 @@ import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepositor
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsTestTags
-import space.be1ski.vibits.feature.sync.domain.model.ConflictType
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
@@ -898,9 +897,9 @@ class AppScreenshotTest {
                     type = SyncOperationType.UPDATE,
                     memoName = demoMemos.first().name,
                   ),
+                operationIds = setOf("op1"),
                 localMemo = demoMemos.first(),
                 serverMemo = demoMemos.first(),
-                conflictType = ConflictType.BOTH_MODIFIED,
               ),
             ),
         ),

@@ -49,6 +49,7 @@ internal data class StatsScreenDerivedState(
   val habitsState: HabitsState,
   val habitsConfigTimeline: List<HabitsConfigEntry>,
   val currentHabitsConfig: List<HabitConfig>,
+  val todayConfigMemo: Memo?,
   val weekData: ActivitySummary,
   val showWeekdayLegend: Boolean,
   val useCompactHeight: Boolean,

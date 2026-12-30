@@ -129,6 +129,7 @@ private fun rememberDesktopSidebarCallbacks(
       features.habits.send(
         space.be1ski.vibits.feature.habits.presentation.action.HabitsAction.Config.OpenConfigDialog(
           shell.todayHabits.config,
+          shell.todayHabits.configMemo,
         ),
       )
     },
