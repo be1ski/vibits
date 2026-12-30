@@ -1,17 +1,17 @@
 package space.be1ski.vibits.feature.memos.data.room.sync
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+// Reads sort by rowid, the insertion order: createdAtMillis is the device clock, which can repeat or go back.
 @Dao
 interface SyncOperationDao {
-  @Query("SELECT * FROM sync_operations WHERE status = 'PENDING' ORDER BY createdAtMillis ASC")
+  @Query("SELECT * FROM sync_operations WHERE status = 'PENDING' ORDER BY rowid")
   suspend fun getPending(): List<SyncOperationEntity>
 
-  @Query("SELECT * FROM sync_operations ORDER BY createdAtMillis ASC")
+  @Query("SELECT * FROM sync_operations ORDER BY rowid")
   suspend fun getAll(): List<SyncOperationEntity>
 
   @Query("SELECT COUNT(*) FROM sync_operations WHERE status = 'PENDING'")
@@ -20,7 +20,7 @@ interface SyncOperationDao {
   @Query("SELECT COUNT(*) FROM sync_operations WHERE status = 'FAILED'")
   fun observeFailedCount(): Flow<Int>
 
-  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  @Upsert
   suspend fun upsert(entity: SyncOperationEntity)
 
   @Query("UPDATE sync_operations SET status = :status WHERE id = :id")
