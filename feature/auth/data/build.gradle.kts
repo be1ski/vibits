@@ -12,11 +12,6 @@ kotlin {
         implementation(projects.feature.auth.domain)
       }
     }
-    androidMain {
-      dependencies {
-        implementation(libs.androidx.core.ktx)
-      }
-    }
     wasmJsMain {
       dependencies {
         implementation(libs.kotlinx.browser)
