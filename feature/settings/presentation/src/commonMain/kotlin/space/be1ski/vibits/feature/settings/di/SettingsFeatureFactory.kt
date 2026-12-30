@@ -17,7 +17,6 @@ fun createSettingsFeature(
   dependencies: SettingsDependencies,
   initialMode: AppMode,
   appDetails: AppDetails,
-  initialSyncDebounceSeconds: Int,
   initialState: SettingsState = SettingsState(),
 ): Feature<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification> =
   FeatureImpl(
@@ -26,7 +25,6 @@ fun createSettingsFeature(
       initialState.copy(
         appMode = initialMode,
         appDetails = appDetails,
-        selectedSyncDebounceSeconds = initialSyncDebounceSeconds,
       ),
     reducer = settingsReducer,
     effectHandler =

@@ -47,7 +47,10 @@ import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
+import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
+import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadSyncDebounceDurationUseCase
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
@@ -58,6 +61,7 @@ import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class)
 class FirstLoadFailureUiTest {
@@ -128,6 +132,7 @@ class FirstLoadFailureUiTest {
             memos = memos,
             habits = RecordingFeature(HabitsState()),
             settings = RecordingFeature(SettingsState()),
+            loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
           )
         setAppContentForTest(AppMode.OFFLINE, features, wideLayout)
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(AppShellTestTags.FIRST_LOAD_FAILURE).fetchSemanticsNodes().isNotEmpty() }
@@ -183,9 +188,10 @@ class FirstLoadFailureUiTest {
     }
 
   @Test
-  fun `when Settings is clicked after the first load failed then the settings dialog opens with the current values`() =
+  fun `when Settings is clicked after the first load failed then the settings dialog opens with the saved values`() =
     inBothLayouts { wideLayout ->
-      val features = startApp(failedFirstLoad, settingsState = SettingsState(selectedSyncDebounceSeconds = 7), wideLayout = wideLayout)
+      val saved = UserPreferences(TimeRangeTab.WEEKS, AppLanguage.RUSSIAN, AppTheme.DARK, 25.seconds)
+      val features = startApp(failedFirstLoad, preferences = saved, wideLayout = wideLayout)
 
       onNodeWithText("Settings").performClick()
       waitForIdle()
@@ -195,9 +201,9 @@ class FirstLoadFailureUiTest {
           baseUrl = "https://memos.example",
           token = "token-1",
           appMode = AppMode.ONLINE,
-          language = AppLanguage.ENGLISH,
-          theme = AppTheme.SYSTEM,
-          syncDebounceSeconds = 7,
+          language = AppLanguage.RUSSIAN,
+          theme = AppTheme.DARK,
+          syncDebounceSeconds = 25,
         )
       assertEquals(listOf<SettingsAction>(open), (features.settings as RecordingFeature).actions)
     }
@@ -314,6 +320,7 @@ class FirstLoadFailureUiTest {
     memosState: MemosState,
     appMode: AppMode = AppMode.ONLINE,
     settingsState: SettingsState = SettingsState(),
+    preferences: UserPreferences = UserPreferences(TimeRangeTab.WEEKS),
     wideLayout: Boolean,
   ): AppFeatures {
     val features =
@@ -322,6 +329,7 @@ class FirstLoadFailureUiTest {
         memos = RecordingFeature(memosState),
         habits = RecordingFeature(HabitsState()),
         settings = RecordingFeature(settingsState),
+        loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository(preferences)),
       )
     setAppContentForTest(appMode, features, wideLayout)
     waitForIdle()

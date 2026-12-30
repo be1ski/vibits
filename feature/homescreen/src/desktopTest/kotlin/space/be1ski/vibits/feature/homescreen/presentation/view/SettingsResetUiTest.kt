@@ -35,6 +35,8 @@ import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.effect.AppEffect
 import space.be1ski.vibits.feature.homescreen.presentation.reducer.appReducer
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.reducer.settingsReducer
@@ -146,7 +148,7 @@ class SettingsResetUiTest {
     withEnglishLocale {
       runWideUiTest {
         val wideLayout = mutableStateOf(true)
-        val features = startSettings(runningReset, wideLayout, Screen.SETTINGS)
+        val features = startSettings(runningReset, wideLayout, Screen.HABITS)
 
         wideLayout.value = false
         waitForIdle()
@@ -159,18 +161,15 @@ class SettingsResetUiTest {
     }
 
   @Test
-  fun `when the screen changes during a reset then the app goes back to Settings once and does not dismiss them`() =
+  fun `when a screen is chosen during a reset then the app keeps the screen and does not dismiss Settings`() =
     withEnglishLocale {
       runWideUiTest {
-        val features = startSettings(runningReset, mutableStateOf(true), Screen.SETTINGS)
-        val app = features.app as RecordingFeature
+        val features = startSettings(runningReset, mutableStateOf(true), Screen.FEED)
 
-        app.setState(appState.copy(selectedScreen = Screen.FEED))
-        waitForIdle()
-        app.setState(appState.copy(selectedScreen = Screen.SETTINGS))
+        features.selectScreen(Screen.HABITS)
         waitForIdle()
 
-        assertEquals(listOf<AppAction>(AppAction.Navigation.SelectScreen(Screen.SETTINGS)), app.actions)
+        assertEquals(emptyList(), (features.app as RecordingFeature).actions)
         assertEquals(emptyList(), features.settingsActions())
       }
     }
@@ -203,7 +202,7 @@ class SettingsResetUiTest {
   private fun ComposeUiTest.startSettings(
     settingsState: SettingsState,
     wideLayout: Boolean,
-  ): AppFeatures = startSettings(settingsState, mutableStateOf(wideLayout), if (wideLayout) Screen.SETTINGS else Screen.HABITS)
+  ): AppFeatures = startSettings(settingsState, mutableStateOf(wideLayout), Screen.HABITS)
 
   private fun ComposeUiTest.startSettings(
     settingsState: SettingsState,
@@ -222,6 +221,7 @@ class SettingsResetUiTest {
         memos = RecordingFeature(MemosState(baseUrl = "https://memos.example", token = "token-1", initialDataLoaded = true)),
         habits = RecordingFeature(HabitsState()),
         settings = settings,
+        loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
       )
     setContent { VibitsTheme(wideLayout = wideLayout.value) { AppContentForTest(AppMode.ONLINE, features) } }
     waitForIdle()

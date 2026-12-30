@@ -10,13 +10,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Surface
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
-import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.utils.logging.LogEntry
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
@@ -26,7 +24,6 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
-import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.currentRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
@@ -35,8 +32,6 @@ import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.view.SyncConflictDialog
 import space.be1ski.vibits.feature.memos.presentation.view.SyncLogDialog
-import space.be1ski.vibits.feature.settings.domain.model.AppTheme
-import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsPage
 
@@ -49,9 +44,6 @@ internal fun VibitsDesktopShell(
   memosState: MemosState,
   habitsState: HabitsState,
   settingsState: SettingsState,
-  currentLanguage: AppLanguage,
-  currentTheme: AppTheme,
-  syncDebounceSeconds: Int,
   exportService: ExportService,
   testLogs: List<LogEntry>? = null,
   updateAvailability: UpdateAvailability? = null,
@@ -63,12 +55,11 @@ internal fun VibitsDesktopShell(
 ) {
   val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock)
 
-  SettingsSyncEffect(features, settingsState, appState)
-
   Surface(modifier = Modifier.fillMaxSize()) {
     Row(modifier = Modifier.fillMaxSize()) {
       DesktopSidebar(
-        appState = appState,
+        selectedScreen = appState.selectedScreen.takeUnless { settingsState.isOpen },
+        settingsOpen = settingsState.isOpen,
         todayHabits = shell.todayHabits,
         memosState = memosState,
         onAppAction = features.app::send,
@@ -77,11 +68,6 @@ internal fun VibitsDesktopShell(
           rememberDesktopSidebarCallbacks(
             shell = shell,
             features = features,
-            memosState = memosState,
-            appState = appState,
-            currentLanguage = currentLanguage,
-            currentTheme = currentTheme,
-            syncDebounceSeconds = syncDebounceSeconds,
             onUpgrade = onUpgrade,
             onRestart = onRestart,
           ),
@@ -112,36 +98,9 @@ internal fun VibitsDesktopShell(
 }
 
 @Composable
-private fun SettingsSyncEffect(
-  features: AppFeatures,
-  settingsState: SettingsState,
-  appState: AppState,
-) {
-  LaunchedEffect(settingsState.isOpen, settingsState.isResetting, appState.selectedScreen) {
-    if (!settingsState.isOpen && appState.selectedScreen == Screen.SETTINGS) {
-      features.app.send(AppAction.Navigation.SelectScreen(Screen.HABITS))
-    }
-    if (settingsState.isOpen && appState.selectedScreen != Screen.SETTINGS) {
-      if (settingsState.isResetting) {
-        // Settings refuse to close during a reset, and a failed reset is reported there.
-        features.app.send(AppAction.Navigation.SelectScreen(Screen.SETTINGS))
-      } else {
-        features.settings.send(SettingsAction.Dialog.Dismiss)
-      }
-    }
-  }
-}
-
-@Suppress("LongParameterList")
-@Composable
 private fun rememberDesktopSidebarCallbacks(
   shell: AppShellState,
   features: AppFeatures,
-  memosState: MemosState,
-  appState: AppState,
-  currentLanguage: AppLanguage,
-  currentTheme: AppTheme,
-  syncDebounceSeconds: Int,
   onUpgrade: () -> Unit,
   onRestart: () -> Unit,
 ): SidebarCallbacks =
@@ -157,19 +116,8 @@ private fun rememberDesktopSidebarCallbacks(
       )
     },
     onShowCreateMemoDialog = shell.callbacks.onShowCreateMemoDialog,
-    onSettingsClick = {
-      features.app.send(AppAction.Navigation.SelectScreen(Screen.SETTINGS))
-      features.settings.send(
-        SettingsAction.Dialog.Open(
-          baseUrl = memosState.baseUrl,
-          token = memosState.token,
-          appMode = appState.appMode,
-          language = currentLanguage,
-          theme = currentTheme,
-          syncDebounceSeconds = syncDebounceSeconds,
-        ),
-      )
-    },
+    onSelectScreen = features::selectScreen,
+    onSettingsClick = features::openSettings,
     onUpgrade = onUpgrade,
     onRestart = onRestart,
   )
@@ -207,7 +155,7 @@ private fun DesktopContent(
   testLogs: List<LogEntry>?,
   shell: AppShellState,
 ) {
-  if (appState.selectedScreen == Screen.SETTINGS) {
+  if (settingsState.isOpen) {
     SettingsPage(
       modifier = modifier.fillMaxSize(),
       state = settingsState,

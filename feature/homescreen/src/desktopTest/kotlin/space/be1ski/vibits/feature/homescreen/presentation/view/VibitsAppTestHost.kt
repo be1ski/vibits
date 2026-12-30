@@ -6,7 +6,6 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.test.RecordingFeature
-import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
@@ -22,7 +21,8 @@ import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
-import space.be1ski.vibits.feature.settings.domain.model.AppTheme
+import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import java.util.Locale
 
@@ -54,6 +54,7 @@ fun testFeatures(
     memos = RecordingFeature(memosState),
     habits = RecordingFeature(habitsState),
     settings = RecordingFeature(SettingsState()),
+    loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
   )
 
 @OptIn(ExperimentalTestApi::class)
@@ -111,8 +112,6 @@ fun AppContentForTest(
 
 private fun testConfig() =
   AppContentConfig(
-    appTheme = AppTheme.SYSTEM,
-    appLanguage = AppLanguage.ENGLISH,
     exportService =
       object : ExportService {
         override fun exportLogs() = ExportResult.Success("/fake")

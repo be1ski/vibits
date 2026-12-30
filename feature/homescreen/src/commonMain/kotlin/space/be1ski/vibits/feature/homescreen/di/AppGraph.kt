@@ -113,7 +113,7 @@ abstract class AppGraph {
 
   @Provides
   @SingleIn(AppScope::class)
-  fun appCoroutineScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+  fun appCoroutineScope(): CoroutineScope = createAppCoroutineScope()
 
   @Provides
   @SingleIn(AppScope::class)
@@ -139,3 +139,6 @@ abstract class AppGraph {
   @SingleIn(AppScope::class)
   fun appUpdater(): AppUpdater = AppUpdater()
 }
+
+/** `immediate`: when `send` returns on the main thread, the typed text and a started reset are already in the state. */
+internal fun createAppCoroutineScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

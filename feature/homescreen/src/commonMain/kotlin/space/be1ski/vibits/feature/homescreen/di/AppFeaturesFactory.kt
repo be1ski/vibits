@@ -66,7 +66,6 @@ class AppFeaturesFactory(
         dependencies = settingsDependencies,
         initialMode = initialMode,
         appDetails = appDetails,
-        initialSyncDebounceSeconds = initialPrefs.memosAutoSyncDebounceDuration.inWholeSeconds.toInt(),
       )
 
     appFeature.launchIn(scope)
@@ -79,6 +78,7 @@ class AppFeaturesFactory(
       memos = memosFeature,
       habits = habitsFeature,
       settings = settingsFeature,
+      loadPreferences = loadPreferences,
     )
   }
 }

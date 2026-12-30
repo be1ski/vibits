@@ -12,7 +12,6 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.elm.test.RecordingFeature
-import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.logging.LogLevel
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.celebration.CELEBRATION_OVERLAY_TEST_TAG
@@ -57,8 +56,9 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
-import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
+import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsTestTags
 import space.be1ski.vibits.feature.sync.domain.model.ConflictType
@@ -224,6 +224,7 @@ class AppScreenshotTest {
         memos = RecordingFeature(memosState),
         habits = RecordingFeature(habitsState),
         settings = RecordingFeature(settingsState),
+        loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
       )
     setContent {
       VibitsTheme(darkTheme = darkTheme, wideLayout = wideLayout) {
@@ -231,8 +232,6 @@ class AppScreenshotTest {
           features = features,
           config =
             AppContentConfig(
-              appTheme = AppTheme.SYSTEM,
-              appLanguage = AppLanguage.ENGLISH,
               exportService = fakeExportService,
               currentVersion = currentVersion,
               getChangelog = getChangelog,
@@ -359,14 +358,6 @@ class AppScreenshotTest {
       autoLoaded = true,
     )
 
-  private fun settingsAppState() =
-    AppState(
-      appMode = AppMode.DEMO,
-      selectedScreen = Screen.SETTINGS,
-      periodStartDate = LocalDate(2024, 12, 9),
-      autoLoaded = true,
-    )
-
   private fun habitsStateWithCache(
     range: ActivityRange,
     mode: ActivityMode = ActivityMode.HABITS,
@@ -388,6 +379,7 @@ class AppScreenshotTest {
         memos = RecordingFeature(MemosState(initialDataLoaded = false)),
         habits = RecordingFeature(HabitsState()),
         settings = RecordingFeature(SettingsState()),
+        loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
       )
     captureAllVariants(
       "app_loading",
@@ -405,8 +397,6 @@ class AppScreenshotTest {
           ),
         config =
           AppContentConfig(
-            appTheme = AppTheme.SYSTEM,
-            appLanguage = AppLanguage.ENGLISH,
             exportService = fakeExportService,
             currentVersion = "dev",
             getChangelog = fakeGetChangelog,
@@ -446,6 +436,7 @@ class AppScreenshotTest {
         memos = RecordingFeature(MemosState(serverFailure = ServerFailure(503, ServerFailure.Retry.LOAD))),
         habits = RecordingFeature(HabitsState()),
         settings = RecordingFeature(settingsState),
+        loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
       )
     captureAllVariants(
       name,
@@ -602,7 +593,7 @@ class AppScreenshotTest {
     runWideUiTest {
       captureApp(
         name,
-        appState = settingsAppState(),
+        appState = habitsAppState(),
         settingsState = settingsState,
         hero = hero,
         testLogs = testLogs,
@@ -925,6 +916,7 @@ class AppScreenshotTest {
           memos = RecordingFeature(MemosState(memos = demoMemos, initialDataLoaded = true)),
           habits = RecordingFeature(habitsState),
           settings = RecordingFeature(SettingsState()),
+          loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
         )
       setContent {
         VibitsTheme(darkTheme = darkTheme, wideLayout = wideLayout) {
@@ -932,8 +924,6 @@ class AppScreenshotTest {
             features = features,
             config =
               AppContentConfig(
-                appTheme = AppTheme.SYSTEM,
-                appLanguage = AppLanguage.ENGLISH,
                 exportService = fakeExportService,
                 currentVersion = "dev",
                 getChangelog = fakeGetChangelog,
