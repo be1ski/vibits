@@ -687,6 +687,17 @@ class AppScreenshotTest {
       settingsState = editedConnection.copy(validationError = CredentialValidationError.SAVE_FAILED),
     )
 
+  @Test
+  fun `when the platform refuses an http address then captures the error`() =
+    captureSettingsVariants(
+      name = "app_settings_https_required",
+      settingsState =
+        editedConnection.copy(
+          editBaseUrl = "http://memos.example.com",
+          validationError = CredentialValidationError.HTTPS_REQUIRED,
+        ),
+    )
+
   private val editedConnection =
     SettingsState(
       isOpen = true,

@@ -148,6 +148,7 @@
     </plurals>
     <string name="format_active_since">%1$s dan beri faol</string>
     <string name="msg_connection_failed">Ulanish xatosi</string>
+    <string name="msg_https_required">Bu manzil http dan foydalanadi. Bu qurilmada Vibits uchun https kerak.</string>
     <string name="msg_edit_config_warning">Bu konfiguratsiyani tahrirlash barcha tarixiy ma'lumotlarga ta'sir qiladi. Yangi odatlar o'tgan kunlar uchun «bajarilmagan» deb ko'rsatiladi.</string>
     <string name="msg_edit_config_warning_detail">Eng yaxshi yechim: yangi konfiguratsiya yarating. Tarixiy ma'lumotlar eski konfiguratsiyada qoladi, yangi ma'lumotlar esa yangisini ishlatadi.</string>
     <string name="msg_delete_config_warning">Ushbu konfigni o'chirishga ishonchingiz komilmi? Bu konfiguratsiya postini eslatmalaringizdan butunlay o'chiradi.</string>

@@ -148,6 +148,7 @@
     </plurals>
     <string name="format_active_since">Фаъол аз %1$s</string>
     <string name="msg_connection_failed">Хатои пайвастшавӣ</string>
+    <string name="msg_https_required">Ин суроға http-ро истифода мебарад. Дар ин дастгоҳ ба Vibits https лозим аст.</string>
     <string name="msg_edit_config_warning">Таҳрири ин конфигуратсия ба ҳамаи маълумоти таърихӣ таъсир мерасонад. Одатҳои нав барои рӯзҳои гузашта ҳамчун «иҷро нашудааст» нишон дода мешаванд.</string>
     <string name="msg_edit_config_warning_detail">Амали беҳтарин: конфигуратсияи нав эҷод кунед. Маълумоти таърихӣ бо конфигуратсияи кӯҳна мемонад, маълумоти нав бошад конфигуратсияи навро истифода мебарад.</string>
     <string name="msg_delete_config_warning">Шумо мутмаин ҳастед, ки мехоҳед ин конфигро нест кунед? Ин постро аз хотиротҳои шумо назди ҳамеша нест мекунад.</string>

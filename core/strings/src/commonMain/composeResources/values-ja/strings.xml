@@ -144,6 +144,7 @@
     </plurals>
     <string name="format_active_since">%1$s からアクティブ</string>
     <string name="msg_connection_failed">接続に失敗しました</string>
+    <string name="msg_https_required">このアドレスはhttpを使用しています。このデバイスでは、Vibitsにhttpsが必要です。</string>
     <string name="msg_edit_config_warning">この設定を編集すると、すべての過去データに影響します。新しい習慣は過去の日付で「未完了」と表示されます。</string>
     <string name="msg_edit_config_warning_detail">推奨: 新しい設定を作成してください。過去データは古い設定のまま保持され、新しいデータは新しい設定を使用します。</string>
     <string name="msg_delete_config_warning">この設定を削除してもよろしいですか？これにより、メモから設定投稿が完全に削除されます。</string>

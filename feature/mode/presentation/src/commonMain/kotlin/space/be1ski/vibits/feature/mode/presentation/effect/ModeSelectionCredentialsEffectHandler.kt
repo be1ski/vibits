@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.mode.presentation.effect
 import kotlinx.coroutines.flow.Flow
 import space.be1ski.vibits.core.elm.EffectHandler
 import space.be1ski.vibits.core.elm.actions
+import space.be1ski.vibits.core.ui.form.toCredentialValidationError
 import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.core.utils.logging.logName
@@ -24,8 +25,10 @@ class ModeSelectionCredentialsEffectHandler(
   override fun invoke(command: ModeSelectionEffect.Command.Credentials): Flow<ModeSelectionAction> =
     when (command) {
       ModeSelectionEffect.Command.InitializeFromLocalConfig -> handleInitializeFromLocalConfig()
-      ModeSelectionEffect.Command.UseStoredCredentialsWithValidation -> validate { loadStoredOrConfiguredCredentials() }
-      is ModeSelectionEffect.Command.ValidateCredentials -> validate { Credentials(command.baseUrl, command.token) }
+      is ModeSelectionEffect.Command.UseStoredCredentialsWithValidation ->
+        validate(command.validationId) { loadStoredOrConfiguredCredentials() }
+      is ModeSelectionEffect.Command.ValidateCredentials ->
+        validate(command.validationId) { Credentials(command.baseUrl, command.token) }
       is ModeSelectionEffect.Command.Connect -> handleConnect(command)
     }
 
@@ -39,14 +42,17 @@ class ModeSelectionCredentialsEffectHandler(
       }
     }
 
-  private fun validate(credentials: () -> Credentials): Flow<ModeSelectionAction> =
+  private fun validate(
+    validationId: Int,
+    credentials: () -> Credentials,
+  ): Flow<ModeSelectionAction> =
     actions {
       Log.d(TAG, "Testing connection")
       runSuspendCatching { checkConnection(credentials()).getOrThrow() }
-        .onSuccess { checked -> emit(ModeSelectionAction.Validation.Succeeded(checked)) }
+        .onSuccess { checked -> emit(ModeSelectionAction.Validation.Succeeded(validationId, checked)) }
         .onFailure {
           Log.w(TAG, "Check failed: ${it.logName()}")
-          emit(ModeSelectionAction.Validation.Failed)
+          emit(ModeSelectionAction.Validation.Failed(validationId, it.toCredentialValidationError()))
         }
     }
 

@@ -152,6 +152,7 @@
     </plurals>
     <string name="format_active_since">Actif depuis %1$s</string>
     <string name="msg_connection_failed">Échec de la connexion</string>
+    <string name="msg_https_required">Cette adresse utilise http. Sur cet appareil, Vibits a besoin de https.</string>
     <string name="msg_edit_config_warning">Modifier cette configuration affectera toutes les données historiques. Les nouvelles habitudes apparaîtront comme « non effectuée » pour les jours passés.</string>
     <string name="msg_edit_config_warning_detail">Bonne pratique : créez une nouvelle configuration. Les données historiques conserveront l'ancienne configuration et les nouvelles données utiliseront la nouvelle.</string>
     <string name="msg_delete_config_warning">Êtes-vous sûr de vouloir supprimer cette configuration ? Cela supprimera définitivement la publication de configuration de vos notes.</string>
