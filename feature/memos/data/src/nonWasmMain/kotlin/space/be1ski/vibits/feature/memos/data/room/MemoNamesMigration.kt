@@ -11,8 +11,7 @@ private const val UPDATE_TIME_COLUMN = 3
 
 /**
  * Migration from version 2 to 3: no table changes, the temporary names go away.
- * A memo has its final name from the start, and a note the server does not have yet is only in the queue.
- * A rejected note keeps its card: the app shows it by the card alone.
+ * A memo has its final name from the start, and a note the server does not have yet is only in the queue, a rejected one too.
  *
  * `substr` and not `LIKE`: there the underscore of "local_" would stand for any character.
  */
@@ -27,13 +26,14 @@ val MIGRATION_2_3 =
       )
       connection.readTemporaryCards().forEach { card ->
         val operations = connection.readOperations(card.name)
-        if (!isRejectedNote(operations)) connection.replaceWithCreates(card, textsToKeep(card, operations))
+        if (isRejectedNote(operations)) {
+          connection.replaceWithCreates(card, operations, status = "FAILED")
+        } else {
+          connection.replaceWithCreates(card, operations.filter { it.isUnsent }, status = "PENDING")
+        }
       }
-      connection.readTemporaryNames().forEach { oldName ->
-        // The card of a rejected note and its operation stay together.
-        val newName = newMemoName()
-        connection.execute("UPDATE memos SET name = ? WHERE name = ?", newName, oldName)
-        connection.execute("UPDATE sync_operations SET memoName = ? WHERE memoName = ?", newName, oldName)
+      connection.readTemporaryNamesOfOperations().forEach { oldName ->
+        connection.execute("UPDATE sync_operations SET memoName = ? WHERE memoName = ?", newMemoName(), oldName)
       }
     }
   }
@@ -63,12 +63,13 @@ private fun isRejectedNote(operations: List<QueuedOperation>): Boolean =
  * So the text of the card can be older or newer than that of the queue, and their times do not tell which:
  * the clock can have been set back, and version 1.8.1 wrote a card that a load had wiped anew,
  * with the time of the edit as its create time. Both texts are kept.
+ * @param operations those of the card that are not on the server
  */
 private fun textsToKeep(
   card: TemporaryCard,
   operations: List<QueuedOperation>,
 ): List<String> {
-  val queuedText = operations.lastOrNull { it.isUnsent && it.content != null }?.content
+  val queuedText = operations.lastOrNull { it.content != null }?.content
   return listOfNotNull(card.content, queuedText).distinct()
 }
 
@@ -111,29 +112,28 @@ private fun SQLiteConnection.readOperations(name: String): List<QueuedOperation>
     }
   }
 
-private fun SQLiteConnection.readTemporaryNames(): List<String> =
-  prepare(
-    "SELECT name FROM memos WHERE substr(name, 1, 6) = 'local_' " +
-      "UNION SELECT memoName FROM sync_operations WHERE substr(memoName, 1, 6) = 'local_'",
-  ).use { row ->
+private fun SQLiteConnection.readTemporaryNamesOfOperations(): List<String> =
+  prepare("SELECT DISTINCT memoName FROM sync_operations WHERE substr(memoName, 1, 6) = 'local_'").use { row ->
     buildList { while (row.step()) add(row.getText(0)) }
   }
 
 private fun SQLiteConnection.replaceWithCreates(
   card: TemporaryCard,
-  texts: List<String>,
+  operations: List<QueuedOperation>,
+  status: String,
 ) {
   execute("DELETE FROM sync_operations WHERE memoName = ?", card.name)
   execute("DELETE FROM memos WHERE name = ?", card.name)
   // Not the time of the operation: the date of a memo with habit settings says from when they apply.
   val createdAtMillis = card.createTimeMillis ?: card.updateTimeMillis ?: Clock.System.now().toEpochMilliseconds()
-  texts.zip(listOf("migrated_${card.name}", "migrated_${card.name}_queued")).forEach { (text, id) ->
+  textsToKeep(card, operations).zip(listOf("migrated_${card.name}", "migrated_${card.name}_queued")).forEach { (text, id) ->
     execute(
       "INSERT INTO sync_operations (id, type, memoName, content, createdAtMillis, status) " +
-        "VALUES (?, 'CREATE', ?, ?, $createdAtMillis, 'PENDING')",
+        "VALUES (?, 'CREATE', ?, ?, $createdAtMillis, ?)",
       id,
       newMemoName(),
       text,
+      status,
     )
   }
 }

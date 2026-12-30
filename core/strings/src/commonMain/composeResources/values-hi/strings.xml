@@ -274,6 +274,20 @@
     <string name="label_sync_failed">सिंक विफल</string>
     <string name="label_synced">सिंक हो गया</string>
     <string name="title_sync_conflict">सिंक विरोध</string>
+    <string name="action_show">दिखाएं</string>
+    <string name="action_send_again">फिर से भेजें</string>
+    <string name="action_discard_all">सभी हटाएं</string>
+    <string name="label_deleted_memo">हटाया गया मेमो</string>
+    <string name="format_habit_marks_for">%1$s के आदत चिह्न</string>
+    <string name="title_refused_changes">परिवर्तन स्वीकार नहीं हुए</string>
+    <string name="msg_refused_changes">सर्वर ने आपके कुछ परिवर्तन स्वीकार नहीं किए</string>
+    <string name="msg_refused_text_too_long">एक टेक्स्ट सर्वर के लिए बहुत लंबा है</string>
+    <string name="msg_refused_changes_list">सर्वर ने ये परिवर्तन स्वीकार नहीं किए।</string>
+    <string name="hint_refused_text_too_long">सर्वर के लिए बहुत लंबा है। इसे छोटा करें, फिर यह दोबारा भेजा जाएगा।</string>
+    <string name="hint_refused_day_too_long">यह दिन सर्वर के लिए बहुत लंबा है। Memos में इसका टेक्स्ट छोटा करें, फिर दोबारा भेजें।</string>
+    <string name="hint_refused_leftover_too_long">सर्वर के लिए बहुत लंबा है। टेक्स्ट कॉपी करें और छोटा करके नए सिरे से सहेजें।</string>
+    <string name="hint_refused_leftover_text">इसे दोबारा नहीं भेजा जा सकता। अगर टेक्स्ट अब भी चाहिए, तो उसे कॉपी करें।</string>
+    <string name="hint_refused_leftover_delete">इसे दोबारा नहीं भेजा जा सकता।</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s उपलब्ध</string>
     <string name="action_upgrade">अपग्रेड</string>

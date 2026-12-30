@@ -42,11 +42,11 @@ internal class SyncQueueRepositoryImpl(
   override fun observeSyncStatus(): Flow<SyncStatus> =
     combine(
       store.observePendingCount(),
-      store.observeFailedCount(),
-    ) { pending, failed ->
+      store.observeRefused(),
+    ) { pending, refused ->
       SyncStatus(
         pendingCount = pending,
-        failedCount = failed,
+        refused = refused,
       )
     }
 }

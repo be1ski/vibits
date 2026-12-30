@@ -19,6 +19,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -37,6 +38,7 @@ import space.be1ski.vibits.feature.memos.data.remote.dto.CreateMemoRequestDto
 import space.be1ski.vibits.feature.memos.data.remote.dto.ListMemosResponseDto
 import space.be1ski.vibits.feature.memos.data.remote.dto.MemoDto
 import space.be1ski.vibits.feature.memos.data.remote.dto.UpdateMemoRequestDto
+import space.be1ski.vibits.feature.memos.domain.model.ExceededLimit
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import kotlin.time.Instant
 
@@ -44,24 +46,46 @@ private const val TAG = "MemosApi"
 private const val GRPC_NOT_FOUND = 5
 private const val GRPC_ALREADY_EXISTS = 6
 private const val MEMO_NOT_FOUND_MESSAGE = "memo not found"
+private const val MEMOS_ERROR_DOMAIN = "memos.api"
+private const val QUOTA_EXCEEDED_REASON = "QUOTA_EXCEEDED"
+private const val MEMO_LENGTH_METRIC = "MEMO_CONTENT_BYTES"
 private const val MEMO_NAME_PREFIX = "memos/"
 
-private fun HttpResponse.requireSuccess(): HttpResponse = apply { if (!status.isSuccess()) throw MemosHttpException(status.value) }
+private suspend fun HttpResponse.requireSuccess(): HttpResponse =
+  apply { if (!status.isSuccess()) throw MemosHttpException(status.value, exceededLimit()) }
+
+// Memos 26.11.3 answers a rate limit and an exceeded quota with the same 429 and the same code; only the reason tells which
+// of them passes with time. The body is read only for the two values of the result and never logged.
+private suspend fun HttpResponse.exceededLimit(): ExceededLimit? {
+  if (status != HttpStatusCode.TooManyRequests) return null
+  val details = readError()?.get("details") as? JsonArray
+  return details
+    ?.filterIsInstance<JsonObject>()
+    ?.firstOrNull { it.text("reason") == QUOTA_EXCEEDED_REASON && it.text("domain") == MEMOS_ERROR_DOMAIN }
+    ?.let { quota ->
+      val metric = (quota["metadata"] as? JsonObject)?.text("metric")
+      if (metric == MEMO_LENGTH_METRIC) ExceededLimit.MEMO_LENGTH else ExceededLimit.OTHER
+    }
+}
+
+private fun JsonObject.text(key: String): String? = (get(key) as? JsonPrimitive)?.contentOrNull
 
 // UpdateMemo (Memos 26.11.3) and DeleteMemo (26.10.0 to 26.11.3) answer a missing memo with 404, gRPC NOT_FOUND and "memo not found".
 // grpc-gateway answers an unknown route with the same code but "Not Found"; a proxy page has no JSON at all.
 // The body is read only for these two fields and never logged; any other shape counts as a plain 404.
 private suspend fun HttpResponse.isMemoNotFound(): Boolean =
   status == HttpStatusCode.NotFound &&
-    hasError { it.grpcCode() == GRPC_NOT_FOUND && (it["message"] as? JsonPrimitive)?.contentOrNull == MEMO_NOT_FOUND_MESSAGE }
+    hasError { it.grpcCode() == GRPC_NOT_FOUND && it.text("message") == MEMO_NOT_FOUND_MESSAGE }
 
 // CreateMemo answers a known memoId with 409 and gRPC ALREADY_EXISTS (Memos 26.10.0, 26.11.3).
 // The message holds the ID, so only the code tells it from the 409 of a proxy.
 private suspend fun HttpResponse.isMemoAlreadyStored(): Boolean =
   status == HttpStatusCode.Conflict && hasError { it.grpcCode() == GRPC_ALREADY_EXISTS }
 
-private suspend fun HttpResponse.hasError(matches: (JsonObject) -> Boolean): Boolean =
-  runSuspendCatching { matches(Json.parseToJsonElement(bodyAsText()).jsonObject) }.getOrDefault(false)
+private suspend fun HttpResponse.hasError(matches: (JsonObject) -> Boolean): Boolean = readError()?.let(matches) == true
+
+private suspend fun HttpResponse.readError(): JsonObject? =
+  runSuspendCatching { Json.parseToJsonElement(bodyAsText()).jsonObject }.getOrNull()
 
 private fun JsonObject.grpcCode(): Int? = (get("code") as? JsonPrimitive)?.intOrNull
 

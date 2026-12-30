@@ -28,10 +28,12 @@ import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.view.RefusedChangesDialog
 import space.be1ski.vibits.feature.memos.presentation.view.SyncConflictDialog
 import space.be1ski.vibits.feature.memos.presentation.view.SyncDot
 import space.be1ski.vibits.feature.memos.presentation.view.SyncLogDialog
 import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
+import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 
 @Composable
 internal fun MemosHeader(
@@ -70,6 +72,14 @@ internal fun SyncDialogs(
 ) {
   if (memosState.showSyncLogDialog) {
     SyncLogDialog(onDismiss = { dispatchMemos(MemosAction.Sync.DismissSyncLogDialog) })
+  }
+  memosState.openRefusals?.let {
+    RefusedChangesDialog(
+      refused = it,
+      onSendAgain = { dispatchMemos(MemosAction.Sync.AnswerRefused(RefusalChoice.SEND_AGAIN)) },
+      onDiscard = { dispatchMemos(MemosAction.Sync.AnswerRefused(RefusalChoice.DISCARD)) },
+      onDismiss = { dispatchMemos(MemosAction.Sync.DismissRefusedDialog) },
+    )
   }
   if (memosState.showConflictDialog) {
     SyncConflictDialog(

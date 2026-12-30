@@ -5,12 +5,14 @@ import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.habits.domain.model.DailyMemoChange
+import space.be1ski.vibits.feature.memos.domain.model.ExceededLimit
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -27,12 +29,19 @@ private const val LAST_CLIENT_ERROR = 499
 private const val UNAUTHORIZED = 401
 private const val NOT_FOUND = 404
 private const val REQUEST_TIMEOUT = 408
+private const val CONFLICT = 409
 private const val TOO_MANY_REQUESTS = 429
 
-private fun Throwable.isRejection(): Boolean =
-  this is MemosHttpException &&
-    statusCode in FIRST_CLIENT_ERROR..LAST_CLIENT_ERROR &&
-    statusCode !in setOf(UNAUTHORIZED, REQUEST_TIMEOUT, TOO_MANY_REQUESTS)
+/** @return the status of an operation that got this answer, null when the server can take the operation later */
+private fun Throwable.refusalStatus(): SyncOperationStatus? =
+  when {
+    this !is MemosHttpException -> null
+    exceededLimit == ExceededLimit.MEMO_LENGTH -> SyncOperationStatus.TOO_LONG
+    exceededLimit != null -> SyncOperationStatus.FAILED
+    statusCode in setOf(UNAUTHORIZED, REQUEST_TIMEOUT, TOO_MANY_REQUESTS) -> null
+    statusCode in FIRST_CLIENT_ERROR..LAST_CLIENT_ERROR -> SyncOperationStatus.FAILED
+    else -> null
+  }
 
 /**
  * Configuration for retry behavior.
@@ -59,13 +68,13 @@ private class SyncPass(
   val held = HeldOperations()
   var conflicts: List<SyncConflict>? = null
 
-  fun note(claim: Claim) {
+  fun note(
+    id: String,
+    claim: Claim,
+  ) {
     conflicts = conflicts.orEmpty() + listOfNotNull((claim as? Claim.Conflict)?.conflict)
-    if (claim is Claim.Conflict) hold(claim.conflict.operation)
-    if (claim is Claim.Held && claim.operation.isUnsentTextChange) hold(claim.operation)
+    if (claim is Claim.Conflict || claim == Claim.Held) held.add(id)
   }
-
-  private fun hold(textChange: SyncOperation) = held.add(textChange, serverMemos.find { it.name == textChange.memoName })
 
   fun storeServerMemo(memo: Memo) {
     val isKnown = serverMemos.any { it.name == memo.name }
@@ -122,18 +131,22 @@ internal class SyncOperationApplier(
     while (true) {
       // Before every attempt the queue can have changed, and after an answer marks can need another request.
       val claim = localStore.claimOperation(id, wasTried = failedAttempts > 0, pass.serverMemos, pass.held)
-      pass.note(claim)
+      pass.note(id, claim)
       if (claim !is Claim.Send) return
       val isNameTaken = claim.change is DailyMemoChange.Create && claim.newName == takenName
       if (isNameTaken && claim.operation.type == SyncOperationType.CREATE) {
         return localStore.completeUnlistedCreate(claim, claim.change.content)
       }
+      if (isNameTaken && claim.operation.type == SyncOperationType.UPDATE) {
+        // The name of an edited memo belongs to an archived one: a second POST would get the same answer.
+        handleFailure(claim, MemosHttpException(CONFLICT), failedAttempts, pass)
+        continue
+      }
       val request = if (isNameTaken) localStore.renameMarks(claim, pass.serverMemos) else claim
       val answer = runSuspendCatching { send(request) }
-      answer.exceptionOrNull()?.let { failure ->
-        if (failedAttempts == retryConfig.maxRetries) giveUp(request, failure, isRejected = failure.isRejection())
+      answer.exceptionOrNull()?.let {
         failedAttempts += 1
-        waitForRetry(id, failedAttempts)
+        handleFailure(request, it, failedAttempts, pass)
       }
       // Not a reason for a retry when it fails: the server has accepted the change, another request would repeat it.
       answer.getOrNull()?.let {
@@ -141,6 +154,27 @@ internal class SyncOperationApplier(
         if (it == Answer.NameTaken) takenName = request.newName
         failedAttempts = 0
       }
+    }
+  }
+
+  /** Throws when the sync ends here, otherwise the operation is claimed again: as one to retry or as a refused one. */
+  private suspend fun handleFailure(
+    request: Claim.Send,
+    failure: Throwable,
+    failedAttempts: Int,
+    pass: SyncPass,
+  ) {
+    val id = request.operation.id
+    val refusalStatus = failure.refusalStatus()
+    when {
+      refusalStatus != null -> {
+        Log.e(TAG, "The server refused operation: $id", failure)
+        localStore.releaseOperation(id, refusalStatus)
+        // An earlier request got no answer and can have arrived: the list from before it would mislead the next judgements.
+        if (failedAttempts > 1) pass.serverMemos = reloadServerMemos()
+      }
+      failedAttempts > retryConfig.maxRetries -> giveUp(request, failure)
+      else -> waitForRetry(id, failedAttempts)
     }
   }
 
@@ -184,23 +218,19 @@ internal class SyncOperationApplier(
       }
       // An earlier request arrived, in this sync or before it, and the memo or the marks can have changed since.
       Answer.NameTaken ->
-        pass.serverMemos = runSuspendCatching { reloadServerMemos() }.getOrElse { giveUp(request, it, isRejected = false) }
-      Answer.MemoNotFound -> giveUp(request, MemosHttpException(NOT_FOUND), isRejected = false)
+        pass.serverMemos = runSuspendCatching { reloadServerMemos() }.getOrElse { giveUp(request, it) }
+      Answer.MemoNotFound -> giveUp(request, MemosHttpException(NOT_FOUND))
     }
     Log.d(TAG, "Answered operation: ${request.operation.id}")
   }
 
-  /** Only a rejection ends as FAILED, which is never sent again: kept PENDING, it would block every operation queued after it. */
   private suspend fun giveUp(
     request: Claim.Send,
     failure: Throwable,
-    isRejected: Boolean,
   ): Nothing {
     val id = request.operation.id
     Log.e(TAG, "Failed to sync operation: $id", failure)
-    runSuspendCatching {
-      if (isRejected) localStore.rejectOperation(id) else localStore.releaseOperation(id)
-    }.onFailure { e ->
+    runSuspendCatching { localStore.releaseOperation(id, SyncOperationStatus.PENDING) }.onFailure { e ->
       // The failure of the request goes on: it has the status code of the server.
       Log.e(TAG, "Operation $id stays IN_PROGRESS until the next sync", e)
       failure.addSuppressed(e)

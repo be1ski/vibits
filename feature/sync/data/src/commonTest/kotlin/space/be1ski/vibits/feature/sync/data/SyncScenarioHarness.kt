@@ -24,7 +24,7 @@ import kotlin.test.assertNotEquals
 import kotlin.time.Instant
 
 internal val SERVER_TIME = Instant.parse("2026-12-01T00:00:00Z")
-private const val BAD_REQUEST = 400
+internal const val BAD_REQUEST = 400
 private val VALID_NAME = Regex("memos/[a-zA-Z0-9]([a-zA-Z0-9-]{0,34}[a-zA-Z0-9])?")
 
 /**
@@ -115,6 +115,20 @@ internal class FakeMemosServer(
     writeFailure(write)?.let { throw it }
     acceptedWrites += write
   }
+}
+
+/** The server answers the writes that [isRefused] names with [failure], the first [times] of them. */
+internal fun FakeMemosServer.refuse(
+  times: Int = Int.MAX_VALUE,
+  failure: () -> Exception = { MemosHttpException(BAD_REQUEST) },
+  isRefused: (String) -> Boolean = { true },
+) {
+  var left = times
+  writeFailure = { write -> if (isRefused(write) && left-- > 0) failure() else null }
+}
+
+internal fun FakeMemosServer.acceptAll() {
+  writeFailure = { null }
 }
 
 /** One installation of the app in Online mode. A start of the app is `restarted().engine.performSync()`. */
@@ -221,6 +235,74 @@ internal suspend fun SyncDevice.loseAnswerAndEndSync(
   server.writeFailure = { null }
   server.triedWrites.clear()
   server.acceptedWrites.clear()
+}
+
+/**
+ * A device whose last sync ended with the refusal of [change]. After it the server takes everything again.
+ * @param hasArrived a first try was stored by the server, its answer was lost, the retry was refused and the list after it not loaded
+ */
+internal suspend fun deviceWithRefused(
+  server: FakeMemosServer,
+  hasArrived: Boolean = false,
+  change: suspend SyncDevice.() -> Unit,
+): SyncDevice {
+  val device = SyncDevice(server)
+  device.syncedMemos()
+  if (hasArrived) {
+    server.loseAnswerAndRefuseRetry { server.listFailure = { RuntimeException("connection lost") } }
+    device.change()
+    assertIs<SyncResult.Error>(device.engine.performSync())
+    server.listFailure = { null }
+    server.forgetRefusals()
+  } else {
+    device.refusedAgain(server, change)
+  }
+  assertEquals(listOf(SyncOperationStatus.FAILED), device.statuses())
+  return device
+}
+
+/** One more change of a device that waits for an answer already, refused by the next sync. */
+internal suspend fun SyncDevice.refusedAgain(
+  server: FakeMemosServer,
+  change: suspend SyncDevice.() -> Unit,
+) {
+  change()
+  server.refuse()
+  syncedMemos()
+  assertEquals(SyncOperationStatus.FAILED, statuses().last())
+  server.forgetRefusals()
+}
+
+/** The server stores the next POST or PATCH, its answer does not arrive and the retry is refused. */
+internal fun FakeMemosServer.loseAnswerAndRefuseRetry(meanwhile: suspend () -> Unit = {}) {
+  val loseAnswer =
+    suspend {
+      beforeCreateReturns = {}
+      beforeUpdateReturns = {}
+      meanwhile()
+      refuse(times = 1)
+      throw RuntimeException("answer lost")
+    }
+  beforeCreateReturns = loseAnswer
+  beforeUpdateReturns = loseAnswer
+}
+
+internal fun FakeMemosServer.forgetRefusals() {
+  acceptAll()
+  triedWrites.clear()
+  acceptedWrites.clear()
+}
+
+internal suspend fun SyncDevice.statuses(): List<SyncOperationStatus> = queue.getAllOperations().map { it.status }
+
+/** These texts are here and on the server and nothing is in the queue. It does not sync: that would send what was left waiting. */
+internal suspend fun SyncDevice.assertSettledWith(
+  server: FakeMemosServer,
+  vararg texts: String,
+) {
+  assertEquals(texts.toList().sorted(), server.memos.map { it.content }.sorted())
+  assertEquals(emptyList(), queue.getAllOperations())
+  assertEquals(texts.toList().sorted(), memos.cachedMemos().map { it.content }.sorted())
 }
 
 internal fun FakeMemosServer.failSecondFetch() {

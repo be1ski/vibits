@@ -108,19 +108,43 @@ class ApplyUnsentOperationsUseCaseTest {
   }
 
   @Test
-  fun `when operations are FAILED or SYNCED then only the unsent one counts`() {
+  fun `when operations were sent or are leftovers then only the unsent one counts`() {
     val view =
       ApplyUnsentOperationsUseCase(
         listOf(stored, neighbour),
         listOf(
           update("Pending", july),
-          update("Rejected", august).copy(status = SyncOperationStatus.FAILED),
+          update("Leftover", august).copy(status = SyncOperationStatus.FAILED),
           update("Sent", september).copy(status = SyncOperationStatus.SYNCED),
-          delete(july, name = "memos/2").copy(status = SyncOperationStatus.FAILED),
+          delete(july, name = "memos/2").copy(status = SyncOperationStatus.TOO_LONG),
         ),
       )
 
     assertEquals(setOf(stored.copy(content = "Pending", updateTime = july), neighbour), view.toSet())
+  }
+
+  @Test
+  fun `when operations are refused then they count in queue order like the others`() {
+    val view =
+      ApplyUnsentOperationsUseCase(
+        listOf(stored, neighbour, day),
+        listOf(
+          update("Refused", july).copy(baseContent = "Stored", status = SyncOperationStatus.FAILED),
+          create("memos/new", "Too long", july).copy(status = SyncOperationStatus.TOO_LONG),
+          delete(july, name = "memos/2").copy(baseContent = "Neighbour", status = SyncOperationStatus.FAILED),
+          marks(july, "#habits/b" to true).copy(status = SyncOperationStatus.FAILED),
+          update("Corrected", august).copy(baseContent = "Refused"),
+        ),
+      )
+
+    assertEquals(
+      setOf(
+        stored.copy(content = "Corrected", updateTime = august),
+        Memo(name = "memos/new", content = "Too long", createTime = july, updateTime = july),
+        day.copy(content = "${day.content}#habits/b\n", updateTime = july),
+      ),
+      view.toSet(),
+    )
   }
 
   @Test
@@ -230,7 +254,6 @@ class ApplyUnsentOperationsUseCaseTest {
         operation(SyncOperationType.MARKS, name = "memos/marks", content = null, createdAt = july),
         marks(july, "#habits/b" to true, name = null),
         marks(july, "#habits/b" to true).copy(status = SyncOperationStatus.SYNCED),
-        marks(july, "#habits/b" to true).copy(status = SyncOperationStatus.FAILED),
       )
 
     assertEquals(listOf(day), ApplyUnsentOperationsUseCase(listOf(day), operations))

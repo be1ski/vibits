@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.memos.presentation
 
 import space.be1ski.vibits.core.elm.test.test
+import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
@@ -9,8 +10,10 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
 import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
+import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 import kotlin.test.Test
@@ -18,6 +21,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+
+internal val refusedCreate =
+  SyncOperation("op-refused", SyncOperationType.CREATE, "memos/refused", "Refused", status = SyncOperationStatus.FAILED)
 
 class MemosSyncReducerTest {
   private val testMemo =
@@ -51,6 +57,7 @@ class MemosSyncReducerTest {
   private val closedQuestion = MemosState(syncConflicts = listOf(testConflict))
   private val openQuestion = closedQuestion.copy(showConflictDialog = true)
   private val offline = ServerFailure(null, ServerFailure.Retry.SYNC)
+  private val withRefusal = SyncStatus(refused = listOf(refusedCreate))
 
   // ========== Sync Actions in Online Mode ==========
 
@@ -123,11 +130,11 @@ class MemosSyncReducerTest {
 
   @Test
   fun `when SyncStatusUpdated then updates sync status`() {
-    val status = SyncStatus(pendingCount = 5, failedCount = 1)
+    val status = SyncStatus(pendingCount = 5, refused = listOf(refusedCreate))
     memosReducer.test(MemosState()) {
       send(MemosAction.Sync.SyncStatusUpdated(status))
 
-      assertState { syncStatus.pendingCount == 5 && syncStatus.failedCount == 1 }
+      assertState { syncStatus == status }
       assertNoEffects()
     }
   }
@@ -241,18 +248,118 @@ class MemosSyncReducerTest {
     }
 
   @Test
-  fun `when the status dot is clicked while there is a question then the dialog opens, otherwise the log`() {
-    memosReducer.test(closedQuestion) {
+  fun `when the status dot is clicked then the conflicts come before the refused changes and these before the log`() {
+    memosReducer.test(closedQuestion.copy(syncStatus = withRefusal)) {
       send(MemosAction.Sync.SyncStatusClicked)
 
-      assertState { showConflictDialog && !showSyncLogDialog }
+      assertState { showConflictDialog && openRefusals == null && !showSyncLogDialog }
+      assertNoEffects()
+    }
+    memosReducer.test(MemosState(syncStatus = withRefusal)) {
+      send(MemosAction.Sync.SyncStatusClicked)
+
+      assertState { !showConflictDialog && openRefusals == listOf(refusedCreate) && !showSyncLogDialog }
       assertNoEffects()
     }
     memosReducer.test(MemosState()) {
       send(MemosAction.Sync.SyncStatusClicked)
 
-      assertState { !showConflictDialog && showSyncLogDialog }
+      assertState { !showConflictDialog && openRefusals == null && showSyncLogDialog }
       assertNoEffects()
+    }
+  }
+
+  @Test
+  fun `when the line of the refused changes is clicked then the dialog shows them unless they are gone by then`() {
+    memosReducer.test(closedQuestion.copy(syncStatus = withRefusal)) {
+      send(MemosAction.Sync.ShowRefusedChanges)
+
+      assertState { openRefusals == listOf(refusedCreate) && !showConflictDialog }
+      assertNoEffects()
+    }
+    memosReducer.test(MemosState()) {
+      send(MemosAction.Sync.ShowRefusedChanges)
+
+      assertState { openRefusals == null }
+      assertNoEffects()
+    }
+  }
+
+  @Test
+  fun `when the queue changes behind the open dialog then it keeps its list and the answer is about that list`() =
+    RefusalChoice.entries.forEach { choice ->
+      memosReducer.test(MemosState(syncStatus = withRefusal)) {
+        send(MemosAction.Sync.ShowRefusedChanges)
+        val changed = refusedCreate.copy(status = SyncOperationStatus.TOO_LONG)
+        send(MemosAction.Sync.SyncStatusUpdated(SyncStatus(refused = listOf(changed, refusedCreate.copy(id = "op-later")))))
+        assertState { openRefusals == listOf(refusedCreate) }
+
+        send(MemosAction.Sync.AnswerRefused(choice))
+
+        assertState { openRefusals == null && isSyncing }
+        assertCommands(MemosEffect.AnswerRefused(listOf(refusedCreate), choice))
+      }
+    }
+
+  @Test
+  fun `when the refused changes go and the dialog is closed then a new one does not open it`() =
+    memosReducer.test(MemosState(syncStatus = withRefusal)) {
+      send(MemosAction.Sync.ShowRefusedChanges)
+      send(MemosAction.Sync.SyncStatusUpdated(SyncStatus()))
+      assertState { openRefusals == listOf(refusedCreate) }
+
+      send(MemosAction.Sync.DismissRefusedDialog)
+      assertState { openRefusals == null }
+      send(MemosAction.Sync.SyncStatusUpdated(withRefusal))
+
+      assertState { openRefusals == null && syncStatus == withRefusal && !isSyncing }
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when the refused changes are answered twice then only the first answer counts`() =
+    memosReducer.test(MemosState(syncStatus = withRefusal, openRefusals = listOf(refusedCreate))) {
+      send(MemosAction.Sync.AnswerRefused(RefusalChoice.DISCARD))
+      assertCommands(MemosEffect.AnswerRefused(listOf(refusedCreate), RefusalChoice.DISCARD))
+
+      send(MemosAction.Sync.AnswerRefused(RefusalChoice.SEND_AGAIN))
+
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when a sync ends with refused changes then no dialog opens`() =
+    memosReducer.test(MemosState(isSyncing = true, syncStatus = withRefusal)) {
+      send(MemosAction.Sync.SyncCompleted(listOf(testMemo), emptyList()))
+
+      assertState { openRefusals == null && !isSyncing }
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when the mode changes then the dialog of the refused changes closes`() =
+    memosReducer.test(MemosState(syncStatus = withRefusal, openRefusals = listOf(refusedCreate))) {
+      send(MemosAction.Loading.ResetForModeChange(AppMode.OFFLINE))
+
+      assertState { openRefusals == null && syncStatus == withRefusal }
+      assertCommands(MemosEffect.LoadCachedMemos)
+    }
+
+  @Test
+  fun `when the refused changes are shown or answered or closed in offline mode then nothing happens`() {
+    val open = MemosState(isOfflineMode = true, syncStatus = withRefusal, openRefusals = listOf(refusedCreate))
+    val closed = open.copy(openRefusals = null)
+    listOf(
+      closed to MemosAction.Sync.ShowRefusedChanges,
+      open to MemosAction.Sync.AnswerRefused(RefusalChoice.DISCARD),
+      open to MemosAction.Sync.DismissRefusedDialog,
+    ).forEach { (before, action) ->
+      memosReducer.test(before) {
+        send(action)
+
+        assertState(before)
+        assertNoEffects()
+      }
     }
   }
 

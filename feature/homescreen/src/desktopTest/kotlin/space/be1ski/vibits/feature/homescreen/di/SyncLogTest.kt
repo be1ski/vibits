@@ -45,6 +45,7 @@ import space.be1ski.vibits.feature.settings.domain.usecase.LoadSyncDebounceDurat
 import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
 import space.be1ski.vibits.feature.sync.data.platform.SyncOperationStore
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
+import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
@@ -63,6 +64,10 @@ private const val MARK = "marked-"
 private const val NOTE = "memos/note"
 private const val DAY_MEMO = "memos/day"
 private const val ADDRESS = "https://memos.example"
+private const val TEXT_TOO_LONG =
+  """{"code":8,"message":"marked-answer","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo",""" +
+    """"reason":"QUOTA_EXCEEDED","domain":"memos.api",""" +
+    """"metadata":{"limit":"8192","metric":"MEMO_CONTENT_BYTES","usage":"8193"}}]}"""
 
 /** A whole sync over the real classes, from the effect handler to the HTTP client: what a user attaches to a bug report. */
 class SyncLogTest {
@@ -125,25 +130,39 @@ class SyncLogTest {
     }
 
   @Test
-  fun `when a write is refused then the log has the status code and not the answer`() =
+  fun `when a write is refused and sent again then the log has the status code and not the answer`() =
     runTest {
-      server.answerToWrite = { respondJson("""{"code":9,"message":"marked-answer"}""", HttpStatusCode(409, "marked-reason")) }
-      val phone = Phone(server)
-      phone.editNote("marked-new-text")
-      val operationId =
-        phone.queue
-          .getPendingOperations()
-          .single()
-          .id
+      listOf(
+        Triple(409, """{"code":9,"message":"marked-answer"}""", SyncOperationStatus.FAILED),
+        Triple(429, TEXT_TOO_LONG, SyncOperationStatus.TOO_LONG),
+      ).forEach { (code, answer, status) ->
+        Log.clear()
+        server.answerToWrite = { respondJson(answer, HttpStatusCode(code, "marked-reason")) }
+        val phone = Phone(server)
+        phone.editNote("marked-new-text")
+        val operationId =
+          phone.queue
+            .getPendingOperations()
+            .single()
+            .id
 
-      assertEquals(409, assertIs<MemosAction.Sync.SyncFailed>(phone.sync()).failure.httpStatus)
+        assertIs<MemosAction.Sync.SyncCompleted>(phone.sync())
 
-      assertCleanLogWith(
-        "UPDATE '$NOTE'",
-        "PATCH $ADDRESS/api/$NOTE -> FAILED: MemosHttpException: HTTP 409",
-        "Sync failed: MemosHttpException: HTTP 409",
-      )
-      assertEquals(1, Log.export().lines().count { operationId in it && "HTTP 409" in it })
+        val refused = phone.queue.getAllOperations()
+        assertEquals(listOf(operationId to status), refused.map { it.id to it.status })
+        assertCleanLogWith(
+          "UPDATE '$NOTE'",
+          "PATCH $ADDRESS/api/$NOTE -> FAILED: MemosHttpException: HTTP $code",
+          "The server refused operation: $operationId: MemosHttpException: HTTP $code",
+        )
+        assertEquals(1, Log.export().lines().count { operationId in it && "HTTP $code" in it })
+
+        assertIs<MemosAction.Sync.SyncCompleted>(phone.sendAgain(refused))
+
+        assertEquals(refused, phone.queue.getAllOperations())
+        assertCleanLogWith("Stored SEND_AGAIN for 1 of 1 refused operations")
+        assertEquals(2, Log.export().lines().count { operationId in it && "HTTP $code" in it })
+      }
     }
 
   @Test
@@ -159,13 +178,16 @@ class SyncLogTest {
       val phone = Phone(server)
       phone.offlineFirst.queueMarks(day, mapOf("#habits/marked-read" to true), isDeleteConfirmed = false)
 
-      assertEquals(400, assertIs<MemosAction.Sync.SyncFailed>(phone.sync()).failure.httpStatus)
+      assertIs<MemosAction.Sync.SyncCompleted>(phone.sync())
 
       val (oldName, newName) = sentNames.distinct()
+      val refused = phone.queue.getAllOperations().single()
+      assertEquals(newName to SyncOperationStatus.FAILED, refused.memoName to refused.status)
       assertCleanLogWith(
         "MARKS '$oldName'",
         "POST $ADDRESS/api/memos $oldName -> already stored",
         "POST $ADDRESS/api/memos $newName -> FAILED: MemosHttpException: HTTP 400",
+        "The server refused operation: ${refused.id}: MemosHttpException: HTTP 400",
       )
     }
 
@@ -232,6 +254,9 @@ private class Phone(
   suspend fun editNote(content: String) = offlineFirst.updateMemoLocally(memo(NOTE), content)
 
   suspend fun sync(): MemosAction = handler(MemosEffect.PerformSyncNow).toList().last()
+
+  suspend fun sendAgain(refused: List<SyncOperation>): MemosAction =
+    handler(MemosEffect.AnswerRefused(refused, RefusalChoice.SEND_AGAIN)).toList().last()
 }
 
 /** The part of `AppGraph` that a sync needs. `AppGraph` itself opens the data of the user. */
@@ -346,5 +371,5 @@ private class OperationsInMemory(
 
   override fun observePendingCount(): Flow<Int> = queue.observeSyncStatus().map { it.pendingCount }
 
-  override fun observeFailedCount(): Flow<Int> = queue.observeSyncStatus().map { it.failedCount }
+  override fun observeRefused(): Flow<List<SyncOperation>> = queue.observeSyncStatus().map { it.refused }
 }

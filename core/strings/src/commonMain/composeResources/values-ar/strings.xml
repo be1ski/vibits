@@ -294,6 +294,20 @@
     <string name="label_sync_failed">فشلت المزامنة</string>
     <string name="label_synced">تمت المزامنة</string>
     <string name="title_sync_conflict">تعارض المزامنة</string>
+    <string name="action_show">عرض</string>
+    <string name="action_send_again">إرسال مرة أخرى</string>
+    <string name="action_discard_all">تجاهل الكل</string>
+    <string name="label_deleted_memo">مذكرة محذوفة</string>
+    <string name="format_habit_marks_for">علامات العادات ليوم %1$s</string>
+    <string name="title_refused_changes">تغييرات لم تُقبل</string>
+    <string name="msg_refused_changes">لم يقبل الخادم بعض تغييراتك</string>
+    <string name="msg_refused_text_too_long">أحد النصوص طويل جدًا بالنسبة إلى الخادم</string>
+    <string name="msg_refused_changes_list">لم يقبل الخادم هذه التغييرات.</string>
+    <string name="hint_refused_text_too_long">طويل جدًا بالنسبة إلى الخادم. اختصره وسيُرسل مرة أخرى.</string>
+    <string name="hint_refused_day_too_long">هذا اليوم طويل جدًا بالنسبة إلى الخادم. اختصر نصه في Memos ثم أعد الإرسال.</string>
+    <string name="hint_refused_leftover_too_long">طويل جدًا بالنسبة إلى الخادم. انسخ النص واحفظه من جديد بصيغة أقصر.</string>
+    <string name="hint_refused_leftover_text">لا يمكن إرساله مرة أخرى. انسخ النص إذا كنت لا تزال بحاجة إليه.</string>
+    <string name="hint_refused_leftover_delete">لا يمكن إرساله مرة أخرى.</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s متاح</string>
     <string name="action_upgrade">تحديث</string>

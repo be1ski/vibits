@@ -274,6 +274,20 @@
     <string name="label_sync_failed">Sinxronlash muvaffaqiyatsiz</string>
     <string name="label_synced">Sinxronlandi</string>
     <string name="title_sync_conflict">Sinxronlash ziddiyati</string>
+    <string name="action_show">Ko'rsatish</string>
+    <string name="action_send_again">Qayta yuborish</string>
+    <string name="action_discard_all">Hammasini bekor qilish</string>
+    <string name="label_deleted_memo">O'chirilgan eslatma</string>
+    <string name="format_habit_marks_for">%1$s uchun odat belgilari</string>
+    <string name="title_refused_changes">O'zgarishlar qabul qilinmadi</string>
+    <string name="msg_refused_changes">Server o'zgarishlaringizning bir qismini qabul qilmadi</string>
+    <string name="msg_refused_text_too_long">Matn server uchun juda uzun</string>
+    <string name="msg_refused_changes_list">Server bu o'zgarishlarni qabul qilmadi.</string>
+    <string name="hint_refused_text_too_long">Server uchun juda uzun. Uni qisqartiring, shunda u qayta yuboriladi.</string>
+    <string name="hint_refused_day_too_long">Bu kun server uchun juda uzun. Matnini Memos-da qisqartirib, qayta yuboring.</string>
+    <string name="hint_refused_leftover_too_long">Server uchun juda uzun. Matndan nusxa oling va uni qisqartirib, yangidan saqlang.</string>
+    <string name="hint_refused_leftover_text">Qayta yuborib bo'lmaydi. Matn hali kerak bo'lsa, undan nusxa oling.</string>
+    <string name="hint_refused_leftover_delete">Qayta yuborib bo'lmaydi.</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s mavjud</string>
     <string name="action_upgrade">Yangilash</string>

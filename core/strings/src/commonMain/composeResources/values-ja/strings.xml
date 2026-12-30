@@ -269,6 +269,20 @@
     <string name="label_sync_failed">同期に失敗しました</string>
     <string name="label_synced">同期済み</string>
     <string name="title_sync_conflict">同期の競合</string>
+    <string name="action_show">表示</string>
+    <string name="action_send_again">再送信</string>
+    <string name="action_discard_all">すべて破棄</string>
+    <string name="label_deleted_memo">削除したメモ</string>
+    <string name="format_habit_marks_for">%1$s の習慣の記録</string>
+    <string name="title_refused_changes">受け付けられなかった変更</string>
+    <string name="msg_refused_changes">サーバーが一部の変更を受け付けませんでした</string>
+    <string name="msg_refused_text_too_long">サーバーには長すぎるテキストがあります</string>
+    <string name="msg_refused_changes_list">サーバーは次の変更を受け付けませんでした。</string>
+    <string name="hint_refused_text_too_long">サーバーには長すぎます。短くすると、もう一度送信されます。</string>
+    <string name="hint_refused_day_too_long">この日のテキストはサーバーには長すぎます。Memos で短くしてから、再送信してください。</string>
+    <string name="hint_refused_leftover_too_long">サーバーには長すぎます。テキストをコピーし、短くして新しく保存してください。</string>
+    <string name="hint_refused_leftover_text">再送信できません。まだ必要な場合は、テキストをコピーしてください。</string>
+    <string name="hint_refused_leftover_delete">再送信できません。</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s が利用可能</string>
     <string name="action_upgrade">アップグレード</string>

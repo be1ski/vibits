@@ -7,6 +7,7 @@ import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
 import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
 import space.be1ski.vibits.feature.sync.domain.model.Judgement
+import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
@@ -15,15 +16,17 @@ import space.be1ski.vibits.feature.sync.domain.model.dayMarks
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import space.be1ski.vibits.feature.sync.domain.usecase.ApplyUnsentOperationsUseCase
 import space.be1ski.vibits.feature.sync.domain.usecase.JudgeOperationUseCase
+import space.be1ski.vibits.feature.sync.domain.usecase.continuedRefusals
 
 private const val TAG = SyncLogTags.OFFLINE_FIRST_MEMOS
 
 /**
  * @property memos the stored server list with the unsent operations laid over it
+ * @property unsentOperations the refused ones in their places among them, so that they hold what stands behind them
  */
 internal data class LocalMemos(
   val memos: List<Memo>,
-  val pendingOperations: List<SyncOperation>,
+  val unsentOperations: List<SyncOperation>,
 )
 
 /**
@@ -41,9 +44,8 @@ internal sealed interface Claim {
       Memo(name = newName, content = content, createTime = operation.createdAt, updateTime = operation.createdAt)
   }
 
-  data class Held(
-    val operation: SyncOperation,
-  ) : Claim
+  /** Refused, or behind something that waits for the user. */
+  data object Held : Claim
 
   data class Conflict(
     val conflict: SyncConflict,
@@ -77,23 +79,30 @@ internal class SyncLocalStore(
     choice: ConflictChoice,
   ) = write { ConflictAnswers(memoCache, syncQueue, localWrites).store(conflicts, choice) }
 
+  /** Called before the server is asked, like [resolveConflicts]. */
+  suspend fun answerRefused(
+    shown: List<SyncOperation>,
+    choice: RefusalChoice,
+  ) = write { RefusalAnswers(memoCache, syncQueue).store(shown, choice) }
+
   suspend fun storeServerMemos(serverMemos: List<Memo>): LocalMemos =
     write {
       val cachedMemos = memoCache.readMemos()
       val serverNames = serverMemos.map { it.name }.toSet()
-      // A rejected new note that the server has did arrive: the answer was lost, and a retry was refused.
-      val (arrived, operations) = syncQueue.getAllOperations().partition { it.isRejectedCreate && it.memoName in serverNames }
+      // A refused new note that the server has did arrive: the answer was lost, and a retry was refused.
+      val (arrived, operations) =
+        syncQueue.getAllOperations().partition { it.isRefused && it.type == SyncOperationType.CREATE && it.memoName in serverNames }
       arrived.forEach { syncQueue.removeOperation(it.id) }
 
-      // The name in marks is only a reserve. A rejected operation is not laid over the cache, so only its row shows a rejected new note.
-      val keptNames = operations.filter { it.isUnsentTextChange || it.isRejectedCreate }.memoNames() - serverNames
+      // The name in marks is only a reserve.
+      val keptNames = operations.filter { it.isUnsentTextChange }.memoNames() - serverNames
       val memos = serverMemos + cachedMemos.filter { it.name in keptNames }
       memoCache.replaceMemos(memos)
       Log.d(TAG, "Stored ${serverMemos.size} server memos, kept ${memos.size - serverMemos.size}")
 
       LocalMemos(
         memos = ApplyUnsentOperationsUseCase(memos, operations),
-        pendingOperations = operations.filter { it.status == SyncOperationStatus.PENDING },
+        unsentOperations = operations.filter { it.isUnsent },
       )
     }
 
@@ -111,22 +120,29 @@ internal class SyncLocalStore(
       val unsent = syncQueue.getAllOperations().filter { it.isUnsent }
       val index = unsent.indexOfFirst { it.id == id }
       val operation = unsent.getOrNull(index) ?: return@write Claim.Finished
-      val judgement = JudgeOperationUseCase(operation, wasTried, unsent.drop(index + 1), serverMemos)
-      // A DELETE that is taken back does not wait: it would hold its memo and the day of a text that the user has left.
-      if (judgement != Judgement.Withdrawn && held.holds(operation)) return@write Claim.Held(operation)
-      when (judgement) {
-        is Judgement.Send -> {
-          syncQueue.updateStatus(id, SyncOperationStatus.IN_PROGRESS)
-          Claim.Send(operation.copy(status = SyncOperationStatus.IN_PROGRESS), judgement.change)
-        }
-        Judgement.Done -> finish(operation, memoCache, syncQueue)
-        Judgement.Withdrawn -> {
+      val continued = continuedRefusals(operation, unsent)
+      val judgement = JudgeOperationUseCase(operation, wasTried, unsent.drop(index + 1), serverMemos, continued)
+      when {
+        // A DELETE that is taken back does not wait: it would hold its memo and the day of a text that the user has left.
+        judgement == Judgement.Withdrawn -> {
           syncQueue.removeOperation(id)
           Claim.Finished
         }
-        Judgement.Conflict -> {
+        held.holds(operation, continued, unsent, serverMemos) -> {
+          syncQueue.putBack(operation)
+          Claim.Held
+        }
+        judgement == Judgement.Done -> finish(operation, memoCache, syncQueue)
+        operation.isRefused -> Claim.Held
+        judgement is Judgement.Send -> {
+          syncQueue.updateStatus(id, SyncOperationStatus.IN_PROGRESS)
+          // In place of a refused CREATE it makes the memo, with the date that one would have given it.
+          val createdAt = continued.firstOrNull { it.type == SyncOperationType.CREATE }?.createdAt ?: operation.createdAt
+          Claim.Send(operation.copy(status = SyncOperationStatus.IN_PROGRESS, createdAt = createdAt), judgement.change)
+        }
+        else -> {
           val view = ApplyUnsentOperationsUseCase(memoCache.readMemos(), unsent.take(index + 1))
-          Claim.Conflict(conflictOf(operation, unsent, view, serverMemos))
+          Claim.Conflict(conflictOf(syncQueue.putBack(operation), unsent, view, serverMemos))
         }
       }
     }
@@ -145,7 +161,7 @@ internal class SyncLocalStore(
       change is DailyMemoChange.Delete -> removeDeletedMemo(change.name, request.operation, memoCache, syncQueue)
     }
     if (request.operation.type != SyncOperationType.MARKS) {
-      syncQueue.updateStatus(request.operation.id, SyncOperationStatus.SYNCED)
+      syncQueue.settle(request.operation)
     }
   }
 
@@ -182,22 +198,15 @@ internal class SyncLocalStore(
       marks.copy(operation = renamed)
     }
 
-  /** The request failed, the next sync tries again. */
-  suspend fun releaseOperation(id: String) = write { syncQueue.updateStatus(id, SyncOperationStatus.PENDING) }
-
   /**
-   * Keeps the memos as the user sees them, because a FAILED operation no longer counts as unsent.
+   * The request failed.
+   * @param status PENDING if the next sync tries again. With a refusal that would end every sync and block the operations
+   * queued after it, so a refused one gets FAILED or TOO_LONG and waits for the user.
    */
-  suspend fun rejectOperation(id: String) =
-    write {
-      val cachedMemos = memoCache.readMemos()
-      val queued = syncQueue.getAllOperations()
-      val shown = ApplyUnsentOperationsUseCase(cachedMemos, queued)
-      val shownWithout = ApplyUnsentOperationsUseCase(cachedMemos, queued.filterNot { it.id == id })
-      (shown - shownWithout.toSet()).forEach { memoCache.upsertMemo(it) }
-      (shownWithout.map { it.name } - shown.map { it.name }.toSet()).forEach { memoCache.deleteMemo(it) }
-      syncQueue.updateStatus(id, SyncOperationStatus.FAILED)
-    }
+  suspend fun releaseOperation(
+    id: String,
+    status: SyncOperationStatus,
+  ) = write { syncQueue.updateStatus(id, status) }
 
   private suspend fun <R> write(block: suspend () -> R): R = localWrites.inGeneration(generation, block)
 }
@@ -212,7 +221,7 @@ private suspend fun finish(
   if (operation.type == SyncOperationType.MARKS && operation.dayMarks() == null) {
     Log.w(TAG, "Dropped marks that cannot be read: ${operation.id}")
   }
-  syncQueue.updateStatus(operation.id, SyncOperationStatus.SYNCED)
+  syncQueue.settle(operation)
   return Claim.Finished
 }
 
@@ -227,7 +236,19 @@ private suspend fun removeDeletedMemo(
     // Marks that wait in front of that change go to another memo of the day, so the view must not find the deleted text here.
     memoCache.readMemos().find { it.name == name }?.let { memoCache.upsertMemo(it.copy(content = "")) }
   }
-  syncQueue.removeRejected(name)
+}
+
+/** For an operation that waits now: a request of this sync can have been answered with "this ID exists" before. */
+private suspend fun SyncQueueRepository.putBack(operation: SyncOperation): SyncOperation {
+  if (operation.status != SyncOperationStatus.IN_PROGRESS) return operation
+  updateStatus(operation.id, SyncOperationStatus.PENDING)
+  return operation.copy(status = SyncOperationStatus.PENDING)
+}
+
+/** The refused operations it was made on go with it: the server has what the user made of them. */
+private suspend fun SyncQueueRepository.settle(operation: SyncOperation) {
+  continuedRefusals(operation, getAllOperations().filter { it.isUnsent }).forEach { removeOperation(it.id) }
+  updateStatus(operation.id, SyncOperationStatus.SYNCED)
 }
 
 private fun conflictOf(
@@ -243,9 +264,6 @@ private fun conflictOf(
 )
 
 private fun List<SyncOperation>.memoNames(): Set<String> = mapNotNull { it.memoName }.toSet()
-
-private val SyncOperation.isRejectedCreate: Boolean
-  get() = status == SyncOperationStatus.FAILED && type == SyncOperationType.CREATE
 
 internal val SyncOperation.isUnsentTextChange: Boolean get() = isUnsent && type != SyncOperationType.MARKS
 
@@ -275,9 +293,3 @@ internal suspend fun renameMemo(
   memoCache.deleteMemo(oldName)
   localWrites.rememberNewName(oldName, newName)
 }
-
-/** Nothing else clears the rejected operations of a memo that is settled. */
-internal suspend fun SyncQueueRepository.removeRejected(memoName: String) =
-  getAllOperations()
-    .filter { it.status == SyncOperationStatus.FAILED && it.memoName == memoName }
-    .forEach { removeOperation(it.id) }

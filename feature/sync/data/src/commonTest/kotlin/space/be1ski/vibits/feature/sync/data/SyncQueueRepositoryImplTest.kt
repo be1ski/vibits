@@ -9,6 +9,7 @@ import space.be1ski.vibits.feature.sync.data.platform.SyncOperationStore
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
+import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -135,12 +136,13 @@ class SyncQueueRepositoryImplTest {
           type = SyncOperationType.CREATE,
           status = SyncOperationStatus.PENDING,
         )
+      val refused = SyncOperation(id = "op2", type = SyncOperationType.CREATE, status = SyncOperationStatus.TOO_LONG)
+      store.operations["op2"] = refused
       store.notifyChange()
 
       val status = repository.observeSyncStatus().first()
 
-      assertEquals(1, status.pendingCount)
-      assertEquals(0, status.failedCount)
+      assertEquals(SyncStatus(pendingCount = 1, refused = listOf(refused)), status)
     }
 
   // ========== Fake Implementation ==========
@@ -200,6 +202,6 @@ class SyncQueueRepositoryImplTest {
 
     override fun observePendingCount(): Flow<Int> = changeFlow.map { operations.count { it.value.status == SyncOperationStatus.PENDING } }
 
-    override fun observeFailedCount(): Flow<Int> = changeFlow.map { operations.count { it.value.status == SyncOperationStatus.FAILED } }
+    override fun observeRefused(): Flow<List<SyncOperation>> = changeFlow.map { operations.values.filter { it.isRefused } }
   }
 }

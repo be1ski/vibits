@@ -15,7 +15,6 @@ import kotlin.test.assertNotEquals
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-private const val BAD_REQUEST = 400
 private const val NOT_FOUND = 404
 private const val UNAVAILABLE = 503
 private const val DAILY = "memos/daily"
@@ -577,10 +576,9 @@ class ConflictScenarioTest {
       val server = FakeMemosServer(memo("memos/1", "note"))
       val (desktop, phone) = server.twoDevices()
       desktop.memos.updateMemo("memos/1", "rejected")
-      server.writeFailure = { MemosHttpException(BAD_REQUEST) }
-      assertIs<SyncResult.Error>(desktop.engine.performSync())
-      server.writeFailure = { null }
-      assertEquals(setOf("note"), desktop.syncedMemos().texts())
+      server.refuse()
+      assertEquals(setOf("rejected"), desktop.syncedMemos().texts())
+      server.acceptAll()
       phone.memos.updateMemo("memos/1", "from the phone")
       phone.syncedMemos()
       desktop.memos.updateMemo("memos/1", "the same text")
@@ -654,7 +652,7 @@ class ConflictScenarioTest {
       device.memos.updateMemo("memos/1", "edited")
       server.writeFailure = { MemosHttpException(NOT_FOUND) }
 
-      assertIs<SyncResult.Error>(device.engine.performSync())
+      assertEquals(setOf("edited"), device.syncedMemos().texts())
 
       assertEquals(listOf(SyncOperationStatus.FAILED), device.queue.getAllOperations().map { it.status })
     }

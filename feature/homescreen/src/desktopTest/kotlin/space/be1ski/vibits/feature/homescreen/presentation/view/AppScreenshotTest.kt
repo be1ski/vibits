@@ -68,9 +68,12 @@ import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepositor
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsTestTags
+import space.be1ski.vibits.feature.sync.domain.model.DayMarks
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
+import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -352,6 +355,33 @@ class AppScreenshotTest {
     postsTimeRangeTab = tab,
     periodStartDate = periodStartDate,
   )
+
+  private val refusedText =
+    SyncOperation(
+      id = "op-text",
+      type = SyncOperationType.CREATE,
+      memoName = "memos/local",
+      content = "A long line of a note that is over the limit of the server.\n".repeat(150),
+      status = SyncOperationStatus.TOO_LONG,
+    )
+  private val refusedDelete =
+    SyncOperation(
+      id = "op-delete",
+      type = SyncOperationType.DELETE,
+      memoName = "memos/deleted",
+      baseContent = "Notes from the meeting",
+      status = SyncOperationStatus.FAILED,
+    )
+  private val refusedMarks =
+    SyncOperation(
+      id = "op-marks",
+      type = SyncOperationType.MARKS,
+      memoName = "memos/day",
+      content = DayMarks(LocalDate(2024, 12, 14), mapOf("#habits/water" to true)).toContent(),
+      status = SyncOperationStatus.TOO_LONG,
+    )
+
+  private fun onlineFeedAppState() = feedAppState().copy(appMode = AppMode.ONLINE)
 
   private fun feedAppState() =
     AppState(
@@ -876,6 +906,50 @@ class AppScreenshotTest {
       setVibitsApp(appState, darkTheme = true, wideLayout = false, currentVersion = "1.2.0", getChangelog = freshChangelog())
       saveScreenshot("compact_dark_app_changelog")
     }
+  }
+
+  @Test
+  fun `when changes are refused then captures the line under a failure line and alone`() {
+    val refused = SyncStatus(refused = listOf(refusedText, refusedDelete))
+    val memosState = MemosState(memos = demoMemos, initialDataLoaded = true, syncStatus = refused)
+    captureAppAllVariants(name = "app_refused_line_too_long", appState = onlineFeedAppState(), memosState = memosState)
+    captureAppAllVariants(
+      name = "app_refused_line_under_failure",
+      appState = onlineFeedAppState(),
+      memosState =
+        memosState.copy(
+          syncStatus = SyncStatus(refused = listOf(refusedDelete)),
+          serverFailure = ServerFailure(503, ServerFailure.Retry.LOAD),
+        ),
+    )
+  }
+
+  @Test
+  fun `when refused changes are shown then captures a text over the limit, a delete and marks, also in a language with long words`() {
+    val refused = listOf(refusedMarks, refusedDelete, refusedText)
+    val memosState =
+      MemosState(memos = demoMemos, initialDataLoaded = true, syncStatus = SyncStatus(refused = refused), openRefusals = refused)
+    captureAppAllVariants(name = "app_refused_dialog", appState = onlineFeedAppState(), memosState = memosState)
+    withLocale("tg") {
+      captureAppAllVariants(name = "app_refused_dialog_tajik", appState = onlineFeedAppState(), memosState = memosState)
+    }
+  }
+
+  @Test
+  fun `when only leftovers are refused then captures the dialog without Send again`() {
+    val leftoverEdit =
+      refusedText.copy(
+        type = SyncOperationType.UPDATE,
+        content = "Buy milk and bread",
+        status = SyncOperationStatus.FAILED,
+      )
+    val refused = listOf(leftoverEdit, refusedDelete.copy(baseContent = null))
+    captureAppAllVariants(
+      name = "app_refused_dialog_leftovers",
+      appState = onlineFeedAppState(),
+      memosState =
+        MemosState(memos = demoMemos, initialDataLoaded = true, syncStatus = SyncStatus(refused = refused), openRefusals = refused),
+    )
   }
 
   @Test

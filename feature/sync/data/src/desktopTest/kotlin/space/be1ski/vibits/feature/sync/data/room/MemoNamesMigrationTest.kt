@@ -29,6 +29,7 @@ import space.be1ski.vibits.feature.sync.data.syncedMemos
 import space.be1ski.vibits.feature.sync.data.textsByName
 import space.be1ski.vibits.feature.sync.data.updateMemo
 import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
+import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -210,19 +211,63 @@ class MemoNamesMigrationTest {
     }
 
   @Test
-  fun `when a rejected note is migrated then its card and its operation get the new name and nothing is sent`() =
+  fun `when a rejected note is migrated then its card becomes a rejected CREATE and another text of the queue a second one`() =
     runTest {
-      val rejected = listOf(create.copy(status = "FAILED"), update.copy(status = "FAILED"))
-      listOf(rejected.take(1), rejected).forEach { operations ->
+      val rejected = create.copy(status = "FAILED")
+      listOf(
+        Case("the text of the card", noteCard, listOf(rejected), "note"),
+        Case(
+          "a newer text on the card, its UPDATE was skipped and is gone",
+          noteCard.copy(content = "edited"),
+          listOf(rejected),
+          "edited",
+          "note",
+        ),
+        Case("a rejected edit", noteCard, listOf(rejected, update.copy(status = "FAILED")), "note", "edited"),
+      ).forEach { case ->
+        migrate(listOf(case.card), case.operations)
+
+        val names = newNames()
+        val creates =
+          case.texts.zip(listOf("migrated_$OLD_NAME", "migrated_${OLD_NAME}_queued")).mapIndexed { index, (text, id) ->
+            operation(id, "CREATE", names.getOrNull(index), text, tenOClock).copy(status = "FAILED")
+          }
+        assertTables(cards = emptyList(), creates, case.description)
+      }
+    }
+
+  @Test
+  fun `when a rejected note had a newer text on its card then both are shown and wait for the answer, also after a restart`() =
+    runTest {
+      val storedDate = Instant.parse("2026-11-01T21:30:00Z")
+      val editedCard = card(OLD_NAME, "edited", dayBefore, fiveMinutesLater)
+      mapOf(
+        RefusalChoice.SEND_AGAIN to listOf("edited" to storedDate, "note" to storedDate),
+        RefusalChoice.DISCARD to emptyList(),
+      ).forEach { (choice, expected) ->
         val server = serverWithOrdinaryMemo()
-        val device = migrate(listOf(noteCard), operations, server)
+        val migrated = migrate(listOf(editedCard), listOf(create.copy(status = "FAILED")), server)
+        val dates = migrated.memos.cachedMemos().associate { it.content to it.createTime?.toEpochMilliseconds() }
+        assertEquals(mapOf("ordinary, edited" to tenOClock, "edited" to dayBefore, "note" to dayBefore), dates, "$choice")
+        val shown = migrated.syncedMemos().toSet()
+        assertEquals(setOf("ordinary, edited", "edited", "note"), shown.map { it.content }.toSet(), "$choice")
 
-        val name = newName()
-        assertTables(listOf(noteCard.copy(name = name)), operations.map { it.copy(memoName = name) }, "$operations")
+        database.close()
+        opened = openDatabase()
+        val restarted = device(server)
 
-        val expected = mapOf("memos/1" to "ordinary, edited", name to "note")
-        repeat(2) { assertEquals(expected, device.syncedMemos().textsByName()) }
-        assertEquals(listOf("UPDATE memos/1 ordinary, edited"), server.acceptedWrites)
+        assertEquals(shown, restarted.memos.cachedMemos().toSet(), "$choice")
+        assertEquals(shown, restarted.syncedMemos().toSet(), "$choice")
+        assertEquals(listOf("UPDATE memos/1 ordinary, edited"), server.triedWrites, "$choice")
+        val refused = restarted.queue.getAllOperations()
+        assertEquals(listOf("edited", "note"), refused.filter { it.isRefused }.map { it.content }, "$choice")
+
+        val memos = restarted.engine.answerRefused(refused, choice).settledMemos()
+
+        assertEquals(server.memos.textsByName(), memos.textsByName(), "$choice")
+        val notes = server.memos.filter { it.name != "memos/1" }
+        assertEquals(expected, notes.map { it.content to it.createTime }.sortedBy { it.first }, "$choice")
+        assertEquals(emptyList(), restarted.queue.getAllOperations(), "$choice")
       }
     }
 
@@ -249,8 +294,7 @@ class MemoNamesMigrationTest {
 
       migrate(listOf(noteCard, sentByTheOtherCopy), listOf(rejected))
 
-      val name = newName()
-      assertTables(listOf(noteCard.copy(name = name), sentByTheOtherCopy), listOf(rejected.copy(memoName = name)))
+      assertTables(listOf(sentByTheOtherCopy), listOf(migratedCreate("note", tenOClock, newName()).copy(status = "FAILED")))
     }
 
   @Test
@@ -428,7 +472,8 @@ class MemoNamesMigrationTest {
         )
       assertEquals(sent, server.memos.textsByName())
       assertEquals(sent.size, server.memos.size)
-      assertEquals(sent + (nameOf("create-4") to "rejected"), memos.textsByName())
+      val rejected = mapOf(nameOf("migrated_${old(4)}") to "rejected", nameOf("create-7") to "rejected without a card")
+      assertEquals(sent + rejected, memos.textsByName())
       assertEquals(
         listOf(
           "CREATE before the edit",
@@ -451,7 +496,7 @@ class MemoNamesMigrationTest {
       server.acceptedWrites.clear()
       assertIs<SyncResult.Success>(device.engine.performSync())
       assertEquals(emptyList(), server.acceptedWrites)
-      assertEquals(listOf("rejected", "rejected without a card"), database.syncOperationDao().getAll().map { it.content })
+      assertEquals(listOf("rejected without a card", "rejected"), database.syncOperationDao().getAll().map { it.content })
     }
 
   @Test
@@ -559,13 +604,16 @@ class MemoNamesMigrationTest {
     opened = openDatabase()
     // The first query opens the file.
     database.memoDao().loadAll()
-    return SyncDevice(
+    return device(server)
+  }
+
+  private fun device(server: FakeMemosServer) =
+    SyncDevice(
       server = server,
       cache = RoomMemoCache { database.memoDao() },
       queue = SyncQueueRepositoryImpl(RoomSyncOperationStore { database.syncOperationDao() }),
       localWrites = LocalWrites(RoomLocalTransaction { database }),
     )
-  }
 
   private suspend fun assertTables(
     cards: List<MemoEntity>,

@@ -284,6 +284,20 @@
     <string name="label_sync_failed">Помилка синхронізації</string>
     <string name="label_synced">Синхронізовано</string>
     <string name="title_sync_conflict">Конфлікт синхронізації</string>
+    <string name="action_show">Показати</string>
+    <string name="action_send_again">Надіслати ще раз</string>
+    <string name="action_discard_all">Скасувати все</string>
+    <string name="label_deleted_memo">Видалена нотатка</string>
+    <string name="format_habit_marks_for">Позначки звичок за %1$s</string>
+    <string name="title_refused_changes">Зміни не прийнято</string>
+    <string name="msg_refused_changes">Сервер не прийняв частину ваших змін</string>
+    <string name="msg_refused_text_too_long">Текст задовгий для сервера</string>
+    <string name="msg_refused_changes_list">Сервер не прийняв ці зміни.</string>
+    <string name="hint_refused_text_too_long">Текст задовгий для сервера. Скоротіть його, і він надішлеться знову.</string>
+    <string name="hint_refused_day_too_long">Цей день задовгий для сервера. Скоротіть його текст у Memos і надішліть ще раз.</string>
+    <string name="hint_refused_leftover_too_long">Текст задовгий для сервера. Скопіюйте його та збережіть заново, коротшим.</string>
+    <string name="hint_refused_leftover_text">Надіслати ще раз не можна. Скопіюйте текст, якщо він ще потрібен.</string>
+    <string name="hint_refused_leftover_delete">Надіслати ще раз не можна.</string>
     <!-- Update -->
     <string name="label_update_available">Доступна v%1$s</string>
     <string name="action_upgrade">Оновити</string>

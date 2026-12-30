@@ -18,7 +18,14 @@ data class SyncOperation(
       .now(),
   val status: SyncOperationStatus = SyncOperationStatus.PENDING,
 ) {
-  val isUnsent: Boolean get() = status == SyncOperationStatus.PENDING || status == SyncOperationStatus.IN_PROGRESS
+  val isRefused: Boolean get() = status == SyncOperationStatus.FAILED || status == SyncOperationStatus.TOO_LONG
+
+  /** Refused, and nobody knows what it was made on: sent again it could overwrite a newer text. */
+  val isLeftover: Boolean
+    get() = isRefused && baseContent == null && (type == SyncOperationType.UPDATE || type == SyncOperationType.DELETE)
+
+  /** A refused operation counts too and keeps its place in the queue, only a leftover does not. */
+  val isUnsent: Boolean get() = status != SyncOperationStatus.SYNCED && !isLeftover
 }
 
 /**
@@ -52,6 +59,11 @@ enum class SyncOperationType {
 enum class SyncOperationStatus {
   PENDING,
   IN_PROGRESS,
+
+  /** Refused by the server. */
   FAILED,
+
+  /** Refused because the text is too long. */
+  TOO_LONG,
   SYNCED,
 }

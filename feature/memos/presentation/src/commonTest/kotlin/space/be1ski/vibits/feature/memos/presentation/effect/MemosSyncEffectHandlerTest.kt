@@ -19,6 +19,7 @@ import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.refusedCreate
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_MEMOS_AUTO_SYNC_DEBOUNCE_DURATION
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
@@ -27,6 +28,7 @@ import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepositor
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadSyncDebounceDurationUseCase
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
+import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
@@ -136,6 +138,22 @@ class MemosSyncEffectHandlerTest {
     }
 
   @Test
+  fun `when refused changes are answered then the engine gets the shown ones and the action has its result with a plain sync as Retry`() =
+    runTest {
+      RefusalChoice.entries.forEach { choice ->
+        syncResults.forEach { (result, expected) ->
+          fakeSyncEngine.refusalAnswers.clear()
+          fakeSyncEngine.answerRefusedResult = result
+
+          val actions = handler(MemosEffect.AnswerRefused(listOf(refusedCreate), choice)).toList()
+
+          assertEquals(listOf<MemosAction>(expected), actions, "$result")
+          assertEquals(listOf(listOf(refusedCreate) to choice), fakeSyncEngine.refusalAnswers.toList())
+        }
+      }
+    }
+
+  @Test
   fun `when a load and a sync fail then the log has the class of the failure and not its message`() =
     runTest {
       Log.clear()
@@ -153,7 +171,7 @@ class MemosSyncEffectHandlerTest {
   @Test
   fun `when ObserveSyncStatus then emits SyncStatusUpdated from flow`() =
     runTest {
-      fakeSyncQueue.syncStatus = SyncStatus(pendingCount = 3, failedCount = 1)
+      fakeSyncQueue.syncStatus = SyncStatus(pendingCount = 3)
 
       val actions = handler(MemosEffect.ObserveSyncStatus).toList()
 
