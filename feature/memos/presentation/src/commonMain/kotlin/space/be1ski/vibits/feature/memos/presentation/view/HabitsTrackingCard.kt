@@ -27,6 +27,7 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.demoHabit
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.writtenAt
 
 @Composable
 internal fun HabitsTrackingCard(
@@ -41,7 +42,7 @@ internal fun HabitsTrackingCard(
   val trackedDate = extractDateFromTrackingContent(memo.content)
   if (trackedDate == null) {
     // Fallback to plain text if date cannot be extracted
-    val instant = memo.createTime ?: memo.updateTime
+    val instant = memo.writtenAt
     if (instant != null) {
       val dateTime = instant.toLocalDateTime(timeZone)
       val dateLabel = dateFormatter.dateTime(dateTime)

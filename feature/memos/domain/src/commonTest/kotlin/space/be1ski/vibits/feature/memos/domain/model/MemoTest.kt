@@ -3,7 +3,9 @@ package space.be1ski.vibits.feature.memos.domain.model
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class MemoTest {
   @Test
@@ -87,5 +89,28 @@ class MemoTest {
     val memo = Memo(content = "#habits/daily 2024-01-15\n#habits/exercise")
 
     assertFalse(memo.canDeleteFromFeed)
+  }
+
+  @Test
+  fun `when memo was edited later then writtenAt is its createTime`() {
+    val memo =
+      Memo(
+        createTime = Instant.parse("2026-03-10T10:00:00Z"),
+        updateTime = Instant.parse("2026-12-30T10:00:00Z"),
+      )
+
+    assertEquals(Instant.parse("2026-03-10T10:00:00Z"), memo.writtenAt)
+  }
+
+  @Test
+  fun `when memo has no createTime then writtenAt is its updateTime`() {
+    val memo = Memo(updateTime = Instant.parse("2026-12-30T10:00:00Z"))
+
+    assertEquals(Instant.parse("2026-12-30T10:00:00Z"), memo.writtenAt)
+  }
+
+  @Test
+  fun `when memo has no time then writtenAt is null`() {
+    assertNull(Memo().writtenAt)
   }
 }

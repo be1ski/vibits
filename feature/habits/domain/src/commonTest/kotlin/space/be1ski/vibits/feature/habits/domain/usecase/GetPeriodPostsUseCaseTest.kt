@@ -117,23 +117,39 @@ class GetPeriodPostsUseCaseTest {
   }
 
   @Test
-  fun `when memo has habits hashtag then excludes it from posts`() {
+  fun `when a note mentions a habit tag then it is in the period`() {
+    val memos = listOf(createMemo("#habits/exercise Did workout", Instant.parse("2024-01-02T10:00:00Z")))
+
+    val result = GetPeriodPostsUseCase(memos, ActivityRange.Week(LocalDate(2024, 1, 1)), timeZone)
+
+    assertEquals(listOf("#habits/exercise Did workout"), result.map { it.content })
+  }
+
+  @Test
+  fun `when a memo is a habit record or a config then it is not in the period`() {
     val memos =
       listOf(
-        createMemo("Regular post", Instant.parse("2024-01-01T10:00:00Z")),
-        Memo(
-          name = "memos/habit",
-          content = "#habits/exercise Did workout",
-          createTime = Instant.parse("2024-01-02T10:00:00Z"),
-          updateTime = Instant.parse("2024-01-02T10:00:00Z"),
-        ),
+        createMemo("#daily 2024-01-02\n\nGym", Instant.parse("2024-01-02T10:00:00Z")),
+        createMemo("#habits/daily 2024-01-03\n\n#habits/gym", Instant.parse("2024-01-03T10:00:00Z")),
+        createMemo("#habits/config\n\nGym | #habits/gym", Instant.parse("2024-01-01T10:00:00Z")),
       )
-    val useCase = GetPeriodPostsUseCase
 
-    val result = useCase(memos, ActivityRange.Week(LocalDate(2024, 1, 1)), timeZone)
+    val result = GetPeriodPostsUseCase(memos, ActivityRange.Week(LocalDate(2024, 1, 1)), timeZone)
 
-    assertEquals(1, result.size)
-    assertEquals("Regular post", result[0].content)
+    assertEquals(emptyList(), result)
+  }
+
+  @Test
+  fun `when a note was edited later then it is in the month it was written`() {
+    val note =
+      Memo(
+        content = "Met Ann",
+        createTime = Instant.parse("2026-03-10T10:00:00Z"),
+        updateTime = Instant.parse("2026-12-30T10:00:00Z"),
+      )
+
+    assertEquals(listOf(note), GetPeriodPostsUseCase(listOf(note), ActivityRange.Month(2026, Month.MARCH), timeZone))
+    assertEquals(emptyList(), GetPeriodPostsUseCase(listOf(note), ActivityRange.Month(2026, Month.DECEMBER), timeZone))
   }
 
   @Test
