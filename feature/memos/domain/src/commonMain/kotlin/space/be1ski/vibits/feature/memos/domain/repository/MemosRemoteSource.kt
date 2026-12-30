@@ -27,11 +27,12 @@ interface MemosRemoteSource {
     createdAt: Instant,
   ): Memo?
 
+  /** @return the stored memo, or null when the server has no memo of this name */
   suspend fun updateMemo(
     credentials: Credentials,
     name: String,
     content: String,
-  ): Memo
+  ): Memo?
 
   suspend fun deleteMemo(
     credentials: Credentials,

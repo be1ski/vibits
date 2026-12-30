@@ -12,7 +12,8 @@ class FakeSyncQueueRepository : SyncQueueRepository {
   var syncStatus = SyncStatus(pendingCount = 0, failedCount = 0)
 
   override suspend fun addOperation(operation: SyncOperation) {
-    operations.add(operation)
+    val index = operations.indexOfFirst { it.id == operation.id }
+    if (index >= 0) operations[index] = operation else operations.add(operation)
   }
 
   override suspend fun getPendingOperations(): List<SyncOperation> = operations.filter { it.status == SyncOperationStatus.PENDING }

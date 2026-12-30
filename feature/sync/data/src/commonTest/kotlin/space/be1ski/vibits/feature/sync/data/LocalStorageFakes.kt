@@ -25,3 +25,7 @@ internal object CacheWithoutStorage : MemoCache by FakeMemoCache() {
 
   override suspend fun upsertMemo(memo: Memo) = Unit
 }
+
+internal object QueueWithoutStorage : SyncQueueRepository by FakeSyncQueueRepository() {
+  override suspend fun addOperation(operation: SyncOperation) = Unit
+}

@@ -69,7 +69,7 @@ class HabitsEffectHandlerTest {
 
       val actions =
         handler(
-          HabitsEffect.UpdateMemo(name = "memos/1", content = "updated"),
+          HabitsEffect.UpdateMemo(Memo("memos/1", "opened text"), content = "updated"),
         ).toList()
 
       assertEquals(listOf(HabitsAction.Response.MemoUpdated(expectedMemo)), actions)
@@ -87,7 +87,7 @@ class HabitsEffectHandlerTest {
 
       val actions =
         handler(
-          HabitsEffect.UpdateMemo(name = "memos/1", content = "updated"),
+          HabitsEffect.UpdateMemo(Memo("memos/1", "opened text"), content = "updated"),
         ).toList()
 
       assertEquals(1, actions.size)
@@ -99,14 +99,14 @@ class HabitsEffectHandlerTest {
     runTest {
       val repository =
         FakeMemosRepository().apply {
-          deleteMemoResult = Result.success(Unit)
+          deleteMemoResult = Result.success("memos/1")
         }
       val handler = createHandler(repository)
 
-      val actions = handler(HabitsEffect.DeleteMemo(name = "memos/1")).toList()
+      val actions = handler(HabitsEffect.DeleteMemo(Memo("memos/1", "opened text"))).toList()
 
       assertEquals(listOf(HabitsAction.Response.MemoDeleted("memos/1")), actions)
-      assertEquals(1, repository.deleteMemoCalls)
+      assertEquals(Memo("memos/1", "opened text"), repository.lastDelete)
     }
 
   @Test
@@ -118,7 +118,7 @@ class HabitsEffectHandlerTest {
         }
       val handler = createHandler(repository)
 
-      val actions = handler(HabitsEffect.DeleteMemo(name = "memos/1")).toList()
+      val actions = handler(HabitsEffect.DeleteMemo(Memo("memos/1", "opened text"))).toList()
 
       assertEquals(1, actions.size)
       assertTrue(actions[0] is HabitsAction.Response.MemoOperationFailed)
@@ -199,7 +199,7 @@ class HabitsEffectHandlerTest {
       memoHandler =
         HabitsMemoEffectHandler(
           memosRepository = repository,
-          saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository),
+          saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository) { _, _, _ -> null },
           saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(repository),
         ),
       refreshHandler =

@@ -10,6 +10,7 @@ import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
+import space.be1ski.vibits.feature.habits.domain.repository.DailyMarksQueue
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
@@ -23,6 +24,8 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
+private val NO_QUEUE = DailyMarksQueue { _, _, _ -> null }
+
 class SaveDailyHabitMemoUseCaseTest {
   private val date = LocalDate(2026, 12, 30)
 
@@ -32,12 +35,54 @@ class SaveDailyHabitMemoUseCaseTest {
     }
 
   @Test
+  fun `when the mode has a queue then the marks go there as they are and no memo is written`() =
+    runTest {
+      val repository = repositoryWith("memos/day" to "#habits/daily 2026-12-30\n\n#habits/gym\n")
+      val marks = mapOf("#habits/read" to true, "#habits/gym" to false)
+      val answers =
+        listOf(
+          false to listOf(SaveDailyMemoResult.DeleteNotConfirmed),
+          true to
+            listOf(
+              SaveDailyMemoResult.Updated(Memo("memos/day", "the text the queue shows")),
+              SaveDailyMemoResult.Deleted("memos/1"),
+            ),
+          true to emptyList(),
+        )
+      answers.forEach { (isDeleteConfirmed, queued) ->
+        val calls = mutableListOf<Triple<LocalDate, Map<String, Boolean>, Boolean>>()
+        val useCase =
+          SaveDailyHabitMemoUseCase(repository) { date, marks, isConfirmed ->
+            calls += Triple(date, marks, isConfirmed)
+            queued
+          }
+
+        assertEquals(queued, useCase(date, marks, isDeleteConfirmed))
+        assertEquals(listOf(Triple(date, marks, isDeleteConfirmed)), calls)
+      }
+      assertEquals(listOf("#habits/daily 2026-12-30\n\n#habits/gym\n"), repository.memos.map { it.content })
+    }
+
+  @Test
+  fun `when the queue cannot be written then returns an error and no memo is written`() =
+    runTest {
+      val repository = repositoryWith()
+
+      val useCase = SaveDailyHabitMemoUseCase(repository) { _, _, _ -> error("disk full") }
+
+      val result = useCase(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
+
+      assertEquals("disk full", assertIs<SaveDailyMemoResult.Error>(result).message)
+      assertEquals(emptyList(), repository.memos.toList())
+    }
+
+  @Test
   fun `when day has no memo then creates one`() =
     runTest {
       val repository = repositoryWith("memos/other" to "#habits/daily 2026-12-29\n\n#habits/gym\n")
 
       val marks = mapOf("#habits/gym" to true, "#habits/read" to false)
-      val result = SaveDailyHabitMemoUseCase(repository)(date, marks, isDeleteConfirmed = false).single()
+      val result = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, marks, isDeleteConfirmed = false).single()
 
       assertIs<SaveDailyMemoResult.Created>(result)
       assertEquals("#habits/daily 2026-12-30\n\n#habits/gym\n", result.memo.content)
@@ -52,7 +97,7 @@ class SaveDailyHabitMemoUseCaseTest {
     runTest {
       val repository = repositoryWith("memos/day" to "#daily 2026-12-30\n\n#habits/dropped\nknee hurts\n")
 
-      val result = SaveDailyHabitMemoUseCase(repository)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
+      val result = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
 
       assertIs<SaveDailyMemoResult.Updated>(result)
       assertEquals("#daily 2026-12-30\n\n#habits/dropped\nknee hurts\n#habits/gym\n", repository.memos.single().content)
@@ -64,7 +109,7 @@ class SaveDailyHabitMemoUseCaseTest {
     runTest {
       val repository = repositoryWith("memos/day" to "#habits/daily 2026-12-30\n\n#habits/gym\n#habits/read\n")
 
-      val result = SaveDailyHabitMemoUseCase(repository)(date, mapOf("#habits/gym" to false), isDeleteConfirmed = false).single()
+      val result = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to false), isDeleteConfirmed = false).single()
 
       assertIs<SaveDailyMemoResult.Updated>(result)
       assertEquals("#habits/daily 2026-12-30\n\n#habits/read\n", repository.memos.single().content)
@@ -74,7 +119,7 @@ class SaveDailyHabitMemoUseCaseTest {
   fun `when only the header is left then deletes memo once the user has agreed`() =
     runTest {
       val repository = repositoryWith("memos/day" to "#habits/daily 2026-12-30\n\n#habits/gym\n")
-      val useCase = SaveDailyHabitMemoUseCase(repository)
+      val useCase = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)
 
       assertEquals(
         listOf<SaveDailyMemoResult>(SaveDailyMemoResult.DeleteNotConfirmed),
@@ -90,12 +135,27 @@ class SaveDailyHabitMemoUseCaseTest {
     }
 
   @Test
+  fun `when marks update the memos and then delete one then each write has the text the memo had before it`() =
+    runTest {
+      val gymInExtra = readMemo.copy(content = "#habits/daily 2026-12-30\n\n#habits/gym\nslept well\n")
+      val repository = StatefulFakeMemosRepository().apply { memos += listOf(gymMemo, gymInExtra) }
+      val saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)
+
+      saveDailyHabitMemo(date, mapOf("#habits/gym" to false, "#habits/read" to true), isDeleteConfirmed = false)
+      repository.memos.removeAt(1)
+      saveDailyHabitMemo(date, mapOf("#habits/read" to false), isDeleteConfirmed = true)
+
+      assertEquals(emptyList(), repository.memos.toList())
+      assertEquals(listOf(gymMemo.content, gymInExtra.content, "#habits/daily 2026-12-30\n\n#habits/read\n"), repository.baseContents)
+    }
+
+  @Test
   fun `when only the headers of two memos are left then keeps both without a question`() =
     runTest {
       val repository = StatefulFakeMemosRepository().apply { memos += listOf(gymMemo, readMemo) }
       val marks = mapOf("#habits/gym" to false, "#habits/read" to false)
 
-      val results = SaveDailyHabitMemoUseCase(repository)(date, marks, isDeleteConfirmed = false)
+      val results = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, marks, isDeleteConfirmed = false)
 
       assertEquals(repository.memos.map { SaveDailyMemoResult.Updated(it) }, results)
       assertEquals(List(2) { "#habits/daily 2026-12-30\n\n" }, repository.memos.map { it.content })
@@ -106,7 +166,7 @@ class SaveDailyHabitMemoUseCaseTest {
     runTest {
       val repository = repositoryWith("memos/day" to "#habits/daily 2026-12-30\n\n#habits/gym\nknee hurts\n")
 
-      val result = SaveDailyHabitMemoUseCase(repository)(date, mapOf("#habits/gym" to false), isDeleteConfirmed = false).single()
+      val result = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to false), isDeleteConfirmed = false).single()
 
       assertIs<SaveDailyMemoResult.Updated>(result)
       assertEquals("#habits/daily 2026-12-30\n\nknee hurts\n", repository.memos.single().content)
@@ -117,7 +177,7 @@ class SaveDailyHabitMemoUseCaseTest {
     runTest {
       val repository = repositoryWith("memos/day" to "#habits/daily 2026-12-30\n\n#habits/gym\n")
 
-      val results = SaveDailyHabitMemoUseCase(repository)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false)
+      val results = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false)
 
       assertEquals(emptyList(), results)
       assertEquals(0, repository.createCount + repository.updateCount)
@@ -129,7 +189,7 @@ class SaveDailyHabitMemoUseCaseTest {
     runTest {
       val repository = StatefulFakeMemosRepository()
 
-      val results = SaveDailyHabitMemoUseCase(repository)(date, mapOf("#habits/gym" to false), isDeleteConfirmed = false)
+      val results = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to false), isDeleteConfirmed = false)
 
       assertEquals(emptyList(), results)
       assertEquals(emptyList(), repository.memos.toList())
@@ -178,7 +238,7 @@ class SaveDailyHabitMemoUseCaseTest {
     extra: Memo,
   ) {
     val repository = StatefulFakeMemosRepository().apply { memos += listOf(main, extra) }
-    val useCase = SaveDailyHabitMemoUseCase(repository)
+    val useCase = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)
 
     val shown =
       List(3) {
@@ -209,7 +269,7 @@ class SaveDailyHabitMemoUseCaseTest {
   fun `when concurrent marks for same date then all land in one memo`() =
     runTest {
       val repository = StatefulFakeMemosRepository()
-      val useCase = SaveDailyHabitMemoUseCase(repository)
+      val useCase = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)
 
       val results =
         listOf(
@@ -227,7 +287,7 @@ class SaveDailyHabitMemoUseCaseTest {
   fun `when the same mark is set twice then it stays set`() =
     runTest {
       val repository = StatefulFakeMemosRepository()
-      val useCase = SaveDailyHabitMemoUseCase(repository)
+      val useCase = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)
 
       useCase(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false)
       val second = useCase(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false)
@@ -256,7 +316,7 @@ class SaveDailyHabitMemoUseCaseTest {
     runTest {
       val repository = repositoryWithMemoOnConfigDay("memos/config", dailyWalkConfigContent)
 
-      val useCase = SaveDailyHabitMemoUseCase(repository)
+      val useCase = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)
       val result = useCase(configDate, mapOf("#habits/daily_walk" to true), isDeleteConfirmed = false).single()
 
       assertIs<SaveDailyMemoResult.Created>(result)
@@ -270,7 +330,7 @@ class SaveDailyHabitMemoUseCaseTest {
   fun `when second mark on config day then updates daily memo not config`() =
     runTest {
       val repository = repositoryWithMemoOnConfigDay("memos/config", dailyWalkConfigContent)
-      val useCase = SaveDailyHabitMemoUseCase(repository)
+      val useCase = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)
 
       val first = useCase(configDate, mapOf("#habits/daily_walk" to true), isDeleteConfirmed = false).single()
       val second = useCase(configDate, mapOf("#habits/exercise" to true), isDeleteConfirmed = false).single()
@@ -286,7 +346,7 @@ class SaveDailyHabitMemoUseCaseTest {
   fun `when daily walk is marked and unmarked on config day then deletes daily memo and keeps config`() =
     runTest {
       val repository = repositoryWithMemoOnConfigDay("memos/config", dailyWalkConfigContent)
-      val useCase = SaveDailyHabitMemoUseCase(repository)
+      val useCase = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)
 
       val first = useCase(configDate, mapOf("#habits/daily_walk" to true), isDeleteConfirmed = false).single()
       val second = useCase(configDate, mapOf("#habits/daily_walk" to false), isDeleteConfirmed = true).single()
@@ -303,7 +363,7 @@ class SaveDailyHabitMemoUseCaseTest {
   fun `when habit named config is marked then next mark updates the same daily memo`() =
     runTest {
       val repository = StatefulFakeMemosRepository()
-      val useCase = SaveDailyHabitMemoUseCase(repository)
+      val useCase = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)
 
       val first = useCase(date, mapOf("#habits/config" to true), isDeleteConfirmed = false).single()
       val second = useCase(date, mapOf("#habits/exercise" to true), isDeleteConfirmed = false).single()
@@ -326,7 +386,7 @@ class SaveDailyHabitMemoUseCaseTest {
       notes.forEach { note ->
         val repository = repositoryWithMemoOnConfigDay("memos/note", note)
 
-        val useCase = SaveDailyHabitMemoUseCase(repository)
+        val useCase = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)
         val result = useCase(configDate, mapOf("#habits/exercise" to true), isDeleteConfirmed = false).single()
 
         assertIs<SaveDailyMemoResult.Created>(result)
@@ -342,7 +402,9 @@ class SaveDailyHabitMemoUseCaseTest {
       val mixedCaseConfigContent = "#Habits_Config\nExercise | #habits/exercise\nDaily | #habits/daily"
       val repository = repositoryWithMemoOnConfigDay("memos/mixed", mixedCaseConfigContent)
 
-      val result = SaveDailyHabitMemoUseCase(repository)(configDate, mapOf("#habits/exercise" to true), isDeleteConfirmed = false).single()
+      val useCase = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)
+
+      val result = useCase(configDate, mapOf("#habits/exercise" to true), isDeleteConfirmed = false).single()
 
       assertIs<SaveDailyMemoResult.Created>(result)
       assertEquals(mixedCaseConfigContent, repository.memos.single { it.name == "memos/mixed" }.content)
@@ -355,7 +417,7 @@ class SaveDailyHabitMemoUseCaseTest {
     runTest {
       val repository = FakeMemosRepository().apply { createMemoResult = Result.failure(Exception("Network error")) }
 
-      val result = SaveDailyHabitMemoUseCase(repository)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
+      val result = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
 
       assertIs<SaveDailyMemoResult.Error>(result)
       assertEquals("Network error", result.message)
@@ -370,7 +432,7 @@ class SaveDailyHabitMemoUseCaseTest {
           updateMemoResult = Result.failure(Exception("Update failed"))
         }
 
-      val result = SaveDailyHabitMemoUseCase(repository)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
+      val result = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
 
       assertIs<SaveDailyMemoResult.Error>(result)
       assertEquals("Update failed", result.message)
@@ -381,7 +443,7 @@ class SaveDailyHabitMemoUseCaseTest {
     runTest {
       val repository = FakeMemosRepository().apply { createMemoResult = Result.failure(Exception()) }
 
-      val result = SaveDailyHabitMemoUseCase(repository)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
+      val result = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
 
       assertEquals("Failed to save memo", assertIs<SaveDailyMemoResult.Error>(result).message)
     }
@@ -392,7 +454,7 @@ class SaveDailyHabitMemoUseCaseTest {
       val gymInExtra = readMemo.copy(content = "#habits/daily 2026-12-30\n\n#habits/gym\n#habits/read\n")
       val repository = StatefulFakeMemosRepository(failingUpdate = "memos/2").apply { memos += listOf(gymMemo, gymInExtra) }
 
-      val results = SaveDailyHabitMemoUseCase(repository)(date, mapOf("#habits/gym" to false), isDeleteConfirmed = false)
+      val results = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to false), isDeleteConfirmed = false)
 
       assertEquals(2, results.size)
       assertEquals(SaveDailyMemoResult.Updated(repository.memos.first()), results[0])
@@ -407,7 +469,7 @@ class SaveDailyHabitMemoUseCaseTest {
       val repository = FakeMemosRepository().apply { createMemoResult = Result.failure(CancellationException("cancelled")) }
 
       assertFailsWith<CancellationException> {
-        SaveDailyHabitMemoUseCase(repository)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
+        SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
       }
     }
 }
@@ -422,6 +484,9 @@ private class StatefulFakeMemosRepository(
   private val failingUpdate: String? = null,
 ) : MemosRepository {
   val memos = mutableListOf<Memo>()
+
+  /** One per update and delete. */
+  val baseContents = mutableListOf<String>()
   var createCount = 0
     private set
   var updateCount = 0
@@ -447,19 +512,22 @@ private class StatefulFakeMemosRepository(
   }
 
   override suspend fun updateMemo(
-    name: String,
+    memo: Memo,
     content: String,
   ): Memo {
-    if (name == failingUpdate) error("Disk full")
+    if (memo.name == failingUpdate) error("Disk full")
     updateCount++
-    val index = memos.indexOfFirst { it.name == name }
+    baseContents += memo.content
+    val index = memos.indexOfFirst { it.name == memo.name }
     now += 1.seconds
     val updated = memos[index].copy(content = content, updateTime = now)
     memos[index] = updated
     return updated
   }
 
-  override suspend fun deleteMemo(name: String) {
-    memos.removeAll { it.name == name }
+  override suspend fun deleteMemo(memo: Memo): String {
+    baseContents += memo.content
+    memos.removeAll { it.name == memo.name }
+    return memo.name
   }
 }

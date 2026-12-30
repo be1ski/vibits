@@ -38,9 +38,9 @@ class MemosWriteEffectHandler(
 
   private fun handleUpdateMemo(effect: MemosEffect.UpdateMemo): Flow<MemosAction> =
     actions {
-      Log.d(TAG, "Updating memo: ${effect.name}")
-      runSuspendCatching { updateMemo(effect.name, effect.content) }
-        .onSuccess { memo -> emit(MemosAction.Crud.MemoUpdated(memo, effect.attemptId)) }
+      Log.d(TAG, "Updating memo: ${effect.memo.name}")
+      runSuspendCatching { updateMemo(effect.memo, effect.content) }
+        .onSuccess { memo -> emit(MemosAction.Crud.MemoUpdated(memo, shownName = effect.memo.name, effect.attemptId)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to update memo", error)
           emit(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, effect.attemptId))
@@ -49,9 +49,9 @@ class MemosWriteEffectHandler(
 
   private fun handleDeleteMemo(effect: MemosEffect.DeleteMemo): Flow<MemosAction> =
     actions {
-      Log.d(TAG, "Deleting memo: ${effect.name}")
-      runSuspendCatching { deleteMemo(effect.name) }
-        .onSuccess { emit(MemosAction.Crud.MemoDeleted(effect.name)) }
+      Log.d(TAG, "Deleting memo: ${effect.memo.name}")
+      runSuspendCatching { deleteMemo(effect.memo) }
+        .onSuccess { name -> emit(MemosAction.Crud.MemoDeleted(name, shownName = effect.memo.name)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to delete memo", error)
           emit(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null))

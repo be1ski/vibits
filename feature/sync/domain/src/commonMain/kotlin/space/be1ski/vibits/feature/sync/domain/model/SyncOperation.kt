@@ -4,12 +4,15 @@ import kotlin.time.Instant
 
 /**
  * Represents a pending sync operation that needs to be sent to the server.
+ * @property content the new text, for MARKS the [DayMarks]; null for a DELETE
+ * @property baseContent the text that an UPDATE or a DELETE was made on; null in operations of older app versions
  */
 data class SyncOperation(
   val id: String,
   val type: SyncOperationType,
   val memoName: String? = null,
   val content: String? = null,
+  val baseContent: String? = null,
   val createdAt: Instant =
     kotlin.time.Clock.System
       .now(),
@@ -19,12 +22,28 @@ data class SyncOperation(
 }
 
 /**
+ * A DELETE with a later UPDATE of its memo is taken back: the user went on with the memo. It is not sent, and the view leaves it out.
+ * @param laterOperations the unsent operations queued after this one
+ */
+internal fun SyncOperation.isTakenBack(laterOperations: List<SyncOperation>): Boolean =
+  type == SyncOperationType.DELETE && laterOperations.any { it.type == SyncOperationType.UPDATE && it.memoName == memoName }
+
+/** The unsent operations of the queue in their order, without the deletes that are taken back. */
+fun List<SyncOperation>.unsentInEffect(): List<SyncOperation> {
+  val unsent = filter { it.isUnsent }
+  return unsent.filterIndexed { index, operation -> !operation.isTakenBack(unsent.drop(index + 1)) }
+}
+
+/**
  * Type of sync operation.
  */
 enum class SyncOperationType {
   CREATE,
   UPDATE,
   DELETE,
+
+  /** Habit marks of a day. The name is only for a memo that has to be created for them. */
+  MARKS,
 }
 
 /**

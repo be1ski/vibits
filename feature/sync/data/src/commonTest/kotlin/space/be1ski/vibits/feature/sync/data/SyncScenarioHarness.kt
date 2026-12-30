@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.sync.data
 
+import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.repository.CredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
@@ -11,20 +12,27 @@ import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
+import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
+import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
+import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.time.Instant
 
 internal val SERVER_TIME = Instant.parse("2026-12-01T00:00:00Z")
 private const val BAD_REQUEST = 400
-private const val NOT_FOUND = 404
 private val VALID_NAME = Regex("memos/[a-zA-Z0-9]([a-zA-Z0-9-]{0,34}[a-zA-Z0-9])?")
 
 /**
- * Memos 26.11.3 as MemosApi shows it: a content update leaves updateTime as it is, a delete of a missing memo succeeds,
+ * Memos 26.11.3 as MemosApi shows it: a content update leaves updateTime as it is, one of a missing memo changes nothing,
+ * a delete of a missing memo succeeds,
  * a create of a known name changes nothing and one of an invalid name is refused, the dates of a new memo are cut to whole seconds.
  * A write is described as "CREATE text", "UPDATE name text" or "DELETE name". A `before…Returns` hook runs once.
- * [requests] has the credentials of every request, the failed ones included.
+ * [requests] has the credentials of every request, the failed ones included, [triedWrites] every write request.
  */
 internal class FakeMemosServer(
   vararg memos: Memo,
@@ -34,7 +42,10 @@ internal class FakeMemosServer(
   /** Not in the list, but their names are taken, and a change of them is accepted. */
   val archived = mutableListOf<Memo>()
   val requests = mutableListOf<Credentials>()
+  val triedWrites = mutableListOf<String>()
   val acceptedWrites = mutableListOf<String>()
+  var fetches = 0
+    private set
   var listFailure: () -> Exception? = { null }
   var writeFailure: suspend (String) -> Exception? = { null }
   var beforeListReturns: suspend () -> Unit = {}
@@ -47,6 +58,7 @@ internal class FakeMemosServer(
     pageToken: String?,
   ): MemosPage {
     requests += credentials
+    fetches += 1
     listFailure()?.let { throw it }
     val page = MemosPage(memos.toList(), nextPageToken = null)
     beforeListReturns.also { beforeListReturns = {} }()
@@ -60,6 +72,7 @@ internal class FakeMemosServer(
     createdAt: Instant,
   ): Memo? {
     requests += credentials
+    triedWrites += "CREATE $content"
     writeFailure("CREATE $content")?.let { throw it }
     if ((memos + archived).any { it.name == name }) return null
     if (!VALID_NAME.matches(name)) throw MemosHttpException(BAD_REQUEST)
@@ -75,9 +88,10 @@ internal class FakeMemosServer(
     credentials: Credentials,
     name: String,
     content: String,
-  ): Memo {
+  ): Memo? {
     requests += credentials
-    val stored = listOf(memos, archived).find { list -> list.any { it.name == name } } ?: throw MemosHttpException(NOT_FOUND)
+    triedWrites += "UPDATE $name $content"
+    val stored = listOf(memos, archived).find { list -> list.any { it.name == name } } ?: return null
     accept("UPDATE $name $content")
     val index = stored.indexOfFirst { it.name == name }
     val memo = stored[index].copy(content = content)
@@ -91,6 +105,7 @@ internal class FakeMemosServer(
     name: String,
   ) {
     requests += credentials
+    triedWrites += "DELETE $name"
     accept("DELETE $name")
     memos.removeAll { it.name == name }
     archived.removeAll { it.name == name }
@@ -110,6 +125,8 @@ internal class SyncDevice(
   localWrites: LocalWrites = LocalWrites(FakeLocalTransaction),
   val credentials: CredentialsRepository = FakeCredentialsRepository(Credentials("https://memos.example.com", "test-token")),
 ) {
+  /** Runs once, between a click on a habit and its write. */
+  var beforeChangeIsQueued: suspend () -> Unit = {}
   val offlineFirst = OfflineFirstMemosRepository(cache, queue, localWrites)
   val memos: MemosRepository =
     object : MemosRepository {
@@ -118,15 +135,19 @@ internal class SyncDevice(
       override suspend fun cachedMemos(): List<Memo> = offlineFirst.getCachedMemos()
 
       override suspend fun updateMemo(
-        name: String,
+        memo: Memo,
         content: String,
-      ): Memo = offlineFirst.updateMemoLocally(name, content)
+      ): Memo = offlineFirst.updateMemoLocally(memo, content)
 
       override suspend fun createMemo(content: String): Memo = offlineFirst.createMemoLocally(content)
 
-      override suspend fun deleteMemo(name: String) = offlineFirst.deleteMemoLocally(name)
+      override suspend fun deleteMemo(memo: Memo) = offlineFirst.deleteMemoLocally(memo)
     }
-  val habits = SaveDailyHabitMemoUseCase(memos)
+  val habits =
+    SaveDailyHabitMemoUseCase(memos) { date, marks, isDeleteConfirmed ->
+      beforeChangeIsQueued.also { beforeChangeIsQueued = {} }()
+      offlineFirst.queueMarks(date, marks, isDeleteConfirmed)
+    }
   val engine =
     SyncEngineImpl(
       memosRemoteSource = server,
@@ -139,3 +160,110 @@ internal class SyncDevice(
 
   fun restarted() = SyncDevice(server, cache, queue)
 }
+
+/** An edit of the memo as the device shows it now. An editor that was open before passes the memo it was opened with. */
+internal suspend fun MemosRepository.updateMemo(
+  name: String,
+  content: String,
+): Memo = updateMemo(shownMemo(name), content)
+
+/** A delete of the memo as the device shows it now. */
+internal suspend fun MemosRepository.deleteMemo(name: String) = deleteMemo(shownMemo(name))
+
+private suspend fun MemosRepository.shownMemo(name: String): Memo = cachedMemos().first { it.name == name }
+
+// ========== Steps of the scenarios ==========
+
+/** Two installations of one account that have loaded the memos of the server. */
+internal suspend fun FakeMemosServer.twoDevices(): Pair<SyncDevice, SyncDevice> =
+  SyncDevice(this).also { it.syncedMemos() } to SyncDevice(this).also { it.syncedMemos() }
+
+/** A sync that ends without a question. */
+internal suspend fun SyncDevice.syncedMemos(): List<Memo> = engine.performSync().settledMemos()
+
+/** A sync that ends with questions and no failure. */
+internal suspend fun SyncDevice.questions(): List<SyncConflict> {
+  val conflicts = assertIs<SyncResult.Success>(engine.performSync()).conflicts
+  assertNotEquals(emptyList(), conflicts)
+  return conflicts
+}
+
+internal suspend fun SyncDevice.keepLocal(questions: List<SyncConflict>): SyncResult =
+  engine.resolveConflicts(questions, ConflictChoice.KEEP_LOCAL)
+
+internal suspend fun SyncDevice.keepServer(questions: List<SyncConflict>): SyncResult =
+  engine.resolveConflicts(questions, ConflictChoice.KEEP_SERVER)
+
+/** The memos of a sync that has nothing to ask. */
+internal fun SyncResult.settledMemos(): List<Memo> {
+  val result = assertIs<SyncResult.Success>(this)
+  assertEquals(emptyList(), result.conflicts)
+  return result.memos
+}
+
+/** The server stores the next POST or PATCH, its answer does not arrive, and the retries of this sync do not reach the server. */
+internal suspend fun SyncDevice.loseAnswerAndEndSync(
+  server: FakeMemosServer,
+  meanwhile: suspend () -> Unit = {},
+) {
+  val loseAnswer =
+    suspend {
+      meanwhile()
+      server.writeFailure = { RuntimeException("offline") }
+      throw RuntimeException("answer lost")
+    }
+  server.beforeCreateReturns = loseAnswer
+  server.beforeUpdateReturns = loseAnswer
+  assertIs<SyncResult.Error>(engine.performSync())
+  assertEquals(SyncOperationStatus.PENDING, queue.getAllOperations().first { it.isUnsent }.status)
+  server.beforeCreateReturns = {}
+  server.beforeUpdateReturns = {}
+  server.writeFailure = { null }
+  server.triedWrites.clear()
+  server.acceptedWrites.clear()
+}
+
+internal fun FakeMemosServer.failSecondFetch() {
+  beforeListReturns = { listFailure = { RuntimeException("connection lost") } }
+}
+
+internal val DAY = LocalDate(2026, 12, 30)
+internal val NEXT_DAY = LocalDate(2026, 12, 31)
+
+internal suspend fun SyncDevice.mark(
+  habit: String,
+  date: LocalDate = DAY,
+) = habits(date, mapOf("#habits/$habit" to true), isDeleteConfirmed = false)
+
+internal suspend fun SyncDevice.unmark(habit: String) = habits(DAY, mapOf("#habits/$habit" to false), isDeleteConfirmed = true)
+
+internal fun dailyText(
+  marks: String,
+  date: LocalDate = DAY,
+) = "#habits/daily $date\n\n" + marks.toList().joinToString("") { "#habits/$it\n" }
+
+internal fun dailyMemo(marks: String) = memo("memos/daily", dailyText(marks))
+
+internal fun memo(
+  name: String,
+  content: String,
+) = Memo(name, content, createTime = SERVER_TIME, updateTime = SERVER_TIME)
+
+/** The marks of every daily memo, "ab" for the habits a and b. */
+internal fun List<Memo>.marks(): List<String> =
+  filter { it.content.startsWith("#habits/daily") }.map { memo ->
+    memo.content
+      .lines()
+      .drop(1)
+      .filter { it.startsWith("#habits/") }
+      .map { it.removePrefix("#habits/") }
+      .sorted()
+      .joinToString("")
+  }
+
+internal fun List<Memo>.texts(): Set<String> = map { it.content }.toSet()
+
+internal fun List<Memo>.textsByName(): Map<String, String> = associate { it.name to it.content }
+
+/** "CREATE", "UPDATE" or "DELETE" of each write. */
+internal fun List<String>.kinds(): List<String> = map { it.substringBefore(' ') }

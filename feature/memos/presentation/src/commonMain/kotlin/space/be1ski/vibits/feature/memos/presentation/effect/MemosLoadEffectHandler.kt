@@ -52,7 +52,7 @@ class MemosLoadEffectHandler(
         .onSuccess { memos -> emit(MemosAction.Loading.RemoteMemosLoaded(memos, conflicts = emptyList())) }
         .onFailure { error ->
           Log.e(TAG, "Failed to load memos", error)
-          emit(MemosAction.Loading.RemoteMemosFailed(error.toServerFailure(ServerFailure.Retry.LOAD), memos = null))
+          emit(MemosAction.Loading.RemoteMemosFailed(error.toServerFailure(ServerFailure.Retry.LOAD), memos = null, conflicts = null))
         }
     }
 }

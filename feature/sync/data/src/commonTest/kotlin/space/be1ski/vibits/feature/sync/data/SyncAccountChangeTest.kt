@@ -11,7 +11,6 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
@@ -20,6 +19,8 @@ import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
 import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
+import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
+import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
@@ -50,7 +51,7 @@ class SyncAccountChangeTest {
 
       assertIs<SyncResult.Success>(device.engine.performSync())
       assertEquals(listOf("CREATE first", "CREATE second"), server.acceptedWrites)
-      assertEquals(List(5) { accountA }, server.requests.toList())
+      assertEquals(List(4) { accountA }, server.requests.toList())
 
       server.requests.clear()
       assertIs<SyncResult.Success>(device.engine.performSync())
@@ -64,9 +65,23 @@ class SyncAccountChangeTest {
     }
 
   @Test
-  fun `when the online data is cleared during the second list then nothing of the old account is stored or sent`() =
-    assertNothingIsLeftOfTheOldAccount(requestsOfA = 4) { server, clear ->
-      server.beforeCreateReturns = { server.beforeListReturns = clear }
+  fun `when the online data is cleared during the list after a taken name then nothing of the old account is stored or sent`() =
+    assertNothingIsLeftOfTheOldAccount(
+      requestsOfA = 3,
+      prepare = { server, device ->
+        device.mark("a")
+        server.archived +=
+          memo(
+            device.queue
+              .getAllOperations()
+              .single()
+              .memoName
+              .orEmpty(),
+            "archived",
+          )
+      },
+    ) { server, clear ->
+      server.beforeListReturns = { server.beforeListReturns = clear }
     }
 
   @Test
@@ -87,10 +102,12 @@ class SyncAccountChangeTest {
 
   private fun assertNothingIsLeftOfTheOldAccount(
     requestsOfA: Int,
+    prepare: suspend (FakeMemosServer, SyncDevice) -> Unit = { _, _ -> },
     clearDuring: TestScope.(FakeMemosServer, clear: suspend () -> Unit) -> Unit,
   ) = runTest {
     val server = FakeMemosServer(memoOfA)
     val device = deviceOfA(server)
+    prepare(server, device)
     device.memos.createMemo("first")
     device.memos.createMemo("second")
     clearDuring(server) { device.offlineFirst.clearOnlineData(afterwards = { device.credentials.save(accountB) }) }
@@ -104,7 +121,7 @@ class SyncAccountChangeTest {
     server.memos.clear()
     server.memos += memoOfB
     server.requests.clear()
-    assertEquals(SyncResult.Success(listOf(memoOfB)), device.engine.performSync())
+    assertEquals(SyncResult.Success(listOf(memoOfB), conflicts = emptyList()), device.engine.performSync())
     assertEquals(listOf(accountB), server.requests.toList())
     assertEquals(listOf(memoOfB), device.cache.readMemos())
   }
@@ -201,7 +218,7 @@ class SyncAccountChangeTest {
         },
       )
 
-      assertEquals(SyncResult.Success(listOf(memoOfB)), sync.await())
+      assertEquals(SyncResult.Success(listOf(memoOfB), conflicts = emptyList()), sync.await())
       assertEquals(listOf(accountB), server.requests.toList())
     }
 
@@ -250,8 +267,10 @@ class SyncAccountChangeTest {
           status = SyncOperationStatus.IN_PROGRESS,
         )
 
+      val question = SyncConflict(queuedAfterwards, setOf("op-1"), localMemo = null, serverMemo = null)
+
       val result =
-        resultOfWaitingSync(server, device, waiting = { forceServerSync(setOf("op-1")) }) {
+        resultOfWaitingSync(server, device, waiting = { resolveConflicts(listOf(question), ConflictChoice.KEEP_SERVER) }) {
           device.offlineFirst.clearOnlineData(afterwards = { device.credentials.save(accountB) })
           device.queue.addOperation(queuedAfterwards)
         }
@@ -269,7 +288,7 @@ class SyncAccountChangeTest {
 
       val result = resultOfWaitingSync(server, device) { device.credentials.save(renewed) }
 
-      assertEquals(SyncResult.Success(listOf(memoOfA)), result)
+      assertEquals(SyncResult.Success(listOf(memoOfA), conflicts = emptyList()), result)
       assertEquals(listOf(accountA, renewed), server.requests.toList())
     }
 
@@ -314,7 +333,7 @@ class SyncAccountChangeTest {
       assertEquals("keychain locked", failure.message)
       assertEquals(emptyList(), device.cache.readMemos())
       assertEquals(emptyList(), device.queue.getAllOperations())
-      assertEquals(SyncResult.Success(listOf(memoOfA)), device.engine.performSync())
+      assertEquals(SyncResult.Success(listOf(memoOfA), conflicts = emptyList()), device.engine.performSync())
     }
 
   @Test
@@ -343,9 +362,4 @@ class SyncAccountChangeTest {
     }
 
   private fun deviceOfA(server: MemosRemoteSource) = SyncDevice(server, credentials = FakeCredentialsRepository(accountA))
-
-  private fun memo(
-    name: String,
-    content: String,
-  ) = Memo(name, content, createTime = SERVER_TIME, updateTime = SERVER_TIME)
 }

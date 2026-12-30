@@ -30,21 +30,16 @@ internal val editorReducer: Reducer<HabitsAction.Editor, HabitsState, HabitsEffe
       }
 
       is HabitsAction.Editor.ToggleHabit -> {
-        state {
-          state.copy(
-            editorSelections = state.editorSelections + (action.tag to action.checked),
-            clickedHabits = state.clickedHabits + action.tag,
-          )
-        }
+        state { state.copy(editorSelections = state.editorSelections + (action.tag to action.checked)) }
       }
 
       is HabitsAction.Editor.ConfirmEditor -> {
         val day = state.editorDay ?: return@reducer
-        val clickedMarks = state.clickedMarks()
+        val changedMarks = state.changedMarks()
         when {
-          clickedMarks.isNotEmpty() -> {
-            state { state.copy(isLoading = true, editorError = null) }
-            command(HabitsEffect.SaveDailyMarks(day.date, clickedMarks, isDeleteConfirmed = false))
+          changedMarks.isNotEmpty() -> {
+            state { state.copy(isLoading = true, editorError = null, sentHabits = changedMarks.keys) }
+            command(HabitsEffect.SaveDailyMarks(day.date, changedMarks, isDeleteConfirmed = false))
           }
           state.isEditing -> {
             state { state.clearEditor() }
@@ -64,11 +59,8 @@ internal val editorReducer: Reducer<HabitsAction.Editor, HabitsState, HabitsEffe
         val effect =
           when (state.deleteConfirmation) {
             // Marks may have reached the memo since the question: the use case deletes it only if nothing else is there.
-            DeleteConfirmation.NOTHING_LEFT -> HabitsEffect.SaveDailyMarks(day.date, state.clickedMarks(), isDeleteConfirmed = true)
-            DeleteConfirmation.DELETE_REQUESTED -> {
-              val memoToDelete = state.memoToDelete ?: return@reducer
-              HabitsEffect.DeleteMemo(memoToDelete.name)
-            }
+            DeleteConfirmation.NOTHING_LEFT -> HabitsEffect.SaveDailyMarks(day.date, state.changedMarks(), isDeleteConfirmed = true)
+            DeleteConfirmation.DELETE_REQUESTED -> HabitsEffect.DeleteMemo(state.memoToDelete ?: return@reducer)
             null -> return@reducer
           }
         state { state.copy(isLoading = true, deleteConfirmation = null) }
@@ -81,14 +73,21 @@ internal val editorReducer: Reducer<HabitsAction.Editor, HabitsState, HabitsEffe
     }
   }
 
-internal fun HabitsState.clickedMarks(): Map<HabitTag, IsSelected> = editorSelections.filterKeys { it in clickedHabits }
+/**
+ * What the user changed in the open editor. A habit clicked on and off again is no change: it can have got a mark from
+ * another device since the opening. One that this editor has already sent goes again as it stands now.
+ */
+internal fun HabitsState.changedMarks(): Map<HabitTag, IsSelected> {
+  val openedSelections = editorDay?.let { buildHabitsEditorSelections(it, editorConfig) }.orEmpty()
+  return editorSelections.filter { (tag, isSelected) -> isSelected != openedSelections[tag] || tag in sentHabits }
+}
 
 internal fun HabitsState.clearEditor() =
   copy(
     editorDay = null,
     editorConfig = emptyList(),
     editorSelections = emptyMap(),
-    clickedHabits = emptySet(),
+    sentHabits = emptySet(),
     memoToDelete = null,
     editorError = null,
     deleteConfirmation = null,

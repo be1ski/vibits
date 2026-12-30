@@ -140,11 +140,11 @@ internal class AppFakes(
 
       /** Like the store of Demo: a memo it does not have is added. */
       override suspend fun updateMemo(
-        name: String,
+        memo: Memo,
         content: String,
       ): Memo {
-        val updated = Memo(name = name, content = content, createTime = Clock.System.now())
-        repository.cachedMemosResult = repository.cachedMemosResult.filterNot { it.name == name } + updated
+        val updated = Memo(name = memo.name, content = content, createTime = Clock.System.now())
+        repository.cachedMemosResult = repository.cachedMemosResult.filterNot { it.name == memo.name } + updated
         return updated
       }
     }
@@ -183,6 +183,7 @@ internal class TestFeaturesGraph(
   private val learnOnlineAccount = LearnOnlineAccountUseCase(fakes.connectionTester, fakes.credentials, fakes.accounts)
   private val checkConnection = CheckConnectionUseCase(fakes.connectionTester, fakes.credentials, learnOnlineAccount)
   private val connectOnline = ConnectOnlineUseCase(fakes.credentials, fakes.accounts, fakes.modes, fakes.gatedOfflineFirst)
+  private val saveDailyHabitMemo = SaveDailyHabitMemoUseCase(fakes.recordingRepository) { _, _, _ -> null }
   var scope = createAppCoroutineScope()
     private set
   var holder = createHolder()
@@ -206,7 +207,7 @@ internal class TestFeaturesGraph(
   val onboardingDependencies =
     OnboardingDependencies(
       createFirstHabit = CreateFirstHabitUseCase(CreateMemoUseCase(fakes.recordingRepository)),
-      createFirstCheckIn = CreateFirstCheckInUseCase(fakes.recordingRepository, CreateMemoUseCase(fakes.recordingRepository)),
+      createFirstCheckIn = CreateFirstCheckInUseCase(fakes.recordingRepository, saveDailyHabitMemo),
       markOnboardingCompleted = MarkOnboardingCompletedUseCase(onboardingRepository),
       getHabitPresets = GetHabitPresetsUseCase(onboardingRepository),
     )
@@ -259,7 +260,7 @@ internal class TestFeaturesGraph(
     HabitsDependencies(
       memosRepository = fakes.recordingRepository,
       buildActivityDataUseCase = BuildActivityDataUseCase(BuildDayDataUseCase()),
-      saveDailyHabitMemo = SaveDailyHabitMemoUseCase(fakes.recordingRepository),
+      saveDailyHabitMemo = saveDailyHabitMemo,
       saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(fakes.recordingRepository),
     )
 

@@ -6,11 +6,10 @@ data class ServerFailure(
   val httpStatus: Int?,
   val retry: Retry,
 ) {
-  // What Retry runs: SYNC sends the PENDING operations, also after a failed keep-server sync, which applies the
-  // choice before its first request and leaves only the rest to send; only FORCE_LOCAL_SYNC repeats the conflict
-  // choice that failed; LOAD reloads the list or, without credentials (also after a sync that had none), opens
-  // the credentials form.
-  enum class Retry { LOAD, SYNC, FORCE_LOCAL_SYNC }
+  // What Retry runs: SYNC sends the PENDING operations, also after a failed sync that had a conflict choice to store:
+  // the choice is applied before the first request; LOAD reloads the list or, without credentials (also after a sync
+  // that had none), opens the credentials form.
+  enum class Retry { LOAD, SYNC }
 }
 
 internal fun Throwable?.toServerFailure(retry: ServerFailure.Retry): ServerFailure =

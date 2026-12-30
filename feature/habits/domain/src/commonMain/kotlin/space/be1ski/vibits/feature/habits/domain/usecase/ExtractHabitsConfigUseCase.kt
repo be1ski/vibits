@@ -39,4 +39,12 @@ object ExtractHabitsConfigUseCase {
     entries: List<HabitsConfigEntry>,
     date: LocalDate,
   ): HabitsConfigEntry? = entries.lastOrNull { entry -> entry.date <= date }
+
+  /**
+   * Returns the config memo created on [date], the one that saving the settings on that day changes.
+   */
+  fun memoOf(
+    entries: List<HabitsConfigEntry>,
+    date: LocalDate,
+  ): Memo? = entries.lastOrNull { it.date == date }?.memo
 }

@@ -84,7 +84,7 @@ internal fun SwipeableTabContent(
               onHabitsAction = onHabitsAction,
             )
           },
-          onDeleteMemo = { memo -> dispatchMemos(MemosAction.Crud.DeleteMemo(memo.name)) },
+          onDeleteMemo = { memo -> dispatchMemos(MemosAction.Crud.DeleteMemo(memo)) },
         ),
       listState = feedListState,
     )
@@ -273,7 +273,7 @@ internal fun handleMemoClick(
     PostFilter.CONFIG -> {
       // Parse config from the clicked memo using domain logic
       val clickedConfig = parseConfigFromContent(memo.content)
-      onHabitsAction(HabitsAction.Config.OpenConfigDialog(clickedConfig, existingMemo = memo))
+      onHabitsAction(HabitsAction.Config.OpenConfigDialog(clickedConfig, todayConfigMemo = null, existingMemo = memo))
     }
     PostFilter.HABIT_TRACKING -> {
       val date = parseDailyDateFromContent(memo.content) ?: return

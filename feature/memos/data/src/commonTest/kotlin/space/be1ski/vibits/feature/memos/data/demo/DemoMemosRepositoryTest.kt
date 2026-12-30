@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.memos.data.demo
 
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -49,7 +50,7 @@ class DemoMemosRepositoryTest {
       val memos = repository.listMemos()
       val existingMemo = memos.first()
 
-      val updated = repository.updateMemo(existingMemo.name, "Updated content")
+      val updated = repository.updateMemo(existingMemo, "Updated content")
 
       assertEquals(existingMemo.name, updated.name)
       assertEquals("Updated content", updated.content)
@@ -62,7 +63,7 @@ class DemoMemosRepositoryTest {
       val repository = DemoMemosRepository()
       repository.listMemos() // initialize
 
-      val result = repository.updateMemo("memos/nonexistent", "Content")
+      val result = repository.updateMemo(Memo("memos/nonexistent", "Opened text"), "Content")
 
       assertEquals("memos/nonexistent", result.name)
       assertEquals("Content", result.content)
@@ -93,7 +94,7 @@ class DemoMemosRepositoryTest {
       val memoToDelete = memos.first()
       val initialCount = memos.size
 
-      repository.deleteMemo(memoToDelete.name)
+      repository.deleteMemo(memoToDelete)
       val afterDelete = repository.listMemos()
 
       assertEquals(initialCount - 1, afterDelete.size)
@@ -106,7 +107,7 @@ class DemoMemosRepositoryTest {
       val repository = DemoMemosRepository()
       val initialCount = repository.listMemos().size
 
-      repository.deleteMemo("memos/nonexistent")
+      repository.deleteMemo(Memo("memos/nonexistent", "Opened text"))
 
       assertEquals(initialCount, repository.listMemos().size)
     }

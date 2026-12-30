@@ -1,7 +1,9 @@
 package space.be1ski.vibits.feature.memos.data
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
 import space.be1ski.vibits.feature.memos.data.demo.DemoMemosRepository
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosFileDto
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosRepository
@@ -19,6 +21,8 @@ import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ModeAwareMemosRepositoryTest {
@@ -32,6 +36,21 @@ class ModeAwareMemosRepositoryTest {
       val memos = repository.listMemos()
 
       assertTrue(memos.isNotEmpty()) // Demo repo generates data
+    }
+
+  @Test
+  fun `when mode is DEMO then updates and deletes go to the demo repository`() =
+    runTest {
+      val demoRepo = DemoMemosRepository()
+      val repository = createModeAwareRepository(FakeAppModeRepository(AppMode.DEMO), demoRepo = demoRepo)
+      val (edited, deleted) = repository.listMemos()
+
+      repository.updateMemo(edited, "edited")
+      repository.deleteMemo(deleted)
+
+      val texts = demoRepo.cachedMemos().associate { it.name to it.content }
+      assertEquals("edited", texts[edited.name])
+      assertTrue(deleted.name !in texts)
     }
 
   @Test
@@ -66,8 +85,8 @@ class ModeAwareMemosRepositoryTest {
       val cache = FakeMemoCache(listOf(Memo(name = "memos/1", content = "stored"), Memo(name = "memos/2", content = "to delete")))
       val repository = createModeAwareRepository(FakeAppModeRepository(AppMode.NOT_SELECTED), cache = cache)
 
-      repository.updateMemo("memos/1", "edited")
-      repository.deleteMemo("memos/2")
+      repository.updateMemo(Memo("memos/1", "stored"), "edited")
+      repository.deleteMemo(Memo("memos/2", "to delete"))
       repository.createMemo("new")
 
       assertEquals(listOf("edited", "new"), repository.listMemos().map { it.content })
@@ -114,7 +133,7 @@ class ModeAwareMemosRepositoryTest {
       val repository = createModeAwareRepository(appModeRepo, offlineRepo = offlineRepo)
 
       val created = repository.createMemo("Original")
-      val updated = repository.updateMemo(created.name, "Updated")
+      val updated = repository.updateMemo(created, "Updated")
 
       assertEquals("Updated", updated.content)
     }
@@ -128,7 +147,7 @@ class ModeAwareMemosRepositoryTest {
       val repository = createModeAwareRepository(appModeRepo, offlineRepo = offlineRepo)
 
       val created = repository.createMemo("To delete")
-      repository.deleteMemo(created.name)
+      repository.deleteMemo(created)
       val memos = repository.listMemos()
 
       assertTrue(memos.isEmpty())
@@ -201,10 +220,11 @@ class ModeAwareMemosRepositoryTest {
       val syncQueue = FakeSyncQueueRepository()
       val repository = createModeAwareRepository(appModeRepo, cache = cache, syncQueue = syncQueue)
 
-      val updated = repository.updateMemo("memos/1", "updated content")
+      val updated = repository.updateMemo(Memo("memos/1", "opened text"), "updated content")
 
       assertEquals("updated content", updated.content)
       assertEquals(1, syncQueue.operations.size, "Should queue UPDATE operation")
+      assertEquals("opened text", syncQueue.operations.single().baseContent)
     }
 
   @Test
@@ -216,9 +236,43 @@ class ModeAwareMemosRepositoryTest {
       val syncQueue = FakeSyncQueueRepository()
       val repository = createModeAwareRepository(appModeRepo, cache = cache, syncQueue = syncQueue)
 
-      repository.deleteMemo("memos/1")
+      repository.deleteMemo(Memo("memos/1", "opened text"))
 
       assertEquals(1, syncQueue.operations.size, "Should queue DELETE operation")
+      assertEquals("opened text", syncQueue.operations.single().baseContent)
+    }
+
+  @Test
+  fun `when the mode has a queue then marks are queued and the result is what they change`() =
+    runTest {
+      listOf(AppMode.ONLINE, AppMode.NOT_SELECTED).forEach { mode ->
+        val syncQueue = FakeSyncQueueRepository()
+        val repository = createModeAwareRepository(FakeAppModeRepository(mode), syncQueue = syncQueue)
+
+        val date = LocalDate(2026, 12, 30)
+        val results = repository.queueMarks(date, mapOf("#habits/a" to true), isDeleteConfirmed = false)
+        val cleared = mapOf("#habits/a" to false)
+        val question = repository.queueMarks(date, cleared, isDeleteConfirmed = false)
+        val deleted = repository.queueMarks(date, cleared, isDeleteConfirmed = true)
+
+        val memo = assertIs<SaveDailyMemoResult.Created>(results?.single(), mode.name).memo
+        assertEquals("#habits/daily 2026-12-30\n\n#habits/a\n", memo.content)
+        assertEquals(listOf<SaveDailyMemoResult>(SaveDailyMemoResult.DeleteNotConfirmed), question, mode.name)
+        assertEquals(listOf<SaveDailyMemoResult>(SaveDailyMemoResult.Deleted(memo.name)), deleted, mode.name)
+        assertEquals(listOf(SyncOperationType.MARKS), syncQueue.operations.map { it.type }, mode.name)
+      }
+    }
+
+  @Test
+  fun `when the mode has no queue then marks are not queued`() =
+    runTest {
+      listOf(AppMode.OFFLINE, AppMode.DEMO).forEach { mode ->
+        val syncQueue = FakeSyncQueueRepository()
+        val repository = createModeAwareRepository(FakeAppModeRepository(mode), syncQueue = syncQueue)
+
+        assertNull(repository.queueMarks(LocalDate(2026, 12, 30), mapOf("#habits/a" to true), isDeleteConfirmed = false), mode.name)
+        assertEquals(emptyList(), syncQueue.operations.toList(), mode.name)
+      }
     }
 
   @Test
@@ -251,7 +305,7 @@ class ModeAwareMemosRepositoryTest {
         val syncQueue = FakeSyncQueueRepository()
         val repository = createModeAwareRepository(appModeRepo, cache = cache, syncQueue = syncQueue)
         repository.cachedMemos()
-        repository.updateMemo("memos/1", "edited")
+        repository.updateMemo(Memo("memos/1", "stored"), "edited")
         val queued = syncQueue.operations.toList()
         assertEquals(1, queued.size)
 

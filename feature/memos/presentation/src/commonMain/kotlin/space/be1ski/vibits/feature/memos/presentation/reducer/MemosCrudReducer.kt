@@ -9,17 +9,9 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Nothing> =
   reducer { action, state ->
     when (action) {
-      is MemosAction.Crud.CreateMemo -> {
-        command(MemosEffect.CreateMemo(action.content, null))
-      }
-
-      is MemosAction.Crud.UpdateMemo -> {
-        command(MemosEffect.UpdateMemo(action.name, action.content, null))
-      }
-
       is MemosAction.Crud.DeleteMemo -> {
         state { state.copy(writeFailure = null) }
-        command(MemosEffect.DeleteMemo(action.name))
+        command(MemosEffect.DeleteMemo(action.memo))
       }
 
       is MemosAction.Crud.MemoCreated -> {
@@ -40,17 +32,9 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
       }
 
       is MemosAction.Crud.MemoUpdated -> {
-        // A draft restored after the process died can belong to a memo that is gone. Online its write is in the queue, so
-        // the feed shows it. The other modes can report a write that did not happen, and only their store knows better
-        val isMissing = state.memos.none { it.name == action.memo.name }
-        val updatedMemos =
-          sortedMemos(
-            if (isMissing && !state.isOfflineMode) {
-              state.memos + action.memo
-            } else {
-              state.memos.map { memo -> if (memo.name == action.memo.name) action.memo else memo }
-            },
-          )
+        // A load may have removed its card, or already brought the memo with its new name.
+        val otherMemos = state.memos.filterNot { it.name == action.shownName || it.name == action.memo.name }
+        val updatedMemos = sortedMemos(otherMemos + action.memo)
         state {
           val updated = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1)
           if (state.editDialogAttemptId.isSameAttempt(action.attemptId)) {
@@ -59,24 +43,23 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
             updated
           }
         }
+        // Trigger sync to push local changes to server in online mode
         if (!state.isOfflineMode) {
-          // Trigger sync to push local changes to server in online mode
           command(MemosEffect.PerformSync)
-        } else if (isMissing) {
-          command(MemosEffect.RefreshMemos)
         }
       }
 
       is MemosAction.Crud.MemoDeleted -> {
-        val updatedMemos = sortedMemos(state.memos.filterNot { it.name == action.name })
+        val names = setOf(action.name, action.shownName)
+        val updatedMemos = sortedMemos(state.memos.filterNot { it.name in names })
         state {
           val deleted =
             state.copy(
               memos = updatedMemos,
               memosRevision = state.memosRevision + 1,
-              editDrafts = state.editDrafts - action.name,
+              editDrafts = state.editDrafts - names,
             )
-          if (state.editDialogMemo?.name == action.name) deleted.withEditDialogClosed() else deleted
+          if (state.editDialogMemo?.name in names) deleted.withEditDialogClosed() else deleted
         }
         // Trigger sync to push local changes to server in online mode
         if (!state.isOfflineMode) {

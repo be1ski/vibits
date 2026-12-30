@@ -89,8 +89,8 @@ class MemoDialogsUiTest {
         onNodeWithText("Save").assertIsEnabled().performClick()
         assertEquals(
           listOf<MemosEffect.Write>(
-            MemosEffect.UpdateMemo("memos/1", "Buy oat milk", 1),
-            MemosEffect.UpdateMemo("memos/1", "Buy oat milk", 2),
+            MemosEffect.UpdateMemo(memo, "Buy oat milk", 1),
+            MemosEffect.UpdateMemo(memo, "Buy oat milk", 2),
           ),
           host.writes,
         )
@@ -224,7 +224,7 @@ class MemoDialogsUiTest {
       onNodeWithText("Save").assertIsEnabled().performClick()
       host.releaseActions()
 
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo("memos/1", "abc", 1)), host.writes)
+      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(memo, "abc", 1)), host.writes)
     }
 
   @Test
@@ -259,7 +259,10 @@ class MemoDialogsUiTest {
       onNodeWithText("Save").performClick()
 
       assertEquals(
-        listOf<MemosEffect.Write>(MemosEffect.UpdateMemo("memos/1", "abc", 1), MemosEffect.UpdateMemo("memos/1", "abcd", 2)),
+        listOf<MemosEffect.Write>(
+          MemosEffect.UpdateMemo(memo, "abc", 1),
+          MemosEffect.UpdateMemo(memo, "abcd", 2),
+        ),
         host.writes,
       )
     }
@@ -315,9 +318,9 @@ class MemoDialogsUiTest {
       onNodeWithText("abc").assertIsDisplayed()
 
       host.releaseActions()
-      host.dispatch(MemosAction.Crud.MemoUpdated(memo.copy(content = "abc"), 1))
+      host.dispatch(MemosAction.Crud.MemoUpdated(memo.copy(content = "abc"), "memos/1", 1))
       onNodeWithText("Save").assertDoesNotExist()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo("memos/1", "abc", 1)), host.writes)
+      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(memo, "abc", 1)), host.writes)
     }
 
   @Test
@@ -373,8 +376,12 @@ class MemoDialogsUiTest {
       showNextFrame()
 
       onNode(hasSetTextAction()).assert(hasEditableText("Call mom"))
+      onNode(hasSetTextAction()).performTextReplacement("Call dad")
       onNodeWithText("Save").performClick()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo("memos/2", "Call mom", 1)), host.writes)
+      assertEquals(
+        listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(Memo(name = "memos/2", content = "Call mom"), "Call dad", 1)),
+        host.writes,
+      )
     }
 
   @Test
@@ -400,7 +407,7 @@ class MemoDialogsUiTest {
         press()
       }
 
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo("memos/1", "a", 1)), host.writes)
+      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(memo, "a", 1)), host.writes)
     }
 
   @Test
@@ -440,8 +447,12 @@ class MemoDialogsUiTest {
       inOneFrame { pressUndo() }
 
       onNode(hasSetTextAction()).assert(hasEditableText("Call mom"))
+      onNode(hasSetTextAction()).performTextReplacement("Call dad")
       onNodeWithText("Save").performClick()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo("memos/2", "Call mom", 1)), host.writes)
+      assertEquals(
+        listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(Memo(name = "memos/2", content = "Call mom"), "Call dad", 1)),
+        host.writes,
+      )
     }
 
   @Test
@@ -496,9 +507,9 @@ class MemoDialogsUiTest {
       confirmAndRedoAtOnce("Save")
       onNode(isReadOnly).assert(hasEditableText("a"))
 
-      host.dispatch(MemosAction.Crud.MemoUpdated(memo.copy(content = "a"), 1))
+      host.dispatch(MemosAction.Crud.MemoUpdated(memo.copy(content = "a"), "memos/1", 1))
       onNodeWithText("Save").assertDoesNotExist()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo("memos/1", "a", 1)), host.writes)
+      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(memo, "a", 1)), host.writes)
     }
 
   @Test
@@ -535,7 +546,10 @@ class MemoDialogsUiTest {
 
       onNodeWithText("Save").performClick()
       assertEquals(
-        listOf<MemosEffect.Write>(MemosEffect.UpdateMemo("memos/1", "ab", 1), MemosEffect.UpdateMemo("memos/1", "ab", 2)),
+        listOf<MemosEffect.Write>(
+          MemosEffect.UpdateMemo(memo, "ab", 1),
+          MemosEffect.UpdateMemo(memo, "ab", 2),
+        ),
         host.writes,
       )
     }
@@ -606,7 +620,7 @@ class MemoDialogsUiTest {
 
       onNode(hasSetTextAction()).assert(hasEditableText("a"))
       onNodeWithText("Save").performClick()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo("memos/1", "a", 1)), host.writes)
+      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(memo, "a", 1)), host.writes)
     }
 
   @Test
@@ -629,7 +643,7 @@ class MemoDialogsUiTest {
 
       onNode(hasSetTextAction()).performTextInput("b")
       onNodeWithText("Save").performClick()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo("memos/1", "b", 1)), host.writes)
+      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(memo, "b", 1)), host.writes)
     }
 
   @Test
@@ -641,9 +655,10 @@ class MemoDialogsUiTest {
       onNodeWithText("Buy milk").assertIsDisplayed()
     }
     editDialogTest {
+      onNode(hasSetTextAction()).performTextReplacement("Buy oat milk")
       onNodeWithText("Save").performClick()
       tapOutsideDialog()
-      onNodeWithText("Buy milk").assertIsDisplayed()
+      onNodeWithText("Buy oat milk").assertIsDisplayed()
     }
   }
 

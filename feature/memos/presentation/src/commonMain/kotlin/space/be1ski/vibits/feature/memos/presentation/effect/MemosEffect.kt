@@ -1,5 +1,9 @@
 package space.be1ski.vibits.feature.memos.presentation.effect
 
+import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
+import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
+
 sealed interface MemosEffect {
   sealed interface Credentials : MemosEffect
 
@@ -24,13 +28,13 @@ sealed interface MemosEffect {
   ) : Write
 
   data class UpdateMemo(
-    val name: String,
+    val memo: Memo,
     val content: String,
     val attemptId: Int?,
   ) : Write
 
   data class DeleteMemo(
-    val name: String,
+    val memo: Memo,
   ) : Write
 
   data object LoadRemoteMemos : Sync
@@ -40,12 +44,10 @@ sealed interface MemosEffect {
   /** Sync without the debounce delay, for an explicit Retry. */
   data object PerformSyncNow : Sync
 
-  /** Force sync with local changes overwriting server. */
-  data object ForceLocalSync : Sync
-
-  /** Drop the conflicting operations the user saw, then sync the remaining ones. */
-  data class ForceServerSync(
-    val operationIds: Set<String>,
+  /** Store the answer to the conflicts the user saw, then sync. */
+  data class ResolveConflicts(
+    val conflicts: List<SyncConflict>,
+    val choice: ConflictChoice,
   ) : Sync
 
   data object ObserveSyncStatus : Sync

@@ -18,12 +18,12 @@ import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
+import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
-import space.be1ski.vibits.feature.sync.domain.usecase.DetectSyncConflictsUseCase
 
 private const val TAG = SyncLogTags.SYNC_ENGINE
 private const val LOG_CONTENT_PREVIEW_LENGTH = 50
@@ -51,22 +51,20 @@ internal class SyncEngineImpl(
   private val _isSyncing = atomic(false)
   override val isSyncing: Boolean get() = _isSyncing.value
 
-  override suspend fun performSync(): SyncResult = sync(discardedOperationIds = emptySet(), keepLocal = false)
+  override suspend fun performSync(): SyncResult = sync(storeAnswer = null)
 
-  override suspend fun forceServerSync(operationIds: Set<String>): SyncResult =
-    sync(discardedOperationIds = operationIds, keepLocal = false)
+  override suspend fun resolveConflicts(
+    conflicts: List<SyncConflict>,
+    choice: ConflictChoice,
+  ): SyncResult = sync { localStore -> localStore.resolveConflicts(conflicts, choice) }
 
-  override suspend fun forceLocalSync(): SyncResult = sync(discardedOperationIds = emptySet(), keepLocal = true)
-
-  private suspend fun sync(
-    discardedOperationIds: Set<String>,
-    keepLocal: Boolean,
-  ): SyncResult {
+  private suspend fun sync(storeAnswer: (suspend (SyncLocalStore) -> Unit)?): SyncResult {
     // Before the wait: the online data can be cleared while another sync runs, and this one was not asked for the new data.
     val generation = localWrites.currentGeneration()
     return syncMutex.withLock {
       _isSyncing.value = true
       var changedStore: SyncLocalStore? = null
+      var conflicts: List<SyncConflict>? = null
       try {
         runSuspendCatching {
           val attempt =
@@ -77,19 +75,27 @@ internal class SyncEngineImpl(
             Log.w(TAG, "No credentials configured")
             return@runSuspendCatching SyncResult.NoCredentials
           }
-          Log.i(TAG, "Starting sync: ${discardedOperationIds.size} operations to discard, keep local: $keepLocal")
+          Log.i(TAG, "Starting sync")
           syncQueue.resetInProgressToPending()
-          if (discardedOperationIds.isNotEmpty()) {
-            attempt.localStore.discardOperations(discardedOperationIds)
+          if (storeAnswer != null) {
+            storeAnswer(attempt.localStore)
             changedStore = attempt.localStore
           }
           val serverMemos = fetchServerMemos(attempt)
-          val local = attempt.localStore.storeServerMemos(serverMemos, recreateMissing = keepLocal)
+          val local = attempt.localStore.storeServerMemos(serverMemos)
           changedStore = attempt.localStore
-          sendPendingOperations(attempt, local, serverMemos, keepLocal)
+          logPendingOperations(local.pendingOperations)
+          if (local.pendingOperations.isEmpty()) return@runSuspendCatching SyncResult.Success(local.memos, emptyList())
+
+          val pass = applierFor(attempt).applyOperations(local.pendingOperations, serverMemos)
+          conflicts = pass.conflicts?.also { logConflicts(it) }
+          pass.failure?.let { throw it }
+          syncQueue.clearOperations(syncedOnly = true)
+          Log.i(TAG, "Sync completed successfully")
+          SyncResult.Success(readMemos(attempt.localStore), conflicts.orEmpty())
         }.getOrElse { e ->
           Log.e(TAG, "Sync failed", e)
-          SyncResult.Error(e.message ?: "Sync failed", e, changedStore?.let { readMemosAfterFailure(it) })
+          SyncResult.Error(e.message ?: "Sync failed", e, changedStore?.let { readMemosAfterFailure(it) }, conflicts)
         }
       } finally {
         _isSyncing.value = false
@@ -97,35 +103,20 @@ internal class SyncEngineImpl(
     }
   }
 
-  private suspend fun sendPendingOperations(
-    attempt: SyncAttempt,
-    local: LocalMemos,
-    serverMemos: List<Memo>,
-    keepLocal: Boolean,
-  ): SyncResult {
-    logPendingOperations(local.pendingOperations)
-    val conflicts = if (keepLocal) emptyList() else DetectSyncConflictsUseCase(local.pendingOperations, local.memos, serverMemos)
-    return when {
-      local.pendingOperations.isEmpty() -> SyncResult.Success(local.memos)
-      conflicts.isNotEmpty() -> {
-        logConflicts(conflicts)
-        SyncResult.Conflict(conflicts, local.memos)
-      }
-      else -> {
-        SyncOperationApplier(memosRemoteSource, attempt.credentials, syncQueue, attempt.localStore)
-          .applyOperations(local.pendingOperations)
-        val updatedServerMemos = fetchServerMemos(attempt)
-        syncQueue.clearOperations(syncedOnly = true)
-        val updatedLocal = attempt.localStore.storeServerMemos(updatedServerMemos, recreateMissing = false)
-        Log.i(TAG, "Sync completed successfully")
-        SyncResult.Success(updatedLocal.memos)
-      }
-    }
-  }
+  private fun applierFor(attempt: SyncAttempt) =
+    SyncOperationApplier(
+      memosRemoteSource,
+      attempt.credentials,
+      attempt.localStore,
+      reloadServerMemos = { fetchServerMemos(attempt).also { attempt.localStore.storeServerMemos(it) } },
+    )
 
   // The check comes after the read: what was not cleared by then has been read from the data of this sync.
+  private suspend fun readMemos(localStore: SyncLocalStore): List<Memo> =
+    offlineFirstRepository.getCachedMemos().also { localStore.ensureNotCleared() }
+
   private suspend fun readMemosAfterFailure(localStore: SyncLocalStore): List<Memo>? =
-    runSuspendCatching { offlineFirstRepository.getCachedMemos().also { localStore.ensureNotCleared() } }
+    runSuspendCatching { readMemos(localStore) }
       .onFailure { e -> Log.e(TAG, "Memos cannot be read after a failed sync", e) }
       .getOrNull()
 
@@ -135,11 +126,10 @@ internal class SyncEngineImpl(
   }
 
   private fun logConflicts(conflicts: List<SyncConflict>) {
-    Log.w(TAG, "Detected ${conflicts.size} conflicts:")
     conflicts.forEach { conflict ->
       Log.w(
         TAG,
-        "  - [${conflict.conflictType.name}] ${conflict.operation.type.name} '${conflict.operation.memoName}': " +
+        "Conflict: ${conflict.operation.type.name} '${conflict.operation.memoName}': " +
           "local='${conflict.localMemo?.content.preview()}', server='${conflict.serverMemo?.content.preview()}'",
       )
     }

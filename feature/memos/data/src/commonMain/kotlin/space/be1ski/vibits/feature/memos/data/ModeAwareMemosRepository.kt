@@ -3,9 +3,15 @@ package space.be1ski.vibits.feature.memos.data
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
+import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.platform.di.AppScope
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.feature.habits.domain.model.HabitTag
+import space.be1ski.vibits.feature.habits.domain.model.IsSelected
+import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
+import space.be1ski.vibits.feature.habits.domain.repository.DailyMarksQueue
 import space.be1ski.vibits.feature.memos.data.demo.DemoMemosRepository
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosRepository
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -18,13 +24,15 @@ private const val TAG = SyncLogTags.MODE_AWARE_REPO
 
 @Inject
 @SingleIn(AppScope::class)
-@ContributesBinding(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<MemosRepository>())
+@ContributesBinding(AppScope::class, binding = binding<DailyMarksQueue>())
 internal class ModeAwareMemosRepository(
   private val appModeRepository: AppModeRepository,
   private val offlineRepository: OfflineMemosRepository,
   private val demoRepository: DemoMemosRepository,
   private val offlineFirstRepository: OfflineFirstMemoOperations,
-) : MemosRepository {
+) : MemosRepository,
+  DailyMarksQueue {
   private var lastKnownMode: AppMode? = null
 
   override suspend fun listMemos(): List<Memo> {
@@ -46,13 +54,13 @@ internal class ModeAwareMemosRepository(
   }
 
   override suspend fun updateMemo(
-    name: String,
+    memo: Memo,
     content: String,
   ): Memo =
     when (appModeRepository.loadMode()) {
-      AppMode.ONLINE, AppMode.NOT_SELECTED -> offlineFirstRepository.updateMemoLocally(name, content)
-      AppMode.OFFLINE -> offlineRepository.updateMemo(name, content)
-      AppMode.DEMO -> demoRepository.updateMemo(name, content)
+      AppMode.ONLINE, AppMode.NOT_SELECTED -> offlineFirstRepository.updateMemoLocally(memo, content)
+      AppMode.OFFLINE -> offlineRepository.updateMemo(memo, content)
+      AppMode.DEMO -> demoRepository.updateMemo(memo, content)
     }
 
   override suspend fun createMemo(content: String): Memo =
@@ -62,11 +70,21 @@ internal class ModeAwareMemosRepository(
       AppMode.DEMO -> demoRepository.createMemo(content)
     }
 
-  override suspend fun deleteMemo(name: String) =
+  override suspend fun deleteMemo(memo: Memo): String =
     when (appModeRepository.loadMode()) {
-      AppMode.ONLINE, AppMode.NOT_SELECTED -> offlineFirstRepository.deleteMemoLocally(name)
-      AppMode.OFFLINE -> offlineRepository.deleteMemo(name)
-      AppMode.DEMO -> demoRepository.deleteMemo(name)
+      AppMode.ONLINE, AppMode.NOT_SELECTED -> offlineFirstRepository.deleteMemoLocally(memo)
+      AppMode.OFFLINE -> offlineRepository.deleteMemo(memo)
+      AppMode.DEMO -> demoRepository.deleteMemo(memo)
+    }
+
+  override suspend fun queueMarks(
+    date: LocalDate,
+    marks: Map<HabitTag, IsSelected>,
+    isDeleteConfirmed: Boolean,
+  ): List<SaveDailyMemoResult>? =
+    when (appModeRepository.loadMode()) {
+      AppMode.ONLINE, AppMode.NOT_SELECTED -> offlineFirstRepository.queueMarks(date, marks, isDeleteConfirmed)
+      AppMode.OFFLINE, AppMode.DEMO -> null
     }
 
   private fun checkModeChange() {

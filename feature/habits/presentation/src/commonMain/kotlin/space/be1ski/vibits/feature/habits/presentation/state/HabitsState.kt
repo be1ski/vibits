@@ -49,8 +49,8 @@ data class HabitsState(
   val editorDay: ContributionDay? = null,
   val editorConfig: List<HabitConfig> = emptyList(),
   val editorSelections: Map<HabitTag, IsSelected> = emptyMap(),
-  /** Habits the user clicked in the open editor: Save sends only these. */
-  val clickedHabits: Set<HabitTag> = emptySet(),
+  /** Habits that the open editor has sent: that save can have been stored, so they may no longer stand as at the opening. */
+  val sentHabits: Set<HabitTag> = emptySet(),
   val memoToDelete: Memo? = null,
   val editorError: EditorError? = null,
   // Delete confirmation
@@ -64,6 +64,7 @@ data class HabitsState(
   val showConfigDialog: Boolean = false,
   val editingHabits: List<EditableHabit> = emptyList(),
   val editingConfigMemo: Memo? = null,
+  val todayConfigMemo: Memo? = null,
   val showDeleteConfigConfirm: Boolean = false,
   // Edit existing config warning
   val showEditConfigWarning: Boolean = false,

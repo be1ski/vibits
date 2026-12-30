@@ -9,8 +9,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.memos.data.room.MemoDatabase
 import space.be1ski.vibits.feature.memos.data.room.MemoDatabaseConstructor
+import space.be1ski.vibits.feature.sync.domain.model.DayMarks
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
@@ -41,6 +43,7 @@ class RoomSyncOperationStoreTest {
           type = SyncOperationType.UPDATE,
           memoName = "memos/1",
           content = "Привет, #habits",
+          baseContent = "Привет",
           createdAt = Instant.parse("2026-12-01T08:00:00.123Z"),
           status = SyncOperationStatus.FAILED,
         )
@@ -53,12 +56,22 @@ class RoomSyncOperationStoreTest {
           createdAt = Instant.parse("2026-12-01T08:00:01.456Z"),
           status = SyncOperationStatus.PENDING,
         )
+      val marks =
+        SyncOperation(
+          id = "op3",
+          type = SyncOperationType.MARKS,
+          memoName = "memos/day",
+          content = DayMarks(LocalDate(2026, 12, 1), mapOf("#habits/зарядка" to true, "#habits/b" to false)).toContent(),
+          createdAt = Instant.parse("2026-12-01T08:00:02.789Z"),
+          status = SyncOperationStatus.IN_PROGRESS,
+        )
       store.upsertOperation(update)
       store.upsertOperation(withoutNameAndContent)
+      store.upsertOperation(marks)
 
       reopen()
 
-      assertEquals(listOf(update, withoutNameAndContent), store.getAllOperations())
+      assertEquals(listOf(update, withoutNameAndContent, marks), store.getAllOperations())
     }
 
   @Test
