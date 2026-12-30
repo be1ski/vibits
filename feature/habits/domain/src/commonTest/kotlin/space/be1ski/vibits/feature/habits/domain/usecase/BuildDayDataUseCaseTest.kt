@@ -2,7 +2,6 @@ package space.be1ski.vibits.feature.habits.domain.usecase
 
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
-import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.model.DayBuildContext
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
@@ -226,14 +225,14 @@ class BuildDayDataUseCaseTest {
 
   @Test
   fun `when habit is completed in dailyMemo then count is 1`() {
-    val dailyMemo = DailyMemo(name = "daily", content = "#habits/test done!")
+    val dailyMemo = Memo(name = "daily", content = "#habits/test done!")
     val context =
       DayBuildContext(
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.HABITS,
         configTimeline = listOf(configEntry),
-        dailyMemos = mapOf(LocalDate(2024, 1, 12) to dailyMemo),
+        dailyMemos = mapOf(LocalDate(2024, 1, 12) to listOf(dailyMemo)),
         counts = emptyMap(),
         today = today,
       )
@@ -265,14 +264,14 @@ class BuildDayDataUseCaseTest {
 
   @Test
   fun `when habit tag not in dailyMemo then count is 0`() {
-    val dailyMemo = DailyMemo(name = "daily", content = "just some text without habits")
+    val dailyMemo = Memo(name = "daily", content = "just some text without habits")
     val context =
       DayBuildContext(
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.HABITS,
         configTimeline = listOf(configEntry),
-        dailyMemos = mapOf(LocalDate(2024, 1, 12) to dailyMemo),
+        dailyMemos = mapOf(LocalDate(2024, 1, 12) to listOf(dailyMemo)),
         counts = emptyMap(),
         today = today,
       )
@@ -304,14 +303,14 @@ class BuildDayDataUseCaseTest {
                 "Meditation | #habits/meditation",
           ),
       )
-    val dailyMemo = DailyMemo(name = "daily", content = "#habits/exercise #habits/reading")
+    val dailyMemo = Memo(name = "daily", content = "#habits/exercise #habits/reading")
     val context =
       DayBuildContext(
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.HABITS,
         configTimeline = listOf(multiConfigEntry),
-        dailyMemos = mapOf(LocalDate(2024, 1, 12) to dailyMemo),
+        dailyMemos = mapOf(LocalDate(2024, 1, 12) to listOf(dailyMemo)),
         counts = emptyMap(),
         today = today,
       )
@@ -332,14 +331,14 @@ class BuildDayDataUseCaseTest {
       )
     val checkboxConfigEntry = HabitsConfigEntry(date = configDate, habits = checkboxHabits, memo = configMemo)
     val dailyMemo =
-      DailyMemo(name = "daily", content = "#daily 2024-01-12\n- [x] #habits/exercise\n- [ ] #habits/daily_walk")
+      Memo(name = "daily", content = "#daily 2024-01-12\n- [x] #habits/exercise\n- [ ] #habits/daily_walk")
     val context =
       DayBuildContext(
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.HABITS,
         configTimeline = listOf(checkboxConfigEntry),
-        dailyMemos = mapOf(LocalDate(2024, 1, 12) to dailyMemo),
+        dailyMemos = mapOf(LocalDate(2024, 1, 12) to listOf(dailyMemo)),
         counts = emptyMap(),
         today = today,
       )

@@ -13,12 +13,12 @@ sealed interface HabitsEffect {
   sealed interface Activity : HabitsEffect
 
   /**
-   * Sets [marks] of a day and leaves its other marks alone. [memoName] is the memo the user opened, null when there was none.
+   * Sets [marks] of a day and leaves its other marks alone. The memo is deleted only if [isDeleteConfirmed].
    */
   data class SaveDailyMarks(
     val date: LocalDate,
     val marks: Map<HabitTag, IsSelected>,
-    val memoName: String?,
+    val isDeleteConfirmed: Boolean,
   ) : Memo
 
   data class CreateMemo(

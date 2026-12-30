@@ -8,7 +8,6 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
-import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
@@ -40,7 +39,7 @@ class HabitsReducerTest {
           HabitStatus("#habits/exercise", "Exercise", done = true),
           HabitStatus("#habits/reading", "Reading", done = false),
         ),
-      dailyMemo = null,
+      dailyMemos = emptyList(),
       inRange = true,
     )
 
@@ -55,7 +54,9 @@ class HabitsReducerTest {
         ),
     )
 
-  private fun dayWithContent(content: String) = testDay.copy(dailyMemo = DailyMemo("memos/1", content))
+  private fun dayWithContent(content: String) = testDay.copy(dailyMemos = listOf(Memo("memos/1", content)))
+
+  private fun open(day: ContributionDay) = HabitsAction.Editor.OpenEditor(day, testConfig, memoToDelete = day.dailyMemos.firstOrNull())
 
   private val testConfig =
     listOf(
@@ -79,7 +80,7 @@ class HabitsReducerTest {
   @Test
   fun `when OpenEditor then sets editor state`() =
     habitsReducer.test(HabitsState()) {
-      send(HabitsAction.Editor.OpenEditor(day = testDay, config = testConfig))
+      send(open(testDay))
 
       assertState {
         editorDay == testDay &&
@@ -91,13 +92,11 @@ class HabitsReducerTest {
     }
 
   @Test
-  fun `when OpenEditor with existing memo then sets editorExisting`() =
+  fun `when OpenEditor with existing memo then sets memoToDelete`() =
     habitsReducer.test(HabitsState()) {
-      val dayWithMemo = testDay.copy(dailyMemo = DailyMemo("memos/1", "content"))
+      send(open(dayWithContent("content")))
 
-      send(HabitsAction.Editor.OpenEditor(day = dayWithMemo, config = testConfig))
-
-      assertState { editorExisting?.name == "memos/1" }
+      assertState { memoToDelete?.name == "memos/1" }
     }
 
   @Test
@@ -107,6 +106,7 @@ class HabitsReducerTest {
         editorDay = testDay,
         editorConfig = testConfig,
         editorSelections = mapOf("#habits/exercise" to true),
+        clickedHabits = setOf("#habits/exercise"),
         editorError = EditorError.OperationFailed("some error"),
         deleteConfirmation = DeleteConfirmation.NOTHING_LEFT,
       ),
@@ -117,6 +117,7 @@ class HabitsReducerTest {
         editorDay == null &&
           editorConfig.isEmpty() &&
           editorSelections.isEmpty() &&
+          clickedHabits.isEmpty() &&
           editorError == null &&
           deleteConfirmation == null
       }
@@ -135,7 +136,7 @@ class HabitsReducerTest {
   @Test
   fun `when ConfirmEditor with no selection and no existing memo then shows error`() =
     habitsReducer.test(HabitsState()) {
-      send(HabitsAction.Editor.OpenEditor(day = emptyDay, config = testConfig))
+      send(open(emptyDay))
       send(HabitsAction.Editor.ConfirmEditor)
 
       assertState { editorError == EditorError.NoHabitSelected && isEditorOpen }
@@ -143,57 +144,120 @@ class HabitsReducerTest {
     }
 
   @Test
-  fun `when ConfirmEditor would leave only the header then shows delete confirm`() =
+  fun `when Save needs a confirmed delete then asks and sends the same marks again with the agreement`() =
     habitsReducer.test(HabitsState()) {
-      send(HabitsAction.Editor.OpenEditor(day = dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n"), config = testConfig))
+      send(open(dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n")))
       send(HabitsAction.Editor.ToggleHabit("#habits/exercise", false))
       send(HabitsAction.Editor.ConfirmEditor)
 
-      assertState { deleteConfirmation == DeleteConfirmation.NOTHING_LEFT && !isLoading }
+      assertState { deleteConfirmation == null && isLoading }
+      assertCommands(
+        HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false), isDeleteConfirmed = false),
+      )
+
+      send(HabitsAction.Response.DeleteNotConfirmed(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false)))
+
+      assertState { deleteConfirmation == DeleteConfirmation.NOTHING_LEFT && isEditorOpen && !isLoading }
+      assertNoEffects()
+
+      send(HabitsAction.Editor.ConfirmDelete)
+
+      assertState { deleteConfirmation == null && isEditorOpen && isLoading }
+      assertCommands(
+        HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false), isDeleteConfirmed = true),
+      )
+    }
+
+  @Test
+  fun `when the editor was closed before the save answered then no question opens`() =
+    habitsReducer.test(HabitsState(isLoading = true)) {
+      send(HabitsAction.Response.DeleteNotConfirmed(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false)))
+
+      assertState { deleteConfirmation == null && !isLoading }
       assertNoEffects()
     }
 
   @Test
-  fun `when ConfirmEditor unchecks everything in memo with text then saves without delete confirm`() =
-    habitsReducer.test(HabitsState()) {
-      val day = dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\nknee hurts\n")
-      send(HabitsAction.Editor.OpenEditor(day = day, config = testConfig))
+  fun `when the save of another day answers then the open day gets no question`() =
+    habitsReducer.test(HabitsState(isLoading = true)) {
+      send(open(testDay))
       send(HabitsAction.Editor.ToggleHabit("#habits/exercise", false))
-      send(HabitsAction.Editor.ConfirmEditor)
+      send(HabitsAction.Response.DeleteNotConfirmed(LocalDate(2024, 1, 16), mapOf("#habits/exercise" to false)))
 
-      assertState { deleteConfirmation == null && isLoading }
-      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false), "memos/1"))
+      assertState { deleteConfirmation == null && !isLoading }
+      assertNoEffects()
     }
 
   @Test
-  fun `when ConfirmEditor unchecks everything in memo with a mark outside the config then saves`() =
+  fun `when the day is opened again and another habit is clicked before the save answers then no question opens`() =
     habitsReducer.test(HabitsState()) {
-      val day = dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n#habits/dropped\n")
-      send(HabitsAction.Editor.OpenEditor(day = day, config = testConfig))
+      val opened = open(dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n"))
+      send(opened)
       send(HabitsAction.Editor.ToggleHabit("#habits/exercise", false))
       send(HabitsAction.Editor.ConfirmEditor)
+      send(HabitsAction.Editor.CloseEditor)
+      send(opened)
+      send(HabitsAction.Editor.ToggleHabit("#habits/reading", true))
+      send(HabitsAction.Response.DeleteNotConfirmed(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false)))
 
-      assertState { deleteConfirmation == null && isLoading }
-      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false), "memos/1"))
+      assertState { deleteConfirmation == null && isEditorOpen && !isLoading }
+      assertNoEffects()
     }
 
   @Test
-  fun `when ConfirmEditor with nothing changed then closes editor without a write`() =
+  fun `when the selection changed between Save and its answer then asks nothing and ends the loading state`() =
     habitsReducer.test(HabitsState()) {
-      send(HabitsAction.Editor.OpenEditor(day = dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n"), config = testConfig))
+      send(open(dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n")))
+      send(HabitsAction.Editor.ToggleHabit("#habits/exercise", false))
+      send(HabitsAction.Editor.ConfirmEditor)
+      send(HabitsAction.Editor.ToggleHabit("#habits/exercise", true))
+      send(HabitsAction.Response.DeleteNotConfirmed(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false)))
+
+      assertState { deleteConfirmation == null && isEditorOpen && !isLoading }
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when Delete is pressed before the save of the same day answers then its question stays`() =
+    habitsReducer.test(HabitsState(isLoading = true)) {
+      send(open(testDay))
+      send(HabitsAction.Editor.ToggleHabit("#habits/exercise", false))
+      send(HabitsAction.Editor.RequestDelete)
+      send(HabitsAction.Response.DeleteNotConfirmed(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false)))
+
+      assertState { deleteConfirmation == DeleteConfirmation.DELETE_REQUESTED && !isLoading }
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when a day is opened again then Save does not send the earlier clicks`() =
+    habitsReducer.test(HabitsState()) {
+      val opened = open(dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n"))
+      send(opened)
+      send(HabitsAction.Editor.ToggleHabit("#habits/exercise", false))
+      send(opened)
+      send(HabitsAction.Editor.ConfirmEditor)
+
+      assertState { !isEditorOpen && !isLoading }
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when a habit is clicked twice then Save sends its value`() =
+    habitsReducer.test(HabitsState()) {
+      send(open(dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n")))
       send(HabitsAction.Editor.ToggleHabit("#habits/reading", true))
       send(HabitsAction.Editor.ToggleHabit("#habits/reading", false))
       send(HabitsAction.Editor.ConfirmEditor)
 
-      assertState { !isEditorOpen && editorSelections.isEmpty() && !isLoading && deleteConfirmation == null }
-      assertNoEffects()
+      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/reading" to false), isDeleteConfirmed = false))
     }
 
   @Test
   fun `when ConfirmEditor with nothing changed in memo with only a header then closes editor`() =
     habitsReducer.test(HabitsState()) {
-      val day = emptyDay.copy(dailyMemo = DailyMemo("memos/1", "#habits/daily 2024-01-15\n\n"))
-      send(HabitsAction.Editor.OpenEditor(day = day, config = testConfig))
+      val day = emptyDay.copy(dailyMemos = listOf(Memo("memos/1", "#habits/daily 2024-01-15\n\n")))
+      send(open(day))
       send(HabitsAction.Editor.ConfirmEditor)
 
       assertState { !isEditorOpen && deleteConfirmation == null }
@@ -204,7 +268,7 @@ class HabitsReducerTest {
   fun `when ConfirmEditor on marked day opened without statuses then does not offer to delete it`() =
     habitsReducer.test(HabitsState()) {
       val day = dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n").copy(habitStatuses = emptyList())
-      send(HabitsAction.Editor.OpenEditor(day = day, config = testConfig))
+      send(open(day))
       send(HabitsAction.Editor.ConfirmEditor)
 
       assertState { !isEditorOpen && deleteConfirmation == null }
@@ -214,23 +278,23 @@ class HabitsReducerTest {
   @Test
   fun `when ConfirmEditor with existing memo then sends only the changed marks`() =
     habitsReducer.test(HabitsState()) {
-      send(HabitsAction.Editor.OpenEditor(day = dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n"), config = testConfig))
+      send(open(dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n")))
       send(HabitsAction.Editor.ToggleHabit("#habits/reading", true))
       send(HabitsAction.Editor.ConfirmEditor)
 
       assertState { isLoading && isEditorOpen }
-      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/reading" to true), "memos/1"))
+      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/reading" to true), isDeleteConfirmed = false))
     }
 
   @Test
-  fun `when ConfirmEditor without memo then sends the selected marks without a memo name`() =
+  fun `when ConfirmEditor without memo then sends the selected marks`() =
     habitsReducer.test(HabitsState()) {
-      send(HabitsAction.Editor.OpenEditor(day = emptyDay, config = testConfig))
+      send(open(emptyDay))
       send(HabitsAction.Editor.ToggleHabit("#habits/exercise", true))
       send(HabitsAction.Editor.ConfirmEditor)
 
       assertState { isLoading }
-      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to true), null))
+      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to true), isDeleteConfirmed = false))
     }
 
   @Test
@@ -258,7 +322,7 @@ class HabitsReducerTest {
 
   @Test
   fun `when ConfirmDelete without a shown confirmation then does nothing`() =
-    habitsReducer.test(HabitsState(editorDay = testDay, editorExisting = DailyMemo("memos/1", "content"))) {
+    habitsReducer.test(HabitsState(editorDay = testDay, memoToDelete = Memo("memos/1", "content"))) {
       send(HabitsAction.Editor.ConfirmDelete)
 
       assertState { !isLoading }
@@ -266,21 +330,9 @@ class HabitsReducerTest {
     }
 
   @Test
-  fun `when ConfirmDelete after Save with nothing left then sends the changed marks`() =
-    habitsReducer.test(HabitsState()) {
-      send(HabitsAction.Editor.OpenEditor(day = dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n"), config = testConfig))
-      send(HabitsAction.Editor.ToggleHabit("#habits/exercise", false))
-      send(HabitsAction.Editor.ConfirmEditor)
-      send(HabitsAction.Editor.ConfirmDelete)
-
-      assertState { isLoading }
-      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false), "memos/1"))
-    }
-
-  @Test
   fun `when ConfirmDelete after Delete with the last mark unchecked then emits DeleteMemo`() =
     habitsReducer.test(HabitsState()) {
-      send(HabitsAction.Editor.OpenEditor(day = dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n"), config = testConfig))
+      send(open(dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n")))
       send(HabitsAction.Editor.ToggleHabit("#habits/exercise", false))
       send(HabitsAction.Editor.RequestDelete)
       send(HabitsAction.Editor.ConfirmDelete)
@@ -292,7 +344,7 @@ class HabitsReducerTest {
   @Test
   fun `when ConfirmDelete while marks are left then emits DeleteMemo`() =
     habitsReducer.test(HabitsState()) {
-      send(HabitsAction.Editor.OpenEditor(day = dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n"), config = testConfig))
+      send(open(dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n")))
       send(HabitsAction.Editor.RequestDelete)
       send(HabitsAction.Editor.ConfirmDelete)
 
@@ -303,7 +355,7 @@ class HabitsReducerTest {
   fun `when ConfirmDelete while text is left then emits DeleteMemo`() =
     habitsReducer.test(HabitsState()) {
       val day = dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\nknee hurts\n")
-      send(HabitsAction.Editor.OpenEditor(day = day, config = testConfig))
+      send(open(day))
       send(HabitsAction.Editor.ToggleHabit("#habits/exercise", false))
       send(HabitsAction.Editor.RequestDelete)
       send(HabitsAction.Editor.ConfirmDelete)
@@ -314,8 +366,8 @@ class HabitsReducerTest {
   @Test
   fun `when ConfirmDelete on memo with only a header then emits DeleteMemo`() =
     habitsReducer.test(HabitsState()) {
-      val day = emptyDay.copy(dailyMemo = DailyMemo("memos/1", "#habits/daily 2024-01-15\n\n"))
-      send(HabitsAction.Editor.OpenEditor(day = day, config = testConfig))
+      val day = emptyDay.copy(dailyMemos = listOf(Memo("memos/1", "#habits/daily 2024-01-15\n\n")))
+      send(open(day))
       send(HabitsAction.Editor.RequestDelete)
       send(HabitsAction.Editor.ConfirmDelete)
 
@@ -323,7 +375,7 @@ class HabitsReducerTest {
     }
 
   @Test
-  fun `when ConfirmDelete with null editorExisting then does nothing`() =
+  fun `when ConfirmDelete with null memoToDelete then does nothing`() =
     habitsReducer.test(HabitsState(editorDay = testDay, deleteConfirmation = DeleteConfirmation.DELETE_REQUESTED)) {
       send(HabitsAction.Editor.ConfirmDelete)
 
@@ -397,9 +449,44 @@ class HabitsReducerTest {
     }
 
   @Test
+  fun `when the day is saved partly then the editor stays open with the error and Save sends the same marks again`() =
+    habitsReducer.test(HabitsState()) {
+      send(open(dayWithContent("#habits/daily 2024-01-15\n\n#habits/exercise\n")))
+      send(HabitsAction.Editor.ToggleHabit("#habits/exercise", false))
+      send(HabitsAction.Editor.ConfirmEditor)
+      send(HabitsAction.Response.DayPartlySaved)
+
+      assertState { needsCacheRefresh && isEditorOpen }
+      assertCommands(HabitsEffect.RefreshMemos)
+
+      send(HabitsAction.Response.MemoOperationFailed("Disk full"))
+
+      assertState { !isLoading && isEditorOpen && editorError == EditorError.OperationFailed("Disk full") }
+
+      send(HabitsAction.Editor.ConfirmEditor)
+
+      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false), isDeleteConfirmed = false))
+    }
+
+  @Test
+  fun `when a day is saved partly from the matrix then refreshes without an open editor`() =
+    habitsReducer.test(HabitsState(isLoading = true, singleToggleDay = testDay, singleToggleHabitTag = "#habits/exercise")) {
+      send(HabitsAction.Response.DayPartlySaved)
+
+      assertState { !isEditorOpen && needsCacheRefresh }
+      assertCommands(HabitsEffect.RefreshMemos)
+    }
+
+  @Test
   fun `when MemoUnchanged then closes dialogs and refreshes the outdated day`() =
     habitsReducer.test(
-      HabitsState(isLoading = true, editorDay = testDay, singleToggleDay = testDay, singleToggleHabitTag = "#habits/exercise"),
+      HabitsState(
+        isLoading = true,
+        editorDay = testDay,
+        memoToDelete = Memo("memos/1"),
+        singleToggleDay = testDay,
+        singleToggleHabitTag = "#habits/exercise",
+      ),
     ) {
       send(HabitsAction.Response.MemoUnchanged)
 
@@ -408,10 +495,21 @@ class HabitsReducerTest {
     }
 
   @Test
+  fun `when MemoUnchanged answers the matrix then closes its dialog without a message`() =
+    habitsReducer.test(HabitsState(isLoading = true, singleToggleDay = testDay, singleToggleHabitTag = "#habits/exercise")) {
+      send(HabitsAction.Response.MemoUnchanged)
+
+      assertState { !isLoading && !showSingleToggleConfirm && editorError == null }
+      assertCommands(HabitsEffect.RefreshMemos)
+    }
+
+  @Test
   fun `when confirmed delete ends without a deletion then hides delete confirm`() {
-    val responses = listOf(HabitsAction.Response.MemoUpdated(Memo(name = "memos/1")), HabitsAction.Response.MemoUnchanged)
-    responses.forEach { response ->
-      habitsReducer.test(HabitsState(isLoading = true, editorDay = testDay, deleteConfirmation = DeleteConfirmation.NOTHING_LEFT)) {
+    val memo = Memo(name = "memos/1")
+    val asked =
+      HabitsState(isLoading = true, editorDay = testDay, memoToDelete = memo, deleteConfirmation = DeleteConfirmation.NOTHING_LEFT)
+    listOf(HabitsAction.Response.MemoUpdated(memo), HabitsAction.Response.MemoUnchanged).forEach { response ->
+      habitsReducer.test(asked) {
         send(response)
 
         assertState { deleteConfirmation == null && !isEditorOpen && !isLoading }
@@ -638,7 +736,7 @@ class HabitsReducerTest {
       send(HabitsAction.SingleToggle.ConfirmSingleHabitToggle)
 
       assertState { isLoading }
-      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false), "memos/1"))
+      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/exercise" to false), isDeleteConfirmed = true))
     }
 
   @Test
@@ -648,7 +746,7 @@ class HabitsReducerTest {
       send(HabitsAction.SingleToggle.ConfirmSingleHabitToggle)
 
       assertState { isLoading }
-      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/reading" to true), null))
+      assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2024, 1, 15), mapOf("#habits/reading" to true), isDeleteConfirmed = true))
     }
 
   @Test

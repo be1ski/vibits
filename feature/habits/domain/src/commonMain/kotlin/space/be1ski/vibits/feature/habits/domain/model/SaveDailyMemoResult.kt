@@ -3,7 +3,7 @@ package space.be1ski.vibits.feature.habits.domain.model
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 /**
- * Result of saving a daily habit memo.
+ * Result of one write to a daily habit memo.
  */
 sealed interface SaveDailyMemoResult {
   data class Created(
@@ -18,7 +18,8 @@ sealed interface SaveDailyMemoResult {
     val memoName: String,
   ) : SaveDailyMemoResult
 
-  data object Unchanged : SaveDailyMemoResult
+  /** Nothing is written: the memo would be deleted, and the user has not agreed to that yet. */
+  data object DeleteNotConfirmed : SaveDailyMemoResult
 
   data class Error(
     val message: String,

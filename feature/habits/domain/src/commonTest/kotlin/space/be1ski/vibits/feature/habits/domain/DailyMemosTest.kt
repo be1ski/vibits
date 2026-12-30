@@ -1,0 +1,162 @@
+package space.be1ski.vibits.feature.habits.domain
+
+import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.feature.habits.domain.model.DailyMemoChange
+import space.be1ski.vibits.feature.memos.domain.model.Memo
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Instant
+
+class DailyMemosTest {
+  private val date = LocalDate(2026, 12, 30)
+
+  private fun main(content: String) = Memo("memos/1", content, createTime = Instant.parse("2026-12-30T08:00:00Z"))
+
+  private fun extra(content: String) = Memo("memos/2", content, createTime = Instant.parse("2026-12-30T09:00:00Z"))
+
+  private val gymInMain = main("#habits/daily 2026-12-30\n\n#habits/gym\n")
+  private val readInExtra = extra("#habits/daily 2026-12-30\n\n#habits/read\n")
+
+  private fun changes(
+    vararg memos: Memo,
+    marks: Map<String, Boolean>,
+  ) = dailyMemoChanges(memos.toList(), date, marks)
+
+  // Marking
+
+  @Test
+  fun `when the extra memo has the mark then marking changes nothing`() {
+    assertEquals(emptyList(), changes(gymInMain, readInExtra, marks = mapOf("#habits/read" to true)))
+  }
+
+  @Test
+  fun `when no memo has the mark then marking adds it to the main memo in any order of the list`() {
+    val expected = listOf(DailyMemoChange.Update("memos/1", "#habits/daily 2026-12-30\n\n#habits/gym\n#habits/water\n"))
+
+    assertEquals(expected, changes(gymInMain, readInExtra, marks = mapOf("#habits/water" to true)))
+    assertEquals(expected, changes(readInExtra, gymInMain, marks = mapOf("#habits/water" to true)))
+  }
+
+  @Test
+  fun `when one of two new marks is in the extra memo then only the other is added to the main memo`() {
+    assertEquals(
+      listOf(DailyMemoChange.Update("memos/1", "#habits/daily 2026-12-30\n\n#habits/gym\n#habits/water\n")),
+      changes(gymInMain, readInExtra, marks = mapOf("#habits/read" to true, "#habits/water" to true)),
+    )
+  }
+
+  // Unmarking
+
+  @Test
+  fun `when only the main memo has the mark then unmarking changes only the main memo`() {
+    val main = main("#habits/daily 2026-12-30\n\n#habits/gym\n#habits/water\n")
+
+    assertEquals(
+      listOf(DailyMemoChange.Update("memos/1", "#habits/daily 2026-12-30\n\n#habits/water\n")),
+      changes(main, readInExtra, marks = mapOf("#habits/gym" to false)),
+    )
+  }
+
+  @Test
+  fun `when only the extra memo has the mark then unmarking changes only the extra memo`() {
+    val extra = extra("#habits/daily 2026-12-30\n\n#habits/read\n#habits/water\n")
+
+    assertEquals(
+      listOf(DailyMemoChange.Update("memos/2", "#habits/daily 2026-12-30\n\n#habits/water\n")),
+      changes(gymInMain, extra, marks = mapOf("#habits/read" to false)),
+    )
+  }
+
+  @Test
+  fun `when both memos have the mark then unmarking removes it from both and keeps their text`() {
+    val main = main("#habits/daily 2026-12-30\n\n#habits/gym\nknee hurts\n")
+    val extra = extra("#daily 2026-12-30 evening\n- [x] #habits/gym\n- [ ] #habits/read\nslept well")
+
+    assertEquals(
+      listOf(
+        DailyMemoChange.Update("memos/1", "#habits/daily 2026-12-30\n\nknee hurts\n"),
+        DailyMemoChange.Update("memos/2", "#daily 2026-12-30 evening\n- [ ] #habits/read\nslept well"),
+      ),
+      changes(main, extra, marks = mapOf("#habits/gym" to false)),
+    )
+  }
+
+  @Test
+  fun `when one mark is set and another removed then the main memo gets both and the extra memo only the removal`() {
+    val extra = extra("#habits/daily 2026-12-30\n\n#habits/gym\n#habits/read\n")
+
+    assertEquals(
+      listOf(
+        DailyMemoChange.Update("memos/1", "#habits/daily 2026-12-30\n\n#habits/water\n"),
+        DailyMemoChange.Update("memos/2", "#habits/daily 2026-12-30\n\n#habits/read\n"),
+      ),
+      changes(gymInMain, extra, marks = mapOf("#habits/gym" to false, "#habits/water" to true)),
+    )
+  }
+
+  @Test
+  fun `when no memo has the mark then unmarking changes nothing`() {
+    assertEquals(emptyList(), changes(gymInMain, readInExtra, marks = mapOf("#habits/water" to false)))
+  }
+
+  // Delete
+
+  @Test
+  fun `when the last mark of the only memo is removed then the memo is deleted`() {
+    assertEquals(listOf(DailyMemoChange.Delete("memos/1")), changes(gymInMain, marks = mapOf("#habits/gym" to false)))
+  }
+
+  @Test
+  fun `when text is left in the only memo then it is not deleted`() {
+    val main = main("#habits/daily 2026-12-30\n\n#habits/gym\nknee hurts\n")
+
+    assertEquals(
+      listOf(DailyMemoChange.Update("memos/1", "#habits/daily 2026-12-30\n\nknee hurts\n")),
+      changes(main, marks = mapOf("#habits/gym" to false)),
+    )
+  }
+
+  @Test
+  fun `when the last marks of two memos are removed then both keep their header`() {
+    assertEquals(
+      listOf(
+        DailyMemoChange.Update("memos/1", "#habits/daily 2026-12-30\n\n"),
+        DailyMemoChange.Update("memos/2", "#habits/daily 2026-12-30\n\n"),
+      ),
+      changes(gymInMain, readInExtra, marks = mapOf("#habits/gym" to false, "#habits/read" to false)),
+    )
+  }
+
+  // A day without a memo
+
+  @Test
+  fun `when the day has no memo then the new marks create one`() {
+    assertEquals(
+      listOf(DailyMemoChange.Create("#habits/daily 2026-12-30\n\n#habits/gym\n")),
+      changes(marks = mapOf("#habits/gym" to true, "#habits/read" to false)),
+    )
+  }
+
+  @Test
+  fun `when the day has no memo then unmarking changes nothing`() {
+    assertEquals(emptyList(), changes(marks = mapOf("#habits/gym" to false)))
+  }
+
+  // Other memos
+
+  @Test
+  fun `when other dates and the config have the same tags then only the memo of the date changes`() {
+    val yesterday = Memo("memos/0", "#habits/daily 2026-12-29\n\n#habits/gym\n", createTime = Instant.parse("2026-12-29T08:00:00Z"))
+    val config = Memo("memos/c", "#habits/config\n\nGym | #habits/gym\n", createTime = Instant.parse("2026-12-01T08:00:00Z"))
+    val note = Memo("memos/n", "#habits/gym was closed", createTime = Instant.parse("2026-12-30T07:00:00Z"))
+
+    assertEquals(
+      listOf(DailyMemoChange.Delete("memos/1")),
+      changes(yesterday, config, note, gymInMain, marks = mapOf("#habits/gym" to false)),
+    )
+    assertEquals(
+      listOf(DailyMemoChange.Create("#habits/daily 2026-12-30\n\n#habits/gym\n")),
+      changes(yesterday, config, note, marks = mapOf("#habits/gym" to true)),
+    )
+  }
+}

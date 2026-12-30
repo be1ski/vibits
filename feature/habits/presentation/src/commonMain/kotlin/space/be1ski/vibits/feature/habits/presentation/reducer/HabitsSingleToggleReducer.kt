@@ -29,7 +29,8 @@ internal val singleToggleReducer: Reducer<HabitsAction.SingleToggle, HabitsState
         val habitTag = state.singleToggleHabitTag ?: return@reducer
         val isDone = day.habitStatuses.any { it.tag == habitTag && it.done }
         state { state.copy(isLoading = true) }
-        command(HabitsEffect.SaveDailyMarks(date = day.date, marks = mapOf(habitTag to !isDone), memoName = day.dailyMemo?.name))
+        // The dialog of the matrix has asked already.
+        command(HabitsEffect.SaveDailyMarks(day.date, mapOf(habitTag to !isDone), isDeleteConfirmed = true))
       }
 
       is HabitsAction.SingleToggle.CancelSingleHabitToggle -> {

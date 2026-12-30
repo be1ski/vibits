@@ -16,7 +16,7 @@ class ActivitySummaryTest {
           totalHabits = 2,
           completionRatio = 1f,
           habitStatuses = emptyList(),
-          dailyMemo = null,
+          dailyMemos = emptyList(),
           inRange = true,
         ),
         ContributionDay(
@@ -25,7 +25,7 @@ class ActivitySummaryTest {
           totalHabits = 2,
           completionRatio = 1f,
           habitStatuses = emptyList(),
-          dailyMemo = null,
+          dailyMemos = emptyList(),
           inRange = true,
         ),
         ContributionDay(
@@ -34,7 +34,7 @@ class ActivitySummaryTest {
           totalHabits = 2,
           completionRatio = 0.5f,
           habitStatuses = emptyList(),
-          dailyMemo = null,
+          dailyMemos = emptyList(),
           inRange = true,
         ),
         ContributionDay(
@@ -43,7 +43,7 @@ class ActivitySummaryTest {
           totalHabits = 0,
           completionRatio = 0f,
           habitStatuses = emptyList(),
-          dailyMemo = null,
+          dailyMemos = emptyList(),
           inRange = false,
         ),
       )
@@ -73,7 +73,7 @@ class ActivitySummaryTest {
           totalHabits = 1,
           completionRatio = 1f,
           habitStatuses = emptyList(),
-          dailyMemo = null,
+          dailyMemos = emptyList(),
           inRange = true,
         )
       }
@@ -123,7 +123,7 @@ class ActivitySummaryTest {
           totalHabits = 2,
           completionRatio = 0.5f,
           habitStatuses = habitStatuses,
-          dailyMemo = null,
+          dailyMemos = emptyList(),
           inRange = true,
         ),
       )
@@ -157,7 +157,7 @@ class ActivitySummaryTest {
           totalHabits = 1,
           completionRatio = 1f,
           habitStatuses = habitStatuses,
-          dailyMemo = null,
+          dailyMemos = emptyList(),
           inRange = true,
         ),
       )
@@ -184,7 +184,7 @@ class ActivitySummaryTest {
           totalHabits = 0,
           completionRatio = 0f,
           habitStatuses = emptyList(),
-          dailyMemo = null,
+          dailyMemos = emptyList(),
           inRange = true,
         ),
       )
@@ -215,7 +215,7 @@ class ActivitySummaryTest {
               HabitStatus(tag = "exercise", label = "Exercise", done = true),
               HabitStatus(tag = "reading", label = "Reading", done = false),
             ),
-          dailyMemo = null,
+          dailyMemos = emptyList(),
           inRange = true,
         ),
         ContributionDay(
@@ -228,7 +228,7 @@ class ActivitySummaryTest {
               HabitStatus(tag = "exercise", label = "Exercise", done = true),
               HabitStatus(tag = "reading", label = "Reading", done = true),
             ),
-          dailyMemo = null,
+          dailyMemos = emptyList(),
           inRange = true,
         ),
       )

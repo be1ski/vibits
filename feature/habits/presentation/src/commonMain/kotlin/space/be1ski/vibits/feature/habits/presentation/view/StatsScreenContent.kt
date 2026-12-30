@@ -82,7 +82,6 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.findDayByDate
 import space.be1ski.vibits.feature.habits.domain.model.forHabit
 import space.be1ski.vibits.feature.habits.domain.model.lastSevenDays
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.FilterPostsUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
@@ -502,7 +501,7 @@ internal fun StatsMainChart(
 }
 
 private fun StatsScreenDerivedState.openDayAction(date: LocalDate): HabitsAction.Editor.OpenEditor? =
-  openDayAction(habitsConfigTimeline, date, ExtractDailyMemosUseCase.forDate(state.memos, date))
+  openDayAction(habitsConfigTimeline, date, state.memos, clickedMemo = null)
 
 @Composable
 private fun rememberOnDaySelected(

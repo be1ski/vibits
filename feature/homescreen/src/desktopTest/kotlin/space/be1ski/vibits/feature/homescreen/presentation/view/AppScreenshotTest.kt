@@ -691,7 +691,7 @@ class AppScreenshotTest {
             HabitStatus(tag = "#habits/reading", label = "Reading", done = false),
             HabitStatus(tag = "#habits/meditation", label = "Meditation", done = false),
           ),
-        dailyMemo = null,
+        dailyMemos = emptyList(),
         inRange = true,
       )
     val range = ActivityRange.Week(LocalDate(2024, 12, 9))
@@ -746,7 +746,7 @@ class AppScreenshotTest {
             HabitStatus(tag = "#habits/reading", label = "Reading", done = false),
             HabitStatus(tag = "#habits/meditation", label = "Meditation", done = false),
           ),
-        dailyMemo = null,
+        dailyMemos = emptyList(),
         inRange = true,
       )
     val range = ActivityRange.Week(LocalDate(2024, 12, 9))
@@ -776,7 +776,7 @@ class AppScreenshotTest {
             HabitStatus(tag = "#habits/reading", label = "Reading", done = false),
             HabitStatus(tag = "#habits/meditation", label = "Meditation", done = false),
           ),
-        dailyMemo = null,
+        dailyMemos = emptyList(),
         inRange = true,
       )
     val range = ActivityRange.Week(LocalDate(2024, 12, 9))
