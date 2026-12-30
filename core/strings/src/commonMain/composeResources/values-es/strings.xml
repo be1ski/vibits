@@ -281,6 +281,8 @@
     <string name="msg_sync_conflict">Sus cambios locales están en conflicto con el servidor. Elija qué versión mantener.</string>
     <string name="msg_sync_failed">Error de sincronización: %1$s</string>
     <string name="msg_syncing">Sincronizando...</string>
+    <string name="label_sync_failed">Error de sincronización</string>
+    <string name="label_synced">Sincronizado</string>
     <string name="title_sync_conflict">Conflicto de sincronización</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s disponible</string>
