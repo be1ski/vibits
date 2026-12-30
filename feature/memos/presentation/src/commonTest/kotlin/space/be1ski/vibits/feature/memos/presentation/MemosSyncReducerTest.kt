@@ -7,6 +7,7 @@ import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
+import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
 import space.be1ski.vibits.feature.sync.domain.model.ConflictType
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
@@ -55,17 +56,17 @@ class MemosSyncReducerTest {
     }
 
   @Test
-  fun `when SyncStarted then sets isSyncing to true`() =
-    memosReducer.test(MemosState(isOfflineMode = false)) {
+  fun `when SyncStarted then sets isSyncing to true and leaves the write failure`() =
+    memosReducer.test(MemosState(isOfflineMode = false, writeFailure = WriteFailure.DELETE)) {
       send(MemosAction.Sync.SyncStarted)
 
-      assertState { isSyncing && errorMessage == null }
+      assertState { isSyncing && writeFailure == WriteFailure.DELETE }
       assertNoEffects()
     }
 
   @Test
-  fun `when SyncCompleted then updates memos`() =
-    memosReducer.test(MemosState(isSyncing = true)) {
+  fun `when SyncCompleted then updates memos and leaves the write failure`() =
+    memosReducer.test(MemosState(isSyncing = true, writeFailure = WriteFailure.DELETE)) {
       send(MemosAction.Sync.SyncCompleted(listOf(testMemo)))
 
       assertState {
@@ -74,7 +75,7 @@ class MemosSyncReducerTest {
           !isSyncing &&
           syncConflicts.isEmpty() &&
           !showConflictDialog &&
-          errorMessage == null
+          writeFailure == WriteFailure.DELETE
       }
       assertNoEffects()
     }

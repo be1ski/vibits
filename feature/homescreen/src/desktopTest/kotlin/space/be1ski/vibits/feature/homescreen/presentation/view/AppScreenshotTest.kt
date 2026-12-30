@@ -76,7 +76,7 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 
 private const val CELEBRATION_SCREENSHOT_PROGRESS = 0.25f
-private const val LOTTIE_LOAD_TIMEOUT_MS = 30_000L
+internal const val LOTTIE_LOAD_TIMEOUT_MS = 30_000L
 
 @OptIn(ExperimentalTestApi::class)
 class AppScreenshotTest {

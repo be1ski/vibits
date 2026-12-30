@@ -159,6 +159,7 @@
     <string name="msg_delete_config_warning">Удалить эту конфигурацию? Запись с конфигурацией будет безвозвратно удалена из воспоминаний.</string>
     <string name="msg_checkins_calc_failed">Не удалось посчитать отметки</string>
     <string name="msg_memo_save_failed">Не удалось сохранить воспоминание. Попробуйте ещё раз.</string>
+    <string name="msg_memo_delete_failed">Не удалось удалить воспоминание. Попробуйте ещё раз.</string>
     <string name="msg_save_failed">Не удалось сохранить. Попробуйте ещё раз.</string>
     <string name="msg_delete_day_confirm">Привычки не выбраны. Запись за этот день будет удалена.</string>
     <string name="msg_delete_day_warning">Удалить этот день? Запись с отметками будет безвозвратно удалена из воспоминаний.</string>
