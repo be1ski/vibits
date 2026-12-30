@@ -48,7 +48,7 @@ class SaveHabitsConfigMemoUseCase(
       }
     }.getOrElse { e ->
       Log.e(TAG, "Failed to save config memo", e)
-      SaveConfigMemoResult.Error(e.message ?: "Failed to save config memo", e)
+      SaveConfigMemoResult.Error(e)
     }
 
   private fun memoOfToday(memos: List<Memo>): Memo? {

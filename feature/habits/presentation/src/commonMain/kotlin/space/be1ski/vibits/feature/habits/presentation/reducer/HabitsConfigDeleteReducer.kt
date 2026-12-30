@@ -13,21 +13,17 @@ internal val configDeleteReducer: Reducer<HabitsAction.ConfigDelete, HabitsState
   reducer { action, state ->
     when (action) {
       is HabitsAction.ConfigDelete.RequestDeleteConfig -> {
-        state { state.copy(showDeleteConfigConfirm = true) }
+        if (state.isConfigDialogActive) {
+          state { state.copy(showDeleteConfigConfirm = true) }
+        }
       }
 
       is HabitsAction.ConfigDelete.ConfirmDeleteConfig -> {
         val existingMemo = state.editingConfigMemo ?: return@reducer
-        state {
-          state.copy(
-            showDeleteConfigConfirm = false,
-            showConfigDialog = false,
-            editingHabits = emptyList(),
-            editingConfigMemo = null,
-            isLoading = true,
-          )
-        }
-        command(HabitsEffect.DeleteMemo(existingMemo))
+        if (!state.showDeleteConfigConfirm) return@reducer
+        val saveId = state.lastSaveId + 1
+        state { state.withRunningSave(saveId).copy(showDeleteConfigConfirm = false) }
+        command(HabitsEffect.DeleteMemo(existingMemo, saveId))
       }
 
       is HabitsAction.ConfigDelete.CancelDeleteConfig -> {

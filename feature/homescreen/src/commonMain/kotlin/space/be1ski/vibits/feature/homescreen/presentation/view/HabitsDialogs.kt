@@ -37,8 +37,8 @@ import space.be1ski.vibits.core.strings.generated.action_cancel
 import space.be1ski.vibits.core.strings.generated.action_create
 import space.be1ski.vibits.core.strings.generated.action_delete
 import space.be1ski.vibits.core.strings.generated.action_update
+import space.be1ski.vibits.core.strings.generated.msg_delete_day_confirm
 import space.be1ski.vibits.core.strings.generated.msg_delete_day_warning
-import space.be1ski.vibits.core.strings.generated.msg_select_habit
 import space.be1ski.vibits.core.strings.generated.title_create_day
 import space.be1ski.vibits.core.strings.generated.title_delete_day
 import space.be1ski.vibits.core.strings.generated.title_update_day
@@ -46,10 +46,11 @@ import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.theme.LocalWideLayout
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
-import space.be1ski.vibits.feature.habits.presentation.state.EditorError
+import space.be1ski.vibits.feature.habits.presentation.state.DeleteConfirmation
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.components.EditConfigWarningDialog
 import space.be1ski.vibits.feature.habits.presentation.view.components.HabitsConfigDialog
+import space.be1ski.vibits.feature.habits.presentation.view.components.HabitsDialogErrorText
 import space.be1ski.vibits.feature.habits.presentation.view.components.localizedLabel
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 
@@ -65,8 +66,9 @@ internal fun HabitsDialogs(
   dispatch: (HabitsAction) -> Unit,
 ) {
   val demoMode = appState.isDemoMode
-  EditConfigWarningDialog(habitsState, dispatch)
   HabitsConfigDialog(habitsState, demoMode, dispatch)
+  // Above the list it asks about: of two dialogs that open in one frame the later one lies on top.
+  EditConfigWarningDialog(habitsState, dispatch)
   HabitEditorDialog(appState, habitsState, dateFormatter, dispatch)
   DeleteDayConfirmDialog(habitsState, dispatch)
 }
@@ -135,20 +137,13 @@ private fun HabitEditorPage(
         HabitEditorRow(
           label = habit.localizedLabel(demoMode),
           checked = habitsState.editorSelections[tag] == true,
+          enabled = !habitsState.isSaving,
           onCheckedChange = { checked -> dispatch(HabitsAction.Editor.ToggleHabit(tag, checked)) },
         )
       }
     }
 
-    habitsState.editorError?.let { error ->
-      val message =
-        when (error) {
-          is EditorError.NoHabitSelected -> stringResource(Res.string.msg_select_habit)
-          is EditorError.OperationFailed -> error.message
-        }
-      Spacer(Modifier.height(Indent.xs))
-      Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-    }
+    HabitsDialogErrorText(habitsState.dialogError)
 
     Spacer(Modifier.height(Indent.m))
     HabitEditorActions(habitsState, dispatch)
@@ -159,12 +154,14 @@ private fun HabitEditorPage(
 private fun HabitEditorRow(
   label: String,
   checked: Boolean,
+  enabled: Boolean,
   onCheckedChange: (Boolean) -> Unit,
 ) {
   Surface(
     checked = checked,
     onCheckedChange = onCheckedChange,
     modifier = Modifier.fillMaxWidth().semantics { role = Role.Checkbox },
+    enabled = enabled,
     color =
       if (checked) {
         MaterialTheme.colorScheme.primaryContainer
@@ -196,6 +193,7 @@ private fun HabitEditorActions(
     if (habitsState.isEditing) {
       TextButton(
         onClick = { dispatch(HabitsAction.Editor.RequestDelete) },
+        enabled = !habitsState.isSaving,
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
       ) {
         Text(stringResource(Res.string.action_delete))
@@ -206,7 +204,7 @@ private fun HabitEditorActions(
       Text(stringResource(Res.string.action_cancel))
     }
     Spacer(Modifier.width(Indent.xs))
-    Button(onClick = { dispatch(HabitsAction.Editor.ConfirmEditor) }) {
+    Button(onClick = { dispatch(HabitsAction.Editor.ConfirmEditor) }, enabled = !habitsState.isSaving) {
       val actionRes = if (habitsState.isEditing) Res.string.action_update else Res.string.action_create
       Text(stringResource(actionRes))
     }
@@ -218,14 +216,17 @@ private fun DeleteDayConfirmDialog(
   habitsState: HabitsState,
   dispatch: (HabitsAction) -> Unit,
 ) {
-  if (habitsState.deleteConfirmation == null) {
-    return
-  }
+  val messageRes =
+    when (habitsState.deleteConfirmation) {
+      DeleteConfirmation.NOTHING_LEFT -> Res.string.msg_delete_day_confirm
+      DeleteConfirmation.DELETE_REQUESTED -> Res.string.msg_delete_day_warning
+      null -> return
+    }
 
   AlertDialog(
     onDismissRequest = { dispatch(HabitsAction.Editor.CancelDelete) },
     title = { Text(stringResource(Res.string.title_delete_day)) },
-    text = { Text(stringResource(Res.string.msg_delete_day_warning)) },
+    text = { Text(stringResource(messageRes)) },
     confirmButton = {
       Button(
         onClick = { dispatch(HabitsAction.Editor.ConfirmDelete) },

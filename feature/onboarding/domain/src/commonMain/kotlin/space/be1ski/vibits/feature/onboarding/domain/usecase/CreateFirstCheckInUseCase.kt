@@ -28,6 +28,6 @@ class CreateFirstCheckInUseCase(
           ?: error("Config has no habits")
 
       val results = saveDailyHabitMemo(date, mapOf(firstHabit.tag to true), isDeleteConfirmed = false)
-      results.filterIsInstance<SaveDailyMemoResult.Error>().forEach { throw it.exception ?: IllegalStateException(it.message) }
+      results.filterIsInstance<SaveDailyMemoResult.Error>().forEach { throw it.exception }
     }
 }

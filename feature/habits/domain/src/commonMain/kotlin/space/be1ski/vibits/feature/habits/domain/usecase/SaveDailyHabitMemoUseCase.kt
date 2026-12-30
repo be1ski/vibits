@@ -49,7 +49,7 @@ class SaveDailyHabitMemoUseCase(
         if (queued != null) results += queued else writeMarks(date, marks, isDeleteConfirmed, results)
       }.onFailure { e ->
         Log.e(TAG, "Failed to save daily memo for $date", e)
-        results += SaveDailyMemoResult.Error(e.message ?: "Failed to save memo", e)
+        results += SaveDailyMemoResult.Error(e)
       }
       results
     }

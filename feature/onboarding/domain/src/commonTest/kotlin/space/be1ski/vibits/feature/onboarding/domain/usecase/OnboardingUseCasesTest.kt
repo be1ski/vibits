@@ -160,16 +160,6 @@ class OnboardingUseCasesTest {
       assertSame(failure, result.exceptionOrNull())
     }
 
-  @Test
-  fun `when the first check-in fails without an exception then returns the message`() =
-    runTest {
-      val failed = listOf(SaveDailyMemoResult.Error("not saved", exception = null))
-
-      val result = firstCheckIn(repositoryWithWaterHabit()) { _, _, _ -> failed }(LocalDate(2026, 1, 29))
-
-      assertEquals("not saved", result.exceptionOrNull()?.message)
-    }
-
   private fun repositoryWithWaterHabit() =
     FakeMemosRepository().apply {
       cachedMemosResult =
