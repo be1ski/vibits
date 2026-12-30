@@ -1,7 +1,6 @@
 [versions]
 activityCompose = "1.13.1"
 atomicfu = "0.33.0"
-appcompat = "1.8.0"
 ktlint = "15.0.1"
 ktlintLib = "1.7.1"
 agp = "9.5.3"
@@ -31,7 +30,6 @@ sqliteBundled = "2.7.1"
 [libraries]
 android-gradle-plugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
-androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
