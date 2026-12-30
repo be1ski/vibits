@@ -28,9 +28,10 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
+import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
-import space.be1ski.vibits.feature.auth.domain.usecase.SaveCredentialsUseCase
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
@@ -271,7 +272,8 @@ class FirstLoadFailureUiTest {
       listOf(notLoaded, retryingFirstLoad, notLoaded.copy(initialDataLoaded = true)).forEach { memosState ->
         val features = startApp(memosState, wideLayout = wideLayout)
 
-        features.settingsNotification(SettingsEffect.Notification.CredentialsSaved("https://new.example", "token-2"))
+        val credentials = Credentials("https://new.example", "token-2")
+        features.settingsNotification(SettingsEffect.Notification.OnlineConnected(credentials, accountChanged = false))
         waitUntil { MemosAction.Credentials.UpdateToken("token-2") in features.memosActions() }
         waitForIdle()
 
@@ -349,7 +351,7 @@ private fun offlineMemosDependencies(repository: FakeMemosRepository): MemosDepe
     loadMemos = LoadMemosUseCase(repository),
     loadCachedMemos = LoadCachedMemosUseCase(repository),
     loadCredentials = LoadCredentialsUseCase(credentialsRepository),
-    saveCredentials = SaveCredentialsUseCase(credentialsRepository),
+    onlineAccountStore = FakeOnlineAccountStore(),
     createMemo = CreateMemoUseCase(repository),
     updateMemo = UpdateMemoUseCase(repository),
     deleteMemo = DeleteMemoUseCase(repository),

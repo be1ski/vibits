@@ -93,9 +93,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.LoadMemos)
 
       assertState { isLoading && !credentialsMode && errorMessage == null }
-      assertCommandCount(2)
-      assertHasCommand<MemosEffect.SaveCredentials>()
-      assertHasCommand<MemosEffect.LoadRemoteMemos>()
+      assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
   @Test
@@ -121,7 +119,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.CachedMemosLoaded(listOf(testMemo)))
 
       assertState { memos == listOf(testMemo) && initialDataLoaded && isLoading && remoteLoadsInFlight == 1 }
-      assertCommands(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos)
+      assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
   @Test
@@ -304,17 +302,24 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when MemoUpdated for a memo that is not in the list then the list stays and the stored memos are read`() =
-    listOf(
-      false to listOf(MemosEffect.RefreshMemos, MemosEffect.PerformSync),
-      true to listOf(MemosEffect.RefreshMemos),
-    ).forEach { (isOfflineMode, commands) ->
-      memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo), isOfflineMode = isOfflineMode)) {
-        send(MemosAction.Crud.MemoUpdated(Memo(name = "memos/gone", content = "a restored edit"), null))
+  fun `when MemoUpdated Online for a memo that is not in the list then it is in its place there and one sync follows`() {
+    val newest = testMemo.copy(name = "memos/2", createTime = Instant.fromEpochMilliseconds(3000L))
+    val saved = Memo(name = "memos/gone", content = "a restored edit", createTime = Instant.fromEpochMilliseconds(2000L))
+    memosReducer.test(MemosState(isLoading = true, memos = listOf(newest, testMemo))) {
+      send(MemosAction.Crud.MemoUpdated(saved, null))
 
-        assertState { memos == listOf(testMemo) && !isLoading }
-        assertCommands(commands)
-      }
+      assertState { memos == listOf(newest, saved, testMemo) && !isLoading }
+      assertCommands(MemosEffect.PerformSync)
+    }
+  }
+
+  @Test
+  fun `when MemoUpdated without a server for a memo that is not in the list then the list stays and the stored memos are read`() =
+    memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo), isOfflineMode = true)) {
+      send(MemosAction.Crud.MemoUpdated(Memo(name = "memos/gone", content = "a restored edit"), null))
+
+      assertState { memos == listOf(testMemo) && !isLoading }
+      assertCommands(MemosEffect.RefreshMemos)
     }
 
   @Test
@@ -1007,7 +1012,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.CachedMemosLoaded(emptyList()))
 
       assertEquals(1, state.remoteLoadsInFlight)
-      assertCommands(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos)
+      assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
   @Test
@@ -1206,7 +1211,7 @@ class MemosReducerTest {
     memosReducer.test(onlineState.copy(serverFailure = loadFailure)) {
       send(MemosAction.Loading.Retry)
 
-      assertCommands(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos)
+      assertCommands(MemosEffect.LoadRemoteMemos)
       assertEquals(1, state.remoteLoadsInFlight)
     }
 
@@ -1225,7 +1230,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.Retry)
       send(MemosAction.Loading.Retry)
 
-      assertEquals(listOf(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos), allEmittedCommands)
+      assertEquals(listOf<MemosEffect>(MemosEffect.LoadRemoteMemos), allEmittedCommands)
       assertEquals(1, state.remoteLoadsInFlight)
     }
 

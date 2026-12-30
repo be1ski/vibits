@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -29,9 +30,14 @@ import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCas
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import java.util.Locale
 
-inline fun <T> withEnglishLocale(block: () -> T): T {
+inline fun <T> withEnglishLocale(block: () -> T): T = withLocale("en", block)
+
+inline fun <T> withLocale(
+  languageTag: String,
+  block: () -> T,
+): T {
   val previous = Locale.getDefault()
-  Locale.setDefault(Locale.ENGLISH)
+  Locale.setDefault(Locale.forLanguageTag(languageTag))
   try {
     return block()
   } finally {
@@ -110,6 +116,7 @@ fun AppContentForTest(
         modeSelection = RecordingFeature(ModeSelectionState()),
         onboarding = RecordingFeature(OnboardingState()),
         app = features,
+        isCatchingUp = remember { mutableStateOf(false) },
       ),
     config = config,
     callbacks =

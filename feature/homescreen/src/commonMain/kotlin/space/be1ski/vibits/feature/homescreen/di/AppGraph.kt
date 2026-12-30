@@ -19,24 +19,19 @@ import space.be1ski.vibits.core.platform.export.FileExporter
 import space.be1ski.vibits.core.platform.export.createFileExporter
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.network.createHttpClient
+import space.be1ski.vibits.core.platform.storage.KeyValueStore
 import space.be1ski.vibits.core.platform.storage.createKeyValueStore
 import space.be1ski.vibits.feature.auth.data.platform.CredentialsStore
 import space.be1ski.vibits.feature.auth.data.platform.createCredentialsStore
 import space.be1ski.vibits.feature.changelog.data.GitHubReleasesApi
-import space.be1ski.vibits.feature.changelog.data.LastSeenVersionStoreImpl
 import space.be1ski.vibits.feature.changelog.data.platform.createInstallationSource
 import space.be1ski.vibits.feature.changelog.domain.repository.InstallationSource
-import space.be1ski.vibits.feature.changelog.domain.repository.LastSeenVersionStore
 import space.be1ski.vibits.feature.memos.data.platform.OfflineMemoStorage
 import space.be1ski.vibits.feature.memos.data.platform.createMemoCache
 import space.be1ski.vibits.feature.memos.data.platform.createOfflineMemoStorage
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.mode.data.platform.AppModeStore
 import space.be1ski.vibits.feature.mode.data.platform.createAppModeStore
-import space.be1ski.vibits.feature.onboarding.data.OnboardingStoreImpl
-import space.be1ski.vibits.feature.onboarding.domain.repository.OnboardingStore
-import space.be1ski.vibits.feature.settings.data.PreferencesStore
-import space.be1ski.vibits.feature.settings.data.PreferencesStoreImpl
 import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
 import space.be1ski.vibits.feature.sync.data.platform.SyncOperationStore
 import space.be1ski.vibits.feature.sync.data.platform.createLocalTransaction
@@ -81,7 +76,7 @@ abstract class AppGraph {
 
   @Provides
   @SingleIn(AppScope::class)
-  fun preferencesStore(): PreferencesStore = PreferencesStoreImpl(createKeyValueStore())
+  fun keyValueStore(): KeyValueStore = createKeyValueStore()
 
   @Provides
   @SingleIn(AppScope::class)
@@ -109,10 +104,6 @@ abstract class AppGraph {
 
   @Provides
   @SingleIn(AppScope::class)
-  fun onboardingStore(): OnboardingStore = OnboardingStoreImpl(createKeyValueStore())
-
-  @Provides
-  @SingleIn(AppScope::class)
   fun appCoroutineScope(): CoroutineScope = createAppCoroutineScope()
 
   @Provides
@@ -122,10 +113,6 @@ abstract class AppGraph {
   @Provides
   @SingleIn(AppScope::class)
   fun localTransaction(): LocalTransaction = createLocalTransaction()
-
-  @Provides
-  @SingleIn(AppScope::class)
-  fun lastSeenVersionStore(): LastSeenVersionStore = LastSeenVersionStoreImpl(createKeyValueStore())
 
   @Provides
   @SingleIn(AppScope::class)

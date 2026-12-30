@@ -23,10 +23,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.datetime.TimeZoneContext
-import space.be1ski.vibits.core.platform.date.currentLocalDate
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
+import space.be1ski.vibits.core.utils.date.currentLocalDate
+import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
+import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.homescreen.di.AppFakes
 import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
@@ -34,6 +37,7 @@ import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.restoreDrafts
@@ -47,6 +51,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 private const val DRAFTS_KEY = "memo_drafts"
 private const val TOO_LONG = 100_001
@@ -60,6 +65,8 @@ class SavedDraftsUiTest {
   private val timeZone = TimeZoneContext.System.currentTimeZone()
   private val note = noonMemo("memos/1", "an old note", today, timeZone)
   private val newerNote = note.copy(content = "a newer note")
+  private val habits = noonMemo("memos/config", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", today, timeZone)
+  private val alice = ServerUser("users/alice", createTime = Instant.parse("2026-01-01T10:00:00Z"))
   private val editor = hasSetTextAction()
 
   @Test
@@ -94,6 +101,45 @@ class SavedDraftsUiTest {
       assertEquals(listOf(newerNote), screen.memosState.memos)
       assertEquals(note, screen.memosState.editDialogMemo)
     }
+
+  @Test
+  fun `when the process died and the next one starts with another server then its memo of the same name opens with its own text`() =
+    assertEditStaysWithItsAccount(Credentials("https://other.example", "token-2"), alice)
+
+  @Test
+  fun `when the process died and the next one starts with another user of the server then the memo opens with its own text`() =
+    assertEditStaysWithItsAccount(Credentials("https://memos.example", "token-2"), alice.copy(name = "users/bob"))
+
+  @Test
+  fun `when the process died and the next one starts with a new user of the same name then the memo opens with its own text`() =
+    assertEditStaysWithItsAccount(
+      Credentials("https://memos.example", "token-2"),
+      alice.copy(createTime = Instant.parse("2026-06-01T10:00:00Z")),
+    )
+
+  private fun assertEditStaysWithItsAccount(
+    next: Credentials,
+    nextUser: ServerUser,
+  ) = draftsTest(AppMode.ONLINE) { screen ->
+    screen.fakes.accounts.save(OnlineAccount("https://memos.example", alice))
+    send(screen, MemosAction.EditDialog.ShowEditDialog(note))
+    onNode(editor).performTextReplacement("a changed note")
+    send(screen, MemosAction.EditDialog.CloseEditDialog)
+    typeNewMemo(screen, "a half written memo")
+    val saved = save(screen)
+    val otherNote = note.copy(content = "a note of the other account")
+    screen.fakes.credentials.save(next)
+    screen.fakes.accounts.save(OnlineAccount(next.baseUrl, nextUser))
+    screen.fakes.repository.cachedMemosResult = listOf(otherNote)
+    screen.fakes.engine.performSyncResult = SyncResult.Success(listOf(otherNote))
+
+    startNewProcess(screen, saved)
+
+    onNode(editor).assertTextContains("a half written memo")
+    send(screen, MemosAction.CreateDialog.DismissCreateDialog)
+    send(screen, MemosAction.EditDialog.ShowEditDialog(otherNote))
+    onNode(editor).assertTextContains("a note of the other account")
+  }
 
   @Test
   fun `when an edit restored after the process died is saved in Demo and its memo is gone then the feed has the new text`() =
@@ -145,7 +191,7 @@ class SavedDraftsUiTest {
           screen.registry.performSave()
         }
 
-      assertEquals("ab", restoreDrafts(saved.drafts()).createDialogContent)
+      assertEquals("ab", restore(saved).createDialogContent)
     }
 
   @Test
@@ -155,7 +201,7 @@ class SavedDraftsUiTest {
 
       val saved = clearUndoAndStop(screen)
 
-      assertEquals("a deleted text", restoreDrafts(saved.drafts()).createDialogContent)
+      assertEquals("a deleted text", restore(saved).createDialogContent)
     }
 
   @Test
@@ -167,7 +213,7 @@ class SavedDraftsUiTest {
 
       val saved = clearUndoAndStop(screen)
 
-      assertEquals("a deleted text", restoreDrafts(saved.drafts()).editDialogContent)
+      assertEquals("a deleted text", restore(saved).editDialogContent)
     }
 
   @Test
@@ -192,7 +238,7 @@ class SavedDraftsUiTest {
       onNodeWithText("Create").performClick()
       waitForIdle()
       val saved = save(screen)
-      assertEquals("a new memo", restoreDrafts(saved.drafts()).createDialogContent)
+      assertEquals("a new memo", restore(saved).createDialogContent)
       runOnUiThread { gate.complete(Unit) }
       waitForIdle()
 
@@ -409,6 +455,29 @@ class SavedDraftsUiTest {
       onNodeWithText(SKIP_ONBOARDING).assertExists()
     }
 
+  @Test
+  fun `when a habit list is stored and the screen is recreated twice then the onboarding check has read the memos once`() =
+    draftsTest(onboardingCompleted = false, storedMemos = listOf(habits, note)) { screen ->
+      assertEquals(listOf("read"), screen.fakes.calls)
+      assertEquals(2, screen.fakes.repository.cachedMemosCalls, "a read of the memos feature and one of the check")
+
+      repeat(2) { recreate(screen, save(screen)) }
+
+      assertEquals(2, screen.fakes.repository.cachedMemosCalls)
+    }
+
+  @Test
+  fun `when the habit list was deleted and the screen is recreated then the open editor is not covered by the onboarding`() =
+    draftsTest(onboardingCompleted = false, storedMemos = listOf(habits, note)) { screen ->
+      screen.fakes.repository.cachedMemosResult = listOf(note)
+      typeNewMemo(screen, "a half written memo")
+
+      recreate(screen, save(screen))
+
+      onNode(editor).assertTextContains("a half written memo")
+      onNodeWithText(SKIP_ONBOARDING).assertDoesNotExist()
+    }
+
   private fun ComposeUiTest.skipOnboarding() {
     onNodeWithText(SKIP_ONBOARDING).performClick()
     waitForIdle()
@@ -419,10 +488,11 @@ class SavedDraftsUiTest {
     mode: AppMode = AppMode.OFFLINE,
     saved: SavedState = emptyMap(),
     onboardingCompleted: Boolean = true,
+    storedMemos: List<Memo> = listOf(note),
     block: DesktopComposeUiTest.(TestScreen) -> Unit,
   ) = withEnglishLocale {
     runWideUiTest {
-      val fakes = AppFakes(mode, onboardingCompleted = onboardingCompleted).apply { repository.cachedMemosResult = listOf(note) }
+      val fakes = AppFakes(mode, onboardingCompleted = onboardingCompleted).apply { repository.cachedMemosResult = storedMemos }
       val screen = TestScreen(fakes, saved)
       try {
         setContent {
@@ -532,6 +602,9 @@ class SavedDraftsUiTest {
     settings.send(SettingsAction.Reset.RequestReset)
     settings.send(SettingsAction.Reset.ConfirmReset)
   }
+
+  /** In the place of the features of [draftsTest]: Offline. */
+  private fun restore(saved: SavedState): MemosState = MemosState(isOfflineMode = true).restoreDrafts(saved.drafts(), user = null)
 
   private fun SavedState.drafts(): String {
     assertTrue(DRAFTS_KEY in this, "no saved drafts")

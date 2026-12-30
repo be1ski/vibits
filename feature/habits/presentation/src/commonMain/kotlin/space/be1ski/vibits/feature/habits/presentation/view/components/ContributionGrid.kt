@@ -56,6 +56,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.day_fri
@@ -114,7 +115,7 @@ fun ContributionGrid(
   val interaction = remember { ContributionGridInteractionState() }
   Column(modifier = modifier) {
     ContributionGridLayout(state, dateFormatter, onDaySelected, onClearSelection, interaction)
-    ContributionGridTooltip(state, interaction, onOpenDay)
+    ContributionGridTooltip(state, dateFormatter, interaction, onOpenDay)
   }
 }
 
@@ -458,6 +459,7 @@ private fun ContributionGridTimelineRow(
 @Composable
 private fun ContributionGridTooltip(
   state: ContributionGridState,
+  dateFormatter: DateFormatter,
   interaction: ContributionGridInteractionState,
   onOpenDay: (() -> Unit)?,
 ) {
@@ -486,6 +488,7 @@ private fun ContributionGridTooltip(
   ) {
     TooltipContent(
       day = day,
+      dateLabel = dateFormatter.monthDayYear(day.date),
       isFuture = state.today != null && day.date > state.today,
       demoMode = state.demoMode,
       onOpenDay = onOpenDay,
@@ -496,6 +499,7 @@ private fun ContributionGridTooltip(
 @Composable
 private fun TooltipContent(
   day: ContributionDay,
+  dateLabel: String,
   isFuture: Boolean,
   demoMode: Boolean,
   onOpenDay: (() -> Unit)?,
@@ -508,9 +512,9 @@ private fun TooltipContent(
   ) {
     val tooltipText =
       if (day.totalHabits > 0) {
-        stringResource(Res.string.format_tooltip_habits, day.date, day.count, day.totalHabits)
+        stringResource(Res.string.format_tooltip_habits, dateLabel, day.count, day.totalHabits)
       } else {
-        stringResource(Res.string.format_tooltip_memos, day.date, day.count)
+        pluralStringResource(Res.plurals.format_tooltip_memos, day.count, dateLabel, day.count)
       }
     Text(tooltipText, style = MaterialTheme.typography.labelMedium)
     TooltipHabitStatuses(day)

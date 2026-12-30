@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.memos.presentation.reducer
 
 import space.be1ski.vibits.feature.habits.domain.usecase.parseDailyDateFromContent
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.writtenAt
 
 private const val MILLIS_PER_DAY = 86400000L
 
@@ -14,10 +15,7 @@ internal fun sortedMemos(memos: List<Memo>): List<Memo> {
       // toEpochDays returns days since 1970-01-01
       trackingDate.toEpochDays() * MILLIS_PER_DAY
     } else {
-      // For all other posts, use createTime or updateTime
-      memo.createTime?.toEpochMilliseconds()
-        ?: memo.updateTime?.toEpochMilliseconds()
-        ?: Long.MIN_VALUE
+      memo.writtenAt?.toEpochMilliseconds() ?: Long.MIN_VALUE
     }
   }
 }

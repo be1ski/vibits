@@ -59,6 +59,7 @@ import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.memos.domain.model.canDeleteFromFeed
 import space.be1ski.vibits.feature.memos.domain.model.isConfigPost
 import space.be1ski.vibits.feature.memos.domain.model.isTrackingPost
+import space.be1ski.vibits.feature.memos.domain.model.writtenAt
 import space.be1ski.vibits.feature.memos.domain.usecase.FilterMemosByTypeUseCase
 
 /**
@@ -278,7 +279,7 @@ private fun memoDateLabel(
   timeZone: TimeZone,
   formatter: DateFormatter,
 ): String {
-  val instant = memo.createTime ?: return ""
+  val instant = memo.writtenAt ?: return ""
   return formatter.dateTime(instant.toLocalDateTime(timeZone))
 }
 

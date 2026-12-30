@@ -15,6 +15,7 @@
     <string name="action_continue">Continuer</string>
     <string name="action_delete">Supprimer</string>
     <string name="action_details">Détails</string>
+    <string name="action_discard_and_switch">Abandonner et changer</string>
     <string name="action_add_first_habit">Ajoutez votre première habitude</string>
     <string name="action_go_to_dashboard">Aller au tableau de bord</string>
     <string name="action_hide_details">Masquer les détails</string>
@@ -27,7 +28,6 @@
     <string name="action_reset_app">Réinitialiser l'app</string>
     <string name="action_reset_settings_only">Réinitialiser uniquement les paramètres</string>
     <string name="action_reset_with_memos">Tout réinitialiser (y compris les souvenirs)</string>
-    <string name="action_restore_from_keychain">Restaurer depuis le Trousseau</string>
     <string name="action_save">Enregistrer</string>
     <string name="action_show_details">Afficher les détails</string>
     <string name="action_start_tracking">Commencer le suivi</string>
@@ -74,9 +74,20 @@
     <string name="format_habits_progress">%1$d sur %2$d habitudes accomplies</string>
     <string name="format_memos_db">Base de données : %1$s</string>
     <string name="format_offline_storage">Hors ligne : %1$s</string>
+    <string name="format_month_day">%2$d %1$s</string>
+    <string name="format_month_day_year">%2$d %1$s %3$d</string>
+    <string name="format_month_year">%1$s %2$d</string>
     <string name="format_quarter_label">T%1$d %2$d</string>
-    <string name="format_memos_count">%1$d notes</string>
-    <string name="format_memos_today">%1$d notes aujourd'hui</string>
+    <plurals name="format_memos_count">
+        <item quantity="one">%1$d note</item>
+        <item quantity="many">%1$d de notes</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="one">%1$d note aujourd'hui</item>
+        <item quantity="many">%1$d de notes aujourd'hui</item>
+        <item quantity="other">%1$d notes aujourd'hui</item>
+    </plurals>
     <string name="format_memos_this_week">%1$d notes cette semaine</string>
     <string name="format_memos_in_month">%1$d notes en %2$s</string>
     <string name="format_memos_in_quarter">%1$d notes en %2$s</string>
@@ -85,7 +96,11 @@
     <string name="action_hide_memos">Masquer les notes</string>
     <string name="action_write">Écrire</string>
     <string name="format_tooltip_habits">%1$s : %2$d/%3$d habitudes</string>
-    <string name="format_tooltip_memos">%1$s : %2$d notes</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="one">%1$s : %2$d note</item>
+        <item quantity="many">%1$s : %2$d de notes</item>
+        <item quantity="other">%1$s : %2$d notes</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Ajoutez une note de configuration d'habitudes pour commencer le suivi.</string>
@@ -130,9 +145,14 @@
     <string name="filter_regular">Normaux</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">%1$d conflit(s) détecté(s)</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="one">%1$d conflit détecté</item>
+        <item quantity="many">%1$d de conflits détectés</item>
+        <item quantity="other">%1$d conflits détectés</item>
+    </plurals>
     <string name="format_active_since">Actif depuis %1$s</string>
     <string name="msg_connection_failed">Échec de la connexion</string>
+    <string name="msg_https_required">Cette adresse utilise http. Sur cet appareil, Vibits a besoin de https.</string>
     <string name="msg_edit_config_warning">Modifier cette configuration affectera toutes les données historiques. Les nouvelles habitudes apparaîtront comme « non effectuée » pour les jours passés.</string>
     <string name="msg_edit_config_warning_detail">Bonne pratique : créez une nouvelle configuration. Les données historiques conserveront l'ancienne configuration et les nouvelles données utiliseront la nouvelle.</string>
     <string name="msg_delete_config_warning">Êtes-vous sûr de vouloir supprimer cette configuration ? Cela supprimera définitivement la publication de configuration de vos notes.</string>
@@ -154,6 +174,7 @@
     <string name="msg_reset_choose_option">Choisissez l option de réinitialisation :</string>
     <string name="msg_reset_unsent_changes">Les modifications qui n'ont pas encore été envoyées au serveur seront perdues.</string>
     <string name="msg_reset_failed">Impossible de réinitialiser. Réessayez.</string>
+    <string name="msg_discard_unsent_changes">Certaines modifications de cet appareil n'ont pas été envoyées au compte précédent. Si vous changez de compte, elles seront perdues.</string>
     <string name="msg_select_habit">Sélectionnez au moins une habitude.</string>
     <string name="msg_mark_done_confirm">Marquer « %1$s » comme accompli pour %2$s ?</string>
     <string name="msg_mark_not_done_confirm">Retirer l'accomplissement de « %1$s » le %2$s ?</string>
@@ -164,7 +185,6 @@
     <string name="format_server_failure_http">Impossible d'actualiser les données du serveur (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Dernières données chargées affichées</string>
     <string name="msg_data_load_failure">Impossible de charger vos données</string>
-    <string name="msg_restart_required">Redémarrage nécessaire pour appliquer le changement de langue</string>
 
     <!-- Language selection -->
     <string name="language_system">Système</string>
@@ -238,6 +258,7 @@
     <string name="title_delete_config">Supprimer la configuration ?</string>
     <string name="title_delete_day">Supprimer le jour ?</string>
     <string name="title_delete_memo">Supprimer la note ?</string>
+    <string name="title_discard_unsent_changes">Abandonner les modifications non envoyées ?</string>
     <string name="title_edit_config_warning">Modifier la configuration existante ?</string>
     <string name="title_edit_day">Modifier le jour</string>
     <string name="title_edit_memo">Modifier la note</string>
@@ -264,7 +285,7 @@
 
     <!-- State panels -->
     <string name="msg_connection_failed_hint">Vérifiez l'URL et le jeton d'accès, puis réessayez.</string>
-    <string name="msg_credentials_stored_locally">Vos identifiants sont stockés en toute sécurité sur cet appareil.</string>
+    <string name="msg_credentials_stored_locally">Vos identifiants sont stockés sur cet appareil.</string>
     <string name="msg_feed_empty_all">Vos souvenirs apparaîtront ici une fois créés.</string>
     <string name="msg_feed_empty_filtered">Aucun souvenir ne correspond à ce filtre.</string>
     <string name="msg_logs_empty_hint">Les journaux apparaissent ici au fur et à mesure que l'app synchronise et traite les données.</string>
@@ -276,7 +297,11 @@
     <string name="action_sync">Synchroniser</string>
     <string name="action_keep_local">Garder local</string>
     <string name="action_keep_server">Garder serveur</string>
-    <string name="format_pending_sync">%1$d modifications en attente</string>
+    <plurals name="format_pending_sync">
+        <item quantity="one">%1$d modification en attente</item>
+        <item quantity="many">%1$d de modifications en attente</item>
+        <item quantity="other">%1$d modifications en attente</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d sec</string>
     <string name="msg_sync_conflict">Vos modifications locales sont en conflit avec le serveur. Choisissez quelle version conserver.</string>
     <string name="msg_sync_failed">Échec de la synchronisation : %1$s</string>

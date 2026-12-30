@@ -4,12 +4,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.feature.habits.domain.model.RangeBounds
 import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.PostTags
+import space.be1ski.vibits.feature.memos.domain.model.isRegularPost
 
-/**
- * Counts daily posts within a date range.
- * Excludes memos with #habits hashtag (habit tracking memos).
- */
 object CountDailyPostsUseCase {
   operator fun invoke(
     memos: List<Memo>,
@@ -18,7 +14,7 @@ object CountDailyPostsUseCase {
   ): Map<LocalDate, Int> {
     val counts = mutableMapOf<LocalDate, Int>()
     memos.forEach { memo ->
-      if (memo.content.contains(PostTags.HABITS_HASHTAG)) {
+      if (!memo.isRegularPost) {
         return@forEach
       }
       val date = parseMemoDate(memo, timeZone) ?: return@forEach

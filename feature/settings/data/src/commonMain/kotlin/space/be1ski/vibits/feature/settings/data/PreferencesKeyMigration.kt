@@ -16,7 +16,7 @@ private const val TAG = "PrefsMigration"
  * 2. Remove `migration.runOnce()` call from PreferencesStoreImpl.load()
  * 3. Remove `migration` parameter from PreferencesStoreImpl constructor
  */
-class PreferencesKeyMigration(
+internal class PreferencesKeyMigration(
   private val store: KeyValueStore,
 ) {
   fun runOnce(legacyTabKey: String?) {

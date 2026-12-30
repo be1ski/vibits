@@ -28,7 +28,6 @@ class ModeSelectionReducerTest {
         showCredentialsDialog = true,
         baseUrl = "https://api.com",
         token = "secret",
-        isValidating = true,
         error = CredentialValidationError.CONNECTION_FAILED,
       ),
     ) {
@@ -38,7 +37,6 @@ class ModeSelectionReducerTest {
         !showCredentialsDialog &&
           baseUrl == "" &&
           token == "" &&
-          !isValidating &&
           error == null
       }
       assertNoEffects()
@@ -116,113 +114,20 @@ class ModeSelectionReducerTest {
     }
 
   @Test
-  fun `when Validation Succeeded then closes dialog saves and notifies`() =
-    modeSelectionReducer.test(
-      ModeSelectionState(
-        showCredentialsDialog = true,
-        baseUrl = "https://api.com",
-        token = "token123",
-        isValidating = true,
-      ),
-    ) {
-      send(ModeSelectionAction.Validation.Submit)
-      send(ModeSelectionAction.Validation.Succeeded)
-
-      assertState {
-        !showCredentialsDialog &&
-          !isValidating &&
-          baseUrl == "" &&
-          token == "" &&
-          error == null
-      }
-      assertCommandCount(2)
-      assertHasCommand<Command.SaveCredentials>()
-      assertHasCommand<Command.SaveMode>()
-      assertHasNotification<Notification.ModeSelected>()
-    }
-
-  @Test
-  fun `when Validation Succeeded then saves trimmed credentials`() =
-    modeSelectionReducer.test(
-      ModeSelectionState(
-        showCredentialsDialog = true,
-        baseUrl = "  https://api.com  ",
-        token = "  token123  ",
-        isValidating = true,
-      ),
-    ) {
-      send(ModeSelectionAction.Validation.Submit)
-      send(ModeSelectionAction.Validation.Succeeded)
-
-      val effect = assertHasCommand<Command.SaveCredentials>()
-      assertEquals("https://api.com", effect.baseUrl)
-      assertEquals("token123", effect.token)
-    }
-
-  @Test
-  fun `when the token changes after Submit then the checked credentials are saved`() =
-    modeSelectionReducer.test(ModeSelectionState(baseUrl = " https://api.com ", token = "checked")) {
-      send(ModeSelectionAction.Validation.Submit)
-      send(ModeSelectionAction.Input.UpdateToken("unchecked"))
-      send(ModeSelectionAction.Validation.Succeeded)
-
-      assertEquals(Command.SaveCredentials("https://api.com", "checked"), assertHasCommand<Command.SaveCredentials>())
-    }
-
-  @Test
-  fun `when the dialog is cancelled during a check then its success does not save the credentials`() =
-    modeSelectionReducer.test(ModeSelectionState(baseUrl = "https://api.com", token = "cancelled")) {
-      send(ModeSelectionAction.Validation.Submit)
-      send(ModeSelectionAction.Dialog.Dismiss)
-      send(ModeSelectionAction.Validation.Succeeded)
-
-      assertCommands(Command.SaveMode(AppMode.ONLINE))
-    }
-
-  @Test
-  fun `when stored credentials are used after a failed check then nothing is saved over them`() =
-    modeSelectionReducer.test(ModeSelectionState(baseUrl = "https://api.com", token = "wrong")) {
-      send(ModeSelectionAction.Validation.Submit)
-      send(ModeSelectionAction.Validation.Failed)
-      send(ModeSelectionAction.QuickOnline.UseStoredCredentials)
-      send(ModeSelectionAction.Validation.Succeeded)
-
-      assertCommands(Command.SaveMode(AppMode.ONLINE))
-    }
-
-  @Test
   fun `when credentials change other than by typing then the fields are told to take them`() =
     modeSelectionReducer.test(ModeSelectionState()) {
-      send(ModeSelectionAction.Keychain.Loaded(baseUrl = "https://api.com", token = "saved"))
-      assertState { credentialsFillId == 1 }
-
       send(ModeSelectionAction.Input.UpdateBaseUrl("https://typed.com"))
       send(ModeSelectionAction.Input.UpdateToken("typed"))
-      assertState { credentialsFillId == 1 }
+      assertState { credentialsFillId == 0 }
 
       send(ModeSelectionAction.Dialog.Dismiss)
-      assertState { credentialsFillId == 2 }
-
-      send(ModeSelectionAction.Validation.Succeeded)
-      assertState { credentialsFillId == 3 }
-    }
-
-  @Test
-  fun `when Validation Succeeded then saves ONLINE mode`() =
-    modeSelectionReducer.test(ModeSelectionState(isValidating = true)) {
-      send(ModeSelectionAction.Validation.Succeeded)
-
-      val effect = assertHasCommand<Command.SaveMode>()
-      assertEquals(AppMode.ONLINE, effect.mode)
-
-      val notification = assertHasNotification<Notification.ModeSelected>()
-      assertEquals(AppMode.ONLINE, notification.mode)
+      assertState { credentialsFillId == 1 }
     }
 
   @Test
   fun `when Validation Failed then stops validating and shows error`() =
-    modeSelectionReducer.test(ModeSelectionState(isValidating = true)) {
-      send(ModeSelectionAction.Validation.Failed)
+    modeSelectionReducer.test(ModeSelectionState(isValidating = true, validationId = 1)) {
+      send(ModeSelectionAction.Validation.Failed(validationId = 1, error = CredentialValidationError.CONNECTION_FAILED))
 
       assertState { !isValidating && error == CredentialValidationError.CONNECTION_FAILED }
       assertNoEffects()
@@ -255,38 +160,11 @@ class ModeSelectionReducerTest {
     }
 
   @Test
-  fun `when StoredCredentials Found then sets flag and shows quick online dialog`() =
+  fun `when QuickOnline Show then shows dialog`() =
     modeSelectionReducer.test(ModeSelectionState()) {
-      send(ModeSelectionAction.StoredCredentials.Found(isKeychainAvailable = false))
+      send(ModeSelectionAction.QuickOnline.Show)
 
-      assertState { hasStoredCredentials && showQuickOnlineDialog && !isKeychainAvailable }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when StoredCredentials Found with keychain then sets keychainAvailable`() =
-    modeSelectionReducer.test(ModeSelectionState()) {
-      send(ModeSelectionAction.StoredCredentials.Found(isKeychainAvailable = true))
-
-      assertState { hasStoredCredentials && showQuickOnlineDialog && isKeychainAvailable }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when StoredCredentials NotFound then clears flag`() =
-    modeSelectionReducer.test(ModeSelectionState(hasStoredCredentials = true)) {
-      send(ModeSelectionAction.StoredCredentials.NotFound(isKeychainAvailable = false))
-
-      assertState { !hasStoredCredentials && !isKeychainAvailable }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when StoredCredentials NotFound with keychain then sets keychainAvailable`() =
-    modeSelectionReducer.test(ModeSelectionState()) {
-      send(ModeSelectionAction.StoredCredentials.NotFound(isKeychainAvailable = true))
-
-      assertState { !hasStoredCredentials && isKeychainAvailable }
+      assertState { showQuickOnlineDialog }
       assertNoEffects()
     }
 
@@ -300,63 +178,11 @@ class ModeSelectionReducerTest {
     }
 
   @Test
-  fun `when QuickOnline UseStoredCredentials then closes dialog and starts validation`() =
-    modeSelectionReducer.test(ModeSelectionState(showQuickOnlineDialog = true)) {
-      send(ModeSelectionAction.QuickOnline.UseStoredCredentials)
-
-      assertState { !showQuickOnlineDialog && isValidating }
-      assertCommands(Command.UseStoredCredentialsWithValidation)
-    }
-
-  @Test
-  fun `when Validation Succeeded with empty state then does not save credentials`() =
-    modeSelectionReducer.test(ModeSelectionState(isValidating = true)) {
-      send(ModeSelectionAction.Validation.Succeeded)
-
-      assertState { !isValidating && baseUrl == "" && token == "" }
-      assertCommandCount(1)
-      assertHasCommand<Command.SaveMode>()
-      assertHasNotification<Notification.ModeSelected>()
-    }
-
-  @Test
   fun `when Selection SelectMode then closes quick online dialog`() =
     modeSelectionReducer.test(ModeSelectionState(showQuickOnlineDialog = true)) {
       send(ModeSelectionAction.Selection.SelectMode(AppMode.DEMO))
 
       assertState { !showQuickOnlineDialog }
       assertCommandCount(1)
-    }
-
-  @Test
-  fun `when Keychain Restore then starts validating and loads from keychain`() =
-    modeSelectionReducer.test(ModeSelectionState(showCredentialsDialog = true)) {
-      send(ModeSelectionAction.Keychain.Restore)
-
-      assertState { isValidating && error == null }
-      assertCommands(Command.LoadFromKeychain)
-    }
-
-  @Test
-  fun `when Keychain Loaded then fills credentials and stops validating`() =
-    modeSelectionReducer.test(ModeSelectionState(isValidating = true)) {
-      send(ModeSelectionAction.Keychain.Loaded(baseUrl = "https://memos.example.com", token = "secret-token"))
-
-      assertState {
-        baseUrl == "https://memos.example.com" &&
-          token == "secret-token" &&
-          !isValidating &&
-          error == null
-      }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when Keychain NotFound then stops validating and shows error`() =
-    modeSelectionReducer.test(ModeSelectionState(isValidating = true)) {
-      send(ModeSelectionAction.Keychain.NotFound)
-
-      assertState { !isValidating && error == CredentialValidationError.CONNECTION_FAILED }
-      assertNoEffects()
     }
 }

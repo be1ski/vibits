@@ -15,6 +15,7 @@
     <string name="action_continue">متابعة</string>
     <string name="action_delete">حذف</string>
     <string name="action_details">التفاصيل</string>
+    <string name="action_discard_and_switch">حذف وتبديل الحساب</string>
     <string name="action_add_first_habit">إضافة أول عادة</string>
     <string name="action_go_to_dashboard">الانتقال إلى لوحة التحكم</string>
     <string name="action_hide_details">إخفاء التفاصيل</string>
@@ -27,7 +28,6 @@
     <string name="action_reset_app">إعادة تعيين التطبيق</string>
     <string name="action_reset_settings_only">إعادة تعيين الإعدادات فقط</string>
     <string name="action_reset_with_memos">إعادة تعيين كل شيء (بما في ذلك الذكريات)</string>
-    <string name="action_restore_from_keychain">استعادة من سلسلة المفاتيح</string>
     <string name="action_save">حفظ</string>
     <string name="action_show_details">عرض التفاصيل</string>
     <string name="action_start_tracking">بدء التتبع</string>
@@ -74,9 +74,26 @@
     <string name="format_habits_progress">%1$d من %2$d عادات مكتملة</string>
     <string name="format_memos_db">قاعدة بيانات المذكرات: %1$s</string>
     <string name="format_offline_storage">غير متصل: %1$s</string>
+    <string name="format_month_day">%2$d %1$s</string>
+    <string name="format_month_day_year">%2$d %1$s %3$d</string>
+    <string name="format_month_year">%1$s %2$d</string>
     <string name="format_quarter_label">الربع %1$d %2$d</string>
-    <string name="format_memos_count">%1$d مذكرة</string>
-    <string name="format_memos_today">%1$d مذكرة اليوم</string>
+    <plurals name="format_memos_count">
+        <item quantity="zero">لا مذكرات</item>
+        <item quantity="one">مذكرة واحدة</item>
+        <item quantity="two">مذكرتان</item>
+        <item quantity="few">%1$d مذكرات</item>
+        <item quantity="many">%1$d مذكرة</item>
+        <item quantity="other">%1$d مذكرة</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="zero">لا مذكرات اليوم</item>
+        <item quantity="one">مذكرة واحدة اليوم</item>
+        <item quantity="two">مذكرتان اليوم</item>
+        <item quantity="few">%1$d مذكرات اليوم</item>
+        <item quantity="many">%1$d مذكرة اليوم</item>
+        <item quantity="other">%1$d مذكرة اليوم</item>
+    </plurals>
     <string name="format_memos_this_week">%1$d مذكرة هذا الأسبوع</string>
     <string name="format_memos_in_month">%1$d مذكرة في %2$s</string>
     <string name="format_memos_in_quarter">%1$d مذكرة في %2$s</string>
@@ -85,7 +102,14 @@
     <string name="action_hide_memos">إخفاء المذكرات</string>
     <string name="action_write">كتابة</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d عادات</string>
-    <string name="format_tooltip_memos">%1$s: %2$d مذكرة</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="zero">%1$s: لا مذكرات</item>
+        <item quantity="one">%1$s: مذكرة واحدة</item>
+        <item quantity="two">%1$s: مذكرتان</item>
+        <item quantity="few">%1$s: %2$d مذكرات</item>
+        <item quantity="many">%1$s: %2$d مذكرة</item>
+        <item quantity="other">%1$s: %2$d مذكرة</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">أضف مذكرة تكوين العادات للبدء في التتبع.</string>
@@ -130,9 +154,17 @@
     <string name="filter_regular">عادي</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">تم اكتشاف %1$d تعارض</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="zero">لم يتم اكتشاف أي تعارض</item>
+        <item quantity="one">تم اكتشاف تعارض واحد</item>
+        <item quantity="two">تم اكتشاف تعارضين</item>
+        <item quantity="few">تم اكتشاف %1$d تعارضات</item>
+        <item quantity="many">تم اكتشاف %1$d تعارضًا</item>
+        <item quantity="other">تم اكتشاف %1$d تعارض</item>
+    </plurals>
     <string name="format_active_since">نشط منذ %1$s</string>
     <string name="msg_connection_failed">فشل الاتصال</string>
+    <string name="msg_https_required">يستخدم هذا العنوان http. على هذا الجهاز يحتاج Vibits إلى https.</string>
     <string name="msg_edit_config_warning">تعديل هذا التكوين سيؤثر على جميع البيانات التاريخية. ستظهر العادات الجديدة على أنها «غير مكتملة» للأيام السابقة.</string>
     <string name="msg_edit_config_warning_detail">أفضل ممارسة: أنشئ تكوينًا جديدًا. ستبقى البيانات التاريخية على التكوين القديم، والبيانات الجديدة ستستخدم التكوين الجديد.</string>
     <string name="msg_delete_config_warning">هل أنت متأكد من حذف هذه الإعدادات؟ سيتم حذف منشور التكوين من مذكراتك نهائيًا.</string>
@@ -154,6 +186,7 @@
     <string name="msg_reset_choose_option">اختر خيار إعادة التعيين:</string>
     <string name="msg_reset_unsent_changes">ستُفقد التغييرات التي لم تُرسل إلى الخادم بعد.</string>
     <string name="msg_reset_failed">تعذّرت إعادة التعيين. حاول مرة أخرى.</string>
+    <string name="msg_discard_unsent_changes">لم تُرسل بعض التغييرات على هذا الجهاز إلى الحساب السابق. إذا بدّلت الحساب، فستُفقد.</string>
     <string name="msg_select_habit">اختر عادة واحدة على الأقل.</string>
     <string name="msg_mark_done_confirm">وضع علامة "%1$s" كمكتمل لـ %2$s؟</string>
     <string name="msg_mark_not_done_confirm">إزالة إكمال "%1$s" في %2$s؟</string>
@@ -164,7 +197,6 @@
     <string name="format_server_failure_http">تعذّر تحديث البيانات من الخادم (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">تُعرض آخر البيانات التي تم تحميلها</string>
     <string name="msg_data_load_failure">تعذّر تحميل بياناتك</string>
-    <string name="msg_restart_required">يلزم إعادة التشغيل لتطبيق تغيير اللغة</string>
 
     <!-- Language selection -->
     <string name="language_system">النظام</string>
@@ -238,6 +270,7 @@
     <string name="title_delete_config">حذف الإعدادات؟</string>
     <string name="title_delete_day">حذف اليوم؟</string>
     <string name="title_delete_memo">حذف المذكرة؟</string>
+    <string name="title_discard_unsent_changes">حذف التغييرات غير المُرسلة؟</string>
     <string name="title_edit_config_warning">تعديل تكوين موجود؟</string>
     <string name="title_edit_day">تعديل اليوم</string>
     <string name="title_edit_memo">تعديل المذكرة</string>
@@ -264,7 +297,7 @@
 
     <!-- State panels -->
     <string name="msg_connection_failed_hint">تحقق من الرابط ورمز الوصول، ثم حاول مرة أخرى.</string>
-    <string name="msg_credentials_stored_locally">يتم تخزين بيانات اعتمادك بأمان على هذا الجهاز.</string>
+    <string name="msg_credentials_stored_locally">يتم تخزين بيانات اعتمادك على هذا الجهاز.</string>
     <string name="msg_feed_empty_all">ستظهر ذكرياتك هنا بعد إنشائها.</string>
     <string name="msg_feed_empty_filtered">لا توجد ذكريات تطابق هذا الفلتر.</string>
     <string name="msg_logs_empty_hint">تظهر السجلات هنا أثناء مزامنة التطبيق ومعالجة البيانات.</string>
@@ -276,7 +309,14 @@
     <string name="action_sync">مزامنة</string>
     <string name="action_keep_local">الاحتفاظ بالمحلي</string>
     <string name="action_keep_server">الاحتفاظ بالخادم</string>
-    <string name="format_pending_sync">%1$d تغييرات معلقة</string>
+    <plurals name="format_pending_sync">
+        <item quantity="zero">لا تغييرات معلقة</item>
+        <item quantity="one">تغيير واحد معلق</item>
+        <item quantity="two">تغييران معلقان</item>
+        <item quantity="few">%1$d تغييرات معلقة</item>
+        <item quantity="many">%1$d تغييرًا معلقًا</item>
+        <item quantity="other">%1$d تغيير معلق</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d ثانية</string>
     <string name="msg_sync_conflict">تتعارض تغييراتك المحلية مع الخادم. اختر الإصدار الذي تريد الاحتفاظ به.</string>
     <string name="msg_sync_failed">فشلت المزامنة: %1$s</string>

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -12,7 +13,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -23,11 +23,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
-import space.be1ski.vibits.core.platform.date.currentLocalDate
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.ui.form.DISCARD_UNSENT_CHANGES_TEST_TAG
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
+import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.homescreen.di.AppFakes
 import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
@@ -184,6 +186,88 @@ class FeatureLifetimeUiTest {
     }
 
   @Test
+  fun `when Settings connect another account while no screen is shown then no frame shows an old memo and only the new text stays`() =
+    lifetimeTest(AppMode.ONLINE, storedMemos = emptyList(), serverMemos = listOf(note)) { screen ->
+      val features = screen.features
+      leaveTextsAndOpenFeed(screen)
+
+      finishWithoutScreen(screen) { connectAnotherAccountInSettings(screen) }
+      assertEquals("token-2", screen.fakes.credentials.stored.token)
+
+      showWithoutOldNote(screen)
+
+      assertSame(features, screen.features)
+      assertNewMemoTextAndServerMemo(screen)
+    }
+
+  @Test
+  fun `when Settings renew the token of the same user while no screen is shown then a closed edit opens with its memo`() =
+    lifetimeTest(AppMode.ONLINE, storedMemos = emptyList(), serverMemos = listOf(note)) { screen ->
+      leaveTextsAndOpenFeed(screen)
+
+      finishWithoutScreen(screen) { connectInSettings(screen) }
+      assertEquals("token-2", screen.fakes.credentials.stored.token)
+      show(screen)
+
+      assertEquals("token-2", screen.features.memos.state.value.token)
+      runOnUiThread { screen.features.memos.send(MemosAction.EditDialog.ShowEditDialog(note)) }
+      waitForIdle()
+      onNode(hasSetTextAction()).assertTextContains("a changed note")
+    }
+
+  @Test
+  fun `when the stored pair cannot be read then the next screen shows the loading state for one frame and then the feed`() =
+    lifetimeTest(AppMode.ONLINE, storedMemos = emptyList(), serverMemos = listOf(note)) { screen ->
+      val features = screen.features
+      runOnUiThread { features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED)) }
+      remove(screen)
+      screen.fakes.credentials.save(Credentials(baseUrl = "", token = ""))
+
+      assertEquals(listOf(0), framesWith(screen, hasTestTag(AppShellTestTags.LOADING_SCREEN)))
+
+      assertSame(features, screen.features)
+      onNodeWithText("an old note").assertExists()
+    }
+
+  @Test
+  fun `when Settings switch Offline to Online while no screen is shown then no frame shows a local memo and only the new text stays`() =
+    lifetimeTest(AppMode.OFFLINE) { screen ->
+      val features = screen.features
+      leaveTextsAndOpenFeed(screen)
+
+      finishWithoutScreen(screen) { connectAnotherAccountInSettings(screen) }
+      assertEquals(AppMode.ONLINE, screen.fakes.modes.storedMode)
+      // Online reads a store of its own.
+      screen.fakes.repository.cachedMemosResult = emptyList()
+
+      showWithoutOldNote(screen)
+
+      assertSame(features, screen.features)
+      assertNewMemoTextAndServerMemo(screen)
+    }
+
+  @Test
+  fun `when Settings saved an address with spaces and a slash then a recreation keeps the features and shows no loading state`() =
+    lifetimeTest(AppMode.ONLINE) { screen ->
+      val features = screen.features
+      runOnUiThread {
+        features.openSettings()
+        features.settings.send(SettingsAction.Input.UpdateBaseUrl(" https://memos.example/ "))
+        features.settings.send(SettingsAction.Input.UpdateToken(" token-2 "))
+        features.settings.send(SettingsAction.SaveAndLogs.Save)
+      }
+      waitForIdle()
+      assertEquals(Credentials("https://memos.example/", "token-2"), screen.fakes.credentials.stored)
+      val loadsBefore = screen.fakes.loads()
+      remove(screen)
+
+      assertEquals(emptyList(), framesWith(screen, hasTestTag(AppShellTestTags.LOADING_SCREEN)))
+
+      assertSame(features, screen.features)
+      assertEquals(loadsBefore, screen.fakes.loads())
+    }
+
+  @Test
   fun `when a reset ends while no screen is shown then the next screen is the mode choice and the old memos are never drawn`() =
     lifetimeTest(AppMode.OFFLINE) { screen ->
       val old = screen.features
@@ -198,14 +282,7 @@ class FeatureLifetimeUiTest {
       runOnUiThread { old.settings.send(SettingsAction.Reset.ConfirmReset) }
       assertEquals(AppMode.NOT_SELECTED, screen.fakes.modes.storedMode)
 
-      mainClock.autoAdvance = false
-      screen.isShown = true
-      repeat(FRAMES_AFTER_RETURN) { frame ->
-        mainClock.advanceTimeByFrame()
-        assertEquals(0, onAllNodesWithText("an old note").fetchSemanticsNodes().size, "old notes in frame $frame")
-      }
-      mainClock.autoAdvance = true
-      waitForIdle()
+      showWithoutOldNote(screen)
 
       assertEquals(1, screen.graph.resetAppCalls)
       onNodeWithTag(ModeSelectionTestTags.OFFLINE_CARD).assertExists()
@@ -229,26 +306,62 @@ class FeatureLifetimeUiTest {
 
   @Test
   fun `when Online is chosen after a checked login then the new features have the new account and load the list`() =
-    lifetimeTest(AppMode.NOT_SELECTED, account = Credentials(baseUrl = "", token = "")) { screen ->
+    lifetimeTest(AppMode.NOT_SELECTED, account = Credentials(baseUrl = "", token = ""), serverMemos = listOf(note)) { screen ->
       val old = screen.features
-      screen.fakes.engine.performSyncResult = SyncResult.Success(listOf(note))
 
-      runOnUiThread {
-        listOf(
-          ModeSelectionAction.Dialog.Show,
-          ModeSelectionAction.Input.UpdateBaseUrl("https://new.example"),
-          ModeSelectionAction.Input.UpdateToken("token-2"),
-          ModeSelectionAction.Validation.Submit,
-        ).forEach(screen.graph.shown.modeSelection::send)
-      }
-      waitForIdle()
+      connectOnStartScreen(screen)
 
       assertReplaced(old, screen)
-      assertEquals(AppMode.ONLINE, screen.features.app.state.value.appMode)
-      assertEquals("https://new.example", screen.features.memos.state.value.baseUrl)
-      assertEquals("token-2", screen.features.memos.state.value.token)
-      assertEquals(listOf("read", "sync token-2"), screen.fakes.calls)
-      assertEquals(listOf(note), screen.features.memos.state.value.memos)
+      assertOnlineWithNewAccount(screen)
+    }
+
+  @Test
+  fun `when the screen goes after Online was stored but before the choice arrived then the next one has new features in Online`() =
+    lifetimeTest(AppMode.NOT_SELECTED, account = Credentials(baseUrl = "", token = ""), serverMemos = listOf(note)) { screen ->
+      val old = screen.features
+      screen.fakes.connectedGate = CompletableDeferred()
+      connectOnStartScreen(screen)
+      assertEquals(AppMode.ONLINE, screen.fakes.modes.storedMode)
+      assertSame(old, screen.features)
+
+      recreate(screen)
+
+      assertReplaced(old, screen)
+      assertOnlineWithNewAccount(screen)
+    }
+
+  @Test
+  fun `when the screen is recreated while Settings check another account then the new screen shows the memos of that account only`() =
+    lifetimeTest(AppMode.ONLINE, storedMemos = emptyList(), serverMemos = listOf(note)) { screen ->
+      val features = screen.features
+      runOnUiThread { features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED)) }
+      waitForIdle()
+      onNodeWithText("an old note").assertExists()
+      val check = CompletableDeferred<Unit>()
+      screen.fakes.connectionGate = check
+      connectAnotherAccountInSettings(screen)
+
+      recreate(screen)
+      assertEquals("token-1", screen.fakes.credentials.stored.token)
+      runOnUiThread { check.complete(Unit) }
+      waitForIdle()
+
+      assertSame(features, screen.features)
+      assertEquals("token-2", screen.fakes.credentials.stored.token)
+      onNodeWithText("a note of the new account").assertExists()
+      onNodeWithText("an old note").assertDoesNotExist()
+      assertEquals(1, screen.fakes.connectionChecks)
+    }
+
+  @Test
+  fun `when the screen is recreated while Settings ask about unsent changes then the question is displayed again`() =
+    lifetimeTest(AppMode.ONLINE) { screen ->
+      screen.fakes.offlineFirst.hasUnsentChangesResult = Result.success(true)
+      connectAnotherAccountInSettings(screen)
+
+      recreate(screen)
+
+      onNodeWithTag(DISCARD_UNSENT_CHANGES_TEST_TAG).assertIsDisplayed()
     }
 
   @Test
@@ -317,15 +430,113 @@ class FeatureLifetimeUiTest {
     assertEquals(OnboardingStep.Success, onboarding.state.value.currentStep)
   }
 
+  private fun ComposeUiTest.connectOnStartScreen(screen: TestScreen) {
+    runOnUiThread {
+      listOf(
+        ModeSelectionAction.Dialog.Show,
+        ModeSelectionAction.Input.UpdateBaseUrl("https://new.example"),
+        ModeSelectionAction.Input.UpdateToken("token-2"),
+        ModeSelectionAction.Validation.Submit,
+      ).forEach(screen.graph.shown.modeSelection::send)
+    }
+    waitForIdle()
+  }
+
+  private fun assertOnlineWithNewAccount(screen: TestScreen) {
+    assertEquals(AppMode.ONLINE, screen.features.app.state.value.appMode)
+    assertEquals("https://new.example", screen.features.memos.state.value.baseUrl)
+    assertEquals("token-2", screen.features.memos.state.value.token)
+    assertEquals(listOf("read", "sync token-2"), screen.fakes.calls)
+    assertEquals(listOf(note), screen.features.memos.state.value.memos)
+  }
+
+  private fun ComposeUiTest.connectAnotherAccountInSettings(screen: TestScreen) {
+    screen.fakes.user = ServerUser("users/bob", createTime = null)
+    screen.fakes.engine.performSyncResult =
+      SyncResult.Success(listOf(noonMemo("memos/2", "a note of the new account", today, timeZone)))
+    connectInSettings(screen)
+  }
+
+  private fun ComposeUiTest.connectInSettings(screen: TestScreen) {
+    runOnUiThread {
+      screen.features.openSettings()
+      screen.features.settings.send(SettingsAction.Input.SelectMode(AppMode.ONLINE))
+      screen.features.settings.send(SettingsAction.Input.UpdateToken("token-2"))
+      screen.features.settings.send(SettingsAction.SaveAndLogs.Save)
+    }
+    waitForIdle()
+  }
+
+  /** A new memo and a changed old one, both in closed editors. */
+  private fun ComposeUiTest.leaveTextsAndOpenFeed(screen: TestScreen) {
+    runOnUiThread {
+      screen.features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED))
+      screen.features.memos.send(MemosAction.EditDialog.ShowEditDialog(note))
+    }
+    onNode(hasSetTextAction()).performTextReplacement("a changed note")
+    runOnUiThread {
+      screen.features.memos.send(MemosAction.EditDialog.CloseEditDialog)
+      screen.features.memos.send(MemosAction.CreateDialog.ShowCreateDialog)
+    }
+    onNode(hasSetTextAction()).performTextInput("a half written memo")
+    runOnUiThread { screen.features.memos.send(MemosAction.CreateDialog.CloseCreateDialog) }
+    waitForIdle()
+    onNodeWithText("an old note").assertExists()
+  }
+
+  /** [connect] starts on the screen, and the server answers when the screen is gone. */
+  private fun ComposeUiTest.finishWithoutScreen(
+    screen: TestScreen,
+    connect: () -> Unit,
+  ) {
+    val answer = CompletableDeferred<Unit>()
+    screen.fakes.connectionGate = answer
+    connect()
+    remove(screen)
+    runOnUiThread { answer.complete(Unit) }
+    waitForIdle()
+  }
+
+  private fun ComposeUiTest.showWithoutOldNote(screen: TestScreen) = assertEquals(emptyList(), framesWith(screen, hasText("an old note")))
+
+  /** Looks at every frame, because what waits for the next screen is handled after its first one. */
+  private fun ComposeUiTest.framesWith(
+    screen: TestScreen,
+    matcher: SemanticsMatcher,
+  ): List<Int> {
+    mainClock.autoAdvance = false
+    screen.isShown = true
+    val frames =
+      (0 until FRAMES_AFTER_RETURN).filter {
+        mainClock.advanceTimeByFrame()
+        onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+      }
+    mainClock.autoAdvance = true
+    waitForIdle()
+    return frames
+  }
+
+  private fun ComposeUiTest.assertNewMemoTextAndServerMemo(screen: TestScreen) {
+    val state = screen.features.memos.state.value
+    assertEquals(listOf("a note of the new account"), state.memos.map { it.content })
+    assertEquals(emptyMap(), state.editDrafts)
+    runOnUiThread { screen.features.memos.send(MemosAction.CreateDialog.ShowCreateDialog) }
+    waitForIdle()
+    onNode(hasSetTextAction()).assertTextContains("a half written memo")
+  }
+
   private fun lifetimeTest(
     mode: AppMode,
     account: Credentials = Credentials(baseUrl = "https://memos.example", token = "token-1"),
     storedMemos: List<Memo> = listOf(habits, note),
+    serverMemos: List<Memo> = emptyList(),
     onboardingCompleted: Boolean = true,
     block: ComposeUiTest.(TestScreen) -> Unit,
   ) = withEnglishLocale {
     runWideUiTest {
-      val fakes = AppFakes(mode, account, onboardingCompleted).apply { repository.cachedMemosResult = storedMemos }
+      val fakes = AppFakes(mode, account, onboardingCompleted)
+      fakes.repository.cachedMemosResult = storedMemos
+      fakes.engine.performSyncResult = SyncResult.Success(serverMemos)
       val screen = TestScreen(TestFeaturesGraph(fakes))
       try {
         setContent {

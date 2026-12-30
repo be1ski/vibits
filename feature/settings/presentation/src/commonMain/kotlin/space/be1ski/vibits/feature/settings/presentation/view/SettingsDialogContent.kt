@@ -2,7 +2,6 @@
 
 package space.be1ski.vibits.feature.settings.presentation.view
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -53,7 +51,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.platform.app.AppDetails
 import space.be1ski.vibits.core.platform.locale.AppLanguage
-import space.be1ski.vibits.core.platform.logging.LogLevel
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_cancel
@@ -110,7 +107,6 @@ import space.be1ski.vibits.core.strings.generated.msg_no_logs
 import space.be1ski.vibits.core.strings.generated.msg_reset_choose_option
 import space.be1ski.vibits.core.strings.generated.msg_reset_failed
 import space.be1ski.vibits.core.strings.generated.msg_reset_unsent_changes
-import space.be1ski.vibits.core.strings.generated.msg_restart_required
 import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.strings.generated.theme_dark
 import space.be1ski.vibits.core.strings.generated.theme_light
@@ -121,6 +117,7 @@ import space.be1ski.vibits.core.ui.LogViewer
 import space.be1ski.vibits.core.ui.SegmentedSelector
 import space.be1ski.vibits.core.ui.form.CredentialFields
 import space.be1ski.vibits.core.ui.form.CredentialFormFields
+import space.be1ski.vibits.core.ui.form.DiscardUnsentChangesDialog
 import space.be1ski.vibits.core.ui.form.credentialValidationErrorMessage
 import space.be1ski.vibits.core.ui.form.rememberCredentialFormFields
 import space.be1ski.vibits.core.ui.icons.Icons
@@ -179,7 +176,6 @@ internal fun rememberSettingsCredentials(
     onTokenChange = { dispatch(SettingsAction.Input.UpdateToken(it)) },
   )
 
-@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 internal fun SettingsFormContent(
   state: SettingsState,
@@ -217,15 +213,8 @@ internal fun SettingsFormContent(
       selectedLanguage = state.selectedLanguage,
       onSelect = { language -> dispatch(SettingsAction.Input.SelectLanguage(language)) },
     )
-    if (state.languageChanged) {
-      Text(
-        text = stringResource(Res.string.msg_restart_required),
-        color = MaterialTheme.colorScheme.tertiary,
-        style = MaterialTheme.typography.bodySmall,
-      )
-    }
     if (state.appMode == AppMode.ONLINE) {
-      CredentialFields(credentials)
+      CredentialFields(credentials, enabled = !state.isBusy)
       SyncDebounceSlider(
         seconds = state.selectedSyncDebounceSeconds,
         onSecondsChange = { dispatch(SettingsAction.Input.SelectSyncDebounce(it)) },
@@ -610,9 +599,25 @@ private fun ActionsRow(
   }
 }
 
+/** The questions Settings ask before something is lost. Compose them after [SettingsDialog], or it covers them. */
+@Composable
+fun SettingsConfirmations(
+  state: SettingsState,
+  dispatch: (SettingsAction) -> Unit,
+) {
+  ResetConfirmationDialog(state, dispatch)
+  if (state.showDiscardQuestion) {
+    DiscardUnsentChangesDialog(
+      enabled = !state.isConnecting,
+      onConfirm = { dispatch(SettingsAction.Connection.ConfirmDiscard) },
+      onCancel = { dispatch(SettingsAction.Connection.CancelDiscard) },
+    )
+  }
+}
+
 @Suppress("LongMethod")
 @Composable
-fun ResetConfirmationDialog(
+private fun ResetConfirmationDialog(
   state: SettingsState,
   dispatch: (SettingsAction) -> Unit,
 ) {

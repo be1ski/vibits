@@ -16,6 +16,7 @@
     <string name="action_create_memo">Эҷоди ёддошт</string>
     <string name="action_delete">Нест кардан</string>
     <string name="action_details">Тафсилот</string>
+    <string name="action_discard_and_switch">Нест кардан ва иваз кардан</string>
     <string name="action_hide_details">Пинҳон кардани тафсилот</string>
     <string name="action_mark_first_checkin">Аввалин қайдро гузоштан</string>
     <string name="action_maybe_later">Баъдтар</string>
@@ -26,7 +27,6 @@
     <string name="action_reset_app">Барқарор кардани барнома</string>
     <string name="action_reset_settings_only">Танҳо танзимотро барқарор кардан</string>
     <string name="action_reset_with_memos">Ҳамаро барқарор кардан (хотираҳоро низ)</string>
-    <string name="action_restore_from_keychain">Барқарор аз Занҷираи калидҳо</string>
     <string name="action_save">Захира кардан</string>
     <string name="action_show_details">Нишон додани тафсилот</string>
     <string name="action_start_tracking">Назоратро оғоз кардан</string>
@@ -74,9 +74,18 @@
     <string name="format_habits_progress">%2$d одатҳо аз %1$d иҷро шуд</string>
     <string name="format_memos_db">Базаи ёддоштҳо: %1$s</string>
     <string name="format_offline_storage">Офлайн: %1$s</string>
+    <string name="format_month_day">%2$d %1$s</string>
+    <string name="format_month_day_year">%2$d %1$s %3$d</string>
+    <string name="format_month_year">%1$s %2$d</string>
     <string name="format_quarter_label">С%1$d %2$d</string>
-    <string name="format_memos_count">%1$d ёддошт</string>
-    <string name="format_memos_today">Имрӯз %1$d ёддошт</string>
+    <plurals name="format_memos_count">
+        <item quantity="one">%1$d ёддошт</item>
+        <item quantity="other">%1$d ёддошт</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="one">Имрӯз %1$d ёддошт</item>
+        <item quantity="other">Имрӯз %1$d ёддошт</item>
+    </plurals>
     <string name="format_memos_this_week">Ин ҳафта %1$d ёддошт</string>
     <string name="format_memos_in_month">Дар моҳи %2$s %1$d ёддошт</string>
     <string name="format_memos_in_quarter">Дар семоҳаи %2$s %1$d ёддошт</string>
@@ -85,7 +94,10 @@
     <string name="action_hide_memos">Пинҳон кардани ёддоштҳо</string>
     <string name="action_write">Навиштан</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d одат</string>
-    <string name="format_tooltip_memos">%1$s: %2$d ёддошт</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="one">%1$s: %2$d ёддошт</item>
+        <item quantity="other">%1$s: %2$d ёддошт</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Барои оғоз кардани пайгирӣ конфигуратсияи одатҳоро илова кунед.</string>
@@ -130,9 +142,13 @@
     <string name="filter_regular">Оддӣ</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">%1$d мухолифат ошкор шуд</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="one">%1$d мухолифат ошкор шуд</item>
+        <item quantity="other">%1$d мухолифат ошкор шуд</item>
+    </plurals>
     <string name="format_active_since">Фаъол аз %1$s</string>
     <string name="msg_connection_failed">Хатои пайвастшавӣ</string>
+    <string name="msg_https_required">Ин суроға http-ро истифода мебарад. Дар ин дастгоҳ ба Vibits https лозим аст.</string>
     <string name="msg_edit_config_warning">Таҳрири ин конфигуратсия ба ҳамаи маълумоти таърихӣ таъсир мерасонад. Одатҳои нав барои рӯзҳои гузашта ҳамчун «иҷро нашудааст» нишон дода мешаванд.</string>
     <string name="msg_edit_config_warning_detail">Амали беҳтарин: конфигуратсияи нав эҷод кунед. Маълумоти таърихӣ бо конфигуратсияи кӯҳна мемонад, маълумоти нав бошад конфигуратсияи навро истифода мебарад.</string>
     <string name="msg_delete_config_warning">Шумо мутмаин ҳастед, ки мехоҳед ин конфигро нест кунед? Ин постро аз хотиротҳои шумо назди ҳамеша нест мекунад.</string>
@@ -161,10 +177,10 @@
     <string name="msg_reset_choose_option">Вариантҳои барқарорсозиро интихоб кунед:</string>
     <string name="msg_reset_unsent_changes">Тағйироте, ки ҳанӯз ба сервер фиристода нашудаанд, гум мешаванд.</string>
     <string name="msg_reset_failed">Барқарор кардан муяссар нашуд. Дубора кӯшиш кунед.</string>
+    <string name="msg_discard_unsent_changes">Баъзе тағйироти ин дастгоҳ ба ҳисоби пешина фиристода нашудаанд. Агар ҳисобро иваз кунед, онҳо гум мешаванд.</string>
     <string name="msg_select_habit">Ҳадди ақал як одатро интихоб кунед.</string>
     <string name="msg_mark_done_confirm">«%1$s»-ро барои %2$s ҳамчун иҷрошуда қайд кунем?</string>
     <string name="msg_mark_not_done_confirm">Қайдро аз «%1$s» барои %2$s бардорем?</string>
-    <string name="msg_restart_required">Барои татбиқи тағйироти забон аз нав оғоз кардан лозим аст</string>
 
     <!-- Language selection -->
     <string name="language_system">Системавӣ</string>
@@ -238,6 +254,7 @@
     <string name="title_delete_config">Конфигро нест кунем?</string>
     <string name="title_delete_day">Рӯзро нест кунем?</string>
     <string name="title_delete_memo">Ёддоштро нест кунем?</string>
+    <string name="title_discard_unsent_changes">Тағйироти фиристоданашударо нест кунем?</string>
     <string name="title_edit_config_warning">Конфигуратсияи мавҷударо таҳрир мекунед?</string>
     <string name="title_edit_day">Таҳрири рӯз</string>
     <string name="title_edit_memo">Таҳрири ёддошт</string>
@@ -264,7 +281,7 @@
 
     <!-- State panels -->
     <string name="msg_connection_failed_hint">URL ва токени дастрасиро санҷед, сипас дубора кӯшиш кунед.</string>
-    <string name="msg_credentials_stored_locally">Маълумоти эътборномаи шумо дар ин дастгоҳ бехатар нигоҳ дошта мешавад.</string>
+    <string name="msg_credentials_stored_locally">Маълумоти эътборномаи шумо дар ин дастгоҳ нигоҳ дошта мешавад.</string>
     <string name="msg_feed_empty_all">Хотираҳои шумо пас аз эҷод дар ин ҷо пайдо мешаванд.</string>
     <string name="msg_feed_empty_filtered">Ягон хотира ба ин филтр мувофиқ нест.</string>
     <string name="msg_logs_empty_hint">Ҳангоми ҳамоҳангсозӣ ва коркарди маълумот журналҳо дар ин ҷо пайдо мешаванд.</string>
@@ -276,7 +293,10 @@
     <string name="action_sync">Ҳамоҳангсозӣ</string>
     <string name="action_keep_local">Маҳаллӣ нигоҳ доред</string>
     <string name="action_keep_server">Серверро нигоҳ доред</string>
-    <string name="format_pending_sync">%1$d тағйирот интизор аст</string>
+    <plurals name="format_pending_sync">
+        <item quantity="one">%1$d тағйирот интизор аст</item>
+        <item quantity="other">%1$d тағйирот интизор аст</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d сония</string>
     <string name="msg_sync_conflict">Тағйироти маҳаллии шумо бо сервер ихтилоф дорад. Интихоб кунед, ки кадом версияро нигоҳ доред.</string>
     <string name="msg_sync_failed">Ҳамоҳангсозӣ ноком шуд: %1$s</string>

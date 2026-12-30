@@ -15,11 +15,13 @@ import space.be1ski.vibits.core.platform.app.AppDetailsProvider
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
+import space.be1ski.vibits.feature.auth.domain.model.ServerUser
+import space.be1ski.vibits.feature.auth.domain.model.isFilled
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
-import space.be1ski.vibits.feature.auth.domain.usecase.InitializeCredentialsFromEnvUseCase
+import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
-import space.be1ski.vibits.feature.auth.domain.usecase.LoadKeychainCredentialsUseCase
-import space.be1ski.vibits.feature.auth.domain.usecase.SaveCredentialsUseCase
+import space.be1ski.vibits.feature.auth.domain.usecase.LoadStoredOrConfiguredCredentialsUseCase
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -36,6 +38,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.view.rememberOnboardi
 import space.be1ski.vibits.feature.homescreen.presentation.view.testConfig
 import space.be1ski.vibits.feature.memos.di.MemosDependencies
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.repository.ConnectionTester
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoStorageManager
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
@@ -46,6 +49,9 @@ import space.be1ski.vibits.feature.memos.domain.usecase.LoadMemosUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.UpdateMemoUseCase
 import space.be1ski.vibits.feature.mode.di.ModeSelectionDependencies
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
+import space.be1ski.vibits.feature.mode.domain.usecase.CheckConnectionUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.ConnectOnlineUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.LearnOnlineAccountUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.LoadAppModeUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppWithMemosUseCase
@@ -58,7 +64,6 @@ import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
 import space.be1ski.vibits.feature.onboarding.domain.usecase.CreateFirstCheckInUseCase
 import space.be1ski.vibits.feature.onboarding.domain.usecase.CreateFirstHabitUseCase
 import space.be1ski.vibits.feature.onboarding.domain.usecase.GetHabitPresetsUseCase
-import space.be1ski.vibits.feature.onboarding.domain.usecase.IsOnboardingCompletedUseCase
 import space.be1ski.vibits.feature.onboarding.domain.usecase.MarkOnboardingCompletedUseCase
 import space.be1ski.vibits.feature.onboarding.domain.usecase.ShouldShowOnboardingUseCase
 import space.be1ski.vibits.feature.settings.di.SettingsDependencies
@@ -72,6 +77,7 @@ import space.be1ski.vibits.feature.settings.domain.usecase.SaveThemeUseCase
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
+import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 import space.be1ski.vibits.feature.sync.domain.test.FakeSyncEngine
@@ -90,12 +96,28 @@ internal class AppFakes(
   val preferences = FakePreferencesRepository()
   val repository = FakeMemosRepository()
   val engine = FakeSyncEngine()
+  val offlineFirst = FakeOfflineFirstMemoOperations()
   val syncStatus = MutableStateFlow(SyncStatus())
+
+  /** Whom the server names for every token. */
+  var user = ServerUser("users/alice", createTime = null)
+  val accounts = FakeOnlineAccountStore(OnlineAccount(account.baseUrl, user).takeIf { account.isFilled })
 
   /** `createMemo` waits for it. */
   var createMemoGate = CompletableDeferred(Unit)
   var enteredCreateMemoCalls = 0
     private set
+
+  /** The answer of the server to a check of the pair waits for it. */
+  var connectionGate = CompletableDeferred(Unit)
+  var connectionChecks = 0
+    private set
+
+  /** A sync waits for it. */
+  var syncGate = CompletableDeferred(Unit)
+
+  /** The switch to another account waits for it when the stores are written already. */
+  var connectedGate = CompletableDeferred(Unit)
 
   /** The reads of the stored memos and the syncs in their order, without the reads of the onboarding check. */
   val calls = mutableListOf<String>()
@@ -126,10 +148,22 @@ internal class AppFakes(
         return updated
       }
     }
+  val connectionTester =
+    ConnectionTester { _, _ ->
+      connectionChecks++
+      connectionGate.await()
+      Result.success(user)
+    }
+  val gatedOfflineFirst =
+    object : OfflineFirstMemoOperations by offlineFirst {
+      override suspend fun clearOnlineDataIfSent(afterwards: () -> Unit): Boolean =
+        offlineFirst.clearOnlineDataIfSent(afterwards).also { connectedGate.await() }
+    }
   val recordingEngine =
     object : SyncEngine by engine {
       override suspend fun performSync(): SyncResult {
         calls += "sync ${credentials.stored.token}"
+        syncGate.await()
         return engine.performSync()
       }
     }
@@ -146,6 +180,9 @@ internal class AppFakes(
 internal class TestFeaturesGraph(
   val fakes: AppFakes,
 ) {
+  private val learnOnlineAccount = LearnOnlineAccountUseCase(fakes.connectionTester, fakes.credentials, fakes.accounts)
+  private val checkConnection = CheckConnectionUseCase(fakes.connectionTester, fakes.credentials, learnOnlineAccount)
+  private val connectOnline = ConnectOnlineUseCase(fakes.credentials, fakes.accounts, fakes.modes, fakes.gatedOfflineFirst)
   var scope = createAppCoroutineScope()
     private set
   var holder = createHolder()
@@ -158,16 +195,10 @@ internal class TestFeaturesGraph(
 
   val modeSelectionDependencies =
     ModeSelectionDependencies(
-      connectionTester = { _, _ -> Result.success(Unit) },
-      initializeCredentialsFromEnv =
-        InitializeCredentialsFromEnvUseCase(
-          LoadCredentialsUseCase(fakes.credentials),
-          SaveCredentialsUseCase(fakes.credentials),
-          localConfigProvider = { null },
-        ),
-      loadCredentials = LoadCredentialsUseCase(fakes.credentials),
-      loadKeychainCredentials = LoadKeychainCredentialsUseCase(fakes.credentials),
-      saveCredentials = SaveCredentialsUseCase(fakes.credentials),
+      checkConnection = checkConnection,
+      connectOnline = connectOnline,
+      loadStoredOrConfiguredCredentials =
+        LoadStoredOrConfiguredCredentialsUseCase(LoadCredentialsUseCase(fakes.credentials), localConfigProvider = { null }),
       saveAppMode = SaveAppModeUseCase(fakes.modes),
     )
   private val onboardingRepository =
@@ -177,10 +208,9 @@ internal class TestFeaturesGraph(
       createFirstHabit = CreateFirstHabitUseCase(CreateMemoUseCase(fakes.recordingRepository)),
       createFirstCheckIn = CreateFirstCheckInUseCase(fakes.recordingRepository, CreateMemoUseCase(fakes.recordingRepository)),
       markOnboardingCompleted = MarkOnboardingCompletedUseCase(onboardingRepository),
-      isOnboardingCompleted = IsOnboardingCompletedUseCase(onboardingRepository),
-      shouldShowOnboarding = ShouldShowOnboardingUseCase(onboardingRepository),
       getHabitPresets = GetHabitPresetsUseCase(onboardingRepository),
     )
+  val shouldShowOnboarding = ShouldShowOnboardingUseCase(onboardingRepository)
 
   /** What `AppGraph.resetGraph` does to the graph. */
   fun reset() {
@@ -202,9 +232,13 @@ internal class TestFeaturesGraph(
           memosDependencies = memosDependencies(),
           habitsDependencies = habitsDependencies(),
           settingsDependencies = settingsDependencies(),
+          learnOnlineAccount = learnOnlineAccount,
         ),
       appScope = scope,
       loadAppDetails = LoadAppDetailsUseCase(AppDetailsProvider()),
+      loadAppMode = LoadAppModeUseCase(fakes.modes),
+      loadCredentials = LoadCredentialsUseCase(fakes.credentials),
+      onlineAccountStore = fakes.accounts,
     )
 
   private fun memosDependencies() =
@@ -212,7 +246,7 @@ internal class TestFeaturesGraph(
       loadMemos = LoadMemosUseCase(fakes.recordingRepository),
       loadCachedMemos = LoadCachedMemosUseCase(fakes.recordingRepository),
       loadCredentials = LoadCredentialsUseCase(fakes.credentials),
-      saveCredentials = SaveCredentialsUseCase(fakes.credentials),
+      onlineAccountStore = fakes.accounts,
       createMemo = CreateMemoUseCase(fakes.recordingRepository),
       updateMemo = UpdateMemoUseCase(fakes.recordingRepository),
       deleteMemo = DeleteMemoUseCase(fakes.recordingRepository),
@@ -230,12 +264,13 @@ internal class TestFeaturesGraph(
     )
 
   private fun settingsDependencies(): SettingsDependencies {
-    val offlineFirst = FakeOfflineFirstMemoOperations()
-    val resetApp = ResetAppUseCase(fakes.modes, fakes.credentials, fakes.preferences, fakes.onboardingStore, offlineFirst)
+    val offlineFirst = fakes.gatedOfflineFirst
+    val resetApp =
+      ResetAppUseCase(fakes.modes, fakes.credentials, fakes.preferences, fakes.onboardingStore, offlineFirst, fakes.accounts)
     return SettingsDependencies(
-      connectionTester = { _, _ -> Result.success(Unit) },
+      checkConnection = checkConnection,
+      connectOnline = connectOnline,
       switchAppMode = SwitchAppModeUseCase(fakes.modes),
-      saveCredentials = SaveCredentialsUseCase(fakes.credentials),
       resetApp = resetApp,
       resetAppWithMemos = ResetAppWithMemosUseCase(resetApp, FakeMemoStorageManager()),
       offlineFirstMemoOperations = offlineFirst,
@@ -252,7 +287,7 @@ internal class TestFeaturesGraph(
 internal fun TestAppRoot(graph: TestFeaturesGraph) {
   var featuresVersion by remember { mutableIntStateOf(0) }
   var appMode by remember { mutableStateOf(graph.fakes.modes.storedMode) }
-  val onboarding = rememberOnboardingVisibility(appMode) { graph.onboardingDependencies.shouldShowOnboarding() }
+  val onboarding = rememberOnboardingVisibility(appMode) { graph.shouldShowOnboarding() }
   val config = remember { testConfig() }
   val featuresState =
     rememberFeaturesState(

@@ -10,8 +10,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import kotlinx.coroutines.CompletableDeferred
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
+import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
+import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.homescreen.di.AppFakes
 import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
@@ -84,11 +87,61 @@ class ModeEntryUiTest {
     }
 
   @Test
-  fun `when new credentials are saved in Online then one more sync runs with them`() =
-    liveAppTest(AppMode.ONLINE) { app ->
+  fun `when the same account takes a new token in Online then its memos stay on the screen during the one sync`() =
+    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Success(listOf(note)) }) { app ->
+      openFeed(app)
+      val sync = CompletableDeferred<Unit>()
+      app.fakes.syncGate = sync
+
       saveSettings(app, AppMode.ONLINE, token = "token-2")
 
       assertEquals(listOf("read", "sync token-1", "sync token-2"), app.fakes.calls)
+      onNodeWithText("a note to see").assertExists()
+
+      runOnUiThread { sync.complete(Unit) }
+      waitForIdle()
+
+      assertEquals(listOf("read", "sync token-1", "sync token-2"), app.fakes.calls)
+      onNodeWithText("a note to see").assertExists()
+    }
+
+  @Test
+  fun `when another account connects in Online then the old memos leave the screen before its one sync ends`() =
+    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Success(listOf(note)) }) { app ->
+      openFeed(app)
+      onNodeWithText("a note to see").assertExists()
+      app.fakes.user = ServerUser("users/bob", createTime = null)
+      app.fakes.engine.performSyncResult = SyncResult.Success(listOf(Memo(name = "memos/2", content = "a note of the new account")))
+      val sync = CompletableDeferred<Unit>()
+      app.fakes.syncGate = sync
+
+      saveSettings(app, AppMode.ONLINE, token = "token-2")
+
+      assertEquals(listOf("read", "sync token-1", "read", "sync token-2"), app.fakes.calls)
+      onNodeWithText("a note to see").assertDoesNotExist()
+
+      runOnUiThread { sync.complete(Unit) }
+      waitForIdle()
+
+      assertEquals(listOf("read", "sync token-1", "read", "sync token-2"), app.fakes.calls)
+      onNodeWithText("a note to see").assertDoesNotExist()
+      onNodeWithText("a note of the new account").assertExists()
+    }
+
+  @Test
+  fun `when the app starts in Online with data of an unknown account then it asks the server whose they are`() =
+    liveAppTest(AppMode.ONLINE, prepare = { accounts.clear() }) { app ->
+      assertEquals(OnlineAccount("https://memos.example", app.fakes.user), app.fakes.accounts.stored)
+      assertEquals(listOf("read", "sync token-1"), app.fakes.calls)
+    }
+
+  @Test
+  fun `when the app starts in another mode then it does not ask the server about the account`() =
+    listOf(AppMode.OFFLINE, AppMode.DEMO, AppMode.NOT_SELECTED).forEach { mode ->
+      liveAppTest(mode, prepare = { accounts.clear() }) { app ->
+        assertEquals(0, app.fakes.connectionChecks, "$mode")
+        assertEquals(null, app.fakes.accounts.stored, "$mode")
+      }
     }
 
   @Test

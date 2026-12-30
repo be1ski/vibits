@@ -123,12 +123,7 @@ private fun ReducerContext<MemosState, MemosEffect, Nothing>.startLoad(state: Me
       remoteLoadsInFlight = state.remoteLoadsInFlight + 1,
     )
   }
-  if (state.isOfflineMode) {
-    command(MemosEffect.LoadLocalMemos)
-  } else {
-    command(MemosEffect.SaveCredentials(state.baseUrl, state.token))
-    command(MemosEffect.LoadRemoteMemos)
-  }
+  command(if (state.isOfflineMode) MemosEffect.LoadLocalMemos else MemosEffect.LoadRemoteMemos)
 }
 
 private fun ReducerContext<MemosState, MemosEffect, Nothing>.startSync(

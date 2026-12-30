@@ -3,7 +3,9 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
@@ -24,10 +26,12 @@ import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 
 private const val DRAFTS_KEY = "memo_drafts"
 
+/** @property isCatchingUp true until [app] has heard of what changed in the stores while no screen was there */
 internal data class FeaturesState(
   val modeSelection: Feature<ModeSelectionAction, ModeSelectionState, ModeSelectionEffect.Command, ModeSelectionEffect.Notification>,
   val onboarding: Feature<OnboardingAction, OnboardingState, OnboardingEffect.Command, OnboardingEffect.Notification>,
   val app: AppFeatures,
+  val isCatchingUp: MutableState<Boolean>,
 )
 
 /** [featuresHolder] is asked again for every [featuresVersion], because a reset replaces the graph and the holder with it. */
@@ -48,12 +52,13 @@ internal fun rememberFeaturesState(
       }
     }
   val appFeatures = rememberAppFeatures(featuresHolder, featuresVersion)
+  val isCatchingUp = remember(appFeatures) { mutableStateOf(featuresHolder().isBehindStores()) }
   val onboardingFeature =
     key(featuresVersion) {
       rememberOnboardingFeature(onboardingDependencies, appFeatures, onOnboardingCompleted)
     }
 
-  return FeaturesState(modeSelectionFeature, onboardingFeature, appFeatures)
+  return FeaturesState(modeSelectionFeature, onboardingFeature, appFeatures, isCatchingUp)
 }
 
 /** Keeps the unsaved texts in the saved instance state, for the case that the system kills the process. */

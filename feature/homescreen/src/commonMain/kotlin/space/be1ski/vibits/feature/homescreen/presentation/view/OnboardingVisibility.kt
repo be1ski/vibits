@@ -10,7 +10,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import space.be1ski.vibits.core.platform.mode.AppMode
 
-/** Whether the onboarding covers the app: from the answer of the check in Offline until [end]. */
+/** Whether the onboarding covers the app: from a "yes" of the check in Offline until [end]. */
 internal class OnboardingVisibility(
   endedState: MutableState<Boolean>,
 ) {
@@ -27,9 +27,10 @@ internal class OnboardingVisibility(
     appMode: AppMode,
     shouldShowOnboarding: suspend () -> Boolean,
   ) {
-    // Every entry into Offline asks again, after a reset too. A recreated screen starts in Offline and keeps the end
-    if (appMode != AppMode.OFFLINE) ended = false
-    isShown = appMode == AppMode.OFFLINE && !ended && shouldShowOnboarding()
+    // Every entry into Offline asks again, after a reset too. A recreated screen starts in Offline and keeps the end,
+    // also the one by a "no": the check reads all memos, and later the user can delete the habit list
+    ended = appMode == AppMode.OFFLINE && (ended || !shouldShowOnboarding())
+    isShown = appMode == AppMode.OFFLINE && !ended
   }
 }
 
@@ -38,7 +39,7 @@ internal fun rememberOnboardingVisibility(
   appMode: AppMode,
   shouldShowOnboarding: suspend () -> Boolean,
 ): OnboardingVisibility {
-  // Skip is not stored, so for a recreated screen the check alone would show the onboarding again
+  // Neither Skip nor a "no" is stored, so for a recreated screen the check alone could show the onboarding again
   val ended = rememberSaveable { mutableStateOf(false) }
   val visibility = remember { OnboardingVisibility(ended) }
   LaunchedEffect(appMode) { visibility.update(appMode, shouldShowOnboarding) }

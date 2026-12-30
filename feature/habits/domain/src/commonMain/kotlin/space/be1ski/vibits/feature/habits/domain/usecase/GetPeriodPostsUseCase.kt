@@ -4,7 +4,6 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
 import space.be1ski.vibits.core.utils.date.DAYS_IN_WEEK
 import space.be1ski.vibits.core.utils.date.FIRST_DAY_OF_MONTH
 import space.be1ski.vibits.core.utils.date.FIRST_MONTH_OF_YEAR
@@ -13,9 +12,11 @@ import space.be1ski.vibits.core.utils.date.MONTHS_IN_QUARTER
 import space.be1ski.vibits.core.utils.date.MONTHS_IN_YEAR
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.isRegularPost
+import space.be1ski.vibits.feature.memos.domain.model.writtenAt
 
 /**
- * Returns posts (non-habit memos) for a given activity range.
+ * Returns the notes written in a given activity range, the latest first.
  */
 object GetPeriodPostsUseCase {
   operator fun invoke(
@@ -24,12 +25,12 @@ object GetPeriodPostsUseCase {
     timeZone: TimeZone,
   ): List<Memo> {
     val (start, end) = rangeBounds(range)
-    return FilterPostsUseCase(memos)
+    return memos
+      .filter { it.isRegularPost }
       .filter { memo ->
-        val instant = memo.createTime ?: memo.updateTime ?: return@filter false
-        val date = instant.toLocalDateTime(timeZone).date
+        val date = parseMemoDate(memo, timeZone) ?: return@filter false
         date in start..end
-      }.sortedByDescending { it.createTime ?: it.updateTime }
+      }.sortedByDescending { it.writtenAt }
   }
 
   private fun rangeBounds(range: ActivityRange): Pair<LocalDate, LocalDate> =

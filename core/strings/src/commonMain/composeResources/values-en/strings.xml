@@ -1,0 +1,22 @@
+<resources>
+    <plurals name="format_conflicts_detected">
+        <item quantity="one">%1$d conflict detected</item>
+        <item quantity="other">%1$d conflicts detected</item>
+    </plurals>
+    <plurals name="format_memos_count">
+        <item quantity="one">%1$d memo</item>
+        <item quantity="other">%1$d memos</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="one">%1$d memo today</item>
+        <item quantity="other">%1$d memos today</item>
+    </plurals>
+    <plurals name="format_tooltip_memos">
+        <item quantity="one">%1$s: %2$d memo</item>
+        <item quantity="other">%1$s: %2$d memos</item>
+    </plurals>
+    <plurals name="format_pending_sync">
+        <item quantity="one">%1$d pending change</item>
+        <item quantity="other">%1$d pending changes</item>
+    </plurals>
+</resources>

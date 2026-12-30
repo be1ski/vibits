@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.memos.presentation.state
 
 import space.be1ski.vibits.core.platform.logging.LogLevel
 import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -22,6 +23,8 @@ class MemoDraftsSnapshotTest {
       updateTime = Instant.parse("2026-12-02T10:00:00.123Z"),
     )
   private val otherMemo = Memo(name = "memos/2", content = "other text")
+  private val alice = ServerUser("users/alice", createTime = Instant.parse("2026-01-01T10:00:00Z"))
+  private val bob = alice.copy(name = "users/bob")
   private val text = "say \"hi\"\nline two 🙂"
 
   @BeforeTest
@@ -42,21 +45,100 @@ class MemoDraftsSnapshotTest {
         editDrafts = mapOf("memos/2" to EditDraft(otherMemo, "$text closed")),
       )
 
-    assertEquals(state, restoreDrafts(assertNotNull(state.saveDrafts())))
+    assertEquals(state, MemosState().restoreDrafts(assertNotNull(state.saveDrafts())))
   }
+
+  @Test
+  fun `when the drafts come back to the place of their memos then the edits are there too`() {
+    val server = MemosState(baseUrl = "https://a.example", token = "token-1")
+    val local = server.copy(isOfflineMode = true)
+    listOf(
+      server to server.copy(baseUrl = "https://a.example/", token = "token-2"),
+      local to local.copy(baseUrl = "https://b.example"),
+    ).forEach { (old, new) ->
+      val restored = new.restoreDrafts(assertNotNull(old.withAllDrafts().saveDrafts()))
+
+      assertEquals(new.withAllDrafts(), restored)
+    }
+  }
+
+  @Test
+  fun `when the drafts come back to another place then only the text of the new memo is there and nothing is logged`() {
+    val server = MemosState(baseUrl = "https://a.example", token = "token-1")
+    val otherServer = MemosState(baseUrl = "https://b.example", token = "token-1")
+    val local = server.copy(isOfflineMode = true)
+    listOf(server to otherServer, server to local, local to server).forEach { (old, new) ->
+      val restored = new.restoreDrafts(assertNotNull(old.withAllDrafts().saveDrafts()))
+
+      assertEquals(new.copy(showCreateDialog = true, createDialogContent = text), restored)
+    }
+    assertEquals(emptyList(), Log.logs)
+  }
+
+  @Test
+  fun `when the drafts come back to another user or a new one of the same name then only the text of the new memo is there`() {
+    val server = MemosState(baseUrl = "https://a.example", token = "token-1")
+    val newAlice = alice.copy(createTime = Instant.parse("2026-06-01T10:00:00Z"))
+    listOf(bob, newAlice).forEach { other ->
+      val restored = server.restoreDrafts(assertNotNull(server.withAllDrafts().saveDrafts(alice)), other)
+
+      assertEquals(server.copy(showCreateDialog = true, createDialogContent = text), restored, "$other")
+    }
+  }
+
+  @Test
+  fun `when the user is the same or one of the two, or its time of creation, is not known then the edits are there too`() {
+    val server = MemosState(baseUrl = "https://a.example", token = "token-1")
+    val aliceWithoutTime = alice.copy(createTime = null)
+    listOf(
+      alice to alice,
+      alice to aliceWithoutTime,
+      aliceWithoutTime to alice,
+      alice to null,
+      null to bob,
+      null to null,
+    ).forEach { (old, new) ->
+      val restored = server.restoreDrafts(assertNotNull(server.withAllDrafts().saveDrafts(old)), new)
+
+      assertEquals(server.withAllDrafts(), restored, "$old to $new")
+    }
+  }
+
+  @Test
+  fun `when the stored user changes then the edits of local memos come back`() {
+    val local = MemosState(baseUrl = "https://a.example", token = "token-1", isOfflineMode = true)
+
+    val restored = local.restoreDrafts(assertNotNull(local.withAllDrafts().saveDrafts(alice)), bob)
+
+    assertEquals(local.withAllDrafts(), restored)
+  }
+
+  private fun MemosState.saveDrafts() = saveDrafts(alice)
+
+  private fun MemosState.restoreDrafts(json: String) = restoreDrafts(json, alice)
+
+  private fun MemosState.withAllDrafts() =
+    copy(
+      showCreateDialog = true,
+      createDialogContent = text,
+      showEditDialog = true,
+      editDialogMemo = memo,
+      editDialogContent = "edited",
+      editDrafts = mapOf("memos/2" to EditDraft(otherMemo, "closed")),
+    )
 
   @Test
   fun `when the new memo editor was closed with a text then the text comes back and the editor stays closed`() {
     val state = MemosState(createDialogContent = "later")
 
-    assertEquals(state, restoreDrafts(assertNotNull(state.saveDrafts())))
+    assertEquals(state, MemosState().restoreDrafts(assertNotNull(state.saveDrafts())))
   }
 
   @Test
   fun `when an empty editor is open then it comes back open`() {
     val state = MemosState(showCreateDialog = true)
 
-    assertEquals(state, restoreDrafts(assertNotNull(state.saveDrafts())))
+    assertEquals(state, MemosState().restoreDrafts(assertNotNull(state.saveDrafts())))
   }
 
   @Test
@@ -81,7 +163,7 @@ class MemoDraftsSnapshotTest {
         editDialogFailed = true,
       )
 
-    val restored = restoreDrafts(assertNotNull(saving.saveDrafts()))
+    val restored = MemosState().restoreDrafts(assertNotNull(saving.saveDrafts()))
 
     assertFalse(restored.createDialogSaving)
     assertFalse(restored.editDialogSaving)
@@ -95,7 +177,7 @@ class MemoDraftsSnapshotTest {
   }
 
   @Test
-  fun `when the state holds an account and a list then the saved string holds neither`() {
+  fun `when the state holds a token and a list then the saved string holds neither`() {
     val state =
       MemosState(
         baseUrl = "https://memos.example",
@@ -106,7 +188,6 @@ class MemoDraftsSnapshotTest {
 
     val saved = assertNotNull(state.saveDrafts())
 
-    assertFalse("memos.example" in saved)
     assertFalse("token-1" in saved)
     assertFalse("listed" in saved)
   }
@@ -132,11 +213,17 @@ class MemoDraftsSnapshotTest {
     val openEdit = MemosState(showEditDialog = true, editDialogMemo = memo, editDialogContent = "edited text")
     val wrongDate = assertNotNull(openEdit.saveDrafts()).replace("2026-12-01T10:00:00Z", "secret")
     assertTrue("secret" in wrongDate)
+    val userWithoutName =
+      """{"serverUrl":null,"user":{"createTime":null},"newMemoOpen":true,"newMemoText":"secret","openEdit":null,"closedEdits":[]}"""
+    val editWithoutMemo =
+      """{"serverUrl":null,"user":null,"newMemoOpen":true,"newMemoText":"secret","openEdit":{"text":"secret"},"closedEdits":[]}"""
+    val memoWithoutName =
+      """{"serverUrl":null,"user":null,"newMemoOpen":true,"newMemoText":"","openEdit":{"memo":{"content":"secret"},"text":""},"closedEdits":[]}"""
 
-    listOf("not json secret", "{}", wrongDate).forEach { broken ->
+    listOf("not json secret", "{}", wrongDate, userWithoutName, editWithoutMemo, memoWithoutName).forEach { broken ->
       Log.clear()
 
-      assertEquals(MemosState(), restoreDrafts(broken))
+      assertEquals(MemosState(), MemosState().restoreDrafts(broken))
       assertSingleWarningWithoutSecret()
     }
   }

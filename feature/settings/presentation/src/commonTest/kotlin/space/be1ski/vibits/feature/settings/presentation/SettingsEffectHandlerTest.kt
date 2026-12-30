@@ -6,10 +6,17 @@ import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
+import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
-import space.be1ski.vibits.feature.auth.domain.usecase.SaveCredentialsUseCase
+import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
+import space.be1ski.vibits.feature.memos.domain.repository.ConnectionTester
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoStorageManager
+import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
+import space.be1ski.vibits.feature.mode.domain.usecase.CheckConnectionUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.ConnectOnlineUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.LearnOnlineAccountUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppWithMemosUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.SwitchAppModeUseCase
@@ -32,22 +39,28 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 class SettingsEffectHandlerTest {
+  private val checked = CheckedCredentials(Credentials("https://b.example", "token-b"), ServerUser("users/bob", createTime = null))
+
   @Test
   fun `when ValidateCredentials succeeds then emits ValidationSucceeded`() =
     runTest {
-      val handler = createHandler()
+      val handler = createHandler(connectionResult = Result.success(ServerUser("users/alice", createTime = null)))
 
       val actions =
         handler(
           SettingsEffect.Command.ValidateCredentials(
             baseUrl = "https://test.com",
             token = "token",
-            targetMode = AppMode.ONLINE,
             validationId = 7,
           ),
         ).toList()
 
-      assertEquals(listOf(SettingsAction.Validation.ValidationSucceeded(validationId = 7)), actions)
+      val expected =
+        SettingsAction.Validation.ValidationSucceeded(
+          validationId = 7,
+          checked = CheckedCredentials(Credentials("https://test.com", "token"), ServerUser("users/alice", createTime = null)),
+        )
+      assertEquals(listOf(expected), actions)
     }
 
   @Test
@@ -60,7 +73,6 @@ class SettingsEffectHandlerTest {
           SettingsEffect.Command.ValidateCredentials(
             baseUrl = "https://test.com",
             token = "token",
-            targetMode = AppMode.ONLINE,
             validationId = 7,
           ),
         ).toList()
@@ -95,17 +107,42 @@ class SettingsEffectHandlerTest {
     }
 
   @Test
-  fun `when SaveCredentials then saves to repository`() =
+  fun `when Connect succeeds then stores the pair and the mode and emits Connected`() =
     runTest {
       val credentialsRepo = FakeCredentialsRepository()
-      val handler = createHandler(credentialsRepository = credentialsRepo)
+      val appModeRepo = FakeAppModeRepository(initial = AppMode.DEMO)
+      val handler = createHandler(appModeRepository = appModeRepo, credentialsRepository = credentialsRepo)
 
-      handler(
-        SettingsEffect.Command.SaveCredentials(baseUrl = "https://saved.com", token = "saved-token"),
-      ).toList()
+      val actions = handler(SettingsEffect.Command.Connect(checked, discardUnsent = false)).toList()
 
-      assertEquals("https://saved.com", credentialsRepo.stored.baseUrl)
-      assertEquals("saved-token", credentialsRepo.stored.token)
+      assertEquals(listOf(SettingsAction.Connection.Connected(accountChanged = true)), actions)
+      assertEquals(checked.credentials, credentialsRepo.stored)
+      assertEquals(AppMode.ONLINE, appModeRepo.storedMode)
+    }
+
+  @Test
+  fun `when Connect finds unsent changes of another account then emits UnsentChangesFound unless they may be discarded`() =
+    runTest {
+      val offlineFirstMemoOperations = FakeOfflineFirstMemoOperations().apply { hasUnsentChangesResult = Result.success(true) }
+      val handler = createHandler(offlineFirstMemoOperations = offlineFirstMemoOperations)
+
+      val refused = handler(SettingsEffect.Command.Connect(checked, discardUnsent = false)).toList()
+      val allowed = handler(SettingsEffect.Command.Connect(checked, discardUnsent = true)).toList()
+
+      assertEquals(listOf(SettingsAction.Connection.UnsentChangesFound), refused)
+      assertEquals(listOf(SettingsAction.Connection.Connected(accountChanged = true)), allowed)
+    }
+
+  @Test
+  fun `when Connect fails then emits Failed`() =
+    runTest {
+      val offlineFirstMemoOperations =
+        FakeOfflineFirstMemoOperations().apply { clearOnlineDataFailure = IllegalStateException("database locked") }
+      val handler = createHandler(offlineFirstMemoOperations = offlineFirstMemoOperations)
+
+      val actions = handler(SettingsEffect.Command.Connect(checked, discardUnsent = false)).toList()
+
+      assertEquals(listOf(SettingsAction.Connection.Failed), actions)
     }
 
   @Test
@@ -224,13 +261,15 @@ class SettingsEffectHandlerTest {
     }
 
   private fun createHandler(
-    connectionResult: Result<Unit> = Result.success(Unit),
+    connectionResult: Result<ServerUser?> = Result.success(null),
     appModeRepository: FakeAppModeRepository = FakeAppModeRepository(),
     credentialsRepository: FakeCredentialsRepository = FakeCredentialsRepository(),
     preferencesRepository: FakePreferencesRepository = FakePreferencesRepository(),
     memoStorageManager: FakeMemoStorageManager = FakeMemoStorageManager(),
     offlineFirstMemoOperations: FakeOfflineFirstMemoOperations = FakeOfflineFirstMemoOperations(),
   ): SettingsEffectHandler {
+    val onlineAccountStore = FakeOnlineAccountStore()
+    val connectionTester = ConnectionTester { _, _ -> connectionResult }
     val resetApp =
       ResetAppUseCase(
         appModeRepository,
@@ -238,12 +277,18 @@ class SettingsEffectHandlerTest {
         preferencesRepository,
         FakeOnboardingStore(),
         offlineFirstMemoOperations,
+        onlineAccountStore,
       )
     return SettingsEffectHandler(
       credentialsHandler =
         SettingsCredentialsEffectHandler(
-          connectionTester = { _, _ -> connectionResult },
-          saveCredentials = SaveCredentialsUseCase(credentialsRepository),
+          checkConnection =
+            CheckConnectionUseCase(
+              connectionTester,
+              credentialsRepository,
+              LearnOnlineAccountUseCase(connectionTester, credentialsRepository, onlineAccountStore),
+            ),
+          connectOnline = ConnectOnlineUseCase(credentialsRepository, onlineAccountStore, appModeRepository, offlineFirstMemoOperations),
         ),
       modeHandler =
         SettingsModeEffectHandler(

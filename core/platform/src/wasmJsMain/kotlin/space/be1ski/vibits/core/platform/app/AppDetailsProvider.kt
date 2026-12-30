@@ -10,7 +10,7 @@ actual class AppDetailsProvider {
     AppDetails(
       version = "web ${BuildConfig.APP_VERSION}",
       environment = "web",
-      credentialsStore = "in-memory",
+      credentialsStore = "localStorage",
       memosDatabase = "in-memory",
       offlineStorage = "localStorage",
     )

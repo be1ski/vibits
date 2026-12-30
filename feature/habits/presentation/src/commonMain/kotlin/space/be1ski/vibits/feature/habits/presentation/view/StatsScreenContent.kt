@@ -50,6 +50,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_configure_habits
@@ -79,11 +80,12 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
+import space.be1ski.vibits.feature.habits.domain.model.RangeBounds
 import space.be1ski.vibits.feature.habits.domain.model.findDayByDate
 import space.be1ski.vibits.feature.habits.domain.model.forHabit
 import space.be1ski.vibits.feature.habits.domain.model.lastSevenDays
+import space.be1ski.vibits.feature.habits.domain.usecase.CountDailyPostsUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.FilterPostsUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
 import space.be1ski.vibits.feature.habits.presentation.view.components.ChartDimens
@@ -95,6 +97,7 @@ import space.be1ski.vibits.feature.habits.presentation.view.components.WeeklyBar
 import space.be1ski.vibits.feature.habits.presentation.view.components.calculateLayout
 import space.be1ski.vibits.feature.habits.presentation.view.components.localizedLabel
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.writtenAt
 
 @Composable
 internal fun StatsInfoCard(
@@ -166,19 +169,22 @@ internal fun StatsPostsInfoCard(derived: StatsScreenDerivedState) {
   if (state.activityMode != ActivityMode.POSTS) return
 
   val totalPosts = derived.weekData.weeks.sumOf { it.weeklyCount }
-  val todayPosts = derived.todayDay?.count ?: 0
+  val todayPosts =
+    remember(state.memos, derived.today, derived.timeZone) {
+      CountDailyPostsUseCase(state.memos, derived.timeZone, RangeBounds(derived.today, derived.today)).values.sum()
+    }
 
   if (totalPosts == 0 && todayPosts == 0) return
 
   val secondaryText =
     if (todayPosts > 0) {
-      stringResource(Res.string.format_memos_today, todayPosts)
+      pluralStringResource(Res.plurals.format_memos_today, todayPosts, todayPosts)
     } else {
       null
     }
 
   StatsInfoCardLayout(
-    primaryText = stringResource(Res.string.format_memos_count, totalPosts),
+    primaryText = pluralStringResource(Res.plurals.format_memos_count, totalPosts, totalPosts),
     secondaryText = secondaryText,
   )
 }
@@ -230,14 +236,11 @@ private const val INTENSITY_RANGE = 0.7f
 
 @Composable
 private fun WeeklyPostsHeatmap(
-  memos: List<Memo>,
+  countMatrix: Array<IntArray>,
   weekStart: kotlinx.datetime.LocalDate,
-  timeZone: TimeZone,
   compactHeight: Boolean,
   formatter: DateFormatter,
 ) {
-  val weekEnd = weekStart.plus(DatePeriod(days = DAYS_IN_WEEK - 1))
-  val countMatrix = rememberPostCountMatrix(memos, weekStart, weekEnd, timeZone)
   val maxCount = countMatrix.maxOfOrNull { row -> row.maxOrNull() ?: 0 } ?: 0
 
   val timeBlockLabels =
@@ -269,27 +272,19 @@ private fun WeeklyPostsHeatmap(
   }
 }
 
-@Composable
-private fun rememberPostCountMatrix(
-  memos: List<Memo>,
-  weekStart: kotlinx.datetime.LocalDate,
-  weekEnd: kotlinx.datetime.LocalDate,
+private fun postCountMatrix(
+  weekPosts: List<Memo>,
   timeZone: TimeZone,
-): Array<IntArray> =
-  remember(memos, weekStart, weekEnd, timeZone) {
-    val matrix = Array(TIME_BLOCKS) { IntArray(DAYS_IN_WEEK) }
-    memos.forEach { memo ->
-      val instant = memo.createTime ?: memo.updateTime ?: return@forEach
-      val dateTime = instant.toLocalDateTime(timeZone)
-      val date = dateTime.date
-      if (date !in weekStart..weekEnd) return@forEach
-
-      val dayIndex = date.dayOfWeek.ordinal
-      val blockIndex = dateTime.hour / HOURS_PER_BLOCK
-      matrix[blockIndex][dayIndex]++
-    }
-    matrix
+): Array<IntArray> {
+  val matrix = Array(TIME_BLOCKS) { IntArray(DAYS_IN_WEEK) }
+  weekPosts.mapNotNull { it.writtenAt }.forEach { instant ->
+    val dateTime = instant.toLocalDateTime(timeZone)
+    val dayIndex = dateTime.dayOfWeek.ordinal
+    val blockIndex = dateTime.hour / HOURS_PER_BLOCK
+    matrix[blockIndex][dayIndex]++
   }
+  return matrix
+}
 
 @Composable
 private fun HeatmapDayHeaders(
@@ -437,7 +432,7 @@ private fun CompactPostRow(
   timeZone: TimeZone,
   formatter: DateFormatter,
 ) {
-  val instant = memo.createTime ?: memo.updateTime
+  val instant = memo.writtenAt
   val dateLabel =
     instant?.let {
       formatter.compactDateTime(it.toLocalDateTime(timeZone))
@@ -484,9 +479,11 @@ internal fun StatsMainChart(
   // For Posts/Week show time-of-day heatmap instead of contribution grid
   if (state.activityMode == ActivityMode.POSTS && state.range is ActivityRange.Week) {
     WeeklyPostsHeatmap(
-      memos = FilterPostsUseCase(state.memos),
+      countMatrix =
+        remember(derived.periodPosts, derived.timeZone) {
+          postCountMatrix(derived.periodPosts, derived.timeZone)
+        },
       weekStart = state.range.startDate,
-      timeZone = derived.timeZone,
       compactHeight = derived.useCompactHeight,
       formatter = derived.dateFormatter,
     )
@@ -624,8 +621,10 @@ internal fun StatsWeeklyChart(
         scrollState = chartScrollState,
         showWeekdayLegend = derived.showWeekdayLegend,
         compactHeight = derived.useCompactHeight,
+        today = derived.today,
         modifier = Modifier.testTag(StatsTestTags.WEEKLY_CHART),
       ),
+    dateFormatter = derived.dateFormatter,
     onWeekSelected = { week ->
       if (habitsState.selectedWeek?.startDate == week.startDate) {
         dispatch(HabitsAction.Selection.ClearSelection)

@@ -42,6 +42,8 @@ class ContributionGridTimelineTest {
           DayOfWeek.SATURDAY to "Sa",
           DayOfWeek.SUNDAY to "Su",
         ),
+      monthDayPattern = "%1\$s %2\$d",
+      monthDayYearPattern = "%1\$s %2\$d, %3\$d",
     )
 
   @Test

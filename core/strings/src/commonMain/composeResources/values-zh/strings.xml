@@ -15,6 +15,7 @@
     <string name="action_continue">继续</string>
     <string name="action_delete">删除</string>
     <string name="action_details">详情</string>
+    <string name="action_discard_and_switch">放弃并切换</string>
     <string name="action_add_first_habit">添加第一个习惯</string>
     <string name="action_go_to_dashboard">前往仪表板</string>
     <string name="action_hide_details">隐藏详情</string>
@@ -27,7 +28,6 @@
     <string name="action_reset_app">重置应用</string>
     <string name="action_reset_settings_only">仅重置设置</string>
     <string name="action_reset_with_memos">重置所有内容（包括回忆）</string>
-    <string name="action_restore_from_keychain">从钥匙串恢复</string>
     <string name="action_save">保存</string>
     <string name="action_show_details">显示详情</string>
     <string name="action_start_tracking">开始记录</string>
@@ -74,9 +74,16 @@
     <string name="format_habits_progress">已完成 %1$d / %2$d 个习惯</string>
     <string name="format_memos_db">备忘数据库: %1$s</string>
     <string name="format_offline_storage">离线: %1$s</string>
+    <string name="format_month_day">%1$s%2$d日</string>
+    <string name="format_month_day_year">%3$d年%1$s%2$d日</string>
+    <string name="format_month_year">%2$d年%1$s</string>
     <string name="format_quarter_label">%2$d年第%1$d季度</string>
-    <string name="format_memos_count">%1$d 条备忘</string>
-    <string name="format_memos_today">今天 %1$d 条备忘</string>
+    <plurals name="format_memos_count">
+        <item quantity="other">%1$d 条备忘</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="other">今天 %1$d 条备忘</item>
+    </plurals>
     <string name="format_memos_this_week">本周 %1$d 条备忘</string>
     <string name="format_memos_in_month">%2$s %1$d 条备忘</string>
     <string name="format_memos_in_quarter">%2$s %1$d 条备忘</string>
@@ -85,7 +92,9 @@
     <string name="action_hide_memos">隐藏备忘</string>
     <string name="action_write">写</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d 习惯</string>
-    <string name="format_tooltip_memos">%1$s: %2$d 条备忘</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="other">%1$s: %2$d 条备忘</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">添加习惯配置备忘以开始跟踪。</string>
@@ -130,9 +139,12 @@
     <string name="filter_regular">普通</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">检测到 %1$d 个冲突</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="other">检测到 %1$d 个冲突</item>
+    </plurals>
     <string name="format_active_since">自 %1$s 起生效</string>
     <string name="msg_connection_failed">连接失败</string>
+    <string name="msg_https_required">此地址使用 http。在此设备上，Vibits 需要 https。</string>
     <string name="msg_edit_config_warning">编辑此配置将影响所有历史数据。新习惯在过去的日期中将显示为"未完成"。</string>
     <string name="msg_edit_config_warning_detail">最佳实践：创建新配置。历史数据将保留旧配置，新数据将使用新配置。</string>
     <string name="msg_delete_config_warning">您确定要删除此配置吗？这将永久删除您备忘录中的配置帖子。</string>
@@ -154,6 +166,7 @@
     <string name="msg_reset_choose_option">选择重置选项：</string>
     <string name="msg_reset_unsent_changes">尚未发送到服务器的更改将会丢失。</string>
     <string name="msg_reset_failed">无法重置。请重试。</string>
+    <string name="msg_discard_unsent_changes">此设备上的部分更改尚未发送到之前的账户。如果切换，这些更改将会丢失。</string>
     <string name="msg_select_habit">请至少选择一个习惯。</string>
     <string name="msg_mark_done_confirm">将"%1$s"标记为 %2$s 完成？</string>
     <string name="msg_mark_not_done_confirm">取消"%1$s"在 %2$s 的完成标记？</string>
@@ -164,7 +177,6 @@
     <string name="format_server_failure_http">无法从服务器刷新数据（HTTP %1$d）</string>
     <string name="msg_showing_last_loaded_data">正在显示上次加载的数据</string>
     <string name="msg_data_load_failure">无法加载数据</string>
-    <string name="msg_restart_required">需要重启应用以应用语言更改</string>
 
     <!-- Language selection -->
     <string name="language_system">系统</string>
@@ -238,6 +250,7 @@
     <string name="title_delete_config">删除配置？</string>
     <string name="title_delete_day">删除日记录？</string>
     <string name="title_delete_memo">删除备忘？</string>
+    <string name="title_discard_unsent_changes">放弃未发送的更改？</string>
     <string name="title_edit_config_warning">编辑现有配置？</string>
     <string name="title_edit_day">编辑日记录</string>
     <string name="title_edit_memo">编辑备忘</string>
@@ -264,7 +277,7 @@
 
     <!-- State panels -->
     <string name="msg_connection_failed_hint">检查URL和访问令牌，然后重试。</string>
-    <string name="msg_credentials_stored_locally">您的凭据安全地存储在此设备上。</string>
+    <string name="msg_credentials_stored_locally">您的凭据存储在此设备上。</string>
     <string name="msg_feed_empty_all">创建后，你的备忘录会显示在这里。</string>
     <string name="msg_feed_empty_filtered">没有符合此筛选条件的备忘录。</string>
     <string name="msg_logs_empty_hint">应用同步和处理数据时，日志会显示在此处。</string>
@@ -276,7 +289,9 @@
     <string name="action_sync">同步</string>
     <string name="action_keep_local">保留本地</string>
     <string name="action_keep_server">保留服务器</string>
-    <string name="format_pending_sync">%1$d 个待同步更改</string>
+    <plurals name="format_pending_sync">
+        <item quantity="other">%1$d 个待同步更改</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d 秒</string>
     <string name="msg_sync_conflict">您的本地更改与服务器冲突。请选择保留哪个版本。</string>
     <string name="msg_sync_failed">同步失败：%1$s</string>

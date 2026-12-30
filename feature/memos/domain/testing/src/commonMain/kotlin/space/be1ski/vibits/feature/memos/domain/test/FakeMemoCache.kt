@@ -8,8 +8,6 @@ class FakeMemoCache(
 ) : MemoCache {
   var replaceCalls: Int = 0
     private set
-  var clearCalls: Int = 0
-    private set
 
   override suspend fun readMemos(): List<Memo> = memos
 
@@ -27,7 +25,6 @@ class FakeMemoCache(
   }
 
   override suspend fun clear() {
-    clearCalls += 1
     memos = emptyList()
   }
 }

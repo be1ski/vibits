@@ -16,6 +16,7 @@
     <string name="action_create_memo">Creează notă</string>
     <string name="action_delete">Șterge</string>
     <string name="action_details">Detalii</string>
+    <string name="action_discard_and_switch">Renunță și schimbă</string>
     <string name="action_hide_details">Ascunde detalii</string>
     <string name="action_mark_first_checkin">Marchează prima verificare</string>
     <string name="action_maybe_later">Poate mai târziu</string>
@@ -26,7 +27,6 @@
     <string name="action_reset_app">Resetare aplicație</string>
     <string name="action_reset_settings_only">Resetează doar setările</string>
     <string name="action_reset_with_memos">Resetează totul (inclusiv memoriile)</string>
-    <string name="action_restore_from_keychain">Restaurare din Portchei</string>
     <string name="action_save">Salvează</string>
     <string name="action_show_details">Arată detalii</string>
     <string name="action_start_tracking">Începe urmărirea</string>
@@ -74,9 +74,20 @@
     <string name="format_habits_progress">%1$d din %2$d obiceiuri finalizate</string>
     <string name="format_memos_db">Baza de date note: %1$s</string>
     <string name="format_offline_storage">Offline: %1$s</string>
+    <string name="format_month_day">%2$d %1$s</string>
+    <string name="format_month_day_year">%2$d %1$s %3$d</string>
+    <string name="format_month_year">%1$s %2$d</string>
     <string name="format_quarter_label">T%1$d %2$d</string>
-    <string name="format_memos_count">%1$d note</string>
-    <string name="format_memos_today">%1$d note astăzi</string>
+    <plurals name="format_memos_count">
+        <item quantity="one">%1$d notă</item>
+        <item quantity="few">%1$d note</item>
+        <item quantity="other">%1$d de note</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="one">%1$d notă astăzi</item>
+        <item quantity="few">%1$d note astăzi</item>
+        <item quantity="other">%1$d de note astăzi</item>
+    </plurals>
     <string name="format_memos_this_week">%1$d note săptămâna aceasta</string>
     <string name="format_memos_in_month">%1$d note în %2$s</string>
     <string name="format_memos_in_quarter">%1$d note în %2$s</string>
@@ -85,7 +96,11 @@
     <string name="action_hide_memos">Ascunde notele</string>
     <string name="action_write">Scrie</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d obiceiuri</string>
-    <string name="format_tooltip_memos">%1$s: %2$d note</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="one">%1$s: %2$d notă</item>
+        <item quantity="few">%1$s: %2$d note</item>
+        <item quantity="other">%1$s: %2$d de note</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Adăugați configurația obiceiurilor pentru a începe urmărirea.</string>
@@ -130,9 +145,14 @@
     <string name="filter_regular">Obișnuite</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">%1$d conflict(e) detectat(e)</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="one">%1$d conflict detectat</item>
+        <item quantity="few">%1$d conflicte detectate</item>
+        <item quantity="other">%1$d de conflicte detectate</item>
+    </plurals>
     <string name="format_active_since">Activ din %1$s</string>
     <string name="msg_connection_failed">Conexiune eșuată</string>
+    <string name="msg_https_required">Această adresă folosește http. Pe acest dispozitiv, Vibits are nevoie de https.</string>
     <string name="msg_edit_config_warning">Editarea acestei configurații va afecta toate datele istorice. Obiceiurile noi vor apărea ca «nefinalizat» pentru zilele trecute.</string>
     <string name="msg_edit_config_warning_detail">Cea mai bună practică: creează o configurație nouă. Datele istorice vor păstra configurația veche, iar datele noi vor folosi configurația nouă.</string>
     <string name="msg_delete_config_warning">Sigur doriți să ștergeți această configurație? Aceasta va elimina definitiv postarea de configurare din notele dvs.</string>
@@ -161,10 +181,10 @@
     <string name="msg_reset_choose_option">Alege opțiunea de resetare:</string>
     <string name="msg_reset_unsent_changes">Modificările care nu au fost încă trimise la server se vor pierde.</string>
     <string name="msg_reset_failed">Resetarea nu a reușit. Încearcă din nou.</string>
+    <string name="msg_discard_unsent_changes">Unele modificări de pe acest dispozitiv nu au fost trimise către contul anterior. Dacă schimbi contul, se vor pierde.</string>
     <string name="msg_select_habit">Selectați cel puțin un obicei.</string>
     <string name="msg_mark_done_confirm">Marcați «%1$s» ca finalizat pentru %2$s?</string>
     <string name="msg_mark_not_done_confirm">Eliminați marcajul pentru «%1$s» pe %2$s?</string>
-    <string name="msg_restart_required">Repornire necesară pentru aplicarea schimbării limbii</string>
 
     <!-- Language selection -->
     <string name="language_system">Sistem</string>
@@ -238,6 +258,7 @@
     <string name="title_delete_config">Ștergeți configurația?</string>
     <string name="title_delete_day">Șterge ziua?</string>
     <string name="title_delete_memo">Șterge nota?</string>
+    <string name="title_discard_unsent_changes">Renunți la modificările netrimise?</string>
     <string name="title_edit_config_warning">Editezi configurația existentă?</string>
     <string name="title_edit_day">Editează ziua</string>
     <string name="title_edit_memo">Editează nota</string>
@@ -264,7 +285,7 @@
 
     <!-- State panels -->
     <string name="msg_connection_failed_hint">Verifică URL-ul și tokenul de acces, apoi încearcă din nou.</string>
-    <string name="msg_credentials_stored_locally">Datele tale de autentificare sunt stocate în siguranță pe acest dispozitiv.</string>
+    <string name="msg_credentials_stored_locally">Datele tale de autentificare sunt stocate pe acest dispozitiv.</string>
     <string name="msg_feed_empty_all">Amintirile tale vor apărea aici după creare.</string>
     <string name="msg_feed_empty_filtered">Nicio amintire nu corespunde acestui filtru.</string>
     <string name="msg_logs_empty_hint">Jurnalele apar aici pe măsură ce aplicația sincronizează și procesează datele.</string>
@@ -276,7 +297,11 @@
     <string name="action_sync">Sincronizare</string>
     <string name="action_keep_local">Păstrează local</string>
     <string name="action_keep_server">Păstrează server</string>
-    <string name="format_pending_sync">%1$d modificări în așteptare</string>
+    <plurals name="format_pending_sync">
+        <item quantity="one">%1$d modificare în așteptare</item>
+        <item quantity="few">%1$d modificări în așteptare</item>
+        <item quantity="other">%1$d de modificări în așteptare</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d sec</string>
     <string name="msg_sync_conflict">Modificările locale sunt în conflict cu serverul. Alegeți ce versiune să păstrați.</string>
     <string name="msg_sync_failed">Sincronizare eșuată: %1$s</string>

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -30,7 +31,7 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.mode.presentation.view.ModeSelectionScreen
 import space.be1ski.vibits.feature.onboarding.presentation.view.OnboardingScreen
-import space.be1ski.vibits.feature.settings.presentation.view.ResetConfirmationDialog
+import space.be1ski.vibits.feature.settings.presentation.view.SettingsConfirmations
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsDialog
 
 @Composable
@@ -59,6 +60,14 @@ internal fun AppContent(
 ) {
   // For every mode: a reset that ended while no screen was shown has already stored NOT_SELECTED
   ObserveSettingsNotifications(featuresState.app, callbacks)
+
+  // Starts after the observer above, so what waited for this screen is handled by then and no frame shows the old list
+  var isCatchingUp by featuresState.isCatchingUp
+  LaunchedEffect(featuresState.isCatchingUp) { isCatchingUp = false }
+  if (isCatchingUp) {
+    LoadingScreen()
+    return
+  }
 
   when (appMode) {
     AppMode.NOT_SELECTED -> ModeSelectionScreen(feature = featuresState.modeSelection)
@@ -146,7 +155,7 @@ private fun FirstLoadFailureScreen(
     )
   }
   SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService)
-  ResetConfirmationDialog(state = settingsState, dispatch = features.settings::send)
+  SettingsConfirmations(state = settingsState, dispatch = features.settings::send)
 }
 
 private const val FIRST_CLIENT_ERROR = 400

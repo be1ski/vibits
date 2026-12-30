@@ -2,6 +2,8 @@ package space.be1ski.vibits.feature.settings.presentation.effect
 
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 
 sealed interface SettingsEffect {
@@ -18,13 +20,12 @@ sealed interface SettingsEffect {
     data class ValidateCredentials(
       val baseUrl: String,
       val token: String,
-      val targetMode: AppMode,
       val validationId: Int,
     ) : Credentials
 
-    data class SaveCredentials(
-      val baseUrl: String,
-      val token: String,
+    data class Connect(
+      val checked: CheckedCredentials,
+      val discardUnsent: Boolean,
     ) : Credentials
 
     data class SwitchMode(
@@ -62,9 +63,9 @@ sealed interface SettingsEffect {
 
     data object ResetCompleted : Notification
 
-    data class CredentialsSaved(
-      val baseUrl: String,
-      val token: String,
+    data class OnlineConnected(
+      val credentials: Credentials,
+      val accountChanged: Boolean,
     ) : Notification
 
     data class LanguageChanged(
@@ -74,7 +75,5 @@ sealed interface SettingsEffect {
     data class ThemeChanged(
       val theme: AppTheme,
     ) : Notification
-
-    data object DialogClosed : Notification
   }
 }

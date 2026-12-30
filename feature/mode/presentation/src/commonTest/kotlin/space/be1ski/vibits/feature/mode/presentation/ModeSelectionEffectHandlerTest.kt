@@ -1,32 +1,48 @@
 package space.be1ski.vibits.feature.mode.presentation
+
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.ui.form.CredentialValidationError
+import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
-import space.be1ski.vibits.feature.auth.domain.usecase.LoadKeychainCredentialsUseCase
-import space.be1ski.vibits.feature.auth.domain.usecase.SaveCredentialsUseCase
+import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
+import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
+import space.be1ski.vibits.feature.auth.domain.usecase.LoadStoredOrConfiguredCredentialsUseCase
+import space.be1ski.vibits.feature.memos.domain.repository.ConnectionTester
+import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
+import space.be1ski.vibits.feature.mode.domain.usecase.CheckConnectionUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.ConnectOnlineUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.LearnOnlineAccountUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.SaveAppModeUseCase
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionCredentialsEffectHandler
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect.Command
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffectHandler
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionModeEffectHandler
+import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ModeSelectionEffectHandlerTest {
+  private val bob = ServerUser("users/bob", createTime = null)
+  private val checked = CheckedCredentials(Credentials("https://b.example", "token-b"), bob)
+  private val checkFailed =
+    ModeSelectionAction.Validation.Failed(validationId = 7, error = CredentialValidationError.CONNECTION_FAILED)
+
   @Test
   fun `when ValidateCredentials effect succeeds then emits ValidationSucceeded`() =
     runTest {
-      val handler = createHandler()
+      val handler = createHandler(connectionResult = Result.success(bob))
 
       val actions =
         handler(
-          Command.ValidateCredentials(baseUrl = "https://test.com", token = "token"),
+          Command.ValidateCredentials(baseUrl = "https://b.example", token = "token-b", validationId = 7),
         ).toList()
 
-      assertEquals(listOf(ModeSelectionAction.Validation.Succeeded), actions)
+      assertEquals(listOf(ModeSelectionAction.Validation.Succeeded(validationId = 7, checked = checked)), actions)
     }
 
   @Test
@@ -36,24 +52,52 @@ class ModeSelectionEffectHandlerTest {
 
       val actions =
         handler(
-          Command.ValidateCredentials(baseUrl = "https://test.com", token = "token"),
+          Command.ValidateCredentials(baseUrl = "https://test.com", token = "token", validationId = 7),
         ).toList()
 
-      assertEquals(listOf(ModeSelectionAction.Validation.Failed), actions)
+      assertEquals(listOf(checkFailed), actions)
     }
 
   @Test
-  fun `when SaveCredentials effect then saves to repository`() =
+  fun `when Connect finds nothing unsent then the checked pair and Online are stored and Connected is emitted`() =
     runTest {
       val credentialsRepo = FakeCredentialsRepository()
-      val handler = createHandler(credentialsRepository = credentialsRepo)
+      val appModeRepo = FakeAppModeRepository()
+      val handler = createHandler(credentialsRepository = credentialsRepo, appModeRepository = appModeRepo)
 
-      handler(
-        Command.SaveCredentials(baseUrl = "https://saved.com", token = "saved-token"),
-      ).toList()
+      val actions = handler(Command.Connect(checked, discardUnsent = false)).toList()
 
-      assertEquals("https://saved.com", credentialsRepo.stored.baseUrl)
-      assertEquals("saved-token", credentialsRepo.stored.token)
+      assertEquals(listOf(ModeSelectionAction.Connection.Connected), actions)
+      assertEquals(checked.credentials, credentialsRepo.stored)
+      assertEquals(AppMode.ONLINE, appModeRepo.storedMode)
+    }
+
+  @Test
+  fun `when Connect finds unsent changes then they are only discarded with permission`() =
+    runTest {
+      val memoOperations = FakeOfflineFirstMemoOperations().apply { hasUnsentChangesResult = Result.success(true) }
+      val handler = createHandler(memoOperations = memoOperations)
+
+      val refused = handler(Command.Connect(checked, discardUnsent = false)).toList()
+
+      assertEquals(listOf(ModeSelectionAction.Connection.UnsentChangesFound), refused)
+      assertEquals(0, memoOperations.clearOnlineDataCalls)
+
+      val agreed = handler(Command.Connect(checked, discardUnsent = true)).toList()
+
+      assertEquals(listOf(ModeSelectionAction.Connection.Connected), agreed)
+      assertEquals(1, memoOperations.clearOnlineDataCalls)
+    }
+
+  @Test
+  fun `when Connect fails then emits its failure`() =
+    runTest {
+      val memoOperations = FakeOfflineFirstMemoOperations().apply { clearOnlineDataFailure = IllegalStateException("locked") }
+      val handler = createHandler(memoOperations = memoOperations)
+
+      val actions = handler(Command.Connect(checked, discardUnsent = false)).toList()
+
+      assertEquals(listOf(ModeSelectionAction.Connection.Failed), actions)
     }
 
   @Test
@@ -68,7 +112,7 @@ class ModeSelectionEffectHandlerTest {
     }
 
   @Test
-  fun `when InitializeFromLocalConfig with credentials then emits StoredCredentialsFound`() =
+  fun `when InitializeFromLocalConfig with credentials then emits QuickOnlineShow and stores nothing`() =
     runTest {
       val credentialsRepo = FakeCredentialsRepository()
       val configProvider =
@@ -83,11 +127,12 @@ class ModeSelectionEffectHandlerTest {
 
       val actions = handler(Command.InitializeFromLocalConfig).toList()
 
-      assertEquals(listOf(ModeSelectionAction.StoredCredentials.Found(isKeychainAvailable = false)), actions)
+      assertEquals(listOf(ModeSelectionAction.QuickOnline.Show), actions)
+      assertEquals(0, credentialsRepo.saveCount)
     }
 
   @Test
-  fun `when InitializeFromLocalConfig without credentials then emits StoredCredentialsNotFound`() =
+  fun `when InitializeFromLocalConfig without credentials then emits nothing`() =
     runTest {
       val credentialsRepo = FakeCredentialsRepository()
       val configProvider =
@@ -97,47 +142,7 @@ class ModeSelectionEffectHandlerTest {
 
       val actions = handler(Command.InitializeFromLocalConfig).toList()
 
-      assertEquals(listOf(ModeSelectionAction.StoredCredentials.NotFound(isKeychainAvailable = false)), actions)
-    }
-
-  @Test
-  fun `when InitializeFromLocalConfig then passes keychain availability`() =
-    runTest {
-      val credentialsRepo = FakeCredentialsRepository(secureStorageAvailable = true)
-      val handler = createHandler(credentialsRepository = credentialsRepo)
-
-      val actions = handler(Command.InitializeFromLocalConfig).toList()
-
-      assertEquals(listOf(ModeSelectionAction.StoredCredentials.NotFound(isKeychainAvailable = true)), actions)
-    }
-
-  @Test
-  fun `when CheckStoredCredentials with credentials then emits StoredCredentialsFound`() =
-    runTest {
-      val credentialsRepo =
-        FakeCredentialsRepository(
-          initial =
-            space.be1ski.vibits.feature.auth.domain.model.Credentials(
-              baseUrl = "https://existing.com",
-              token = "existing-token",
-            ),
-        )
-      val handler = createHandler(credentialsRepository = credentialsRepo)
-
-      val actions = handler(Command.CheckStoredCredentials).toList()
-
-      assertEquals(listOf(ModeSelectionAction.StoredCredentials.Found(isKeychainAvailable = false)), actions)
-    }
-
-  @Test
-  fun `when CheckStoredCredentials without credentials then emits StoredCredentialsNotFound`() =
-    runTest {
-      val credentialsRepo = FakeCredentialsRepository()
-      val handler = createHandler(credentialsRepository = credentialsRepo)
-
-      val actions = handler(Command.CheckStoredCredentials).toList()
-
-      assertEquals(listOf(ModeSelectionAction.StoredCredentials.NotFound(isKeychainAvailable = false)), actions)
+      assertEquals(emptyList(), actions)
     }
 
   @Test
@@ -153,9 +158,10 @@ class ModeSelectionEffectHandlerTest {
         )
       val handler = createHandler(credentialsRepository = credentialsRepo)
 
-      val actions = handler(Command.UseStoredCredentialsWithValidation).toList()
+      val actions = handler(Command.UseStoredCredentialsWithValidation(validationId = 7)).toList()
 
-      assertEquals(listOf(ModeSelectionAction.Validation.Succeeded), actions)
+      val existing = CheckedCredentials(Credentials(baseUrl = "https://existing.com", token = "existing-token"), user = null)
+      assertEquals(listOf(ModeSelectionAction.Validation.Succeeded(validationId = 7, checked = existing)), actions)
     }
 
   @Test
@@ -171,67 +177,34 @@ class ModeSelectionEffectHandlerTest {
         )
       val handler = createHandler(connectionResult = Result.failure(Exception("Failed")), credentialsRepository = credentialsRepo)
 
-      val actions = handler(Command.UseStoredCredentialsWithValidation).toList()
+      val actions = handler(Command.UseStoredCredentialsWithValidation(validationId = 7)).toList()
 
-      assertEquals(listOf(ModeSelectionAction.Validation.Failed), actions)
-    }
-
-  @Test
-  fun `when LoadFromKeychain with credentials then emits KeychainLoaded`() =
-    runTest {
-      val credentialsRepo =
-        FakeCredentialsRepository(
-          secureStorageCredentials =
-            space.be1ski.vibits.feature.auth.domain.model.Credentials(
-              baseUrl = "https://keychain.com",
-              token = "keychain-token",
-            ),
-        )
-      val handler = createHandler(credentialsRepository = credentialsRepo)
-
-      val actions = handler(Command.LoadFromKeychain).toList()
-
-      assertEquals(
-        listOf(ModeSelectionAction.Keychain.Loaded(baseUrl = "https://keychain.com", token = "keychain-token")),
-        actions,
-      )
-    }
-
-  @Test
-  fun `when LoadFromKeychain without credentials then emits KeychainNotFound`() =
-    runTest {
-      val handler = createHandler()
-
-      val actions = handler(Command.LoadFromKeychain).toList()
-
-      assertEquals(listOf(ModeSelectionAction.Keychain.NotFound), actions)
+      assertEquals(listOf(checkFailed), actions)
     }
 
   private fun createHandler(
-    connectionResult: Result<Unit> = Result.success(Unit),
+    connectionResult: Result<ServerUser?> = Result.success(null),
     credentialsRepository: FakeCredentialsRepository = FakeCredentialsRepository(),
     appModeRepository: FakeAppModeRepository = FakeAppModeRepository(),
+    memoOperations: FakeOfflineFirstMemoOperations = FakeOfflineFirstMemoOperations(),
     localConfigProvider: space.be1ski.vibits.core.platform.env.LocalConfigProvider =
       space.be1ski.vibits.core.platform.test
         .createFakeLocalConfigProvider(),
   ): ModeSelectionEffectHandler {
+    val connectionTester = ConnectionTester { _, _ -> connectionResult }
+    val onlineAccountStore = FakeOnlineAccountStore()
+    val loadCredentials = LoadCredentialsUseCase(credentialsRepository)
     return ModeSelectionEffectHandler(
       credentialsHandler =
         ModeSelectionCredentialsEffectHandler(
-          connectionTester = { _, _ -> connectionResult },
-          initializeCredentialsFromEnv =
-            space.be1ski.vibits.feature.auth.domain.usecase.InitializeCredentialsFromEnvUseCase(
-              loadCredentials =
-                space.be1ski.vibits.feature.auth.domain.usecase
-                  .LoadCredentialsUseCase(credentialsRepository),
-              saveCredentials = SaveCredentialsUseCase(credentialsRepository),
-              localConfigProvider = localConfigProvider,
+          checkConnection =
+            CheckConnectionUseCase(
+              connectionTester,
+              credentialsRepository,
+              LearnOnlineAccountUseCase(connectionTester, credentialsRepository, onlineAccountStore),
             ),
-          loadCredentials =
-            space.be1ski.vibits.feature.auth.domain.usecase
-              .LoadCredentialsUseCase(credentialsRepository),
-          loadKeychainCredentials = LoadKeychainCredentialsUseCase(credentialsRepository),
-          saveCredentials = SaveCredentialsUseCase(credentialsRepository),
+          connectOnline = ConnectOnlineUseCase(credentialsRepository, onlineAccountStore, appModeRepository, memoOperations),
+          loadStoredOrConfiguredCredentials = LoadStoredOrConfiguredCredentialsUseCase(loadCredentials, localConfigProvider),
         ),
       modeHandler =
         ModeSelectionModeEffectHandler(

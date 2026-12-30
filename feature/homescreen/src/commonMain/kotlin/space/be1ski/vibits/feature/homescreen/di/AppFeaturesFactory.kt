@@ -2,16 +2,17 @@ package space.be1ski.vibits.feature.homescreen.di
 
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import space.be1ski.vibits.core.platform.app.AppDetails
-import space.be1ski.vibits.core.platform.date.currentLocalDate
+import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.memos.di.MemosDependencies
 import space.be1ski.vibits.feature.memos.di.createMemosFeature
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.state.restoreDrafts
+import space.be1ski.vibits.feature.mode.domain.usecase.LearnOnlineAccountUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.LoadAppModeUseCase
 import space.be1ski.vibits.feature.settings.di.SettingsDependencies
 import space.be1ski.vibits.feature.settings.di.createSettingsFeature
@@ -31,6 +32,7 @@ class AppFeaturesFactory(
   private val memosDependencies: MemosDependencies,
   private val habitsDependencies: HabitsDependencies,
   private val settingsDependencies: SettingsDependencies,
+  private val learnOnlineAccount: LearnOnlineAccountUseCase,
 ) {
   fun create(
     scope: CoroutineScope,
@@ -52,7 +54,7 @@ class AppFeaturesFactory(
       createMemosFeature(
         dependencies = memosDependencies,
         appMode = initialMode,
-        initialState = savedDrafts?.let(::restoreDrafts) ?: MemosState(),
+        savedDrafts = savedDrafts,
       )
 
     val habitsFeature =
@@ -75,6 +77,7 @@ class AppFeaturesFactory(
     memosFeature.launchIn(scope)
     habitsFeature.launchIn(scope)
     settingsFeature.launchIn(scope)
+    if (initialMode == AppMode.ONLINE) scope.launch { learnOnlineAccount() }
 
     return AppFeatures(
       app = appFeature,

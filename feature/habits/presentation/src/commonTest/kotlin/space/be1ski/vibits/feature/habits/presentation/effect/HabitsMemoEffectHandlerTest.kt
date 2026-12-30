@@ -666,7 +666,7 @@ class HabitsMemoEffectHandlerTest {
         kotlinx.datetime.TimeZoneContext.System
           .currentTimeZone()
       val todayInstant =
-        space.be1ski.vibits.core.platform.date
+        space.be1ski.vibits.core.utils.date
           .currentLocalDate()
           .atStartOfDayIn(timeZone) + kotlin.time.Duration.parse("12h")
       val existingConfig =

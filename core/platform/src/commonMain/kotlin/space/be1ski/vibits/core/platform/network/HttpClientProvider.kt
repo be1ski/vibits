@@ -1,8 +1,5 @@
 package space.be1ski.vibits.core.platform.network
 
-import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngineFactory
 
-/**
- * Creates a platform-specific [HttpClient] configured for the Memos API.
- */
-expect fun createHttpClient(): HttpClient
+internal expect fun httpClientEngine(): HttpClientEngineFactory<*>

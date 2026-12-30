@@ -13,11 +13,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import space.be1ski.vibits.core.platform.date.currentLocalDate
 import space.be1ski.vibits.core.ui.celebration.CelebrationAnimation
 import space.be1ski.vibits.core.ui.celebration.CelebrationOverlay
 import space.be1ski.vibits.core.ui.date.rememberDateFormatter
 import space.be1ski.vibits.core.ui.theme.LocalWideLayout
+import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.core.utils.logging.LogEntry
 import space.be1ski.vibits.feature.changelog.domain.model.ChangelogEntry
@@ -29,7 +29,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
-import space.be1ski.vibits.feature.settings.presentation.view.ResetConfirmationDialog
+import space.be1ski.vibits.feature.settings.presentation.view.SettingsConfirmations
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsDialog
 
 @Composable
@@ -229,9 +229,9 @@ private fun VibitsAppDialogs(
   if (!wideLayout) {
     SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService, testLogs = testLogs)
   }
-  // The dialog opened last lies on top, and SettingsDialog opens when the window narrows: open this one again after it.
+  // The dialog opened last lies on top, and SettingsDialog opens when the window narrows: open these again after it.
   key(wideLayout) {
-    ResetConfirmationDialog(state = settingsState, dispatch = features.settings::send)
+    SettingsConfirmations(state = settingsState, dispatch = features.settings::send)
   }
   MemoCreateDialog(state = memosState, dispatch = features.memos::send)
   MemoEditDialog(state = memosState, dispatch = features.memos::send)
@@ -240,6 +240,7 @@ private fun VibitsAppDialogs(
   changelogEntries?.let { entries ->
     ChangelogDialog(
       entries = entries,
+      dateFormatter = dateFormatter,
       onDismiss = onDismissChangelog,
     )
   }

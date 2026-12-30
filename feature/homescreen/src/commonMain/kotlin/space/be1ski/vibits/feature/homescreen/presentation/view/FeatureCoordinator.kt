@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.first
 import space.be1ski.vibits.core.elm.Feature
+import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
@@ -40,7 +41,7 @@ internal fun ObserveSettingsNotifications(
   LaunchedEffect(features.settings) {
     val dispatchers = features.dispatchers()
     features.settings.notifications.collect { notification ->
-      handleNotification(notification, features.memos.state.value, dispatchers, callbacks)
+      handleNotification(notification, features.app.state.value.appMode, dispatchers, callbacks)
     }
   }
 }
@@ -79,28 +80,30 @@ private fun AppFeatures.dispatchers() =
 
 private fun handleNotification(
   effect: SettingsEffect.Notification,
-  memosState: MemosState,
+  appMode: AppMode,
   dispatchers: FeatureDispatchers,
   callbacks: AppContentCallbacks,
 ) {
   when (effect) {
-    is SettingsEffect.Notification.ModeChanged -> {
-      dispatchers.dispatchApp(AppAction.Mode.SetAppMode(effect.newMode))
-      dispatchers.dispatchMemos(MemosAction.Loading.ResetForModeChange(effect.newMode))
-      dispatchers.dispatchHabits(HabitsAction.Cache.InvalidateAllCache)
-    }
+    is SettingsEffect.Notification.ModeChanged -> dispatchers.enterMode(effect.newMode)
     is SettingsEffect.Notification.ResetCompleted -> callbacks.onResetApp()
-    is SettingsEffect.Notification.CredentialsSaved -> {
-      val credentialsChanged = effect.baseUrl != memosState.baseUrl || effect.token != memosState.token
-      dispatchers.dispatchMemos(MemosAction.Credentials.UpdateBaseUrl(effect.baseUrl))
-      dispatchers.dispatchMemos(MemosAction.Credentials.UpdateToken(effect.token))
-      // From a local mode the switch to Online follows and starts the load itself.
-      if (credentialsChanged && !memosState.isOfflineMode) {
+    is SettingsEffect.Notification.OnlineConnected -> {
+      dispatchers.dispatchMemos(MemosAction.Credentials.UpdateBaseUrl(effect.credentials.baseUrl))
+      dispatchers.dispatchMemos(MemosAction.Credentials.UpdateToken(effect.credentials.token))
+      if (effect.accountChanged || appMode != AppMode.ONLINE) {
+        dispatchers.enterMode(AppMode.ONLINE)
+      } else {
         dispatchers.dispatchMemos(MemosAction.Loading.LoadMemos)
       }
     }
     is SettingsEffect.Notification.ThemeChanged -> callbacks.onThemeChanged(effect.theme)
     is SettingsEffect.Notification.LanguageChanged -> callbacks.onLanguageChanged(effect.language)
-    is SettingsEffect.Notification.DialogClosed -> Unit
   }
+}
+
+// The reset empties the list and starts the load of the mode itself.
+private fun FeatureDispatchers.enterMode(mode: AppMode) {
+  dispatchApp(AppAction.Mode.SetAppMode(mode))
+  dispatchMemos(MemosAction.Loading.ResetForModeChange(mode))
+  dispatchHabits(HabitsAction.Cache.InvalidateAllCache)
 }

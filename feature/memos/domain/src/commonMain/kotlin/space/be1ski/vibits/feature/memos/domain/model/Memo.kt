@@ -9,6 +9,12 @@ data class Memo(
   val updateTime: kotlin.time.Instant? = null,
 )
 
+/**
+ * When the memo was written: an edit does not move it to another day.
+ */
+val Memo.writtenAt: kotlin.time.Instant?
+  get() = createTime ?: updateTime
+
 val Memo.postType: PostFilter
   get() = ClassifyPostTypeUseCase(this)
 

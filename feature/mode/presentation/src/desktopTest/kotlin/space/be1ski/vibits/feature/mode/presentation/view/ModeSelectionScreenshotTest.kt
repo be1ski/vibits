@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
+import space.be1ski.vibits.core.ui.form.DISCARD_UNSENT_CHANGES_TEST_TAG
 import space.be1ski.vibits.core.ui.test.captureAllVariants
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect
@@ -63,18 +64,58 @@ class ModeSelectionScreenshotTest {
     }
 
   @Test
-  fun `when credentials dialog with keychain available then captures keychain button`() =
+  fun `when the platform refuses an http address then captures the credentials dialog`() =
     captureAllVariants(
-      "mode_selection_credentials_keychain",
+      "mode_selection_credentials_https_required",
       assertions = { onNodeWithTag(ModeSelectionTestTags.CREDENTIALS_DIALOG).assertIsDisplayed() },
     ) {
       ModeSelectionScreen(
         createFeature(
           ModeSelectionState(
             showCredentialsDialog = true,
-            isKeychainAvailable = true,
+            baseUrl = "http://memos.example.com",
+            token = "token",
+            error = CredentialValidationError.HTTPS_REQUIRED,
           ),
         ),
       )
+    }
+
+  @Test
+  fun `when unsent changes would be lost then captures the question over the credentials dialog`() =
+    captureAllVariants(
+      "mode_selection_discard_question",
+      assertions = { onNodeWithTag(DISCARD_UNSENT_CHANGES_TEST_TAG).assertIsDisplayed() },
+    ) {
+      ModeSelectionScreen(
+        createFeature(
+          ModeSelectionState(
+            showCredentialsDialog = true,
+            baseUrl = "https://memos.example.com",
+            token = "token",
+            showDiscardQuestion = true,
+          ),
+        ),
+      )
+    }
+
+  @Test
+  fun `when the quick entry has an error then captures it`() =
+    captureAllVariants(
+      "mode_selection_quick_online_error",
+      assertions = { onNodeWithTag(ModeSelectionTestTags.QUICK_ONLINE_DIALOG).assertIsDisplayed() },
+    ) {
+      ModeSelectionScreen(
+        createFeature(ModeSelectionState(showQuickOnlineDialog = true, error = CredentialValidationError.CONNECTION_FAILED)),
+      )
+    }
+
+  @Test
+  fun `when the quick entry is being checked then captures its dialog with the spinner`() =
+    captureAllVariants(
+      "mode_selection_quick_online_checking",
+      assertions = { onNodeWithTag(ModeSelectionTestTags.QUICK_ONLINE_DIALOG).assertIsDisplayed() },
+    ) {
+      ModeSelectionScreen(createFeature(ModeSelectionState(showQuickOnlineDialog = true, isValidating = true)))
     }
 }

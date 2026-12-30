@@ -15,6 +15,7 @@
     <string name="action_continue">Працягнуць</string>
     <string name="action_delete">Выдаліць</string>
     <string name="action_details">Падрабязнасці</string>
+    <string name="action_discard_and_switch">Выдаліць і пераключыцца</string>
     <string name="action_add_first_habit">Дадаць першую звычку</string>
     <string name="action_go_to_dashboard">Перайсці да панэлі</string>
     <string name="action_hide_details">Схаваць дэталі</string>
@@ -27,7 +28,6 @@
     <string name="action_reset_app">Скінуць праграму</string>
     <string name="action_reset_settings_only">Скінуць толькі налады</string>
     <string name="action_reset_with_memos">Скінуць усё (уключна з успамінамі)</string>
-    <string name="action_restore_from_keychain">Аднавіць з Звязкі ключоў</string>
     <string name="action_save">Захаваць</string>
     <string name="action_show_details">Паказаць дэталі</string>
     <string name="action_start_tracking">Пачаць адсочванне</string>
@@ -74,9 +74,22 @@
     <string name="format_habits_progress">Выканана %1$d з %2$d звычак</string>
     <string name="format_memos_db">База нататак: %1$s</string>
     <string name="format_offline_storage">Афлайн: %1$s</string>
+    <string name="format_month_day">%2$d %1$s</string>
+    <string name="format_month_day_year">%2$d %1$s %3$d</string>
+    <string name="format_month_year">%1$s %2$d</string>
     <string name="format_quarter_label">К%1$d %2$d</string>
-    <string name="format_memos_count">%1$d нататак</string>
-    <string name="format_memos_today">%1$d нататак сёння</string>
+    <plurals name="format_memos_count">
+        <item quantity="one">%1$d нататка</item>
+        <item quantity="few">%1$d нататкі</item>
+        <item quantity="many">%1$d нататак</item>
+        <item quantity="other">%1$d нататкі</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="one">%1$d нататка сёння</item>
+        <item quantity="few">%1$d нататкі сёння</item>
+        <item quantity="many">%1$d нататак сёння</item>
+        <item quantity="other">%1$d нататкі сёння</item>
+    </plurals>
     <string name="format_memos_this_week">%1$d нататак за тыдзень</string>
     <string name="format_memos_in_month">%1$d нататак за %2$s</string>
     <string name="format_memos_in_quarter">%1$d нататак за %2$s</string>
@@ -85,7 +98,12 @@
     <string name="action_hide_memos">Схаваць нататкі</string>
     <string name="action_write">Напісаць</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d звычак</string>
-    <string name="format_tooltip_memos">%1$s: %2$d нататак</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="one">%1$s: %2$d нататка</item>
+        <item quantity="few">%1$s: %2$d нататкі</item>
+        <item quantity="many">%1$s: %2$d нататак</item>
+        <item quantity="other">%1$s: %2$d нататкі</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Дадайце нататку з канфігурацыяй звычак, каб пачаць адсочванне.</string>
@@ -129,9 +147,15 @@
     <string name="filter_regular">Звычайныя</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">Выяўлена канфліктаў: %1$d</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="one">Выяўлена канфліктаў: %1$d</item>
+        <item quantity="few">Выяўлена канфліктаў: %1$d</item>
+        <item quantity="many">Выяўлена канфліктаў: %1$d</item>
+        <item quantity="other">Выяўлена канфліктаў: %1$d</item>
+    </plurals>
     <string name="format_active_since">Актыўна з %1$s</string>
     <string name="msg_connection_failed">Памылка падключэння</string>
+    <string name="msg_https_required">Адрас пачынаецца з http. На гэтай прыладзе Vibits патрэбны https.</string>
     <string name="msg_edit_config_warning">Рэдагаванне гэтай канфігурацыі паўплывае на ўсе гістарычныя даныя. Новыя звычкі будуць паказвацца як «не выканана» для мінулых дзён.</string>
     <string name="msg_edit_config_warning_detail">Лепшая практыка: стварыце новую канфігурацыю. Гістарычныя даныя захаваюць старую канфігурацыю, а новыя даныя будуць выкарыстоўваць новую.</string>
     <string name="msg_delete_config_warning">Вы ўпэўненыя, што хочаце выдаліць гэты канфіг? Допіс з канфігурацыяй будзе выдалены з вашых нататак назаўжды.</string>
@@ -153,6 +177,7 @@
     <string name="msg_reset_choose_option">Абярыце варыянт скіду:</string>
     <string name="msg_reset_unsent_changes">Змены, якія яшчэ не адпраўлены на сервер, прападуць.</string>
     <string name="msg_reset_failed">Не ўдалося скінуць. Паспрабуйце зноў.</string>
+    <string name="msg_discard_unsent_changes">Некаторыя змены на гэтай прыладзе не адпраўлены ў папярэдні ўліковы запіс. Калі пераключыцца, яны прападуць.</string>
     <string name="msg_select_habit">Абярыце хаця б адну звычку.</string>
     <string name="msg_mark_done_confirm">Пазначыць «%1$s» як выкананую за %2$s?</string>
     <string name="msg_mark_not_done_confirm">Зняць пазнаку з «%1$s» за %2$s?</string>
@@ -163,7 +188,6 @@
     <string name="format_server_failure_http">Не ўдалося абнавіць даныя з сервера (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Паказаны апошнія загружаныя даныя</string>
     <string name="msg_data_load_failure">Не ўдалося загрузіць даныя</string>
-    <string name="msg_restart_required">Для прымянення патрабуецца перазапуск</string>
 
     <!-- Language selection -->
     <string name="language_system">Сістэмная</string>
@@ -238,6 +262,7 @@
     <string name="title_delete_config">Выдаліць канфіг?</string>
     <string name="title_delete_day">Выдаліць дзень?</string>
     <string name="title_delete_memo">Выдаліць нататку?</string>
+    <string name="title_discard_unsent_changes">Выдаліць неадпраўленыя змены?</string>
     <string name="title_edit_config_warning">Рэдагаваць існуючую канфігурацыю?</string>
     <string name="title_edit_day">Рэдагаваць дзень</string>
     <string name="title_edit_memo">Рэдагаваць нататку</string>
@@ -264,7 +289,7 @@
 
     <!-- State panels -->
     <string name="msg_connection_failed_hint">Праверце URL і токен доступу, потым паспрабуйце зноў.</string>
-    <string name="msg_credentials_stored_locally">Вашы ўліковыя даныя надзейна захоўваюцца на гэтай прыладзе.</string>
+    <string name="msg_credentials_stored_locally">Вашы ўліковыя даныя захоўваюцца на гэтай прыладзе.</string>
     <string name="msg_feed_empty_all">Вашы ўспаміны з'явяцца тут пасля стварэння.</string>
     <string name="msg_feed_empty_filtered">Няма ўспамінаў па гэтым фільтры.</string>
     <string name="msg_logs_empty_hint">Журналы з'яўляюцца тут па меры сінхранізацыі і апрацоўкі дадзеных.</string>
@@ -276,7 +301,12 @@
     <string name="action_sync">Сінхранізаваць</string>
     <string name="action_keep_local">Пакінуць лакальныя</string>
     <string name="action_keep_server">Пакінуць серверныя</string>
-    <string name="format_pending_sync">%1$d змяненняў чакае сінхранізацыі</string>
+    <plurals name="format_pending_sync">
+        <item quantity="one">%1$d змяненне чакае сінхранізацыі</item>
+        <item quantity="few">%1$d змяненні чакаюць сінхранізацыі</item>
+        <item quantity="many">%1$d змяненняў чакае сінхранізацыі</item>
+        <item quantity="other">%1$d змянення чакае сінхранізацыі</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d сек</string>
     <string name="msg_sync_conflict">Вашы лакальныя змены канфліктуюць з серверам. Выберыце, якую версію захаваць.</string>
     <string name="msg_sync_failed">Памылка сінхранізацыі: %1$s</string>

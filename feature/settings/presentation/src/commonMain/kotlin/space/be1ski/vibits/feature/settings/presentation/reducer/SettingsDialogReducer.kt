@@ -28,7 +28,6 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
             credentialsFillId = state.credentialsFillId + 1,
             appMode = action.appMode,
             selectedLanguage = action.language,
-            languageChanged = false,
             selectedTheme = action.theme,
             selectedSyncDebounceSeconds = action.syncDebounceSeconds,
             isValidating = false,
@@ -40,9 +39,11 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
         }
       }
 
-      is SettingsAction.Dialog.Close -> {
+      is SettingsAction.Dialog.Close,
+      is SettingsAction.Dialog.Dismiss,
+      -> {
         state {
-          state.copy(
+          state.withoutConnection().copy(
             isOpen = false,
             isValidating = false,
             validationError = null,
@@ -50,20 +51,6 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
             showLogsDialog = false,
           )
         }
-        notify(SettingsEffect.Notification.DialogClosed)
-      }
-
-      is SettingsAction.Dialog.Dismiss -> {
-        state {
-          state.copy(
-            isOpen = false,
-            isValidating = false,
-            validationError = null,
-            showResetConfirmation = false,
-            showLogsDialog = false,
-          )
-        }
-        notify(SettingsEffect.Notification.DialogClosed)
       }
     }
   }
