@@ -41,7 +41,7 @@ class CheckConnectionUseCaseTest {
     }
 
   @Test
-  fun `when the check fails then the failure is returned, the stored pair is not asked about and nothing is stored`() =
+  fun `when the check fails then the failure is returned and the stored pair is not asked about and nothing is stored`() =
     runTest {
       val refused = IllegalStateException("refused")
 

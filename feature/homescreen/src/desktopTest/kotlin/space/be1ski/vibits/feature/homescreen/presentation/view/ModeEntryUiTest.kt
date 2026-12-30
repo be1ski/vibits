@@ -190,7 +190,7 @@ class ModeEntryUiTest {
       AppMode.ONLINE,
       prepare = {
         repository.cachedMemosError = IllegalStateException("the database cannot be read")
-        engine.performSyncResult = SyncResult.Error("HTTP 503", MemosHttpException(503), memos = null, conflicts = null)
+        engine.performSyncResult = SyncResult.Error(MemosHttpException(503), memos = null, conflicts = null)
       },
     ) { app ->
       assertEquals(listOf("read", "sync token-1"), app.fakes.calls)

@@ -98,7 +98,7 @@ class SaveHabitsConfigMemoUseCaseTest {
     }
 
   @Test
-  fun `when midnight passed while the dialog was open then the new day gets a memo of its own, also when the opened one is gone`() =
+  fun `when midnight passed while the dialog was open then the new day gets a memo of its own also when the opened one is gone`() =
     runTest {
       val opened = Memo("memos/config", "#habits/config\n\nGym | #habits/gym", createTime = yesterdayInstant)
       val ofToday = Memo("memos/other", "#habits/config\n\nRead | #habits/read", createTime = todayInstant)

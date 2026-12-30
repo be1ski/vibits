@@ -81,11 +81,11 @@ class MemosSyncEffectHandlerTest {
           MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), conflicts = emptyList()),
         SyncResult.Success(listOf(testMemo), listOf(testConflict)) to
           MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), conflicts = listOf(testConflict)),
-        SyncResult.Error("HTTP 503", serverError, listOf(testMemo), listOf(testConflict)) to
+        SyncResult.Error(serverError, listOf(testMemo), listOf(testConflict)) to
           MemosAction.Loading.RemoteMemosFailed(loadFailure, listOf(testMemo), listOf(testConflict)),
-        SyncResult.Error("HTTP 503", serverError, emptyList(), emptyList()) to
+        SyncResult.Error(serverError, emptyList(), emptyList()) to
           MemosAction.Loading.RemoteMemosFailed(loadFailure, emptyList(), emptyList()),
-        SyncResult.Error("HTTP 503", serverError, null, null) to
+        SyncResult.Error(serverError, null, null) to
           MemosAction.Loading.RemoteMemosFailed(loadFailure, null, null),
         SyncResult.NoCredentials to
           MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD), null, null),
@@ -102,11 +102,11 @@ class MemosSyncEffectHandlerTest {
       SyncResult.Success(listOf(testMemo), listOf(testConflict)) to
         MemosAction.Sync.SyncCompleted(listOf(testMemo), listOf(testConflict)),
       SyncResult.Success(emptyList(), emptyList()) to MemosAction.Sync.SyncCompleted(emptyList(), emptyList()),
-      SyncResult.Error("HTTP 503", MemosHttpException(503), listOf(testMemo), listOf(testConflict)) to
+      SyncResult.Error(MemosHttpException(503), listOf(testMemo), listOf(testConflict)) to
         MemosAction.Sync.SyncFailed(ServerFailure(503, ServerFailure.Retry.SYNC), listOf(testMemo), listOf(testConflict)),
-      SyncResult.Error("Network error", null, emptyList(), emptyList()) to
+      SyncResult.Error(null, emptyList(), emptyList()) to
         MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC), emptyList(), emptyList()),
-      SyncResult.Error("Network error", null, null, null) to
+      SyncResult.Error(null, null, null) to
         MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC), null, null),
       SyncResult.NoCredentials to MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD), null, null),
     )
@@ -157,7 +157,7 @@ class MemosSyncEffectHandlerTest {
   fun `when a load and a sync fail then the log has the class of the failure and not its message`() =
     runTest {
       Log.clear()
-      fakeSyncEngine.performSyncResult = SyncResult.Error("quoted text", IllegalStateException("quoted text"), null, null)
+      fakeSyncEngine.performSyncResult = SyncResult.Error(IllegalStateException("quoted text"), null, null)
 
       handler(MemosEffect.LoadRemoteMemos).toList()
       handler(MemosEffect.PerformSyncNow).toList()

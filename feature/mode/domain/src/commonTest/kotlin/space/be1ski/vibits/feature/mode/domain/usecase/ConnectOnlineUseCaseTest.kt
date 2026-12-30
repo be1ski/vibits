@@ -34,7 +34,7 @@ class ConnectOnlineUseCaseTest {
   // ========== The same account ==========
 
   @Test
-  fun `when the same account has a new token then its unsent changes stay and pair, account and mode are written`() =
+  fun `when the same account has a new token then its unsent changes stay and pair and account and mode are written`() =
     runTest {
       val initial = unsentA.copy(account = OnlineAccount("https://a.example", aliceWithoutTime))
       val device = RecordingDevice(initial)
@@ -165,7 +165,7 @@ class ConnectOnlineUseCaseTest {
     }
 
   @Test
-  fun `when the token is new, the user unknown and something unsent then nothing is written`() =
+  fun `when the token is new and the user unknown and something unsent then nothing is written`() =
     runTest {
       val device = RecordingDevice(unsentA)
 
