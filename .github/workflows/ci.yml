@@ -24,8 +24,23 @@ jobs:
           java-version: '21.0.13+100000002.0.LTS'
           distribution: 'temurin'
 
-      - name: Decode google-services.json
-        run: echo "${{ secrets.GOOGLE_SERVICES_JSON }}" | base64 -d > app/android/google-services.json
+      - name: Write dummy google-services.json
+        run: |
+          cat > app/android/google-services.json << JSON
+          {
+            "project_info": { "project_number": "0", "project_id": "dummy" },
+            "client": [{
+              "client_info": {
+                "mobilesdk_app_id": "dummy",
+                "android_client_info": { "package_name": "space.be1ski.vibits" }
+              },
+              "api_key": [{ "current_key": "dummy" }]
+            }]
+          }
+          JSON
+
+      - name: Generate throwaway release keystore
+        run: keytool -genkeypair -keystore release.keystore -storepass changeit -alias vibits -keyalg RSA -dname CN=ci
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -33,8 +48,8 @@ jobs:
       - name: Run checks
         run: xvfb-run ./gradlew checkJvm
 
-      - name: Check Android release dependencies
-        run: ./gradlew :app:android:checkReleaseAarMetadata
+      - name: Build Android release APK
+        run: ./gradlew :app:android:assembleRelease
 
       - name: Generate coverage report
         run: ./gradlew koverXmlReport
