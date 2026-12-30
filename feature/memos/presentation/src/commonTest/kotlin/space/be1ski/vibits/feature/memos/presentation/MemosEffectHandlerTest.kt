@@ -2,9 +2,6 @@ package space.be1ski.vibits.feature.memos.presentation
 
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
-import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
-import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
@@ -13,7 +10,6 @@ import space.be1ski.vibits.feature.memos.domain.usecase.LoadCachedMemosUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.LoadMemosUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.UpdateMemoUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.effect.MemosCredentialsEffectHandler
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffectHandler
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosLoadEffectHandler
@@ -30,23 +26,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class MemosEffectHandlerTest {
-  @Test
-  fun `when LoadCredentials effect then emits CredentialsLoaded`() =
-    runTest {
-      val credentialsRepo =
-        FakeCredentialsRepository(
-          initial = Credentials(baseUrl = "https://test.com", token = "test-token"),
-        )
-      val handler = createHandler(credentialsRepository = credentialsRepo)
-
-      val actions = handler(MemosEffect.LoadCredentials).toList()
-
-      assertEquals(
-        listOf(MemosAction.Credentials.CredentialsLoaded(baseUrl = "https://test.com", token = "test-token")),
-        actions,
-      )
-    }
-
   @Test
   fun `when LoadCachedMemos effect succeeds then emits CachedMemosLoaded`() =
     runTest {
@@ -183,15 +162,10 @@ class MemosEffectHandlerTest {
     }
 
   private fun createHandler(
-    credentialsRepository: FakeCredentialsRepository = FakeCredentialsRepository(),
     memosRepository: FakeMemosRepository = FakeMemosRepository(),
     syncEngine: FakeSyncEngine = FakeSyncEngine(),
   ): MemosEffectHandler {
     return MemosEffectHandler(
-      credentialsHandler =
-        MemosCredentialsEffectHandler(
-          loadCredentials = LoadCredentialsUseCase(credentialsRepository),
-        ),
       loadHandler =
         MemosLoadEffectHandler(
           loadMemos = LoadMemosUseCase(memosRepository),

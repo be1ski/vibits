@@ -39,9 +39,7 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
         }
       }
 
-      is SettingsAction.Dialog.Close,
-      is SettingsAction.Dialog.Dismiss,
-      -> {
+      is SettingsAction.Dialog.Dismiss -> {
         state {
           state.withoutConnection().copy(
             isOpen = false,

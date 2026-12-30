@@ -19,11 +19,6 @@ sealed interface MemosAction : Action {
     data class UpdateToken(
       val value: String,
     ) : Credentials
-
-    data class CredentialsLoaded(
-      val baseUrl: String,
-      val token: String,
-    ) : Credentials
   }
 
   sealed interface Loading : MemosAction {

@@ -5,15 +5,11 @@ import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 
 sealed interface MemosEffect {
-  sealed interface Credentials : MemosEffect
-
   sealed interface Load : MemosEffect
 
   sealed interface Write : MemosEffect
 
   sealed interface Sync : MemosEffect
-
-  data object LoadCredentials : Credentials
 
   data object LoadCachedMemos : Load
 
