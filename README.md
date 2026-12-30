@@ -40,6 +40,8 @@ brew install --cask be1ski/tap/vibits
 - `./gradlew :app:desktop:packageDmg` — macOS DMG
 - `./gradlew :app:desktop:packageMsi` — Windows MSI
 - iOS — Xcode project at `app/ios/vibits/vibits.xcodeproj`
+- JDK 21 — the build runs on it, so it must be installed; Gradle finds it by itself
+- `git config core.hooksPath .githooks` — enable git hooks, once per clone: `checkAll` before a commit, branch rebased on `origin/main` before a push
 
 ## Repo Layout
 ```
