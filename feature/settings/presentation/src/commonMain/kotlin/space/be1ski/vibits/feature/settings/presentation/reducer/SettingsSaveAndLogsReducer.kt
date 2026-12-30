@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.settings.presentation.reducer
 
 import space.be1ski.vibits.core.elm.Reducer
+import space.be1ski.vibits.core.elm.ReducerContext
 import space.be1ski.vibits.core.elm.reducer
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
@@ -27,6 +28,9 @@ internal val saveAndLogsReducer: Reducer<SettingsAction.SaveAndLogs, SettingsSta
           val credentials = Credentials(state.editBaseUrl, state.editToken).trimmed()
           if (!credentials.isFilled) {
             state { state.copy(isValidating = false, validationError = CredentialValidationError.FILL_ALL_FIELDS) }
+          } else if (state.openedMode == AppMode.ONLINE && credentials == state.openedCredentials) {
+            state { state.copy(isOpen = false) }
+            savePreferences(state)
           } else {
             val validationId = state.validationId + 1
             state {
@@ -36,15 +40,17 @@ internal val saveAndLogsReducer: Reducer<SettingsAction.SaveAndLogs, SettingsSta
           }
         } else {
           state { state.copy(isOpen = false) }
-          command(SettingsEffect.Command.SaveCredentials(state.editBaseUrl, state.editToken))
           command(SettingsEffect.Command.SwitchMode(state.appMode))
-          command(SettingsEffect.Command.SaveLanguage(state.selectedLanguage))
-          command(SettingsEffect.Command.SaveTheme(state.selectedTheme))
-          command(SettingsEffect.Command.SaveSyncDebounce(state.selectedSyncDebounceSeconds))
-          notify(SettingsEffect.Notification.LanguageChanged(state.selectedLanguage))
-          notify(SettingsEffect.Notification.ThemeChanged(state.selectedTheme))
-          notify(SettingsEffect.Notification.CredentialsSaved(state.editBaseUrl, state.editToken))
+          savePreferences(state)
         }
       }
     }
   }
+
+internal fun ReducerContext<SettingsState, SettingsEffect.Command, SettingsEffect.Notification>.savePreferences(state: SettingsState) {
+  command(SettingsEffect.Command.SaveLanguage(state.selectedLanguage))
+  command(SettingsEffect.Command.SaveTheme(state.selectedTheme))
+  command(SettingsEffect.Command.SaveSyncDebounce(state.selectedSyncDebounceSeconds))
+  notify(SettingsEffect.Notification.LanguageChanged(state.selectedLanguage))
+  notify(SettingsEffect.Notification.ThemeChanged(state.selectedTheme))
+}
