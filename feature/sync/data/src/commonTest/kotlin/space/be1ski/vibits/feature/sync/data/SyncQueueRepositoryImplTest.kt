@@ -92,22 +92,6 @@ class SyncQueueRepositoryImplTest {
     }
 
   @Test
-  fun `when updateMemoName then updates memo name`() =
-    runTest {
-      val (repository, store) = createRepository()
-      store.operations["op1"] =
-        SyncOperation(
-          id = "op1",
-          type = SyncOperationType.CREATE,
-          memoName = "local_123",
-        )
-
-      repository.updateMemoName("op1", "memos/456")
-
-      assertEquals("memos/456", store.operations["op1"]?.memoName)
-    }
-
-  @Test
   fun `when updateContent with pending operation then updates and returns true`() =
     runTest {
       val (repository, store) = createRepository()
@@ -178,7 +162,7 @@ class SyncQueueRepositoryImplTest {
     }
 
   @Test
-  fun `when getSyncStatus then returns counts`() =
+  fun `when getSyncStatus then counts pending and failed operations in one read`() =
     runTest {
       val (repository, store) = createRepository()
       store.operations["op1"] =
@@ -204,6 +188,7 @@ class SyncQueueRepositoryImplTest {
 
       assertEquals(2, status.pendingCount)
       assertEquals(1, status.failedCount)
+      assertEquals(listOf("getAllOperations"), store.reads)
     }
 
   @Test
@@ -228,6 +213,7 @@ class SyncQueueRepositoryImplTest {
 
   private class FakeSyncOperationStore : SyncOperationStore {
     val operations = mutableMapOf<String, SyncOperation>()
+    val reads = mutableListOf<String>()
     private val changeFlow = MutableStateFlow(0)
 
     fun notifyChange() {
@@ -239,23 +225,21 @@ class SyncQueueRepositoryImplTest {
       notifyChange()
     }
 
-    override suspend fun getPendingOperations(): List<SyncOperation> = operations.values.filter { it.status == SyncOperationStatus.PENDING }
+    override suspend fun getPendingOperations(): List<SyncOperation> {
+      reads += "getPendingOperations"
+      return operations.values.filter { it.status == SyncOperationStatus.PENDING }
+    }
 
-    override suspend fun getAllOperations(): List<SyncOperation> = operations.values.toList()
+    override suspend fun getAllOperations(): List<SyncOperation> {
+      reads += "getAllOperations"
+      return operations.values.toList()
+    }
 
     override suspend fun updateStatus(
       id: String,
       status: SyncOperationStatus,
     ) {
       operations[id]?.let { operations[id] = it.copy(status = status) }
-      notifyChange()
-    }
-
-    override suspend fun updateMemoName(
-      id: String,
-      memoName: String,
-    ) {
-      operations[id]?.let { operations[id] = it.copy(memoName = memoName) }
       notifyChange()
     }
 
@@ -299,9 +283,5 @@ class SyncQueueRepositoryImplTest {
     override fun observePendingCount(): Flow<Int> = changeFlow.map { operations.count { it.value.status == SyncOperationStatus.PENDING } }
 
     override fun observeFailedCount(): Flow<Int> = changeFlow.map { operations.count { it.value.status == SyncOperationStatus.FAILED } }
-
-    override suspend fun getPendingCount(): Int = operations.count { it.value.status == SyncOperationStatus.PENDING }
-
-    override suspend fun getFailedCount(): Int = operations.count { it.value.status == SyncOperationStatus.FAILED }
   }
 }

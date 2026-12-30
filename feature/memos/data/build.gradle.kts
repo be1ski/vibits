@@ -33,7 +33,9 @@ kotlin {
     commonTest {
       dependencies {
         implementation(projects.feature.auth.domain.testing)
+        implementation(projects.feature.memos.domain.testing)
         implementation(projects.feature.sync.data)
+        implementation(projects.feature.sync.domain.testing)
         implementation(libs.ktor.client.mock)
       }
     }

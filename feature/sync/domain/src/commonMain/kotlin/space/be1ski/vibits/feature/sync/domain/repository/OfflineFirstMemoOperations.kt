@@ -4,17 +4,18 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 /**
  * Interface for offline-first memo operations.
- * All write operations are persisted locally first, then queued for sync.
+ * A change is only queued for sync; reads lay the unsent changes over the cached server memos.
  */
 interface OfflineFirstMemoOperations {
   /**
-   * Creates a memo locally and queues it for sync.
+   * Queues a new memo for sync.
    * Returns a memo with a temporary name that will be replaced after sync.
    */
   suspend fun createMemoLocally(content: String): Memo
 
   /**
-   * Updates a memo locally and queues it for sync.
+   * Queues a new text of a memo for sync.
+   * Returns the memo as [getCachedMemos] has it with this change.
    */
   suspend fun updateMemoLocally(
     name: String,
@@ -22,12 +23,12 @@ interface OfflineFirstMemoOperations {
   ): Memo
 
   /**
-   * Deletes a memo locally and queues it for sync.
+   * Queues the deletion of a memo for sync. A memo with a temporary name is only removed locally.
    */
   suspend fun deleteMemoLocally(name: String)
 
   /**
-   * Returns all locally cached memos.
+   * Returns the cached server memos with the unsent changes laid over them.
    */
   suspend fun getCachedMemos(): List<Memo>
 

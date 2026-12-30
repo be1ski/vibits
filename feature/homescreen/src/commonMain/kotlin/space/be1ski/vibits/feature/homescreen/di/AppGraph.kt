@@ -37,7 +37,9 @@ import space.be1ski.vibits.feature.onboarding.data.OnboardingStoreImpl
 import space.be1ski.vibits.feature.onboarding.domain.repository.OnboardingStore
 import space.be1ski.vibits.feature.settings.data.PreferencesStore
 import space.be1ski.vibits.feature.settings.data.PreferencesStoreImpl
+import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
 import space.be1ski.vibits.feature.sync.data.platform.SyncOperationStore
+import space.be1ski.vibits.feature.sync.data.platform.createLocalTransaction
 import space.be1ski.vibits.feature.sync.data.platform.createSyncOperationStore
 
 @Suppress("TooManyFunctions")
@@ -116,6 +118,10 @@ abstract class AppGraph {
   @Provides
   @SingleIn(AppScope::class)
   fun syncOperationStore(): SyncOperationStore = createSyncOperationStore()
+
+  @Provides
+  @SingleIn(AppScope::class)
+  fun localTransaction(): LocalTransaction = createLocalTransaction()
 
   @Provides
   @SingleIn(AppScope::class)

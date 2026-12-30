@@ -11,7 +11,6 @@ object SyncLogTags {
   const val OFFLINE_FIRST_MEMOS = "OfflineFirstMemos"
   const val MEMOS_SYNC_EFFECT = "MemosSyncEffect"
   const val MODE_AWARE_REPO = "ModeAwareRepo"
-  const val MEMOS_REPOSITORY = "MemosRepository"
   const val MEMOS_API = "MemosApi"
 
   /** All sync-related tags for log filtering. */
@@ -23,7 +22,6 @@ object SyncLogTags {
       OFFLINE_FIRST_MEMOS,
       MEMOS_SYNC_EFFECT,
       MODE_AWARE_REPO,
-      MEMOS_REPOSITORY,
       MEMOS_API,
     )
 }
