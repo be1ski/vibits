@@ -47,7 +47,7 @@ import space.be1ski.vibits.feature.sync.data.platform.createSyncOperationStore
 @DependencyGraph(AppScope::class)
 abstract class AppGraph {
   abstract val appDependencies: AppDependencies
-  abstract val appFeaturesFactory: AppFeaturesFactory
+  abstract val featuresHolder: AppFeaturesHolder
   abstract val appCoroutineScope: CoroutineScope
 
   companion object {
@@ -57,13 +57,13 @@ abstract class AppGraph {
 
     fun createAppDependencies(): AppDependencies = getGraph().appDependencies
 
-    fun getFeaturesFactory(): AppFeaturesFactory = getGraph().appFeaturesFactory
-
-    fun getAppScope(): CoroutineScope = getGraph().appCoroutineScope
+    fun getFeaturesHolder(): AppFeaturesHolder = getGraph().featuresHolder
 
     fun resetGraph() {
       instance?.appCoroutineScope?.cancel()
       instance = null
+      // The saved state of the activity can be older than the reset, and its drafts must not come back
+      getFeaturesHolder().release()
     }
   }
 

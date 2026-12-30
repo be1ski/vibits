@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.first
 import space.be1ski.vibits.core.elm.Feature
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
@@ -61,6 +62,11 @@ internal fun ObserveOnboardingNotifications(
         }
       }
     }
+  }
+  LaunchedEffect(onboarding) {
+    // Not left to Completed: a recreation of the screen ends the onboarding without it, and the memos feature lives on
+    onboarding.state.first { it.habitCreated }
+    features.memos.send(MemosAction.Loading.RefreshMemos)
   }
 }
 

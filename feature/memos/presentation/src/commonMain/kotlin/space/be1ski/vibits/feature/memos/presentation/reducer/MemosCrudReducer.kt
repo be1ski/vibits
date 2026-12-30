@@ -56,6 +56,10 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
             updated
           }
         }
+        // A draft restored after the process died can belong to a memo that is gone. Only the store knows if it is back.
+        if (state.memos.none { it.name == action.memo.name }) {
+          command(MemosEffect.RefreshMemos)
+        }
         // Trigger sync to push local changes to server in online mode
         if (!state.isOfflineMode) {
           command(MemosEffect.PerformSync)

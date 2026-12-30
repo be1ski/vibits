@@ -1,5 +1,6 @@
 plugins {
   id("vibits.kmp.feature.presentation")
+  alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -13,6 +14,7 @@ kotlin {
         implementation(projects.feature.sync.domain)
         implementation(libs.compose.material)
         implementation(libs.kotlinx.datetime)
+        implementation(libs.kotlinx.serialization.json)
       }
     }
     commonTest {

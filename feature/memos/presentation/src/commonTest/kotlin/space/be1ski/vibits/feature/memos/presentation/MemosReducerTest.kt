@@ -304,6 +304,20 @@ class MemosReducerTest {
     }
 
   @Test
+  fun `when MemoUpdated for a memo that is not in the list then the list stays and the stored memos are read`() =
+    listOf(
+      false to listOf(MemosEffect.RefreshMemos, MemosEffect.PerformSync),
+      true to listOf(MemosEffect.RefreshMemos),
+    ).forEach { (isOfflineMode, commands) ->
+      memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo), isOfflineMode = isOfflineMode)) {
+        send(MemosAction.Crud.MemoUpdated(Memo(name = "memos/gone", content = "a restored edit"), null))
+
+        assertState { memos == listOf(testMemo) && !isLoading }
+        assertCommands(commands)
+      }
+    }
+
+  @Test
   fun `when MemoDeleted then removes memo stops loading and triggers sync`() =
     memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo))) {
       send(MemosAction.Crud.MemoDeleted("memos/1"))

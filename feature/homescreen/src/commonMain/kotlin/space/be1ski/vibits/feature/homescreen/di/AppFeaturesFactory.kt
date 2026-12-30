@@ -10,6 +10,8 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.memos.di.MemosDependencies
 import space.be1ski.vibits.feature.memos.di.createMemosFeature
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.state.restoreDrafts
 import space.be1ski.vibits.feature.mode.domain.usecase.LoadAppModeUseCase
 import space.be1ski.vibits.feature.settings.di.SettingsDependencies
 import space.be1ski.vibits.feature.settings.di.createSettingsFeature
@@ -33,6 +35,7 @@ class AppFeaturesFactory(
   fun create(
     scope: CoroutineScope,
     appDetails: AppDetails,
+    savedDrafts: String?,
   ): AppFeatures {
     val initialPrefs = loadPreferences()
     val initialMode = loadAppMode()
@@ -49,6 +52,7 @@ class AppFeaturesFactory(
       createMemosFeature(
         dependencies = memosDependencies,
         appMode = initialMode,
+        initialState = savedDrafts?.let(::restoreDrafts) ?: MemosState(),
       )
 
     val habitsFeature =

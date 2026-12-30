@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,8 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.withKeysDown
 import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import space.be1ski.vibits.core.elm.test.RecordingFeature
@@ -397,6 +400,48 @@ class CredentialFieldsUiTest {
       }
 
       assertEquals(listOf("a", "ab", "a", "ab", "a"), host.reported)
+    }
+
+  @Test
+  fun `when a deleted text is brought back by undo and the app stops before the next frame then the text is reported`() =
+    withEnglishLocale {
+      runWideUiTest {
+        val lifecycleOwner = ResumedLifecycleOwner()
+        val reported = mutableListOf<String>()
+        setThemedContent {
+          CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+            Column {
+              CredentialFields(
+                rememberCredentialFormFields(
+                  baseUrl = "",
+                  token = "",
+                  fillId = 0,
+                  onBaseUrlChange = { reported += it },
+                  onTokenChange = { reported += it },
+                ),
+              )
+            }
+          }
+        }
+        for (label in listOf(SERVER_ADDRESS, ACCESS_TOKEN)) {
+          field(label).performTextInput("abc")
+          waitForIdle()
+          field(label).performTextClearance()
+          waitForIdle()
+          reported.clear()
+
+          var reportedAtStop = emptyList<String>()
+          inOneCall {
+            pressUndo()
+            lifecycleOwner.lifecycle.currentState = Lifecycle.State.CREATED
+            reportedAtStop = reported.toList()
+          }
+          assertEquals(listOf("abc"), reportedAtStop, label)
+
+          runOnUiThread { lifecycleOwner.lifecycle.currentState = Lifecycle.State.RESUMED }
+          finishRoundTrips()
+        }
+      }
     }
 
   @Test
