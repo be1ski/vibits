@@ -14,7 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -27,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,7 +46,6 @@ import space.be1ski.vibits.core.strings.generated.action_start_tracking
 import space.be1ski.vibits.core.strings.generated.hint_habit_name
 import space.be1ski.vibits.core.strings.generated.label_habit_color
 import space.be1ski.vibits.core.strings.generated.label_habit_name
-import space.be1ski.vibits.core.strings.generated.msg_habit_name_required
 import space.be1ski.vibits.core.strings.generated.msg_habit_setup
 import space.be1ski.vibits.core.strings.generated.title_habit_setup
 import space.be1ski.vibits.core.ui.Indent
@@ -66,7 +70,7 @@ fun HabitSetupScreen(
   habitName: String,
   selectedColor: HabitColor,
   isCreating: Boolean,
-  error: String?,
+  errorMessage: String?,
   onUpdateName: (String) -> Unit,
   onColorChange: (HabitColor) -> Unit,
   onCreate: () -> Unit,
@@ -84,7 +88,12 @@ fun HabitSetupScreen(
     }
   }
 
-  val errorMessage = resolveErrorMessage(error)
+  // On a low window the error under the name field can be scrolled out of view.
+  val nameFieldRequester = remember { BringIntoViewRequester() }
+  LaunchedEffect(errorMessage) {
+    if (errorMessage != null) nameFieldRequester.bringIntoView()
+  }
+
   val textColor = AppColors.onBackground.resolve()
 
   Column(
@@ -94,64 +103,72 @@ fun HabitSetupScreen(
         .padding(Indent.xl),
     verticalArrangement = Arrangement.spacedBy(Indent.m),
   ) {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier.fillMaxWidth(),
+    Column(
+      modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+      verticalArrangement = Arrangement.spacedBy(Indent.m),
     ) {
-      IconButton(onClick = onBack, enabled = !isCreating) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.action_back), tint = textColor)
-      }
-      Text(
-        text = stringResource(Res.string.title_habit_setup),
-        style = MaterialTheme.typography.headlineMedium,
-        color = textColor,
-        modifier = Modifier.weight(1f),
-      )
-    }
-
-    Text(
-      text = stringResource(Res.string.msg_habit_setup),
-      style = MaterialTheme.typography.bodyMedium,
-      color = textColor,
-    )
-
-    Spacer(modifier = Modifier.height(Indent.s))
-
-    TextField(
-      value = habitName,
-      onValueChange = onUpdateName,
-      label = { Text(stringResource(Res.string.label_habit_name)) },
-      placeholder = { Text(stringResource(Res.string.hint_habit_name)) },
-      enabled = !isCreating,
-      isError = error != null,
-      supportingText =
-        errorMessage?.let {
-          { Text(it, color = AppColors.errorColor.resolve()) }
-        },
-      modifier = Modifier.fillMaxWidth().testTag(OnboardingTestTags.HABIT_SETUP_NAME_FIELD),
-    )
-
-    Text(
-      text = stringResource(Res.string.label_habit_color),
-      style = MaterialTheme.typography.bodyMedium,
-      color = textColor,
-    )
-
-    FlowRow(
-      horizontalArrangement = Arrangement.spacedBy(Indent.s),
-      verticalArrangement = Arrangement.spacedBy(Indent.s),
-    ) {
-      ColorPalette.forEach { colorLong ->
-        val color = HabitColor(colorLong)
-        ColorCircle(
-          color = color,
-          isSelected = selectedColor == color,
-          onClick = { if (!isCreating) onColorChange(color) },
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        IconButton(onClick = onBack, enabled = !isCreating) {
+          Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.action_back), tint = textColor)
+        }
+        Text(
+          text = stringResource(Res.string.title_habit_setup),
+          style = MaterialTheme.typography.headlineMedium,
+          color = textColor,
+          modifier = Modifier.weight(1f),
         )
       }
-    }
 
-    Spacer(modifier = Modifier.weight(1f))
+      Text(
+        text = stringResource(Res.string.msg_habit_setup),
+        style = MaterialTheme.typography.bodyMedium,
+        color = textColor,
+      )
+
+      Spacer(modifier = Modifier.height(Indent.s))
+
+      TextField(
+        value = habitName,
+        onValueChange = onUpdateName,
+        label = { Text(stringResource(Res.string.label_habit_name)) },
+        placeholder = { Text(stringResource(Res.string.hint_habit_name)) },
+        enabled = !isCreating,
+        singleLine = true,
+        isError = errorMessage != null,
+        supportingText =
+          errorMessage?.let {
+            { Text(it, color = AppColors.errorColor.resolve()) }
+          },
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(nameFieldRequester)
+            .testTag(OnboardingTestTags.HABIT_SETUP_NAME_FIELD),
+      )
+
+      Text(
+        text = stringResource(Res.string.label_habit_color),
+        style = MaterialTheme.typography.bodyMedium,
+        color = textColor,
+      )
+
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Indent.s),
+        verticalArrangement = Arrangement.spacedBy(Indent.s),
+      ) {
+        ColorPalette.forEach { colorLong ->
+          val color = HabitColor(colorLong)
+          ColorCircle(
+            color = color,
+            isSelected = selectedColor == color,
+            onClick = { if (!isCreating) onColorChange(color) },
+          )
+        }
+      }
+    }
 
     Button(
       onClick = onCreate,
@@ -167,15 +184,6 @@ fun HabitSetupScreen(
     }
   }
 }
-
-@Composable
-private fun resolveErrorMessage(error: String?): String? =
-  error?.let { errorKey ->
-    when (errorKey) {
-      "habit_name_required" -> stringResource(Res.string.msg_habit_name_required)
-      else -> errorKey
-    }
-  }
 
 @Composable
 private fun ColorCircle(

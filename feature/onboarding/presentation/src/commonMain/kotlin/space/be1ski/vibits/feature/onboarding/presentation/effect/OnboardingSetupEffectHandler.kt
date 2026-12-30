@@ -30,7 +30,7 @@ class OnboardingSetupEffectHandler(
           emit(OnboardingAction.Habit.HabitCreated)
         }.onFailure { error ->
           Log.e(TAG, "Failed to create habit", error)
-          emit(OnboardingAction.Habit.HabitCreationFailed(error.message ?: "Unknown error"))
+          emit(OnboardingAction.Habit.HabitCreationFailed)
         }
     }
 
@@ -44,6 +44,7 @@ class OnboardingSetupEffectHandler(
           emit(OnboardingAction.Completion.FirstCheckInCreated)
         }.onFailure { error ->
           Log.e(TAG, "Failed to create first check-in", error)
+          emit(OnboardingAction.Completion.FirstCheckInFailed)
         }
     }
 }
