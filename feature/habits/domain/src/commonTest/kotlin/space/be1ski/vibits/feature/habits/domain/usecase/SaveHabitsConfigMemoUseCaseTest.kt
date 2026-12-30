@@ -3,7 +3,7 @@ package space.be1ski.vibits.feature.habits.domain.usecase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import space.be1ski.vibits.core.platform.date.currentLocalDate
@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 
 class SaveHabitsConfigMemoUseCaseTest {
-  private val timeZone = TimeZone.currentSystemDefault()
+  private val timeZone = TimeZoneContext.System.currentTimeZone()
   private val today = currentLocalDate()
   private val todayInstant = today.atStartOfDayIn(timeZone) + 12.hours
   private val yesterdayInstant = today.minus(DatePeriod(days = 1)).atStartOfDayIn(timeZone) + 12.hours
@@ -209,7 +209,7 @@ private class StatefulFakeRepository : MemosRepository {
   var updateCount = 0
     private set
   private var nextId = 1
-  private val timeZone = TimeZone.currentSystemDefault()
+  private val timeZone = TimeZoneContext.System.currentTimeZone()
 
   override suspend fun cachedMemos(): List<Memo> = memos.toList()
 

@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -52,4 +53,9 @@ internal fun noonMemo(
   content: String,
   created: LocalDate,
   timeZone: TimeZone,
-): Memo = Memo(name = name, content = content, createTime = LocalDateTime(created, LocalTime(12, 0)).toInstant(timeZone))
+): Memo =
+  Memo(
+    name = name,
+    content = content,
+    createTime = LocalDateTime(created, LocalTime(12, 0)).toInstant(timeZone, TransitionHandler.USE_OFFSET_BEFORE),
+  )

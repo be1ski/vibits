@@ -14,7 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.width
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class YearGridFitUiTest {
   private val today = LocalDate(2026, 11, 29)
-  private val timeZone = TimeZone.currentSystemDefault()
+  private val timeZone = TimeZoneContext.System.currentTimeZone()
   private val memos =
     listOf(
       noonMemo(

@@ -7,7 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
@@ -35,7 +35,7 @@ class TrackTodayUiTest {
   private val sunday = LocalDate(2026, 11, 29)
   private val monday = LocalDate(2026, 11, 30)
   private val week = ActivityRange.Week(LocalDate(2026, 11, 23))
-  private val fixture = ClickDateFixture(TimeZone.currentSystemDefault())
+  private val fixture = ClickDateFixture(TimeZoneContext.System.currentTimeZone())
 
   @Test
   fun `when the FAB is tapped after midnight then the editor opens on the new date`() =

@@ -2,7 +2,7 @@ package space.be1ski.vibits.feature.habits.domain.usecase
 
 import dev.zacsweers.metro.Inject
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -18,7 +18,7 @@ class CalculateActivityDataUseCase(
     memos: List<Memo>,
     today: LocalDate,
   ): CachedActivity {
-    val timeZone = TimeZone.currentSystemDefault()
+    val timeZone = TimeZoneContext.System.currentTimeZone()
     val configTimeline = ExtractHabitsConfigUseCase(memos, timeZone)
     val dailyMemos = ExtractDailyMemosUseCase(memos)
     val weekData =
