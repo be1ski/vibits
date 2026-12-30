@@ -36,12 +36,7 @@ internal class RefusalAnswers(
     answered.forEach { syncQueue.removeOperation(it.id) }
     val left = syncQueue.getAllOperations()
     // The server had their memos and has deleted them: such a row is there for the date only.
-    val rowsWithoutText =
-      memoCache
-        .readMemos()
-        .orEmpty()
-        .filter { it.content.isEmpty() }
-        .map { it.name }
+    val rowsWithoutText = memoCache.readRows().filter { it.content.isEmpty() }.map { it.name }
     answered
       .filter { it.type == SyncOperationType.CREATE || it.memoName in rowsWithoutText }
       .mapNotNull { it.memoName }

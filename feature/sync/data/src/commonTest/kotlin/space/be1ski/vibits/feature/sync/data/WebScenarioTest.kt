@@ -112,13 +112,47 @@ class WebScenarioTest {
       val server = FakeMemosServer(dailyMemo("ab"))
       val device = SyncDevice(server)
       device.syncedMemos()
-      assertFailsWith<IllegalStateException> { device.offlineFirst.clearOnlineData(afterwards = { error("The storage is full") }) }
+      device.loseListBehindTheScreen()
 
       device.unmark("b")
 
       device.syncedMemos()
       device.assertSettledWith(server, dailyText("a"))
     }
+
+  @Test
+  fun `when another account cannot be stored behind the clearing then a memo edited on the old screen is new on the server`() =
+    runTest {
+      val device = SyncDevice(server)
+      val shown = device.syncedMemos().first { it.name == "memos/1" }
+      device.loseListBehindTheScreen()
+
+      val edited = device.memos.updateMemo(shown, "edited")
+
+      assertEquals("memos/1" to "edited", edited.name to edited.content)
+      device.syncedMemos()
+      device.assertSettledWith(server, "edited", dailyText("a"))
+      assertEquals(listOf("UPDATE memos/1 edited"), server.triedWrites)
+    }
+
+  @Test
+  fun `when another account cannot be stored behind the clearing then a memo deleted on the old screen is gone on the server`() =
+    runTest {
+      val device = SyncDevice(server)
+      val shown = device.syncedMemos().first { it.name == "memos/1" }
+      device.loseListBehindTheScreen()
+
+      device.memos.deleteMemo(shown)
+
+      device.syncedMemos()
+      device.assertSettledWith(server, dailyText("a"))
+      assertEquals(listOf("DELETE memos/1"), server.triedWrites)
+    }
+
+  private suspend fun SyncDevice.loseListBehindTheScreen() {
+    assertFailsWith<IllegalStateException> { offlineFirst.clearOnlineData(afterwards = { error("The storage is full") }) }
+    assertNull(cache.readMemos())
+  }
 
   // ========== The page is loaded again ==========
 

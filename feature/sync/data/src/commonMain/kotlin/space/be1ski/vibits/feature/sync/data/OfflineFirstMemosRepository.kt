@@ -57,7 +57,7 @@ class OfflineFirstMemosRepository(
     content: String,
   ): Memo =
     write {
-      val cachedMemos = memoCache.readMemos().orEmpty()
+      val cachedMemos = memoCache.readRows()
       val queued = syncQueue.getAllOperations()
       val name = write.presentName(memo, cachedMemos, queued)
       val update = newOperation(SyncOperationType.UPDATE, name, content, baseContent = memo.content, Clock.System.now())
@@ -72,7 +72,7 @@ class OfflineFirstMemosRepository(
 
   override suspend fun deleteMemoLocally(memo: Memo): String =
     write {
-      val name = write.presentName(memo, memoCache.readMemos().orEmpty(), syncQueue.getAllOperations())
+      val name = write.presentName(memo, memoCache.readRows(), syncQueue.getAllOperations())
       syncQueue.addOperation(newOperation(SyncOperationType.DELETE, name, content = null, baseContent = memo.content, Clock.System.now()))
       Log.d(TAG, "Queued DELETE: $name")
       name

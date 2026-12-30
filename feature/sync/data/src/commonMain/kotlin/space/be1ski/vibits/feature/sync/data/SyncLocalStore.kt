@@ -87,7 +87,7 @@ internal class SyncLocalStore(
 
   suspend fun storeServerMemos(serverMemos: List<Memo>): LocalMemos =
     write {
-      val cachedMemos = memoCache.readMemos().orEmpty()
+      val cachedMemos = memoCache.readRows()
       val serverNames = serverMemos.map { it.name }.toSet()
       // A refused new note that the server has did arrive: the answer was lost, and a retry was refused.
       val (arrived, operations) =
@@ -141,7 +141,7 @@ internal class SyncLocalStore(
           Claim.Send(operation.copy(status = SyncOperationStatus.IN_PROGRESS, createdAt = createdAt), judgement.change)
         }
         else -> {
-          val view = ApplyUnsentOperationsUseCase(memoCache.readMemos().orEmpty(), unsent.take(index + 1))
+          val view = ApplyUnsentOperationsUseCase(memoCache.readRows(), unsent.take(index + 1))
           Claim.Conflict(conflictOf(syncQueue.putBack(operation), unsent, view, serverMemos))
         }
       }
@@ -175,7 +175,7 @@ internal class SyncLocalStore(
     val name = create.newName
     syncQueue.updateStatus(create.operation.id, SyncOperationStatus.SYNCED)
     val isChangeWaiting = memoCache.deleteUnlessChangeWaits(name, syncQueue.getAllOperations())
-    if (isChangeWaiting && memoCache.readMemos().orEmpty().none { it.name == name }) memoCache.upsertMemo(create.newMemo(content))
+    if (isChangeWaiting && memoCache.readRows().none { it.name == name }) memoCache.upsertMemo(create.newMemo(content))
   }
 
   /**
@@ -234,11 +234,7 @@ private suspend fun removeDeletedMemo(
   val laterOperations = syncQueue.getAllOperations().dropWhile { it.id != deletedBy.id }.drop(1)
   if (memoCache.deleteUnlessChangeWaits(name, laterOperations)) {
     // Marks that wait in front of that change go to another memo of the day, so the view must not find the deleted text here.
-    memoCache
-      .readMemos()
-      .orEmpty()
-      .find { it.name == name }
-      ?.let { memoCache.upsertMemo(it.copy(content = "")) }
+    memoCache.readRows().find { it.name == name }?.let { memoCache.upsertMemo(it.copy(content = "")) }
   }
 }
 
@@ -270,6 +266,9 @@ private fun conflictOf(
 private fun List<SyncOperation>.memoNames(): Set<String> = mapNotNull { it.memoName }.toSet()
 
 internal val SyncOperation.isUnsentTextChange: Boolean get() = isUnsent && type != SyncOperationType.MARKS
+
+/** Without a list there are no rows. Only marks and the view ask whether there is one, with [MemoCache.readMemos]. */
+internal suspend fun MemoCache.readRows(): List<Memo> = readMemos().orEmpty()
 
 /**
  * For a memo that the server lacks: its row stays only for an unsent text change of it, which asks and needs the date.

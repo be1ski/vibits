@@ -222,13 +222,14 @@ class SyncLocalStoreTest {
     runTest {
       val delete = operation("op-delete", SyncOperationType.DELETE, "memos/1", null).copy(status = SyncOperationStatus.IN_PROGRESS)
       val edit = operation("op-edit", SyncOperationType.UPDATE, "memos/1", "Edited")
+      val other = stored.copy(name = "memos/2")
       mapOf(
-        listOf(delete, edit) to listOf(stored.copy(content = "")),
-        listOf(edit, delete) to emptyList(),
+        listOf(delete, edit) to listOf(other, stored.copy(content = "")),
+        listOf(edit, delete) to listOf(other),
       ).forEach { (operations, rows) ->
         queue.operations.clear()
         queue.operations += operations
-        val cache = FakeMemoCache(listOf(stored))
+        val cache = FakeMemoCache(listOf(other, stored))
 
         localStore(cache).completeRequest(Claim.Send(delete, DailyMemoChange.Delete("memos/1")), serverMemo = null)
 
