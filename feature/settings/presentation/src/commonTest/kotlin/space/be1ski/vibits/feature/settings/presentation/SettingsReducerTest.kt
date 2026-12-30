@@ -361,25 +361,114 @@ class SettingsReducerTest {
     }
 
   @Test
-  fun `when Save in Offline mode then saves all settings and closes dialog`() =
-    settingsReducer.test(
-      SettingsState(
-        isOpen = true,
-        appMode = AppMode.OFFLINE,
-        selectedLanguage = AppLanguage.RUSSIAN,
-        selectedTheme = AppTheme.LIGHT,
-        selectedSyncDebounceSeconds = 60,
-      ),
-    ) {
+  fun `when Save in Offline or Demo mode then saves everything but the edited credentials and closes dialog`() =
+    listOf(AppMode.OFFLINE, AppMode.DEMO).forEach { mode ->
+      settingsReducer.test(SettingsState()) {
+        send(openSettings)
+        send(SettingsAction.Input.UpdateToken("half-edi"))
+        send(SettingsAction.Input.SelectMode(mode))
+        send(SettingsAction.Input.SelectLanguage(AppLanguage.RUSSIAN))
+        send(SettingsAction.Input.SelectTheme(AppTheme.LIGHT))
+        send(SettingsAction.Input.SelectSyncDebounce(20))
+        send(SettingsAction.SaveAndLogs.Save)
+
+        assertState { !isOpen }
+        assertCommands(
+          SettingsEffect.Command.SwitchMode(mode),
+          SettingsEffect.Command.SaveLanguage(AppLanguage.RUSSIAN),
+          SettingsEffect.Command.SaveTheme(AppTheme.LIGHT),
+          SettingsEffect.Command.SaveSyncDebounce(20),
+        )
+        assertNotifications(
+          SettingsEffect.Notification.LanguageChanged(AppLanguage.RUSSIAN),
+          SettingsEffect.Notification.ThemeChanged(AppTheme.LIGHT),
+        )
+      }
+    }
+
+  @Test
+  fun `when Save in Online mode with unchanged credentials then saves the other settings without a check`() =
+    settingsReducer.test(SettingsState()) {
+      send(openSettings)
+      send(SettingsAction.Input.SelectLanguage(AppLanguage.RUSSIAN))
+      send(SettingsAction.Input.SelectTheme(AppTheme.DARK))
+      send(SettingsAction.Input.SelectSyncDebounce(20))
       send(SettingsAction.SaveAndLogs.Save)
 
-      assertState { !isOpen }
-      assertCommandCount(5)
-      assertHasCommand<SettingsEffect.Command.SaveCredentials>()
-      assertHasCommand<SettingsEffect.Command.SwitchMode>()
-      assertHasCommand<SettingsEffect.Command.SaveLanguage>()
-      assertHasCommand<SettingsEffect.Command.SaveTheme>()
-      assertHasCommand<SettingsEffect.Command.SaveSyncDebounce> { it.seconds == 60 }
+      assertState { !isOpen && !isValidating }
+      assertCommands(
+        SettingsEffect.Command.SaveLanguage(AppLanguage.RUSSIAN),
+        SettingsEffect.Command.SaveTheme(AppTheme.DARK),
+        SettingsEffect.Command.SaveSyncDebounce(20),
+      )
+      assertNotifications(
+        SettingsEffect.Notification.LanguageChanged(AppLanguage.RUSSIAN),
+        SettingsEffect.Notification.ThemeChanged(AppTheme.DARK),
+      )
+    }
+
+  @Test
+  fun `when credentials differ only in the spaces around them then Save in Online mode starts no check`() =
+    settingsReducer.test(SettingsState()) {
+      send(openSettings.copy(baseUrl = " https://api.com", token = " secret"))
+      send(SettingsAction.Input.UpdateBaseUrl("https://api.com "))
+      send(SettingsAction.Input.UpdateToken("secret "))
+      send(SettingsAction.SaveAndLogs.Save)
+
+      assertState { !isOpen && !isValidating }
+      assertCommands(
+        SettingsEffect.Command.SaveLanguage(AppLanguage.SYSTEM),
+        SettingsEffect.Command.SaveTheme(AppTheme.SYSTEM),
+        SettingsEffect.Command.SaveSyncDebounce(45),
+      )
+    }
+
+  @Test
+  fun `when the token changed then Save in Online mode only starts a check`() =
+    settingsReducer.test(SettingsState()) {
+      send(openSettings)
+      send(SettingsAction.Input.UpdateToken("other"))
+      send(SettingsAction.SaveAndLogs.Save)
+
+      assertState { isOpen && isValidating }
+      assertCommands(SettingsEffect.Command.ValidateCredentials("https://api.com", "other", AppMode.ONLINE, validationId = 1))
+      assertNoNotifications()
+    }
+
+  @Test
+  fun `when the address changed then Save in Online mode only starts a check`() =
+    settingsReducer.test(SettingsState()) {
+      send(openSettings)
+      send(SettingsAction.Input.UpdateBaseUrl("https://other.com"))
+      send(SettingsAction.SaveAndLogs.Save)
+
+      assertState { isOpen && isValidating }
+      assertCommands(SettingsEffect.Command.ValidateCredentials("https://other.com", "secret", AppMode.ONLINE, validationId = 1))
+      assertNoNotifications()
+    }
+
+  @Test
+  fun `when Online is chosen in settings opened in another mode then Save checks even unchanged credentials`() =
+    listOf(AppMode.OFFLINE, AppMode.DEMO).forEach { openedMode ->
+      settingsReducer.test(SettingsState()) {
+        send(openSettings.copy(appMode = openedMode))
+        send(SettingsAction.Input.SelectMode(AppMode.ONLINE))
+        send(SettingsAction.SaveAndLogs.Save)
+
+        assertState { isOpen && isValidating }
+        assertCommands(SettingsEffect.Command.ValidateCredentials("https://api.com", "secret", AppMode.ONLINE, validationId = 1))
+        assertNoNotifications()
+      }
+    }
+
+  @Test
+  fun `when settings were opened in Online mode without credentials then Save still asks for them`() =
+    settingsReducer.test(SettingsState()) {
+      send(openSettings.copy(baseUrl = "", token = ""))
+      send(SettingsAction.SaveAndLogs.Save)
+
+      assertState { isOpen && validationError == CredentialValidationError.FILL_ALL_FIELDS }
+      assertNoEffects()
     }
 
   @Test
