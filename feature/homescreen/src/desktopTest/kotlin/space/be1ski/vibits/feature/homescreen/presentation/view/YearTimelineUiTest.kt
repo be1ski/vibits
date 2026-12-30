@@ -247,7 +247,7 @@ class YearTimelineUiTest {
 
   private fun yearCache(): Pair<ActivityCacheKey, CachedActivity> =
     ActivityCacheKey(year, ActivityMode.HABITS, AppMode.DEMO) to
-      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(year, ActivityMode.HABITS, memos, today)
+      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, today)(year, ActivityMode.HABITS)
 
   private fun ComposeUiTest.summary(tag: String): SemanticsNodeInteraction = onNode(hasTestTag(tag) and inSummary)
 

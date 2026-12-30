@@ -1,14 +1,11 @@
 package space.be1ski.vibits.feature.habits.domain.usecase
 
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Instant
 
 class BuildActivityDataUseCaseTest {
   private val useCase =
@@ -20,14 +17,12 @@ class BuildActivityDataUseCaseTest {
   fun `when range is week then buildWeekData returns 7 days`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
     val today = LocalDate(2024, 1, 20)
-    val timeZone = TimeZone.UTC
 
     val result =
       useCase.buildWeekData(
         configTimeline = emptyList(),
         dailyMemos = emptyMap(),
-        timeZone = timeZone,
-        memos = emptyList(),
+        counts = emptyMap(),
         range = range,
         mode = ActivityMode.POSTS,
         today = today,
@@ -43,24 +38,15 @@ class BuildActivityDataUseCaseTest {
   }
 
   @Test
-  fun `when memos exist then maxDaily is calculated correctly`() {
+  fun `when days have notes then maxDaily is the largest count`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
     val today = LocalDate(2024, 1, 20)
-    val timeZone = TimeZone.UTC
-    val memos =
-      listOf(
-        Memo(name = "memo1", content = "post 1", createTime = Instant.parse("2024-01-15T10:00:00Z")),
-        Memo(name = "memo2", content = "post 2", createTime = Instant.parse("2024-01-15T11:00:00Z")),
-        Memo(name = "memo3", content = "post 3", createTime = Instant.parse("2024-01-15T12:00:00Z")),
-        Memo(name = "memo4", content = "post 4", createTime = Instant.parse("2024-01-16T10:00:00Z")),
-      )
 
     val result =
       useCase.buildWeekData(
         configTimeline = emptyList(),
         dailyMemos = emptyMap(),
-        timeZone = timeZone,
-        memos = memos,
+        counts = mapOf(LocalDate(2024, 1, 15) to 3, LocalDate(2024, 1, 16) to 1),
         range = range,
         mode = ActivityMode.POSTS,
         today = today,
@@ -73,14 +59,12 @@ class BuildActivityDataUseCaseTest {
   fun `when mode is HABITS and no config then returns empty weeks`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
     val today = LocalDate(2024, 1, 20)
-    val timeZone = TimeZone.UTC
 
     val result =
       useCase.buildWeekData(
         configTimeline = emptyList(),
         dailyMemos = emptyMap(),
-        timeZone = timeZone,
-        memos = emptyList(),
+        counts = emptyMap(),
         range = range,
         mode = ActivityMode.HABITS,
         today = today,

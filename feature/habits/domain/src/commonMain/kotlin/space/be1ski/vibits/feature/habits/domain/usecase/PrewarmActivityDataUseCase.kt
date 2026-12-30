@@ -2,8 +2,6 @@ package space.be1ski.vibits.feature.habits.domain.usecase
 
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
@@ -20,23 +18,17 @@ class PrewarmActivityDataUseCase(
     memos: List<Memo>,
     appMode: AppMode,
     today: LocalDate,
-  ): List<PrewarmResult> {
-    val timeZone = TimeZoneContext.System.currentTimeZone()
-    val earliestDate = EarliestMemoDateUseCase(memos, timeZone) ?: return emptyList()
+  ): List<PrewarmResult> =
+    withContext(Dispatchers.Default) {
+      val timeZone = TimeZoneContext.System.currentTimeZone()
+      val earliestDate = EarliestMemoDateUseCase(memos, timeZone) ?: return@withContext emptyList()
+      val calculatePeriod = calculateActivityDataUseCase(memos, today)
 
-    val ranges = GenerateActivityRangesUseCase(earliestDate, today)
-    val modes = listOf(ActivityMode.HABITS, ActivityMode.POSTS)
-
-    return withContext(Dispatchers.Default) {
-      ranges
-        .flatMap { range ->
-          modes.map { mode ->
-            async {
-              val data = calculateActivityDataUseCase(range, mode, memos, today)
-              PrewarmResult(range, mode, appMode, data.weekData, data.configTimeline, data.successRate)
-            }
-          }
-        }.awaitAll()
+      GenerateActivityRangesUseCase(earliestDate, today).flatMap { range ->
+        ActivityMode.entries.map { mode ->
+          val data = calculatePeriod(range, mode)
+          PrewarmResult(range, mode, appMode, data.weekData, data.configTimeline, data.successRate)
+        }
+      }
     }
-  }
 }

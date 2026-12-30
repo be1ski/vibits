@@ -134,6 +134,25 @@ class MemosSortUtilsTest {
   }
 
   @Test
+  fun `when memos have equal keys then they keep their order`() {
+    val memos =
+      listOf(
+        Memo(name = "memos/no-time-2", content = "Second"),
+        Memo(name = "memos/day-b", content = "#habits/daily 2026-01-15\n\n#habits/read"),
+        Memo(name = "memos/no-time-1", content = "First"),
+        Memo(name = "memos/midnight", content = "At midnight", createTime = Instant.parse("2026-01-15T00:00:00Z")),
+        Memo(name = "memos/day-a", content = "#habits/daily 2026-01-15\n\n#habits/gym"),
+      )
+
+    val result = sortedMemos(memos)
+
+    assertEquals(
+      listOf("memos/day-b", "memos/midnight", "memos/day-a", "memos/no-time-2", "memos/no-time-1"),
+      result.map { it.name },
+    )
+  }
+
+  @Test
   fun `when createTime preferred over updateTime for regular memos`() {
     val memo =
       Memo(

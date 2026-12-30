@@ -5,15 +5,11 @@ import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 /**
- * Returns the earliest memo date in the dataset.
+ * Returns the day the first memo was written. The date in the header of a daily memo does not count: it can have a typo.
  */
 object EarliestMemoDateUseCase {
   operator fun invoke(
     memos: List<Memo>,
     timeZone: TimeZone,
-  ): LocalDate? =
-    memos
-      .mapNotNull { memo ->
-        parseDailyDateFromContent(memo.content) ?: parseMemoDate(memo, timeZone)
-      }.minOrNull()
+  ): LocalDate? = memos.mapNotNull { parseMemoDate(it, timeZone) }.minOrNull()
 }

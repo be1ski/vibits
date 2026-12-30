@@ -54,6 +54,8 @@ import space.be1ski.vibits.core.ui.SegmentedSelector
 import space.be1ski.vibits.core.ui.StatePanel
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.icons.Icons
+import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
+import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.memos.domain.model.canDeleteFromFeed
@@ -79,13 +81,16 @@ fun FeedScreen(
 ) {
   var memoToDelete by remember { mutableStateOf<Memo?>(null) }
   val pullRefreshState = rememberPullRefreshState(isRefreshing, callbacks.onRefresh)
-  val filteredMemos = FilterMemosByTypeUseCase(memos, activeFilter)
+  val filteredMemos = remember(memos, activeFilter) { FilterMemosByTypeUseCase(memos, activeFilter) }
+  val timeZone = TimeZoneContext.System.currentTimeZone()
+  val habitsTimeline = remember(memos, timeZone) { ExtractHabitsConfigUseCase(memos, timeZone) }
 
   Column(modifier = Modifier.fillMaxSize().testTag(FeedTestTags.FEED_SCREEN)) {
     FeedFilterSelector(activeFilter, callbacks.onFilterChange)
     FeedContent(
       filteredMemos = filteredMemos,
-      allMemos = memos,
+      habitsTimeline = habitsTimeline,
+      timeZone = timeZone,
       activeFilter = activeFilter,
       dateFormatter = dateFormatter,
       demoMode = demoMode,
@@ -136,7 +141,8 @@ private fun FeedFilterSelector(
 @Composable
 private fun FeedContent(
   filteredMemos: List<Memo>,
-  allMemos: List<Memo>,
+  habitsTimeline: List<HabitsConfigEntry>,
+  timeZone: TimeZone,
   activeFilter: PostFilter,
   dateFormatter: DateFormatter,
   demoMode: Boolean,
@@ -147,7 +153,6 @@ private fun FeedContent(
   pullRefreshState: androidx.compose.material.pullrefresh.PullRefreshState,
   onDeleteRequest: (Memo) -> Unit,
 ) {
-  val timeZone = TimeZoneContext.System.currentTimeZone()
   val containerModifier = if (enablePullRefresh) Modifier.pullRefresh(pullRefreshState) else Modifier
   Box(modifier = Modifier.fillMaxSize().then(containerModifier)) {
     if (filteredMemos.isEmpty()) {
@@ -164,7 +169,7 @@ private fun FeedContent(
         items(filteredMemos) { memo ->
           FeedMemoCard(
             memo = memo,
-            allMemos = allMemos,
+            habitsTimeline = habitsTimeline,
             dateFormatter = dateFormatter,
             timeZone = timeZone,
             demoMode = demoMode,
@@ -189,7 +194,7 @@ private fun FeedContent(
 @Composable
 private fun FeedMemoCard(
   memo: Memo,
-  allMemos: List<Memo>,
+  habitsTimeline: List<HabitsConfigEntry>,
   dateFormatter: DateFormatter,
   timeZone: TimeZone,
   demoMode: Boolean,
@@ -206,7 +211,13 @@ private fun FeedMemoCard(
         modifier = Modifier.weight(1f),
         verticalArrangement = Arrangement.spacedBy(Indent.x2s),
       ) {
-        MemoCardContent(memo = memo, allMemos = allMemos, dateFormatter = dateFormatter, timeZone = timeZone, demoMode = demoMode)
+        MemoCardContent(
+          memo = memo,
+          habitsTimeline = habitsTimeline,
+          dateFormatter = dateFormatter,
+          timeZone = timeZone,
+          demoMode = demoMode,
+        )
       }
       if (canDelete) {
         IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
@@ -251,7 +262,7 @@ private fun FeedDeleteConfirmation(
 @Composable
 private fun MemoCardContent(
   memo: Memo,
-  allMemos: List<Memo>,
+  habitsTimeline: List<HabitsConfigEntry>,
   dateFormatter: DateFormatter,
   timeZone: TimeZone,
   demoMode: Boolean,
@@ -261,7 +272,7 @@ private fun MemoCardContent(
       HabitsConfigCard(memo = memo, dateFormatter = dateFormatter, demoMode = demoMode)
     }
     memo.isTrackingPost -> {
-      HabitsTrackingCard(memo = memo, allMemos = allMemos, dateFormatter = dateFormatter, demoMode = demoMode)
+      HabitsTrackingCard(memo = memo, habitsTimeline = habitsTimeline, dateFormatter = dateFormatter, demoMode = demoMode)
     }
     else -> {
       val dateLabel = memoDateLabel(memo, timeZone, dateFormatter)

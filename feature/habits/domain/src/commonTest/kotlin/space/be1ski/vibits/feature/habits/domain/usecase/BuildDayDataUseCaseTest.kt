@@ -371,6 +371,28 @@ class BuildDayDataUseCaseTest {
   }
 
   @Test
+  fun `when a day is outside the period then its notes do not count`() {
+    val counts = mapOf(LocalDate(2023, 12, 31) to 5, LocalDate(2024, 1, 1) to 4, LocalDate(2024, 1, 31) to 3, LocalDate(2024, 2, 1) to 2)
+
+    val result =
+      counts.keys.map { date ->
+        useCase(
+          DayBuildContext(
+            date = date,
+            bounds = bounds,
+            mode = ActivityMode.POSTS,
+            configTimeline = emptyList(),
+            dailyMemos = emptyMap(),
+            counts = counts,
+            today = today,
+          ),
+        ).count
+      }
+
+    assertEquals(listOf(0, 4, 3, 0), result)
+  }
+
+  @Test
   fun `when mode is POSTS and no count for date then count is 0`() {
     val context =
       DayBuildContext(

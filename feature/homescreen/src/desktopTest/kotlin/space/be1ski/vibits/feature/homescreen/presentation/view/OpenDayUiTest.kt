@@ -443,7 +443,7 @@ class OpenDayUiTest {
       val range = activityRangeForAppState(appState, friday)
       val mode = if (appState.selectedScreen == Screen.STATS) ActivityMode.POSTS else ActivityMode.HABITS
       return ActivityCacheKey(range, mode, AppMode.OFFLINE) to
-        CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(range, mode, memos, friday)
+        CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, friday)(range, mode)
     }
 
     fun calendarDay(day: String): SemanticsNodeInteraction = onNode(hasClickAction() and hasText(day) and inSummary)
