@@ -74,9 +74,18 @@
     <string name="format_habits_progress">%2$d ta odatdan %1$d bajarildi</string>
     <string name="format_memos_db">Eslatmalar bazasi: %1$s</string>
     <string name="format_offline_storage">Oflayn: %1$s</string>
+    <string name="format_month_day">%2$d-%1$s</string>
+    <string name="format_month_day_year">%2$d-%1$s, %3$d</string>
+    <string name="format_month_year">%1$s, %2$d</string>
     <string name="format_quarter_label">Ch%1$d %2$d</string>
-    <string name="format_memos_count">%1$d ta eslatma</string>
-    <string name="format_memos_today">Bugun %1$d ta eslatma</string>
+    <plurals name="format_memos_count">
+        <item quantity="one">%1$d ta eslatma</item>
+        <item quantity="other">%1$d ta eslatma</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="one">Bugun %1$d ta eslatma</item>
+        <item quantity="other">Bugun %1$d ta eslatma</item>
+    </plurals>
     <string name="format_memos_this_week">Bu hafta %1$d ta eslatma</string>
     <string name="format_memos_in_month">%2$s oyida %1$d ta eslatma</string>
     <string name="format_memos_in_quarter">%2$s choragida %1$d ta eslatma</string>
@@ -85,7 +94,10 @@
     <string name="action_hide_memos">Eslatmalarni yashirish</string>
     <string name="action_write">Yozish</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d odat</string>
-    <string name="format_tooltip_memos">%1$s: %2$d ta eslatma</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="one">%1$s: %2$d ta eslatma</item>
+        <item quantity="other">%1$s: %2$d ta eslatma</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Kuzatuvni boshlash uchun odatlar konfiguratsiyasini qo'shing.</string>
@@ -130,7 +142,10 @@
     <string name="filter_regular">Oddiy</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">%1$d ziddiyat aniqlandi</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="one">%1$d ziddiyat aniqlandi</item>
+        <item quantity="other">%1$d ziddiyat aniqlandi</item>
+    </plurals>
     <string name="format_active_since">%1$s dan beri faol</string>
     <string name="msg_connection_failed">Ulanish xatosi</string>
     <string name="msg_edit_config_warning">Bu konfiguratsiyani tahrirlash barcha tarixiy ma'lumotlarga ta'sir qiladi. Yangi odatlar o'tgan kunlar uchun «bajarilmagan» deb ko'rsatiladi.</string>
@@ -277,7 +292,10 @@
     <string name="action_sync">Sinxronlash</string>
     <string name="action_keep_local">Mahalliyni saqlash</string>
     <string name="action_keep_server">Serverni saqlash</string>
-    <string name="format_pending_sync">%1$d ta kutilayotgan o'zgarish</string>
+    <plurals name="format_pending_sync">
+        <item quantity="one">%1$d ta kutilayotgan o'zgarish</item>
+        <item quantity="other">%1$d ta kutilayotgan o'zgarish</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d soniya</string>
     <string name="msg_sync_conflict">Mahalliy o'zgarishlaringiz server bilan ziddiyatda. Qaysi versiyani saqlash kerakligini tanlang.</string>
     <string name="msg_sync_failed">Sinxronlash muvaffaqiyatsiz: %1$s</string>

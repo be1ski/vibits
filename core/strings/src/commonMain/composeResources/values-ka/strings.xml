@@ -74,9 +74,18 @@
     <string name="format_habits_progress">%2$d ჩვევიდან %1$d შესრულებულია</string>
     <string name="format_memos_db">ჩანაწერების ბაზა: %1$s</string>
     <string name="format_offline_storage">ოფლაინ: %1$s</string>
+    <string name="format_month_day">%2$d %1$s</string>
+    <string name="format_month_day_year">%2$d %1$s. %3$d</string>
+    <string name="format_month_year">%1$s. %2$d</string>
     <string name="format_quarter_label">Q%1$d %2$d</string>
-    <string name="format_memos_count">%1$d ჩანაწერი</string>
-    <string name="format_memos_today">დღეს %1$d ჩანაწერი</string>
+    <plurals name="format_memos_count">
+        <item quantity="one">%1$d ჩანაწერი</item>
+        <item quantity="other">%1$d ჩანაწერი</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="one">დღეს %1$d ჩანაწერი</item>
+        <item quantity="other">დღეს %1$d ჩანაწერი</item>
+    </plurals>
     <string name="format_memos_this_week">ამ კვირაში %1$d ჩანაწერი</string>
     <string name="format_memos_in_month">%2$s თვეში %1$d ჩანაწერი</string>
     <string name="format_memos_in_quarter">%2$s კვარტალში %1$d ჩანაწერი</string>
@@ -85,7 +94,10 @@
     <string name="action_hide_memos">ჩანაწერების დამალვა</string>
     <string name="action_write">წერა</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d ჩვევა</string>
-    <string name="format_tooltip_memos">%1$s: %2$d ჩანაწერი</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="one">%1$s: %2$d ჩანაწერი</item>
+        <item quantity="other">%1$s: %2$d ჩანაწერი</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">დაამატეთ ჩვევების კონფიგურაცია თვალყურის დევნებისთვის.</string>
@@ -130,7 +142,10 @@
     <string name="filter_regular">ჩვეულებრივი</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">აღმოჩენილია %1$d კონფლიქტი</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="one">აღმოჩენილია %1$d კონფლიქტი</item>
+        <item quantity="other">აღმოჩენილია %1$d კონფლიქტი</item>
+    </plurals>
     <string name="format_active_since">აქტიური %1$s-დან</string>
     <string name="msg_connection_failed">კავშირის შეცდომა</string>
     <string name="msg_edit_config_warning">ამ კონფიგურაციის რედაქტირება ყველა ისტორიულ მონაცემზე იმოქმედებს. ახალი ჩვევები წარსულ დღეებში «შეუსრულებლად» გამოჩნდება.</string>
@@ -277,7 +292,10 @@
     <string name="action_sync">სინქრონიზაცია</string>
     <string name="action_keep_local">ლოკალური შენარჩუნება</string>
     <string name="action_keep_server">სერვერის შენარჩუნება</string>
-    <string name="format_pending_sync">%1$d მომლოდინე ცვლილება</string>
+    <plurals name="format_pending_sync">
+        <item quantity="one">%1$d მომლოდინე ცვლილება</item>
+        <item quantity="other">%1$d მომლოდინე ცვლილება</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d წმ</string>
     <string name="msg_sync_conflict">თქვენი ლოკალური ცვლილებები კონფლიქტშია სერვერთან. აირჩიეთ რომელი ვერსია შეინარჩუნოთ.</string>
     <string name="msg_sync_failed">სინქრონიზაცია ვერ მოხერხდა: %1$s</string>

@@ -74,9 +74,16 @@
     <string name="format_habits_progress">已完成 %1$d / %2$d 个习惯</string>
     <string name="format_memos_db">备忘数据库: %1$s</string>
     <string name="format_offline_storage">离线: %1$s</string>
+    <string name="format_month_day">%1$s%2$d日</string>
+    <string name="format_month_day_year">%3$d年%1$s%2$d日</string>
+    <string name="format_month_year">%2$d年%1$s</string>
     <string name="format_quarter_label">%2$d年第%1$d季度</string>
-    <string name="format_memos_count">%1$d 条备忘</string>
-    <string name="format_memos_today">今天 %1$d 条备忘</string>
+    <plurals name="format_memos_count">
+        <item quantity="other">%1$d 条备忘</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="other">今天 %1$d 条备忘</item>
+    </plurals>
     <string name="format_memos_this_week">本周 %1$d 条备忘</string>
     <string name="format_memos_in_month">%2$s %1$d 条备忘</string>
     <string name="format_memos_in_quarter">%2$s %1$d 条备忘</string>
@@ -85,7 +92,9 @@
     <string name="action_hide_memos">隐藏备忘</string>
     <string name="action_write">写</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d 习惯</string>
-    <string name="format_tooltip_memos">%1$s: %2$d 条备忘</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="other">%1$s: %2$d 条备忘</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">添加习惯配置备忘以开始跟踪。</string>
@@ -130,7 +139,9 @@
     <string name="filter_regular">普通</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">检测到 %1$d 个冲突</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="other">检测到 %1$d 个冲突</item>
+    </plurals>
     <string name="format_active_since">自 %1$s 起生效</string>
     <string name="msg_connection_failed">连接失败</string>
     <string name="msg_edit_config_warning">编辑此配置将影响所有历史数据。新习惯在过去的日期中将显示为"未完成"。</string>
@@ -277,7 +288,9 @@
     <string name="action_sync">同步</string>
     <string name="action_keep_local">保留本地</string>
     <string name="action_keep_server">保留服务器</string>
-    <string name="format_pending_sync">%1$d 个待同步更改</string>
+    <plurals name="format_pending_sync">
+        <item quantity="other">%1$d 个待同步更改</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d 秒</string>
     <string name="msg_sync_conflict">您的本地更改与服务器冲突。请选择保留哪个版本。</string>
     <string name="msg_sync_failed">同步失败：%1$s</string>

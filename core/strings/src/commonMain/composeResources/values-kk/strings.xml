@@ -74,9 +74,18 @@
     <string name="format_habits_progress">%2$d әдеттің %1$d орындалды</string>
     <string name="format_memos_db">Жазбалар базасы: %1$s</string>
     <string name="format_offline_storage">Офлайн: %1$s</string>
+    <string name="format_month_day">%2$d %1$s</string>
+    <string name="format_month_day_year">%3$d ж. %2$d %1$s</string>
+    <string name="format_month_year">%2$d ж. %1$s</string>
     <string name="format_quarter_label">Т%1$d %2$d</string>
-    <string name="format_memos_count">%1$d жазба</string>
-    <string name="format_memos_today">Бүгін %1$d жазба</string>
+    <plurals name="format_memos_count">
+        <item quantity="one">%1$d жазба</item>
+        <item quantity="other">%1$d жазба</item>
+    </plurals>
+    <plurals name="format_memos_today">
+        <item quantity="one">Бүгін %1$d жазба</item>
+        <item quantity="other">Бүгін %1$d жазба</item>
+    </plurals>
     <string name="format_memos_this_week">Осы аптада %1$d жазба</string>
     <string name="format_memos_in_month">%2$s айында %1$d жазба</string>
     <string name="format_memos_in_quarter">%2$s тоқсанында %1$d жазба</string>
@@ -85,7 +94,10 @@
     <string name="action_hide_memos">Жазбаларды жасыру</string>
     <string name="action_write">Жазу</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d әдет</string>
-    <string name="format_tooltip_memos">%1$s: %2$d жазба</string>
+    <plurals name="format_tooltip_memos">
+        <item quantity="one">%1$s: %2$d жазба</item>
+        <item quantity="other">%1$s: %2$d жазба</item>
+    </plurals>
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Бақылауды бастау үшін әдеттер конфигурациясын қосыңыз.</string>
@@ -129,7 +141,10 @@
     <string name="filter_regular">Қарапайым</string>
 
     <!-- Messages -->
-    <string name="format_conflicts_detected">%1$d қақтығыс анықталды</string>
+    <plurals name="format_conflicts_detected">
+        <item quantity="one">%1$d қақтығыс анықталды</item>
+        <item quantity="other">%1$d қақтығыс анықталды</item>
+    </plurals>
     <string name="format_active_since">%1$s бастап белсенді</string>
     <string name="msg_connection_failed">Қосылу қатесі</string>
     <string name="msg_edit_config_warning">Бұл конфигурацияны өңдеу барлық тарихи деректерге әсер етеді. Жаңа әдеттер өткен күндер үшін «орындалмаған» деп көрінеді.</string>
@@ -277,7 +292,10 @@
     <string name="action_sync">Синхрондау</string>
     <string name="action_keep_local">Жергілікті сақтау</string>
     <string name="action_keep_server">Серверді сақтау</string>
-    <string name="format_pending_sync">%1$d күтудегі өзгеріс</string>
+    <plurals name="format_pending_sync">
+        <item quantity="one">%1$d күтудегі өзгеріс</item>
+        <item quantity="other">%1$d күтудегі өзгеріс</item>
+    </plurals>
     <string name="format_sync_debounce_seconds">%1$d сек</string>
     <string name="msg_sync_conflict">Жергілікті өзгерістеріңіз сервермен қайшы келеді. Қай нұсқаны сақтау керектігін таңдаңыз.</string>
     <string name="msg_sync_failed">Синхрондау сәтсіз аяқталды: %1$s</string>

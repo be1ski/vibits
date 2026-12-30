@@ -240,6 +240,7 @@ private fun VibitsAppDialogs(
   changelogEntries?.let { entries ->
     ChangelogDialog(
       entries = entries,
+      dateFormatter = dateFormatter,
       onDismiss = onDismissChangelog,
     )
   }

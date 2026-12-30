@@ -47,6 +47,7 @@ data class WeeklyBarChartState(
   val scrollState: ScrollState,
   val showWeekdayLegend: Boolean,
   val compactHeight: Boolean,
+  val today: LocalDate,
   val modifier: Modifier = Modifier,
 )
 

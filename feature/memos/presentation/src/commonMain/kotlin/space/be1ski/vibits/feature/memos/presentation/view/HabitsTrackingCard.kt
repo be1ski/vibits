@@ -59,7 +59,7 @@ internal fun HabitsTrackingCard(
 
   if (activeConfig.isEmpty()) {
     // Fallback to plain text if no config found
-    Text(dateFormatter.monthDay(trackedDate), style = MaterialTheme.typography.labelSmall)
+    Text(dateFormatter.monthDayYear(trackedDate), style = MaterialTheme.typography.labelSmall)
     Text(memo.content, style = MaterialTheme.typography.bodyMedium)
     return
   }
@@ -75,7 +75,7 @@ internal fun HabitsTrackingCard(
       modifier = Modifier.fillMaxWidth(),
     ) {
       Text(
-        text = dateFormatter.monthDay(trackedDate),
+        text = dateFormatter.monthDayYear(trackedDate),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
