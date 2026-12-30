@@ -47,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
-import space.be1ski.vibits.core.platform.date.currentLocalDate
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_refresh
 import space.be1ski.vibits.core.strings.generated.action_restart_to_update
@@ -68,6 +67,7 @@ import space.be1ski.vibits.core.strings.generated.title_new_memo
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.icons.Icons
 import space.be1ski.vibits.core.ui.platform.hoverAware
+import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits

@@ -1,6 +1,6 @@
 package space.be1ski.vibits.core.platform.locale
 
 expect class LocaleProvider() {
-  /** @return true if a restart is required for the change to take effect */
-  fun configureLocale(language: AppLanguage): Boolean
+  /** Content composed after the call uses [language]; content already on screen has to be composed anew. */
+  fun configureLocale(language: AppLanguage)
 }

@@ -1,13 +1,20 @@
 package space.be1ski.vibits.core.platform.locale
 
+import platform.Foundation.NSUserDefaults
+
+private const val LANGUAGES_KEY = "AppleLanguages"
+
 /**
- * iOS implementation.
- * Requires restart for changes to take effect.
+ * Changes what `NSLocale.preferredLanguages` reports: Compose resources read the language there.
  */
 actual class LocaleProvider {
-  actual fun configureLocale(language: AppLanguage): Boolean {
-    // iOS requires restart to apply language changes
-    // The preference is stored and will be applied on next launch
-    return language != AppLanguage.SYSTEM
+  actual fun configureLocale(language: AppLanguage) {
+    val defaults = NSUserDefaults.standardUserDefaults
+    val localeCode = language.localeCode
+    if (localeCode == null) {
+      defaults.removeObjectForKey(LANGUAGES_KEY)
+    } else {
+      defaults.setObject(listOf(localeCode), forKey = LANGUAGES_KEY)
+    }
   }
 }

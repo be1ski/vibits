@@ -165,7 +165,6 @@
     <string name="msg_select_habit">Select at least one habit.</string>
     <string name="msg_mark_done_confirm">Mark "%1$s" as completed for %2$s?</string>
     <string name="msg_mark_not_done_confirm">Remove completion for "%1$s" on %2$s?</string>
-    <string name="msg_restart_required">Restart required to apply language change</string>
 
     <!-- Language selection -->
     <string name="language_system">System</string>

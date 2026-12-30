@@ -3,6 +3,7 @@ package space.be1ski.vibits.desktop
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -12,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.desktop.view.VibitsMenuBar
 import space.be1ski.vibits.feature.homescreen.di.AppGraph
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
@@ -27,6 +29,7 @@ fun main() {
   return application {
     val dependencies = AppGraph.createAppDependencies()
     var features by remember { mutableStateOf<AppFeatures?>(null) }
+    var appliedLanguage by remember { mutableStateOf<AppLanguage?>(null) }
     val windowState =
       rememberWindowState(
         width = 900.dp,
@@ -57,10 +60,13 @@ fun main() {
       icon = painterResource("icon.png"),
     ) {
       window.minimumSize = Dimension(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
-      features?.let { VibitsMenuBar(it) }
+      key(appliedLanguage) {
+        features?.let { VibitsMenuBar(it) }
+      }
       AppRoot(
         dependencies = dependencies,
         onFeaturesReady = { features = it },
+        onLanguageApplied = { appliedLanguage = it },
       )
     }
   }

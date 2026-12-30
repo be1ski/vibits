@@ -9,7 +9,6 @@ kotlin {
       dependencies {
         implementation(libs.kotlinx.atomicfu)
         implementation(libs.kotlinx.coroutines.core)
-        implementation(libs.kotlinx.datetime)
         implementation(libs.kotlinx.serialization.json)
         implementation(libs.ktor.client.content.negotiation)
         implementation(libs.ktor.client.core)
