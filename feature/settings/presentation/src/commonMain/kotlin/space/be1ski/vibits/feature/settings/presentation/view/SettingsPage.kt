@@ -72,12 +72,4 @@ fun SettingsPage(
       initialLogs = testLogs ?: Log.logs,
     )
   }
-
-  if (state.showResetConfirmation) {
-    ResetConfirmationDialog(
-      onConfirm = { dispatch(SettingsAction.Reset.ConfirmReset) },
-      onConfirmWithMemos = { dispatch(SettingsAction.Reset.ConfirmResetWithMemos) },
-      onDismiss = { dispatch(SettingsAction.Reset.CancelReset) },
-    )
-  }
 }

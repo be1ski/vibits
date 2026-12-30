@@ -12,6 +12,7 @@ kotlin {
         implementation(projects.feature.memos.domain)
         implementation(projects.feature.onboarding.domain)
         implementation(projects.feature.settings.domain)
+        implementation(projects.feature.sync.domain)
         implementation(libs.kotlinx.coroutines.core)
       }
     }
@@ -22,6 +23,7 @@ kotlin {
         implementation(projects.feature.mode.domain.testing)
         implementation(projects.feature.onboarding.domain.testing)
         implementation(projects.feature.settings.domain.testing)
+        implementation(projects.feature.sync.domain.testing)
       }
     }
   }

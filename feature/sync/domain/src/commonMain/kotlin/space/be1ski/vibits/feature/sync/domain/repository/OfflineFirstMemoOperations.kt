@@ -32,6 +32,12 @@ interface OfflineFirstMemoOperations {
   suspend fun getCachedMemos(): List<Memo>
 
   /**
+   * Rejected changes count too: they still hold the user's text.
+   * Waits for a local write in progress, whose change is not in the queue yet.
+   */
+  suspend fun hasUnsentChanges(): Boolean
+
+  /**
    * Clears all online mode data (cache and pending operations).
    */
   suspend fun clearOnlineData()
