@@ -5,7 +5,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemoHeader
-import kotlin.time.Instant as KtInstant
+import space.be1ski.vibits.feature.memos.domain.model.writtenAt
 
 /**
  * Parses the date of a daily memo from its [MemoHeader]; null for other memos.
@@ -21,17 +21,12 @@ internal fun contentAfterHeader(content: String): String {
 }
 
 /**
- * Parses date from memo timestamp.
+ * The day the memo was written.
  */
 fun parseMemoDate(
   memo: Memo,
   timeZone: TimeZone,
 ): LocalDate? {
-  val instant = parseMemoInstant(memo) ?: return null
+  val instant = memo.writtenAt ?: return null
   return instant.toLocalDateTime(timeZone).date
 }
-
-/**
- * Gets the timestamp from memo, preferring updateTime over createTime.
- */
-fun parseMemoInstant(memo: Memo): KtInstant? = memo.updateTime ?: memo.createTime
