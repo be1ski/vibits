@@ -7,6 +7,30 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class ActivitySummaryTest {
+  private val water = HabitConfig(tag = "water", label = "Water", color = HabitColor(0L))
+  private val gymDone = HabitStatus(tag = "gym", label = "Gym", done = true)
+  private val waterDone = HabitStatus(tag = "water", label = "Water", done = true)
+  private val waterMissed = HabitStatus(tag = "water", label = "Water", done = false)
+
+  /** One day for each list of statuses, from 1 January on. */
+  private fun weekOf(vararg statuses: List<HabitStatus>): ActivitySummary {
+    val days =
+      statuses.mapIndexed { index, dayStatuses ->
+        val done = dayStatuses.count { it.done }
+        ContributionDay(
+          date = LocalDate(2024, 1, index + 1),
+          count = done,
+          totalHabits = dayStatuses.size,
+          completionRatio = done.toFloat() / dayStatuses.size,
+          habitStatuses = dayStatuses,
+          dailyMemos = emptyList(),
+          inRange = true,
+        )
+      }
+    val week = ActivityWeek(startDate = LocalDate(2024, 1, 1), days = days, weeklyCount = days.sumOf { it.count })
+    return ActivitySummary(weeks = listOf(week), maxDaily = 2, maxWeekly = week.weeklyCount)
+  }
+
   private fun createTestData(): ActivitySummary {
     val days =
       listOf(
@@ -143,7 +167,7 @@ class ActivitySummaryTest {
   }
 
   @Test
-  fun `when forHabit with non-matching habit then returns zero counts`() {
+  fun `when forHabit with non-matching habit then its day is not tracked`() {
     val habit = HabitConfig(tag = "meditation", label = "Meditation", color = HabitColor(0L))
     val habitStatuses =
       listOf(
@@ -169,8 +193,53 @@ class ActivitySummaryTest {
     assertEquals(1, result.weeks.size)
     val day = result.weeks[0].days[0]
     assertEquals(0, day.count)
-    assertEquals(1, day.totalHabits)
+    assertEquals(0, day.totalHabits)
     assertEquals(0f, day.completionRatio)
+    assertEquals(emptyList(), day.habitStatuses)
+  }
+
+  @Test
+  fun `when a habit joins the set in the middle of the period then only the days since then are tracked`() {
+    val data =
+      weekOf(
+        listOf(gymDone),
+        listOf(gymDone),
+        listOf(gymDone, waterDone),
+        listOf(gymDone, waterMissed),
+      )
+
+    val result = data.forHabit(water)
+
+    val days = result.weeks[0].days
+    assertEquals(listOf(0 to 0, 0 to 0, 1 to 1, 0 to 1), days.map { it.count to it.totalHabits })
+    assertEquals(listOf(0f, 0f, 1f, 0f), days.map { it.completionRatio })
+    assertEquals(listOf(emptyList(), emptyList(), listOf(waterDone), listOf(waterMissed)), days.map { it.habitStatuses })
+    assertEquals(1, result.weeks[0].weeklyCount)
+  }
+
+  @Test
+  fun `when a habit was away in between then the days without it are not tracked`() {
+    val data =
+      weekOf(
+        listOf(gymDone, waterMissed),
+        listOf(gymDone),
+        listOf(gymDone, waterDone),
+      )
+
+    val result = data.forHabit(water)
+
+    val days = result.weeks[0].days
+    assertEquals(listOf(0 to 1, 0 to 0, 1 to 1), days.map { it.count to it.totalHabits })
+    assertEquals(listOf(listOf(waterMissed), emptyList(), listOf(waterDone)), days.map { it.habitStatuses })
+  }
+
+  @Test
+  fun `when a habit was renamed then its earlier days carry the present label`() {
+    val data = weekOf(listOf(HabitStatus(tag = "water", label = "Two glasses", done = true)))
+
+    val result = data.forHabit(water)
+
+    assertEquals(listOf(waterDone), result.weeks[0].days[0].habitStatuses)
   }
 
   @Test

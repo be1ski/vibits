@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -37,14 +38,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -251,7 +256,7 @@ private fun WeeklyPostsHeatmap(
     )
 
   BoxWithConstraints {
-    val labelWidth = HABIT_LABEL_WIDTH
+    val labelWidth = weekLabelWidth(maxWidth)
     val spacing = ChartDimens.spacing(compactHeight)
     val layout =
       LocalDensity.current.calculateLayout(
@@ -285,6 +290,39 @@ private fun postCountMatrix(
   return matrix
 }
 
+/** Small enough for a weekday of three letters on a screen 320 dp wide at a font scale of 2. */
+private val MIN_DAY_LABEL_SIZE = 4.sp
+
+@Composable
+private fun DayLabel(text: String) = ShrinkingLabel(text, MaterialTheme.typography.labelSmall, Modifier)
+
+@Composable
+private fun TodayLabel(weekday: String) {
+  val today = stringResource(Res.string.label_today)
+  val style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+  ShrinkingLabel(weekday, style, Modifier.semantics { stateDescription = today })
+}
+
+@Composable
+private fun ShrinkingLabel(
+  text: String,
+  style: TextStyle,
+  modifier: Modifier,
+) {
+  Text(
+    text,
+    // In em the line height and the letter spacing shrink with the font. In sp the line would stay higher than a narrow day.
+    style =
+      style.copy(
+        lineHeight = (style.lineHeight.value / style.fontSize.value).em,
+        letterSpacing = (style.letterSpacing.value / style.fontSize.value).em,
+      ),
+    modifier = modifier,
+    autoSize = TextAutoSize.StepBased(minFontSize = MIN_DAY_LABEL_SIZE, maxFontSize = style.fontSize),
+    maxLines = 1,
+  )
+}
+
 @Composable
 private fun HeatmapDayHeaders(
   weekStart: kotlinx.datetime.LocalDate,
@@ -298,7 +336,7 @@ private fun HeatmapDayHeaders(
     for (dayOffset in 0 until DAYS_IN_WEEK) {
       val date = weekStart.plus(DatePeriod(days = dayOffset))
       Box(modifier = Modifier.testTag(StatsTestTags.dayHeading(date)).size(cellSize), contentAlignment = Alignment.Center) {
-        Text(formatter.dayOfWeekShort(date.dayOfWeek), style = MaterialTheme.typography.labelSmall)
+        DayLabel(formatter.dayOfWeekShort(date.dayOfWeek))
       }
     }
   }
@@ -339,11 +377,7 @@ private fun HeatmapTimeBlocks(
           contentAlignment = Alignment.Center,
         ) {
           if (count > 0) {
-            Text(
-              count.toString(),
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
+            DayLabel(count.toString())
           }
         }
       }
@@ -363,7 +397,7 @@ private fun HeatmapDayNumbers(
     for (dayOffset in 0 until DAYS_IN_WEEK) {
       val date = weekStart.plus(DatePeriod(days = dayOffset))
       Box(modifier = Modifier.size(cellSize), contentAlignment = Alignment.Center) {
-        Text(date.day.toString(), style = MaterialTheme.typography.labelSmall)
+        DayLabel(date.day.toString())
       }
     }
   }
@@ -798,7 +832,7 @@ private fun LastSevenDaysMatrix(
     return
   }
   BoxWithConstraints(modifier = Modifier.testTag(StatsTestTags.WEEK_MATRIX)) {
-    val labelWidth = HABIT_LABEL_WIDTH
+    val labelWidth = weekLabelWidth(maxWidth)
     val spacing = ChartDimens.spacing(compactHeight)
     val layout =
       LocalDensity.current.calculateLayout(
@@ -810,7 +844,6 @@ private fun LastSevenDaysMatrix(
       )
     val cellWidth = layout.columnSize
     val cellHeight = cellWidth.coerceAtMost(MAX_MATRIX_CELL_HEIGHT_DP.dp)
-    val todayLabel = stringResource(Res.string.label_today)
     Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
       Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
         Spacer(modifier = Modifier.width(labelWidth))
@@ -819,27 +852,22 @@ private fun LastSevenDaysMatrix(
             modifier = Modifier.testTag(StatsTestTags.dayHeading(day.date)).size(width = cellWidth, height = cellHeight),
             contentAlignment = Alignment.Center,
           ) {
-            val isToday = day.date == today
-            Text(
-              formatter.dayOfWeekShort(day.date.dayOfWeek),
-              style = MaterialTheme.typography.labelSmall,
-              color = if (isToday) MaterialTheme.colorScheme.primary else Color.Unspecified,
-              fontWeight = if (isToday) FontWeight.Bold else null,
-              modifier = if (isToday) Modifier.semantics { stateDescription = todayLabel } else Modifier,
-            )
+            val weekday = formatter.dayOfWeekShort(day.date.dayOfWeek)
+            if (day.date == today) TodayLabel(weekday) else DayLabel(weekday)
           }
         }
       }
       val pendingColor = AppColors.inactiveCell.resolve()
       habits.forEach { habit ->
+        val label = habit.localizedLabel(demoMode)
         Row(
           horizontalArrangement = Arrangement.spacedBy(spacing),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Text(
-            text = habit.localizedLabel(demoMode),
+            text = label,
             style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.width(labelWidth),
           )
@@ -865,7 +893,9 @@ private fun LastSevenDaysMatrix(
                   .background(cellColor, shape = MaterialTheme.shapes.extraSmall)
                   .then(
                     if (isActive) {
-                      Modifier.clickable { onHabitClick(day.date, habit) }
+                      Modifier
+                        .toggleable(value = done, role = Role.Checkbox) { onHabitClick(day.date, habit) }
+                        .semantics { contentDescription = "$label, ${formatter.monthDay(day.date)}" }
                     } else {
                       Modifier
                     },
@@ -881,7 +911,7 @@ private fun LastSevenDaysMatrix(
             modifier = Modifier.size(width = cellWidth, height = cellHeight),
             contentAlignment = Alignment.Center,
           ) {
-            Text(day.date.day.toString(), style = MaterialTheme.typography.labelSmall)
+            DayLabel(day.date.day.toString())
           }
         }
       }
