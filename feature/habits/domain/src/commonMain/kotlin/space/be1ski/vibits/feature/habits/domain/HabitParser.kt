@@ -2,7 +2,6 @@ package space.be1ski.vibits.feature.habits.domain
 
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.domain.usecase.contentAfterHeader
 import space.be1ski.vibits.feature.memos.domain.model.MemoHeader
 import space.be1ski.vibits.feature.memos.domain.model.PostTags
@@ -55,28 +54,6 @@ fun formatHexColor(color: HabitColor): String {
  * Extracts a human-readable label from a habit tag.
  */
 fun labelFromTag(tag: String): String = tag.stripHabitPrefixes().replace('_', ' ')
-
-/**
- * Builds habit statuses for a day given the memo content and habit configurations.
- */
-fun buildHabitStatuses(
-  content: String?,
-  habits: List<HabitConfig>,
-): List<HabitStatus> {
-  val done =
-    if (content.isNullOrBlank()) {
-      emptySet()
-    } else {
-      extractCompletedHabits(content, habits.map { it.tag }.toSet())
-    }
-  return if (habits.isEmpty()) {
-    emptyList()
-  } else {
-    habits.map { habit ->
-      HabitStatus(tag = habit.tag, label = habit.label, done = done.contains(habit.tag))
-    }
-  }
-}
 
 fun extractCompletedHabits(
   content: String,

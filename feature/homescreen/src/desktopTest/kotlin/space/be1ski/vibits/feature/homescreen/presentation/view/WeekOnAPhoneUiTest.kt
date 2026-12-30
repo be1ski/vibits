@@ -1,7 +1,5 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -20,20 +18,10 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
-import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runWideUiTest
-import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
-import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityDataUseCase
-import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
-import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
-import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
-import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
 import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -152,33 +140,7 @@ class WeekOnAPhoneUiTest {
     screen: Screen,
     wideLayout: Boolean,
     density: Density,
-  ) {
-    val appState =
-      AppState(
-        appMode = AppMode.DEMO,
-        selectedScreen = screen,
-        habitsTimeRangeTab = TimeRangeTab.WEEKS,
-        postsTimeRangeTab = TimeRangeTab.WEEKS,
-        periodStartDate = today,
-      )
-    val range = activityRangeForAppState(appState, today)
-    val calculate = CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, today)
-    val features =
-      testFeatures(
-        appState = appState,
-        memosState = MemosState(memos = memos, initialDataLoaded = true),
-        habitsState =
-          HabitsState(
-            activityDataCache = ActivityMode.entries.associate { ActivityCacheKey(range, it, AppMode.DEMO) to calculate(range, it) },
-          ),
-      )
-    setContent {
-      CompositionLocalProvider(LocalDensity provides density) {
-        VibitsAppForTest(features, today = today, clock = { today }, wideLayout = wideLayout)
-      }
-    }
-    waitForIdle()
-  }
+  ) = startStatistics(memos, today, TimeRangeTab.WEEKS, periodStartDate = today, screen, wideLayout, density)
 
   private companion object {
     const val LONG_NAME = "Read twenty pages of a novel before bed without any screens"

@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.habits.domain
 
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.habits.domain.model.DailyMemoChange
+import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -27,6 +28,33 @@ class DailyMemosTest {
     vararg memos: Memo,
     marks: Map<String, Boolean>,
   ) = dailyMemoChanges(memos.toList(), date, marks)
+
+  // Statuses
+
+  @Test
+  fun `when habit was renamed to a name with a bar then its old marks are done`() {
+    val habits = parseConfigFromContent("#habits/config\n\nGym | evening | #habits/gym | #4CAF50\n")
+
+    val result = buildDayStatuses(listOf(gymInMain), habits)
+
+    assertEquals(listOf(HabitStatus("#habits/gym", "Gym | evening", done = true)), result)
+  }
+
+  @Test
+  fun `when old app wrote marks with bars in the tag then they are still done`() {
+    val habits = parseConfigFromContent("#habits/config\n\nGym | | #habits/Gym_| | #4CAF50\n| Run | #habits/|_Run | #4CAF50\n")
+    val main = main("#habits/daily 2026-12-30\n\n#habits/Gym_|_|_#4CAF50\n#habits/|_Run_|_#4CAF50\n")
+
+    val result = buildDayStatuses(listOf(main), habits)
+
+    assertEquals(
+      listOf(
+        HabitStatus("#habits/Gym_|_|_#4CAF50", "Gym", done = true),
+        HabitStatus("#habits/|_Run_|_#4CAF50", "Run", done = true),
+      ),
+      result,
+    )
+  }
 
   // Marking
 

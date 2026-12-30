@@ -5,7 +5,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -86,17 +85,15 @@ import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 
 internal object ChartDimens {
   val legendWidth = LEGEND_WIDTH_DP.dp
+  val minCell = MIN_CELL_DP.dp
 
   fun spacing(compact: Boolean): Dp = if (compact) COMPACT_SPACING_DP.dp else REGULAR_SPACING_DP.dp
-
-  fun minCell(compact: Boolean): Dp = if (compact) COMPACT_CELL_DP.dp else REGULAR_CELL_DP.dp
 }
 
 private const val LEGEND_WIDTH_DP = 26
 private const val COMPACT_SPACING_DP = 1
 private const val REGULAR_SPACING_DP = 2
-private const val COMPACT_CELL_DP = 4
-private const val REGULAR_CELL_DP = 10
+private const val MIN_CELL_DP = 4
 private const val MAX_CALENDAR_CELL_HEIGHT_DP = 44
 private const val MIN_MONTH_NAME_SP = 8
 
@@ -134,7 +131,6 @@ private data class ContributionGridLayoutState(
   val spacing: Dp,
   val legendWidth: Dp,
   val timelineLabels: List<String>,
-  val headerLabels: List<String> = emptyList(),
 )
 
 @Composable
@@ -175,27 +171,13 @@ private fun ContributionGridContent(
   interaction: ContributionGridInteractionState,
   widthPx: Int,
 ) {
-  val columns =
-    state.weekData.weeks.size
-      .coerceAtLeast(1)
+  val columns = state.weekData.weeks.size
   val spacing = ChartDimens.spacing(state.compactHeight)
-  val minCell = ChartDimens.minCell(state.compactHeight)
   val legendWidth = if (state.showWeekdayLegend) ChartDimens.legendWidth else 0.dp
-  val layout = LocalDensity.current.calculateLayout(widthPx, columns, minCell, spacing, legendWidth)
+  val layout = LocalDensity.current.calculateLayout(widthPx, columns, ChartDimens.minCell, spacing, legendWidth)
   val timelineLabels =
     remember(state.weekData.weeks, state.range, dateFormatter) {
       if (state.showTimeline) buildTimelineLabels(state.weekData.weeks, state.range, dateFormatter) else emptyList()
-    }
-  val headerLabels =
-    remember(state.weekData.weeks, state.showWeekStartHeaders) {
-      if (state.showWeekStartHeaders) {
-        state.weekData.weeks.map { week ->
-          val firstInRangeDay = week.days.firstOrNull { it.inRange }
-          firstInRangeDay?.date?.day?.toString() ?: ""
-        }
-      } else {
-        emptyList()
-      }
     }
   val cellHeight = layout.columnSize.coerceAtMost(MAX_CALENDAR_CELL_HEIGHT_DP.dp)
   val layoutState =
@@ -205,11 +187,9 @@ private fun ContributionGridContent(
       spacing = layout.spacing,
       legendWidth = legendWidth,
       timelineLabels = timelineLabels,
-      headerLabels = headerLabels,
     )
 
   Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-    ContributionGridHeaderRow(state, layoutState)
     ContributionGridWeeks(state, dateFormatter, onDaySelected, interaction, layoutState)
     ContributionGridTimelineRow(state, layoutState)
   }
@@ -224,8 +204,7 @@ private fun CalendarGridLayout(
   widthPx: Int,
 ) {
   val spacing = ChartDimens.spacing(state.compactHeight)
-  val minCell = ChartDimens.minCell(state.compactHeight)
-  val layout = LocalDensity.current.calculateLayout(widthPx, DAYS_IN_WEEK, minCell, spacing, labelWidth = 0.dp)
+  val layout = LocalDensity.current.calculateLayout(widthPx, DAYS_IN_WEEK, ChartDimens.minCell, spacing, labelWidth = 0.dp)
   val cellSize = layout.columnSize
   val cellHeight = cellSize.coerceAtMost(MAX_CALENDAR_CELL_HEIGHT_DP.dp)
 
@@ -392,7 +371,7 @@ private fun WeekColumn(
             isSelected = state.shownSelectedDay?.date == day.date,
             isHovered = interaction.hoveredDate == day.date,
             isWeekSelected = isWeekSelected,
-            showDayNumber = state.showDayNumbers,
+            showDayNumber = false,
             isToday = state.today == day.date,
             habitColor = state.habitColor,
           ),
@@ -416,56 +395,6 @@ private fun WeekColumn(
 }
 
 @Composable
-private fun ContributionGridHeaderRow(
-  state: ContributionGridState,
-  layoutState: ContributionGridLayoutState,
-) {
-  if (!state.showWeekStartHeaders) {
-    return
-  }
-  val layout = layoutState.layout
-  TimelineRow(
-    state =
-      TimelineRowState(
-        labels = layoutState.headerLabels,
-        cellSize = layout.columnSize,
-        cellHeight = layoutState.cellHeight,
-        contentWidth = layout.contentWidth,
-        spacing = layoutState.spacing,
-        legendWidth = layoutState.legendWidth,
-        useScroll = layout.useScroll,
-        scrollState = state.scrollState,
-        spanLabels = false,
-      ),
-  )
-}
-
-@Composable
-private fun ContributionGridTimelineRow(
-  state: ContributionGridState,
-  layoutState: ContributionGridLayoutState,
-) {
-  if (!state.showTimeline) {
-    return
-  }
-  val layout = layoutState.layout
-  TimelineRow(
-    state =
-      TimelineRowState(
-        labels = layoutState.timelineLabels,
-        cellSize = layout.columnSize,
-        cellHeight = layoutState.cellHeight,
-        contentWidth = layout.contentWidth,
-        spacing = layoutState.spacing,
-        legendWidth = layoutState.legendWidth,
-        useScroll = layout.useScroll,
-        scrollState = state.scrollState,
-        spanLabels = state.range is ActivityRange.Year,
-      ),
-  )
-}
-
-@Composable
 private fun ContributionGridTooltip(
   state: ContributionGridState,
   dateFormatter: DateFormatter,
@@ -473,7 +402,7 @@ private fun ContributionGridTooltip(
   onOpenDay: (() -> Unit)?,
 ) {
   val anchor = interaction.tooltipAnchor ?: return
-  val day = state.shownSelectedDay?.takeIf { state.isActiveSelection && it.date == anchor.date } ?: return
+  val day = state.shownSelectedDay?.takeIf { it.date == anchor.date } ?: return
   val positionProvider =
     remember(anchor.offset) {
       object : PopupPositionProvider {
@@ -555,7 +484,7 @@ private fun TooltipActionButtons(
     TextButton(onClick = onOpenDay) {
       Text(stringResource(Res.string.title_edit_day))
     }
-  } else if (day.totalHabits > 0 && day.inRange && !demoMode) {
+  } else if (day.totalHabits > 0 && !demoMode) {
     TextButton(onClick = onOpenDay) {
       Text(stringResource(Res.string.title_create_day))
     }
@@ -568,7 +497,6 @@ private fun DayOfWeekLegend(
   spacing: Dp,
   showAllLabels: Boolean,
 ) {
-  val labelWidth = 26.dp
   val order =
     listOf(
       DayOfWeek.MONDAY,
@@ -581,7 +509,7 @@ private fun DayOfWeekLegend(
     )
   Column(
     verticalArrangement = Arrangement.spacedBy(spacing),
-    modifier = Modifier.width(labelWidth),
+    modifier = Modifier.width(ChartDimens.legendWidth),
   ) {
     order.forEach { day ->
       Box(
@@ -610,45 +538,41 @@ private fun DayOfWeekLegend(
   }
 }
 
-private data class TimelineRowState(
-  val labels: List<String>,
-  val cellSize: Dp,
-  val cellHeight: Dp,
-  val contentWidth: Dp,
-  val spacing: Dp,
-  val legendWidth: Dp,
-  val useScroll: Boolean,
-  val scrollState: ScrollState,
-  val spanLabels: Boolean,
-)
-
 @Composable
-private fun TimelineRow(state: TimelineRowState) {
+private fun ContributionGridTimelineRow(
+  state: ContributionGridState,
+  layoutState: ContributionGridLayoutState,
+) {
+  if (!state.showTimeline) {
+    return
+  }
+  val spacing = layoutState.spacing
+  val layout = layoutState.layout
   Row(
     modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(state.spacing),
+    horizontalArrangement = Arrangement.spacedBy(spacing),
   ) {
-    if (state.legendWidth > 0.dp) {
-      Spacer(modifier = Modifier.width(state.legendWidth))
+    if (state.showWeekdayLegend) {
+      Spacer(modifier = Modifier.width(layoutState.legendWidth))
     }
     Row(
       modifier =
         Modifier
-          .width(state.contentWidth)
-          .then(if (state.useScroll) Modifier.horizontalScroll(state.scrollState) else Modifier),
-      horizontalArrangement = Arrangement.spacedBy(state.spacing),
+          .width(layout.contentWidth)
+          .then(if (layout.useScroll) Modifier.horizontalScroll(state.scrollState) else Modifier),
+      horizontalArrangement = Arrangement.spacedBy(spacing),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      if (state.spanLabels) {
-        TimelineSpans(state)
+      if (state.range is ActivityRange.Year) {
+        TimelineSpans(layoutState)
       } else {
-        state.labels.forEachIndexed { index, label ->
+        layoutState.timelineLabels.forEachIndexed { index, label ->
           Box(
             modifier =
               Modifier
                 .testTag(ContributionGridTestTags.label(index))
-                .width(state.cellSize)
-                .height(state.cellHeight + 4.dp),
+                .width(layout.columnSize)
+                .height(layoutState.cellHeight + 4.dp),
             contentAlignment = Alignment.Center,
           ) {
             if (label.isNotBlank()) {
@@ -669,20 +593,22 @@ private fun TimelineRow(state: TimelineRowState) {
  * [calculateLayout] gives cells and gaps in whole pixels, so every label starts exactly on its week.
  */
 @Composable
-private fun TimelineSpans(state: TimelineRowState) {
-  val minHeight = Modifier.heightIn(min = state.cellHeight + Indent.x3s)
+private fun TimelineSpans(layoutState: ContributionGridLayoutState) {
+  val labels = layoutState.timelineLabels
+  val cellSize = layoutState.layout.columnSize
+  val minHeight = Modifier.heightIn(min = layoutState.cellHeight + Indent.x3s)
   val style = MaterialTheme.typography.labelSmall
   val autoSize = TextAutoSize.StepBased(minFontSize = MIN_MONTH_NAME_SP.sp, maxFontSize = style.fontSize)
-  val starts = state.labels.indices.filter { state.labels[it].isNotBlank() }
-  repeat(starts.firstOrNull() ?: state.labels.size) {
-    Spacer(modifier = Modifier.width(state.cellSize))
+  val starts = labels.indices.filter { labels[it].isNotBlank() }
+  repeat(starts.firstOrNull() ?: labels.size) {
+    Spacer(modifier = Modifier.width(cellSize))
   }
   starts.forEachIndexed { position, start ->
-    val columns = (starts.getOrNull(position + 1) ?: state.labels.size) - start
-    val spanWidth = state.cellSize * columns + state.spacing * (columns - 1)
+    val columns = (starts.getOrNull(position + 1) ?: labels.size) - start
+    val spanWidth = cellSize * columns + layoutState.spacing * (columns - 1)
     Box(modifier = minHeight.width(spanWidth), contentAlignment = Alignment.CenterStart) {
       Text(
-        state.labels[start],
+        labels[start],
         modifier = Modifier.testTag(ContributionGridTestTags.label(start)),
         style = style,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -729,8 +655,8 @@ private val ContributionGridState.shownSelectedDay: ContributionDay?
 private fun ContributionCell(
   state: ContributionCellState,
   dateFormatter: DateFormatter,
-  onClick: ((IntOffset) -> Unit)?,
-  onHoverChange: ((Boolean) -> Unit)?,
+  onClick: (IntOffset) -> Unit,
+  onHoverChange: (Boolean) -> Unit,
   modifier: Modifier,
 ) {
   val day = state.day
@@ -745,7 +671,7 @@ private fun ContributionCell(
         .background(color = cellColor, shape = MaterialTheme.shapes.extraSmall)
         .border(width = border.width.value, color = border.color.value, shape = MaterialTheme.shapes.extraSmall)
         .onGloballyPositioned { coordinates = it }
-        .then(if (onHoverChange != null) Modifier.hoverAware(onHoverChange) else Modifier)
+        .hoverAware(onHoverChange)
         .then(
           if (state.enabled) {
             // Built inside this block, the texts of the hundreds of cells of a year are not built again on every hover.
@@ -838,18 +764,14 @@ private fun rememberCellBorder(state: ContributionCellState): CellBorderState {
 }
 
 private fun cellClickModifier(
-  onClick: ((IntOffset) -> Unit)?,
+  onClick: (IntOffset) -> Unit,
   coordinates: () -> LayoutCoordinates?,
 ): Modifier =
-  if (onClick != null) {
-    Modifier.clickable {
-      val coords = coordinates()
-      if (coords != null) {
-        val position = coords.positionInWindow()
-        val offset = IntOffset(position.x.toInt(), (position.y + coords.size.height).toInt())
-        onClick.invoke(offset)
-      }
+  Modifier.clickable {
+    val coords = coordinates()
+    if (coords != null) {
+      val position = coords.positionInWindow()
+      val offset = IntOffset(position.x.toInt(), (position.y + coords.size.height).toInt())
+      onClick(offset)
     }
-  } else {
-    Modifier
   }

@@ -2,10 +2,10 @@ package space.be1ski.vibits.feature.homescreen.presentation.reducer
 
 import space.be1ski.vibits.core.elm.Reducer
 import space.be1ski.vibits.core.elm.reducer
+import space.be1ski.vibits.feature.habits.domain.usecase.GetRangeBoundsUseCase
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.domain.usecase.AdjustDateForTabChangeUseCase
-import space.be1ski.vibits.feature.homescreen.domain.usecase.GetActivityRangeStartDateUseCase
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.effect.AppEffect
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
@@ -14,7 +14,7 @@ internal val timeRangeReducer: Reducer<AppAction.TimeRange, AppState, AppEffect,
   reducer { action, state ->
     when (action) {
       is AppAction.TimeRange.SetActivityRange -> {
-        state { state.copy(periodStartDate = GetActivityRangeStartDateUseCase(action.range)) }
+        state { state.copy(periodStartDate = GetRangeBoundsUseCase(action.range).start) }
       }
 
       is AppAction.TimeRange.ChangeHabitsTab -> {

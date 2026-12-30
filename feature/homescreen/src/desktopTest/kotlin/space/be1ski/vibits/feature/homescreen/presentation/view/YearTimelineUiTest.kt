@@ -206,7 +206,6 @@ class YearTimelineUiTest {
               range = year,
               selectedDay = null,
               selectedWeekStart = null,
-              isActiveSelection = false,
               scrollState = rememberScrollState(),
               compactHeight = compactHeight,
               showTimeline = true,

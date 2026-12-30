@@ -54,6 +54,7 @@ class BuildHabitDayUseCaseTest {
 
     assertNotNull(result)
     assertEquals(listOf(dailyMemo), result.dailyMemos)
+    assertTrue(result.habitStatuses.isEmpty())
     assertEquals(0, result.count)
     assertEquals(0, result.totalHabits)
     assertEquals(0f, result.completionRatio)

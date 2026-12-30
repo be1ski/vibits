@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.homescreen.domain.usecase
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.utils.date.quarterIndex
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
+import space.be1ski.vibits.feature.habits.domain.usecase.GetRangeBoundsUseCase
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 
 /**
@@ -17,12 +18,10 @@ object AdjustDateForTabChangeUseCase {
     currentDate: LocalDate,
     oldTab: TimeRangeTab,
     newTab: TimeRangeTab,
-  ): LocalDate =
-    if (oldTab.ordinal <= newTab.ordinal || oldTab == TimeRangeTab.WEEKS) {
-      currentDate
-    } else {
-      activityRangeForTab(oldTab, currentDate)?.let { GetActivityRangeEndDateUseCase(it) } ?: currentDate
-    }
+  ): LocalDate {
+    val oldRange = if (oldTab.ordinal <= newTab.ordinal) null else activityRangeForTab(oldTab, currentDate)
+    return if (oldRange == null) currentDate else GetRangeBoundsUseCase(oldRange).end
+  }
 
   private fun activityRangeForTab(
     tab: TimeRangeTab,
