@@ -2,9 +2,12 @@ package space.be1ski.vibits.feature.onboarding.presentation.view
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
@@ -43,7 +47,7 @@ fun OnboardingScreen(
     modifier =
       modifier
         .fillMaxSize()
-        .windowInsetsPadding(WindowInsets.safeDrawing),
+        .windowInsetsPadding(onboardingInsets),
     color = AppColors.background.resolve(),
   ) {
     Box(
@@ -56,6 +60,19 @@ fun OnboardingScreen(
 }
 
 private val ONBOARDING_MAX_WIDTH = 480.dp
+private val LOW_WINDOW_HEIGHT = 480.dp
+
+/**
+ * The edges that a step keeps clear of. In a low window not `safeDrawing`, which includes the keyboard: Android already moves the
+ * window for it there, and a step that also shrinks pushes the focused field out of sight.
+ */
+private val onboardingInsets: WindowInsets
+  @Composable get() =
+    if (LocalWindowInfo.current.containerDpSize.height < LOW_WINDOW_HEIGHT) {
+      WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    } else {
+      WindowInsets.safeDrawing
+    }
 
 private val OnboardingError.message: StringResource
   get() =
