@@ -25,13 +25,6 @@ internal class RoomSyncOperationStore(
     syncOperationDao().updateStatus(id, status.name)
   }
 
-  override suspend fun updateMemoName(
-    id: String,
-    memoName: String,
-  ) {
-    syncOperationDao().updateMemoName(id, memoName)
-  }
-
   override suspend fun updateContent(
     id: String,
     content: String,
@@ -56,8 +49,4 @@ internal class RoomSyncOperationStore(
   override fun observePendingCount(): Flow<Int> = syncOperationDao().observePendingCount()
 
   override fun observeFailedCount(): Flow<Int> = syncOperationDao().observeFailedCount()
-
-  override suspend fun getPendingCount(): Int = syncOperationDao().getPendingCount()
-
-  override suspend fun getFailedCount(): Int = syncOperationDao().getFailedCount()
 }

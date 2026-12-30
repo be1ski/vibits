@@ -1,4 +1,4 @@
-package space.be1ski.vibits.feature.memos.data.test
+package space.be1ski.vibits.feature.memos.domain.test
 
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
@@ -7,10 +7,6 @@ class FakeMemoCache(
   private var memos: List<Memo> = emptyList(),
 ) : MemoCache {
   var replaceCalls: Int = 0
-    private set
-  var upserted: Memo? = null
-    private set
-  var deletedName: String? = null
     private set
   var clearCalls: Int = 0
     private set
@@ -23,12 +19,10 @@ class FakeMemoCache(
   }
 
   override suspend fun upsertMemo(memo: Memo) {
-    upserted = memo
     memos = memos.filterNot { it.name == memo.name } + memo
   }
 
   override suspend fun deleteMemo(name: String) {
-    deletedName = name
     memos = memos.filterNot { it.name == name }
   }
 

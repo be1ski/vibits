@@ -217,6 +217,19 @@ class MemosReducerTest {
     }
 
   @Test
+  fun `when MemoCreated and a sync already brought the memo then there is one card with the created text`() {
+    val fromSync = Memo(name = "local_1", content = "text from the sync")
+    memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo, fromSync))) {
+      val created = fromSync.copy(content = "created text")
+
+      send(MemosAction.Crud.MemoCreated(created, null))
+
+      assertState { memos.toSet() == setOf(testMemo, created) && memos.size == 2 && !isLoading }
+      assertCommands(MemosEffect.PerformSync)
+    }
+  }
+
+  @Test
   fun `when MemoUpdated then updates memo stops loading and triggers sync`() =
     memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo))) {
       send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), null))

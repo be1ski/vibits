@@ -29,12 +29,6 @@ interface SyncOperationDao {
     status: String,
   )
 
-  @Query("UPDATE sync_operations SET memoName = :memoName WHERE id = :id")
-  suspend fun updateMemoName(
-    id: String,
-    memoName: String,
-  )
-
   // Returns number of rows affected (1 if found, 0 if not)
   @Query("UPDATE sync_operations SET content = :content WHERE id = :id AND status = 'PENDING'")
   suspend fun updateContent(
@@ -47,12 +41,6 @@ interface SyncOperationDao {
 
   @Query("DELETE FROM sync_operations WHERE status = 'SYNCED'")
   suspend fun clearSynced()
-
-  @Query("SELECT COUNT(*) FROM sync_operations WHERE status = 'PENDING'")
-  suspend fun getPendingCount(): Int
-
-  @Query("SELECT COUNT(*) FROM sync_operations WHERE status = 'FAILED'")
-  suspend fun getFailedCount(): Int
 
   @Query("DELETE FROM sync_operations")
   suspend fun clearAll()

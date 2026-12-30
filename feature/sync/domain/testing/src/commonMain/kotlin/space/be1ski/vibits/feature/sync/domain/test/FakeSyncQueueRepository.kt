@@ -7,7 +7,6 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 
-@Suppress("TooManyFunctions")
 class FakeSyncQueueRepository : SyncQueueRepository {
   val operations = mutableListOf<SyncOperation>()
   var syncStatus = SyncStatus(pendingCount = 0, failedCount = 0)
@@ -27,16 +26,6 @@ class FakeSyncQueueRepository : SyncQueueRepository {
     val index = operations.indexOfFirst { it.id == id }
     if (index >= 0) {
       operations[index] = operations[index].copy(status = status)
-    }
-  }
-
-  override suspend fun updateMemoName(
-    id: String,
-    memoName: String,
-  ) {
-    val index = operations.indexOfFirst { it.id == id }
-    if (index >= 0) {
-      operations[index] = operations[index].copy(memoName = memoName)
     }
   }
 
