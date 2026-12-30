@@ -89,21 +89,21 @@ class QueueMarksTest {
     }
 
   @Test
+  fun `when the list of the server is empty then clearing a mark queues nothing`() =
+    runTest {
+      val repository = OfflineFirstMemosRepository(FakeMemoCache(), queue, LocalWrites(FakeLocalTransaction))
+
+      assertEquals(emptyList(), repository.queueMarks(date, mapOf(a to false), isDeleteConfirmed = false))
+
+      assertEquals(emptyList(), queue.operations.toList())
+    }
+
+  @Test
   fun `when the view has only some of the marks already then only the others are queued`() =
     runTest {
       assertEquals(listOf<SaveDailyMemoResult>(SaveDailyMemoResult.Deleted("memos/day")), queueMarks(date, mapOf(a to false, b to false)))
 
       assertEquals(listOf<DayMarks?>(DayMarks(date, mapOf(a to false))), queue.operations.map { it.dayMarks() })
-    }
-
-  @Test
-  fun `when neither the cache nor the queue keeps anything then the result still has the marks`() =
-    runTest {
-      val web = OfflineFirstMemosRepository(CacheWithoutStorage, QueueWithoutStorage, LocalWrites(FakeLocalTransaction))
-
-      val results = web.queueMarks(date, mapOf(a to true), isDeleteConfirmed = true)
-
-      assertEquals(day("$a\n"), assertIs<SaveDailyMemoResult.Created>(results.single()).memo.content)
     }
 
   // ========== The question before a delete ==========

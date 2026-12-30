@@ -1,6 +1,7 @@
 plugins {
   id("vibits.kmp.library")
   id("vibits.kmp.metro")
+  alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -24,12 +25,14 @@ kotlin {
         implementation(projects.feature.sync.domain)
         implementation(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.datetime)
+        implementation(libs.kotlinx.serialization.json)
       }
     }
 
     commonTest {
       dependencies {
         implementation(projects.feature.auth.domain.testing)
+        implementation(projects.feature.memos.data)
         implementation(projects.feature.memos.domain.testing)
         implementation(projects.feature.mode.domain.testing)
         implementation(projects.feature.onboarding.domain.testing)
@@ -41,9 +44,6 @@ kotlin {
     desktopTest {
       // The migration tests build a file of an old version from its exported schema.
       resources.srcDir(rootProject.file("feature/memos/data/schemas"))
-      dependencies {
-        implementation(libs.kotlinx.serialization.json)
-      }
     }
 
     androidMain {
@@ -61,6 +61,13 @@ kotlin {
       dependsOn(nonWasmMain)
       dependencies {
         implementation(libs.androidx.sqlite.bundled)
+      }
+    }
+
+    wasmJsMain {
+      dependencies {
+        implementation(projects.feature.memos.data)
+        implementation(libs.kotlinx.browser)
       }
     }
   }

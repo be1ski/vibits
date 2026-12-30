@@ -35,7 +35,8 @@ interface OfflineFirstMemoOperations {
   suspend fun deleteMemoLocally(memo: Memo): String
 
   /**
-   * Queues habit marks of a day for sync, but only those that [getCachedMemos] does not show yet.
+   * Queues habit marks of a day for sync, but only those that [getCachedMemos] does not show yet. Without a list of the
+   * server it queues all of them.
    * Marks that wait already take them in, unless a later change would hide them.
    * @return one result for each memo of [getCachedMemos] that they change. Only [SaveDailyMemoResult.DeleteNotConfirmed],
    * and nothing queued, when one of these memos would go and the user has not agreed to that

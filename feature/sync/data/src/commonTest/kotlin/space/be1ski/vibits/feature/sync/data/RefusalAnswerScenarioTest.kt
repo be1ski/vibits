@@ -14,6 +14,7 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 
 private const val DAILY = "memos/daily"
 
@@ -107,7 +108,7 @@ class RefusalAnswerScenarioTest {
 
           val memos = if (listFails) assertIs<SyncResult.Error>(result).memos else result.settledMemos()
           assertEquals(server.memos.toSet(), memos?.toSet())
-          assertEquals(server.memos.toSet(), device.cache.readMemos().toSet())
+          assertEquals(server.memos.toSet(), assertNotNull(device.cache.readMemos()).toSet())
           assertEquals(emptyList(), device.queue.getAllOperations())
           assertEquals(emptyList(), server.triedWrites)
         }
@@ -128,7 +129,7 @@ class RefusalAnswerScenarioTest {
 
         assertEquals(setOf(dailyText("a")), device.discard().settledMemos().texts())
 
-        assertEquals(setOf(dailyText("a")), device.cache.readMemos().texts())
+        assertEquals(setOf(dailyText("a")), assertNotNull(device.cache.readMemos()).texts())
         assertEquals(emptyList(), server.triedWrites)
       }
     }

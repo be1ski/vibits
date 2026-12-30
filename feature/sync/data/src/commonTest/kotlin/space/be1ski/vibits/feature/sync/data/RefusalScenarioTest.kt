@@ -5,6 +5,7 @@ import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.domain.model.ExceededLimit
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
+import space.be1ski.vibits.feature.sync.data.internal.StorageFullException
 import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
@@ -12,11 +13,10 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import space.be1ski.vibits.feature.sync.domain.model.dayMarks
-import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
-import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -192,36 +192,26 @@ class RefusalScenarioTest {
   fun `when a refusal cannot be stored then the sync fails and nothing behind it is sent and the next sync sends it again`() =
     runTest {
       val server = FakeMemosServer(memo("memos/1", "one"), memo("memos/2", "two"))
-      val queue = QueueWithoutRefusals()
-      val device = SyncDevice(server, queue = queue)
+      val device = SyncDevice(server)
       device.syncedMemos()
       device.memos.updateMemo("memos/1", "one, refused")
       device.memos.updateMemo("memos/2", "two, edited")
-      server.refuse { "memos/1" in it }
+      val fillStorageAndRefuse = {
+        device.storage.limit = 0
+        MemosHttpException(BAD_REQUEST)
+      }
+      server.refuse(failure = fillStorageAndRefuse) { "memos/1" in it }
 
-      assertEquals("disk full", assertIs<SyncResult.Error>(device.engine.performSync()).message)
+      assertIs<StorageFullException>(assertIs<SyncResult.Error>(device.engine.performSync()).exception)
 
       assertEquals(listOf("UPDATE memos/1 one, refused"), server.triedWrites)
       assertEquals(listOf(SyncOperationStatus.IN_PROGRESS, SyncOperationStatus.PENDING), device.statuses())
-      queue.canStoreRefusals = true
+      device.storage.limit = Int.MAX_VALUE
+      server.refuse { "memos/1" in it }
       assertEquals(setOf("one, refused", "two, edited"), device.syncedMemos().texts())
       assertEquals(listOf("UPDATE memos/1 one, refused", "UPDATE memos/1 one, refused", "UPDATE memos/2 two, edited"), server.triedWrites)
       assertEquals(listOf(SyncOperationStatus.FAILED), device.statuses())
     }
-
-  private class QueueWithoutRefusals(
-    private val queue: SyncQueueRepository = FakeSyncQueueRepository(),
-  ) : SyncQueueRepository by queue {
-    var canStoreRefusals = false
-
-    override suspend fun updateStatus(
-      id: String,
-      status: SyncOperationStatus,
-    ) {
-      check(canStoreRefusals || status != SyncOperationStatus.FAILED) { "disk full" }
-      queue.updateStatus(id, status)
-    }
-  }
 
   // ========== A correction of a refused text ==========
 
@@ -308,6 +298,7 @@ class RefusalScenarioTest {
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)
+      device.syncedMemos()
       val note = device.memos.createMemo("refused note")
       device.memos.updateMemo(note.name, "corrected")
       server.refuse { it == "CREATE refused note" }
@@ -473,6 +464,7 @@ class RefusalScenarioTest {
       mapOf(false to listOf("ab"), true to emptyList()).forEach { (isDeleted, expected) ->
         val server = FakeMemosServer()
         val device = SyncDevice(server)
+        device.syncedMemos()
         device.memos.createMemo(dailyText("a"))
         device.mark("b")
         if (isDeleted) device.memos.deleteMemo(device.memos.cachedMemos().single())
@@ -497,7 +489,7 @@ class RefusalScenarioTest {
       assertEquals(listOf("abc"), device.syncedMemos().marks())
 
       assertEquals(listOf("ab"), server.memos.marks())
-      assertEquals(listOf("ab"), device.cache.readMemos().marks())
+      assertEquals(listOf("ab"), assertNotNull(device.cache.readMemos()).marks())
       assertEquals(listOf(SyncOperationStatus.PENDING), device.statuses())
       server.triedWrites.clear()
       device.syncedMemos()

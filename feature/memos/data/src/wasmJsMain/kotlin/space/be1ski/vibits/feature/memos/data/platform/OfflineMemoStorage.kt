@@ -25,6 +25,11 @@ private class WasmOfflineMemoStorage : OfflineMemoStorage {
   }
 
   override fun save(data: OfflineMemosFileDto) {
+    if (data.memos.isEmpty()) {
+      // A reset begins with this, and a full storage has no room for a new key
+      localStorage.removeItem(storageKey)
+      return
+    }
     val content = json.encodeToString(OfflineMemosFileDto.serializer(), data)
     localStorage.setItem(storageKey, content)
   }

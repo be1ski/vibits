@@ -222,13 +222,14 @@ class SyncLocalStoreTest {
     runTest {
       val delete = operation("op-delete", SyncOperationType.DELETE, "memos/1", null).copy(status = SyncOperationStatus.IN_PROGRESS)
       val edit = operation("op-edit", SyncOperationType.UPDATE, "memos/1", "Edited")
+      val other = stored.copy(name = "memos/2")
       mapOf(
-        listOf(delete, edit) to listOf(stored.copy(content = "")),
-        listOf(edit, delete) to emptyList(),
+        listOf(delete, edit) to listOf(other, stored.copy(content = "")),
+        listOf(edit, delete) to listOf(other),
       ).forEach { (operations, rows) ->
         queue.operations.clear()
         queue.operations += operations
-        val cache = FakeMemoCache(listOf(stored))
+        val cache = FakeMemoCache(listOf(other, stored))
 
         localStore(cache).completeRequest(Claim.Send(delete, DailyMemoChange.Delete("memos/1")), serverMemo = null)
 
@@ -593,21 +594,6 @@ class SyncLocalStoreTest {
 
       assertEquals(listOf(rejectedMissing), queue.operations.toList())
       assertEquals(setOf(stored, missing), cache.readMemos().toSet())
-    }
-
-  @Test
-  fun `when the cache keeps nothing then the result is still the server list with the unsent changes`() =
-    runTest {
-      queue.operations +=
-        listOf(
-          operation("op-1", SyncOperationType.UPDATE, "memos/1", "Edited"),
-          operation("op-2", SyncOperationType.DELETE, "memos/2", null),
-        )
-      val serverMemos = listOf(stored, stored.copy(name = "memos/2"), stored.copy(name = "memos/3"))
-
-      val result = localStore(CacheWithoutStorage).storeServerMemos(serverMemos)
-
-      assertEquals(mapOf("memos/1" to "Edited", "memos/3" to "Stored"), result.memos.associate { it.name to it.content })
     }
 
   @Test
