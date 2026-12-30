@@ -148,6 +148,7 @@
     </plurals>
     <string name="format_active_since">%1$s-den bäri işjeň</string>
     <string name="msg_connection_failed">Baglanşyk ýalňyşlygy</string>
+    <string name="msg_https_required">Bu salgy http ulanýar. Bu enjamda Vibits üçin https gerek.</string>
     <string name="msg_edit_config_warning">Bu konfigurasiýany redaktirlemek ähli taryhy maglumatlara täsir eder. Täze endikler öňki günler üçin «tamamlanmady» diýip görkeziler.</string>
     <string name="msg_edit_config_warning_detail">Iň gowy usul: täze konfigurasiýa dörediň. Taryhy maglumatlar köne konfigurasiýada galar, täze maglumatlar bolsa täzesini ulanar.</string>
     <string name="msg_delete_config_warning">Bu konfigurasiýany öçürmek isleýärsiňizmi? Bu ýazgy postyny ýazgylardan hemişelik aýyrar.</string>

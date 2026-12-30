@@ -148,6 +148,7 @@
     </plurals>
     <string name="format_active_since">%1$s-dən aktiv</string>
     <string name="msg_connection_failed">Əlaqə xətası</string>
+    <string name="msg_https_required">Bu ünvan http istifadə edir. Bu cihazda Vibits üçün https lazımdır.</string>
     <string name="msg_edit_config_warning">Bu konfiqurasiyanı redaktə etmək bütün tarixi məlumatlara təsir edəcək. Yeni vərdişlər əvvəlki günlər üçün «tamamlanmayıb» kimi görünəcək.</string>
     <string name="msg_edit_config_warning_detail">Ən yaxşı təcrübə: yeni konfiqurasiya yaradın. Tarixi məlumatlar köhnə konfiqurasiyada qalar, yeni məlumatlar isə yenisini istifadə edər.</string>
     <string name="msg_delete_config_warning">Bu konfiqurasiyanı silmək istədiyinizə əminsiniz? Bu, konfiqurasiya yazısını qeydlərinizdən birdəfəlik siləcək.</string>

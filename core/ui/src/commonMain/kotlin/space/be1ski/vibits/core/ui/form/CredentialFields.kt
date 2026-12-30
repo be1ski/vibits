@@ -14,6 +14,7 @@ import space.be1ski.vibits.core.strings.generated.label_access_token
 import space.be1ski.vibits.core.strings.generated.label_base_url
 import space.be1ski.vibits.core.strings.generated.msg_connection_failed
 import space.be1ski.vibits.core.strings.generated.msg_fill_all_fields
+import space.be1ski.vibits.core.strings.generated.msg_https_required
 import space.be1ski.vibits.core.strings.generated.msg_save_failed
 
 @Composable
@@ -44,5 +45,6 @@ fun credentialValidationErrorMessage(error: CredentialValidationError): String =
   when (error) {
     CredentialValidationError.FILL_ALL_FIELDS -> stringResource(Res.string.msg_fill_all_fields)
     CredentialValidationError.CONNECTION_FAILED -> stringResource(Res.string.msg_connection_failed)
+    CredentialValidationError.HTTPS_REQUIRED -> stringResource(Res.string.msg_https_required)
     CredentialValidationError.SAVE_FAILED -> stringResource(Res.string.msg_save_failed)
   }

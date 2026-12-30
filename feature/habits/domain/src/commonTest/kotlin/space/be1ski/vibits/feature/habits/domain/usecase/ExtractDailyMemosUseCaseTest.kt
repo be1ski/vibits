@@ -279,7 +279,7 @@ class ExtractDailyMemosUseCaseTest {
   }
 
   @Test
-  fun `when memo has updateTime then parseMemoInstant prefers it over createTime`() {
+  fun `when memo has createTime and updateTime then parseMemoDate takes createTime`() {
     val memo =
       createMemo(
         content = "any content",
@@ -287,9 +287,9 @@ class ExtractDailyMemosUseCaseTest {
         updateTime = KtInstant.parse("2024-01-15T15:00:00Z"),
       )
 
-    val result = parseMemoInstant(memo)
+    val result = parseMemoDate(memo, timeZone)
 
-    assertEquals(KtInstant.parse("2024-01-15T15:00:00Z"), result)
+    assertEquals(LocalDate(2024, 1, 10), result)
   }
 
   @Test

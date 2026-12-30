@@ -147,6 +147,7 @@
     </plurals>
     <string name="format_active_since">%1$s бастап белсенді</string>
     <string name="msg_connection_failed">Қосылу қатесі</string>
+    <string name="msg_https_required">Бұл мекенжай http қолданады. Осы құрылғыда Vibits үшін https қажет.</string>
     <string name="msg_edit_config_warning">Бұл конфигурацияны өңдеу барлық тарихи деректерге әсер етеді. Жаңа әдеттер өткен күндер үшін «орындалмаған» деп көрінеді.</string>
     <string name="msg_edit_config_warning_detail">Ең дұрыс тәсіл: жаңа конфигурация жасаңыз. Тарихи деректер ескі конфигурацияда қалады, ал жаңа деректер жаңасын қолданады.</string>
     <string name="msg_delete_config_warning">Бұл конфигті жойғыңыз келетініне сенімдісіз бе? Бұл конфигурация жазбасын жазбаларыңыздан біржола жояды.</string>

@@ -3,7 +3,7 @@ package space.be1ski.vibits.feature.settings.presentation.effect
 import kotlinx.coroutines.flow.Flow
 import space.be1ski.vibits.core.elm.EffectHandler
 import space.be1ski.vibits.core.elm.actions
-import space.be1ski.vibits.core.ui.form.CredentialValidationError
+import space.be1ski.vibits.core.ui.form.toCredentialValidationError
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.core.utils.logging.logName
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
@@ -31,7 +31,7 @@ class SettingsCredentialsEffectHandler(
         .onSuccess { checked -> emit(SettingsAction.Validation.ValidationSucceeded(command.validationId, checked)) }
         .onFailure {
           Log.w(TAG, "Check failed: ${it.logName()}")
-          emit(SettingsAction.Validation.ValidationFailed(command.validationId, CredentialValidationError.CONNECTION_FAILED))
+          emit(SettingsAction.Validation.ValidationFailed(command.validationId, it.toCredentialValidationError()))
         }
     }
 

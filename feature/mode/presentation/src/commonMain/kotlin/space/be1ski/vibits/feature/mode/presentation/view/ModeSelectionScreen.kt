@@ -133,7 +133,7 @@ private fun QuickOnlineDialog(
   dispatch: (ModeSelectionAction) -> Unit,
 ) {
   AlertDialog(
-    onDismissRequest = { if (!state.isBusy) dispatch(ModeSelectionAction.QuickOnline.Dismiss) },
+    onDismissRequest = { if (!state.isConnecting) dispatch(ModeSelectionAction.QuickOnline.Dismiss) },
     modifier = Modifier.testTag(ModeSelectionTestTags.QUICK_ONLINE_DIALOG),
     title = { Text(stringResource(Res.string.mode_quick_online_title)) },
     text = {
@@ -157,7 +157,7 @@ private fun QuickOnlineDialog(
     dismissButton = {
       TextButton(
         onClick = { dispatch(ModeSelectionAction.QuickOnline.Dismiss) },
-        enabled = !state.isBusy,
+        enabled = !state.isConnecting,
       ) {
         Text(stringResource(Res.string.action_cancel))
       }
@@ -179,7 +179,7 @@ private fun CredentialsSetupDialog(
       onTokenChange = { dispatch(ModeSelectionAction.Input.UpdateToken(it)) },
     )
   AlertDialog(
-    onDismissRequest = { if (!state.isBusy) dispatch(ModeSelectionAction.Dialog.Dismiss) },
+    onDismissRequest = { if (!state.isConnecting) dispatch(ModeSelectionAction.Dialog.Dismiss) },
     modifier = Modifier.testTag(ModeSelectionTestTags.CREDENTIALS_DIALOG),
     title = { Text(stringResource(Res.string.mode_online_title)) },
     text = { CredentialsSetupDialogContent(state = state, credentials = credentials) },
@@ -203,7 +203,7 @@ private fun CredentialsSetupDialog(
       }
     },
     dismissButton = {
-      TextButton(onClick = { dispatch(ModeSelectionAction.Dialog.Dismiss) }, enabled = !state.isBusy) {
+      TextButton(onClick = { dispatch(ModeSelectionAction.Dialog.Dismiss) }, enabled = !state.isConnecting) {
         Text(stringResource(Res.string.action_cancel))
       }
     },

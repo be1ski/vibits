@@ -12,6 +12,7 @@ data class ModeSelectionState(
   val token: String = "",
   val credentialsFillId: Int = 0,
   val isValidating: Boolean = false,
+  val validationId: Int = 0,
   /** The typed pair the running check or connect step was asked for. Null for the quick entry, which has none. */
   val submittedCredentials: Credentials? = null,
   /** The pair of the running connect step or of the open question. */

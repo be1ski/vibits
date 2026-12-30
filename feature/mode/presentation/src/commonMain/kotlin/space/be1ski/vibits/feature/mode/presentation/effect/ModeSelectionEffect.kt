@@ -14,11 +14,14 @@ sealed interface ModeSelectionEffect {
 
     data object InitializeFromLocalConfig : Credentials
 
-    data object UseStoredCredentialsWithValidation : Credentials
+    data class UseStoredCredentialsWithValidation(
+      val validationId: Int,
+    ) : Credentials
 
     data class ValidateCredentials(
       val baseUrl: String,
       val token: String,
+      val validationId: Int,
     ) : Credentials
 
     data class Connect(
