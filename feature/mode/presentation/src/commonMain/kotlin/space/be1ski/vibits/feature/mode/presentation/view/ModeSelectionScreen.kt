@@ -97,9 +97,9 @@ fun ModeSelectionScreen(
       Spacer(modifier = Modifier.height(Indent.l))
 
       if (wideLayout) {
-        DesktopModeSelection(dispatch = dispatch)
+        DesktopModeSelection(unsavedMode = state.unsavedMode, dispatch = dispatch)
       } else {
-        MobileModeSelection(dispatch = dispatch)
+        MobileModeSelection(unsavedMode = state.unsavedMode, dispatch = dispatch)
       }
     }
   }
@@ -246,7 +246,10 @@ private fun ConnectionError(error: CredentialValidationError) {
 }
 
 @Composable
-private fun DesktopModeSelection(dispatch: (ModeSelectionAction) -> Unit) {
+private fun DesktopModeSelection(
+  unsavedMode: AppMode?,
+  dispatch: (ModeSelectionAction) -> Unit,
+) {
   Row(
     modifier = Modifier.widthIn(max = DESKTOP_MAX_WIDTH).height(IntrinsicSize.Min),
     horizontalArrangement = Arrangement.spacedBy(Indent.m),
@@ -255,6 +258,7 @@ private fun DesktopModeSelection(dispatch: (ModeSelectionAction) -> Unit) {
       icon = Icons.Outlined.Cloud,
       title = stringResource(Res.string.mode_online_title),
       description = stringResource(Res.string.mode_online_desc),
+      isUnsaved = false,
       isPrimary = true,
       onClick = { dispatch(ModeSelectionAction.Dialog.Show) },
       modifier = Modifier.weight(1f).fillMaxHeight().testTag(ModeSelectionTestTags.ONLINE_CARD),
@@ -263,6 +267,7 @@ private fun DesktopModeSelection(dispatch: (ModeSelectionAction) -> Unit) {
       icon = Icons.Outlined.PhoneAndroid,
       title = stringResource(Res.string.mode_offline_title),
       description = stringResource(Res.string.mode_offline_desc),
+      isUnsaved = unsavedMode == AppMode.OFFLINE,
       isPrimary = false,
       onClick = { dispatch(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE)) },
       modifier = Modifier.weight(1f).fillMaxHeight().testTag(ModeSelectionTestTags.OFFLINE_CARD),
@@ -271,6 +276,7 @@ private fun DesktopModeSelection(dispatch: (ModeSelectionAction) -> Unit) {
       icon = Icons.Outlined.PlayCircle,
       title = stringResource(Res.string.mode_demo_title),
       description = stringResource(Res.string.mode_demo_desc),
+      isUnsaved = unsavedMode == AppMode.DEMO,
       isPrimary = false,
       onClick = { dispatch(ModeSelectionAction.Selection.SelectMode(AppMode.DEMO)) },
       modifier = Modifier.weight(1f).fillMaxHeight().testTag(ModeSelectionTestTags.DEMO_CARD),
@@ -283,6 +289,7 @@ private fun DesktopModeCard(
   icon: ImageVector,
   title: String,
   description: String,
+  isUnsaved: Boolean,
   isPrimary: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
@@ -320,23 +327,21 @@ private fun DesktopModeCard(
         textAlign = TextAlign.Center,
       )
       Spacer(modifier = Modifier.weight(1f))
-      Text(
-        text = description,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        minLines = DESKTOP_DESCRIPTION_MIN_LINES,
-      )
+      ModeDescription(description, isUnsaved, textAlign = TextAlign.Center, minLines = DESKTOP_DESCRIPTION_MIN_LINES)
     }
   }
 }
 
 @Composable
-private fun MobileModeSelection(dispatch: (ModeSelectionAction) -> Unit) {
+private fun MobileModeSelection(
+  unsavedMode: AppMode?,
+  dispatch: (ModeSelectionAction) -> Unit,
+) {
   ModeCard(
     icon = Icons.Outlined.Cloud,
     title = stringResource(Res.string.mode_online_title),
     description = stringResource(Res.string.mode_online_desc),
+    isUnsaved = false,
     isPrimary = true,
     onClick = { dispatch(ModeSelectionAction.Dialog.Show) },
     modifier = Modifier.testTag(ModeSelectionTestTags.ONLINE_CARD),
@@ -347,6 +352,7 @@ private fun MobileModeSelection(dispatch: (ModeSelectionAction) -> Unit) {
     icon = Icons.Outlined.PhoneAndroid,
     title = stringResource(Res.string.mode_offline_title),
     description = stringResource(Res.string.mode_offline_desc),
+    isUnsaved = unsavedMode == AppMode.OFFLINE,
     isPrimary = false,
     onClick = { dispatch(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE)) },
     modifier = Modifier.testTag(ModeSelectionTestTags.OFFLINE_CARD),
@@ -357,6 +363,7 @@ private fun MobileModeSelection(dispatch: (ModeSelectionAction) -> Unit) {
     icon = Icons.Outlined.PlayCircle,
     title = stringResource(Res.string.mode_demo_title),
     description = stringResource(Res.string.mode_demo_desc),
+    isUnsaved = unsavedMode == AppMode.DEMO,
     isPrimary = false,
     onClick = { dispatch(ModeSelectionAction.Selection.SelectMode(AppMode.DEMO)) },
     modifier = Modifier.testTag(ModeSelectionTestTags.DEMO_CARD),
@@ -369,6 +376,7 @@ private fun ModeCard(
   icon: ImageVector,
   title: String,
   description: String,
+  isUnsaved: Boolean,
   isPrimary: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
@@ -408,11 +416,7 @@ private fun ModeCard(
           style = MaterialTheme.typography.titleMedium,
         )
       }
-      Text(
-        text = description,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+      ModeDescription(description, isUnsaved, textAlign = TextAlign.Start, minLines = 1)
       val buttonModifier = Modifier.fillMaxWidth().then(buttonTag?.let { Modifier.testTag(it) } ?: Modifier)
       if (isPrimary) {
         Button(onClick = onClick, modifier = buttonModifier) { Text(title) }

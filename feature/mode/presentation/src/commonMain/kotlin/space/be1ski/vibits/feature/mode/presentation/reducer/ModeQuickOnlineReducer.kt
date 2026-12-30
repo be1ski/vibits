@@ -12,7 +12,7 @@ internal val quickOnlineReducer: Reducer<ModeSelectionAction.QuickOnline, ModeSe
   reducer { action, state ->
     when (action) {
       is ModeSelectionAction.QuickOnline.Show -> {
-        state { state.copy(showQuickOnlineDialog = true) }
+        state { state.copy(showQuickOnlineDialog = true, unsavedMode = null) }
       }
 
       is ModeSelectionAction.QuickOnline.Dismiss -> {
@@ -21,7 +21,7 @@ internal val quickOnlineReducer: Reducer<ModeSelectionAction.QuickOnline, ModeSe
 
       is ModeSelectionAction.QuickOnline.UseStoredCredentials -> {
         val validationId = state.validationId + 1
-        state { state.copy(isValidating = true, validationId = validationId, error = null) }
+        state { state.copy(isValidating = true, validationId = validationId, unsavedMode = null, error = null) }
         command(Command.UseStoredCredentialsWithValidation(validationId))
       }
     }

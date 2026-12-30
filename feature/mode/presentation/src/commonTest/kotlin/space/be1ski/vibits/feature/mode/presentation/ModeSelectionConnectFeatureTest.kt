@@ -216,6 +216,78 @@ class ModeSelectionConnectFeatureTest {
       }
     }
 
+  @Test
+  fun `when the chosen mode cannot be stored then the selection says so and stays until a choice is stored`() =
+    runTest {
+      listOf(AppMode.OFFLINE, AppMode.DEMO).forEach { mode ->
+        val device = Device(this)
+        device.appModeRepository.saveFailure = IllegalStateException("the storage is full")
+
+        device.send(ModeSelectionAction.Selection.SelectMode(mode))
+
+        device.assertNothingStored()
+        assertEquals(mode, device.state.unsavedMode)
+
+        device.appModeRepository.saveFailure = null
+        device.send(ModeSelectionAction.Selection.SelectMode(mode))
+
+        device.assertLeftFor(mode)
+        assertEquals(null, device.state.unsavedMode)
+      }
+    }
+
+  @Test
+  fun `when the quick entry opens during a save that fails then the card says it and still does after the dismissal`() =
+    runTest {
+      val device = Device(this)
+      device.appModeRepository.saveFailure = IllegalStateException("the storage is full")
+
+      device.send(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE), ModeSelectionAction.QuickOnline.Show)
+      device.assertDialogOpen(WayIn.QUICK_ENTRY)
+      assertEquals(AppMode.OFFLINE, device.state.unsavedMode)
+      assertEquals(null, device.state.error)
+
+      device.cancel(WayIn.QUICK_ENTRY)
+      assertEquals(AppMode.OFFLINE, device.state.unsavedMode)
+    }
+
+  @Test
+  fun `when the stored pair is used after a save failed behind the quick entry then the card is silent and only the dialog has an error`() =
+    runTest {
+      val device = Device(this, configured = pair)
+      device.appModeRepository.saveFailure = IllegalStateException("the storage is full")
+      device.send(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE), ModeSelectionAction.QuickOnline.Show)
+      assertEquals(AppMode.OFFLINE, device.state.unsavedMode)
+
+      device.press(WayIn.QUICK_ENTRY)
+      assertTrue(device.state.isValidating)
+      assertEquals(null, device.state.unsavedMode)
+
+      device.answerCheck(Result.success(alice))
+      assertEquals(CredentialValidationError.SAVE_FAILED, device.state.error)
+      assertEquals(null, device.state.unsavedMode)
+
+      device.cancel(WayIn.QUICK_ENTRY)
+      assertEquals(null, device.state.error)
+      assertEquals(null, device.state.unsavedMode)
+    }
+
+  @Test
+  fun `when a second mode is chosen before the app has left then the first one is stored and announced alone`() =
+    runTest {
+      val atOnce = Device(this)
+      atOnce.send(
+        ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE),
+        ModeSelectionAction.Selection.SelectMode(AppMode.DEMO),
+      )
+      atOnce.assertLeftFor(AppMode.OFFLINE)
+
+      val afterTheWrite = Device(this)
+      afterTheWrite.send(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE))
+      afterTheWrite.send(ModeSelectionAction.Selection.SelectMode(AppMode.DEMO))
+      afterTheWrite.assertLeftFor(AppMode.OFFLINE)
+    }
+
   private fun throughBothDialogs(test: suspend TestScope.(WayIn) -> Unit) = runTest { WayIn.entries.forEach { test(it) } }
 
   /** An app without a chosen mode and a stored pair, as after a reset or a lost token, over the real use cases. */
@@ -227,11 +299,11 @@ class ModeSelectionConnectFeatureTest {
   ) {
     val memoOperations = FakeOfflineFirstMemoOperations().apply { hasUnsentChangesResult = Result.success(hasUnsentChanges) }
     val credentialsRepository = FakeCredentialsRepository()
+    val appModeRepository = FakeAppModeRepository()
     val askedPairs = mutableListOf<Credentials>()
     val state: ModeSelectionState get() = feature.state.value
 
     private val onlineAccountStore = FakeOnlineAccountStore(initial = account)
-    private val appModeRepository = FakeAppModeRepository()
     private val pendingChecks = mutableListOf<CompletableDeferred<Result<ServerUser?>>>()
     private val notifications = mutableListOf<ModeSelectionEffect.Notification>()
     private val config = configured?.let { mapOf("memos.baseUrl" to it.baseUrl, "memos.token" to it.token) }.orEmpty()
@@ -243,8 +315,8 @@ class ModeSelectionConnectFeatureTest {
       testScope.runCurrent()
     }
 
-    fun send(action: ModeSelectionAction) {
-      feature.send(action)
+    fun send(vararg actions: ModeSelectionAction) {
+      actions.forEach(feature::send)
       testScope.runCurrent()
     }
 
@@ -299,10 +371,8 @@ class ModeSelectionConnectFeatureTest {
     fun assertOffline() {
       assertEquals(0, credentialsRepository.saveCount)
       assertEquals(null, onlineAccountStore.stored)
-      assertEquals(AppMode.OFFLINE, appModeRepository.storedMode)
-      assertEquals(1, appModeRepository.saveCalls)
-      assertEquals(listOf<ModeSelectionEffect.Notification>(ModeSelectionEffect.Notification.ModeSelected(AppMode.OFFLINE)), notifications)
-      assertFalse(state.showQuickOnlineDialog || state.showCredentialsDialog || state.isBusy)
+      assertLeftFor(AppMode.OFFLINE)
+      assertFalse(state.showQuickOnlineDialog || state.showCredentialsDialog || state.isValidating || state.isConnecting)
       assertEquals(null, state.error)
     }
 
@@ -316,10 +386,14 @@ class ModeSelectionConnectFeatureTest {
     fun assertConnected(account: OnlineAccount) {
       assertEquals(pair, credentialsRepository.stored)
       assertEquals(account, onlineAccountStore.stored)
-      assertEquals(AppMode.ONLINE, appModeRepository.storedMode)
-      assertEquals(1, appModeRepository.saveCalls)
-      assertEquals(listOf<ModeSelectionEffect.Notification>(ModeSelectionEffect.Notification.ModeSelected(AppMode.ONLINE)), notifications)
+      assertLeftFor(AppMode.ONLINE)
       assertFalse(state.showQuickOnlineDialog || state.showCredentialsDialog || state.showDiscardQuestion)
+    }
+
+    fun assertLeftFor(mode: AppMode) {
+      assertEquals(mode, appModeRepository.storedMode)
+      assertEquals(1, appModeRepository.saveCalls)
+      assertEquals(listOf<ModeSelectionEffect.Notification>(ModeSelectionEffect.Notification.ModeSelected(mode)), notifications)
     }
 
     private fun dependencies(): ModeSelectionDependencies {

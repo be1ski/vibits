@@ -19,7 +19,15 @@ internal val validationReducer: Reducer<ModeSelectionAction.Validation, ModeSele
           state { state.copy(error = CredentialValidationError.FILL_ALL_FIELDS) }
         } else {
           val validationId = state.validationId + 1
-          state { state.copy(isValidating = true, validationId = validationId, submittedCredentials = credentials, error = null) }
+          state {
+            state.copy(
+              isValidating = true,
+              validationId = validationId,
+              submittedCredentials = credentials,
+              unsavedMode = null,
+              error = null,
+            )
+          }
           command(Command.ValidateCredentials(credentials.baseUrl, credentials.token, validationId))
         }
       }

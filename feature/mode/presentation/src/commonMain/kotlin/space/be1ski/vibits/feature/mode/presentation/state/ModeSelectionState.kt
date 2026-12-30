@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.mode.presentation.state
 
+import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.model.trimmed
@@ -19,10 +20,15 @@ data class ModeSelectionState(
   val checked: CheckedCredentials? = null,
   val isConnecting: Boolean = false,
   val showDiscardQuestion: Boolean = false,
+  /** Stays true once the mode is stored: a choice made before the app has left would be stored but not shown. */
+  val isSavingMode: Boolean = false,
+  /** The choice that could not be stored. Its card says so. */
+  val unsavedMode: AppMode? = null,
+  /** Belongs to the dialogs. */
   val error: CredentialValidationError? = null,
 ) {
   val isBusy: Boolean
-    get() = isValidating || isConnecting
+    get() = isValidating || isConnecting || isSavingMode
 
   /** Text typed since the start was not checked: an answer about another pair than the one on the screen does not count. */
   internal val isSubmittedPairOnScreen: Boolean

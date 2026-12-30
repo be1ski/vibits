@@ -13,7 +13,7 @@ internal val dialogReducer: Reducer<ModeSelectionAction.Dialog, ModeSelectionSta
   reducer { action, state ->
     when (action) {
       is ModeSelectionAction.Dialog.Show -> {
-        state { state.copy(showCredentialsDialog = true, error = null) }
+        state { state.copy(showCredentialsDialog = true, unsavedMode = null, error = null) }
       }
 
       is ModeSelectionAction.Dialog.Dismiss -> {
