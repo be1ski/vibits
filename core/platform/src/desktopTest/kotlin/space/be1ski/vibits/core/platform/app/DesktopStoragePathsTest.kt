@@ -1,5 +1,7 @@
 package space.be1ski.vibits.core.platform.app
 
+import java.io.File
+import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -112,6 +114,49 @@ class DesktopStoragePathsTest {
       osName.contains("mac") -> assertTrue(path.contains("Library/Application Support"))
       osName.contains("win") -> assertTrue(path.contains("AppData"))
       else -> assertTrue(path.contains(".local/share"))
+    }
+  }
+
+  @Test
+  fun `when environment is not set, blank or prod then offlineMemosPath is the file of the release`() =
+    withTemporaryHome { home ->
+      System.clearProperty(envProperty)
+      assertEquals(File(home, "Documents/Vibits/memos.json").path, DesktopStoragePaths.offlineMemosPath())
+
+      listOf("", "   ", "prod", " PROD ").forEach { environment ->
+        System.setProperty(envProperty, environment)
+
+        assertEquals(File(home, "Documents/Vibits/memos.json").path, DesktopStoragePaths.offlineMemosPath(), "'$environment'")
+      }
+    }
+
+  @Test
+  fun `when environment is dev then offlineMemosPath is in a folder of its own`() =
+    withTemporaryHome { home ->
+      System.setProperty(envProperty, "dev")
+
+      assertEquals(File(home, "Documents/Vibits-dev/memos.json").path, DesktopStoragePaths.offlineMemosPath())
+    }
+
+  @Test
+  fun `when offlineMemosPath called then creates no folder`() =
+    withTemporaryHome { home ->
+      System.setProperty(envProperty, "dev")
+
+      DesktopStoragePaths.offlineMemosPath()
+
+      assertEquals(emptyList(), home.list()?.toList())
+    }
+
+  private fun withTemporaryHome(block: (File) -> Unit) {
+    val originalHome = System.getProperty("user.home")
+    val home = createTempDirectory("vibits-storage-paths").toFile()
+    System.setProperty("user.home", home.path)
+    try {
+      block(home)
+    } finally {
+      System.setProperty("user.home", originalHome)
+      home.deleteRecursively()
     }
   }
 }
