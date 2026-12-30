@@ -134,29 +134,119 @@ class ModeSelectionReducerTest {
     }
 
   @Test
-  fun `when Selection SelectMode OFFLINE then saves and notifies`() =
-    modeSelectionReducer.test(ModeSelectionState()) {
-      send(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE))
+  fun `when a mode is chosen then it is saved first and announced only when it is stored`() =
+    listOf(AppMode.OFFLINE, AppMode.DEMO).forEach { mode ->
+      modeSelectionReducer.test(ModeSelectionState()) {
+        send(ModeSelectionAction.Selection.SelectMode(mode))
+        assertCommands(Command.SaveMode(mode))
+        assertNoNotifications()
 
-      assertCommandCount(1)
-      val effect = assertHasCommand<Command.SaveMode>()
-      assertEquals(AppMode.OFFLINE, effect.mode)
-
-      val notification = assertHasNotification<Notification.ModeSelected>()
-      assertEquals(AppMode.OFFLINE, notification.mode)
+        send(ModeSelectionAction.Selection.Saved(mode))
+        assertNoCommands()
+        assertNotifications(Notification.ModeSelected(mode))
+      }
     }
 
   @Test
-  fun `when Selection SelectMode DEMO then saves and notifies`() =
+  fun `when the chosen mode cannot be stored then it is kept as unsaved until the next choice`() =
     modeSelectionReducer.test(ModeSelectionState()) {
+      send(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE))
+      send(ModeSelectionAction.Selection.SaveFailed(AppMode.OFFLINE))
+
+      assertNoEffects()
+      assertState { unsavedMode == AppMode.OFFLINE && !isBusy }
+
       send(ModeSelectionAction.Selection.SelectMode(AppMode.DEMO))
 
-      assertCommandCount(1)
-      val effect = assertHasCommand<Command.SaveMode>()
-      assertEquals(AppMode.DEMO, effect.mode)
+      assertCommands(Command.SaveMode(AppMode.DEMO))
+      assertState { unsavedMode == null }
+    }
 
-      val notification = assertHasNotification<Notification.ModeSelected>()
-      assertEquals(AppMode.DEMO, notification.mode)
+  @Test
+  fun `when a mode is chosen while the dialogs are open then they close as if dismissed and a failure is not lost with them`() =
+    modeSelectionReducer.test(
+      ModeSelectionState(
+        showCredentialsDialog = true,
+        showQuickOnlineDialog = true,
+        baseUrl = "https://api.com",
+        token = "secret",
+        error = CredentialValidationError.CONNECTION_FAILED,
+      ),
+    ) {
+      send(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE))
+
+      assertState { !showCredentialsDialog && !showQuickOnlineDialog && error == null }
+      assertState { baseUrl == "" && token == "" && credentialsFillId == 1 }
+
+      send(ModeSelectionAction.Selection.SaveFailed(AppMode.OFFLINE))
+
+      assertState { unsavedMode == AppMode.OFFLINE && !showCredentialsDialog && !showQuickOnlineDialog }
+    }
+
+  @Test
+  fun `when a dialog for Online opens after a failed choice then the failure is forgotten and a late Submit does not bring it back`() =
+    mapOf(
+      ModeSelectionAction.Dialog.Show to ModeSelectionAction.Dialog.Dismiss,
+      ModeSelectionAction.QuickOnline.Show to ModeSelectionAction.QuickOnline.Dismiss,
+    ).forEach { (open, dismiss) ->
+      modeSelectionReducer.test(ModeSelectionState()) {
+        send(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE))
+        send(ModeSelectionAction.Selection.SaveFailed(AppMode.OFFLINE))
+
+        send(open)
+        assertState { unsavedMode == null }
+
+        send(dismiss)
+        send(ModeSelectionAction.Validation.Submit)
+        assertState { error == CredentialValidationError.FILL_ALL_FIELDS && unsavedMode == null }
+      }
+    }
+
+  @Test
+  fun `when a typed pair is submitted after a failed choice then the failure is forgotten`() =
+    modeSelectionReducer.test(
+      ModeSelectionState(baseUrl = "https://api.com", token = "token123", unsavedMode = AppMode.OFFLINE),
+    ) {
+      send(ModeSelectionAction.Validation.Submit)
+
+      assertHasCommand<Command.ValidateCredentials>()
+      assertState { unsavedMode == null }
+    }
+
+  @Test
+  fun `when a mode is being stored or is stored then no other way out of the selection starts`() =
+    listOf(
+      ModeSelectionAction.Selection.SelectMode(AppMode.DEMO),
+      ModeSelectionAction.Dialog.Show,
+      ModeSelectionAction.Validation.Submit,
+    ).forEach { other ->
+      modeSelectionReducer.test(ModeSelectionState()) {
+        send(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE))
+        val saving = state
+        send(other)
+        assertNoEffects()
+        assertState(saving)
+
+        send(ModeSelectionAction.Selection.Saved(AppMode.OFFLINE))
+        val saved = state
+        send(other)
+        assertNoEffects()
+        assertState(saved)
+      }
+    }
+
+  @Test
+  fun `when nothing is being stored then a result of a save counts for nothing`() =
+    listOf(
+      ModeSelectionAction.Selection.Saved(AppMode.OFFLINE),
+      ModeSelectionAction.Selection.SaveFailed(AppMode.OFFLINE),
+    ).forEach { result ->
+      modeSelectionReducer.test(ModeSelectionState()) {
+        send(result)
+
+        assertState(ModeSelectionState())
+        assertNoEffects()
+      }
     }
 
   @Test

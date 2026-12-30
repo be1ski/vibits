@@ -19,7 +19,7 @@ val modeSelectionReducer: Reducer<ModeSelectionAction, ModeSelectionState, Comma
   }
 
 /**
- * One check or connect step at a time: a result counts only while its work runs, and nothing else starts until then.
+ * One check, connect step or save of a mode at a time: a result counts only while its work runs, and nothing else starts until then.
  * A check can be cancelled. Its request may go on in the background, but only the newest check can bring a result.
  */
 private fun ModeSelectionState.accepts(action: ModeSelectionAction): Boolean =
@@ -48,9 +48,13 @@ private fun ModeSelectionState.accepts(action: ModeSelectionAction): Boolean =
     is ModeSelectionAction.Dialog.Dismiss,
     -> !isConnecting
 
+    is ModeSelectionAction.Selection.Saved,
+    is ModeSelectionAction.Selection.SaveFailed,
+    -> isSavingMode
+
     is ModeSelectionAction.Validation.Submit,
     is ModeSelectionAction.Dialog.Show,
-    is ModeSelectionAction.Selection,
+    is ModeSelectionAction.Selection.SelectMode,
     -> !isBusy
   }
 

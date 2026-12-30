@@ -66,5 +66,13 @@ sealed interface ModeSelectionAction : Action {
     data class SelectMode(
       val mode: AppMode,
     ) : Selection
+
+    data class Saved(
+      val mode: AppMode,
+    ) : Selection
+
+    data class SaveFailed(
+      val mode: AppMode,
+    ) : Selection
   }
 }

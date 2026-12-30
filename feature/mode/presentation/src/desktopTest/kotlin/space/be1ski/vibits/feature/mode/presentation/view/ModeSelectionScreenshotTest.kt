@@ -2,8 +2,16 @@ package space.be1ski.vibits.feature.mode.presentation.view
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import space.be1ski.vibits.core.elm.test.RecordingFeature
+import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.strings.generated.Res
+import space.be1ski.vibits.core.strings.generated.msg_save_failed
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.core.ui.form.DISCARD_UNSENT_CHANGES_TEST_TAG
 import space.be1ski.vibits.core.ui.test.captureAllVariants
@@ -28,6 +36,18 @@ class ModeSelectionScreenshotTest {
       "mode_selection_default",
       assertions = { onNodeWithTag(ModeSelectionTestTags.ONLINE_CARD).assertIsDisplayed() },
     ) { ModeSelectionScreen(createFeature()) }
+
+  @Test
+  fun `when the chosen mode could not be stored then captures the message on its card`() =
+    captureAllVariants(
+      "mode_selection_save_failed",
+      assertions = {
+        val message = hasText(runBlocking { getString(Res.string.msg_save_failed) })
+        onNode(message and hasAnyAncestor(hasTestTag(ModeSelectionTestTags.OFFLINE_CARD)), useUnmergedTree = true).assertIsDisplayed()
+      },
+    ) {
+      ModeSelectionScreen(createFeature(ModeSelectionState(unsavedMode = AppMode.OFFLINE)))
+    }
 
   @Test
   fun `when quick online dialog shown then captures dialog`() =
