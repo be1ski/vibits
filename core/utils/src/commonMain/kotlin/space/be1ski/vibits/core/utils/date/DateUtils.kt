@@ -4,7 +4,19 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
+
+/**
+ * Returns today's date in the system time zone. It is a Gregorian date whatever calendar the device shows.
+ */
+fun currentLocalDate(): LocalDate =
+  Clock.System
+    .now()
+    .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
+    .date
 
 /**
  * Returns the Monday of the week containing [date].

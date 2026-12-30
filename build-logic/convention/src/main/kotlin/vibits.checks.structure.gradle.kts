@@ -224,7 +224,6 @@ fun checkFeatureLayerDependencies(
 fun checkEmptyModules(violations: MutableList<String>) {
   val allPaths = subprojects.map { it.path }.toSet()
   subprojects
-    .filter { it.path.startsWith(featureModulePrefix) || it.path.startsWith(coreModulePrefix) }
     .filter { sub -> allPaths.none { it != sub.path && it.startsWith("${sub.path}:") } }
     .forEach { sub ->
       val srcDir = sub.file("src")

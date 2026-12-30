@@ -10,10 +10,10 @@ class SaveLanguageUseCase(
   private val preferencesRepository: PreferencesRepository,
   private val localeProvider: LocaleProvider,
 ) {
-  operator fun invoke(language: AppLanguage): Boolean {
+  operator fun invoke(language: AppLanguage) {
     val currentPrefs = preferencesRepository.load()
     val updatedPrefs = currentPrefs.copy(language = language)
     preferencesRepository.save(updatedPrefs)
-    return localeProvider.configureLocale(language)
+    localeProvider.configureLocale(language)
   }
 }

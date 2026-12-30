@@ -166,7 +166,6 @@
     <string name="msg_select_habit">Azyndan bir endik saýlaň.</string>
     <string name="msg_mark_done_confirm">«%1$s» %2$s üçin ýerine ýetirilen diýip bellesinmi?</string>
     <string name="msg_mark_not_done_confirm">%2$s güni «%1$s» belligini aýyrmak isleýärsiňizmi?</string>
-    <string name="msg_restart_required">Dil üýtgemesini ulanmak üçin täzeden başlamaly</string>
 
     <!-- Language selection -->
     <string name="language_system">Ulgam</string>
