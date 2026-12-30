@@ -20,11 +20,6 @@ private class WasmSyncOperationStore : SyncOperationStore {
     status: SyncOperationStatus,
   ) = Unit
 
-  override suspend fun updateMemoName(
-    id: String,
-    memoName: String,
-  ) = Unit
-
   override suspend fun updateContent(
     id: String,
     content: String,
@@ -39,8 +34,4 @@ private class WasmSyncOperationStore : SyncOperationStore {
   override fun observePendingCount(): Flow<Int> = flowOf(0)
 
   override fun observeFailedCount(): Flow<Int> = flowOf(0)
-
-  override suspend fun getPendingCount(): Int = 0
-
-  override suspend fun getFailedCount(): Int = 0
 }

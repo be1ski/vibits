@@ -14,7 +14,9 @@ data class SyncOperation(
     kotlin.time.Clock.System
       .now(),
   val status: SyncOperationStatus = SyncOperationStatus.PENDING,
-)
+) {
+  val isUnsent: Boolean get() = status == SyncOperationStatus.PENDING || status == SyncOperationStatus.IN_PROGRESS
+}
 
 /**
  * Type of sync operation.

@@ -23,9 +23,6 @@ kotlin {
 
   jvm("desktop")
 
-  // NOTE: WasmJS/iOS targets are defined but DON'T COMPILE until Kotlin 2.3.20+
-  // Metro's @ContributesBinding doesn't work cross-module on native/wasm.
-  // See root build.gradle.kts for details.
   @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
   wasmJs {
     browser()

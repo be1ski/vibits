@@ -29,7 +29,7 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
       is MemosAction.Sync.SyncCompleted -> {
         state {
           state.copy(
-            memos = action.memos,
+            memos = sortedMemos(action.memos),
             memosRevision = state.memosRevision + 1,
             isSyncing = false,
             syncConflicts = emptyList(),
