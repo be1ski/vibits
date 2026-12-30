@@ -173,6 +173,14 @@ jobs:
           APP_VERSION: ${{ needs.resolve-version.outputs.version }}
         run: ./gradlew :app:android:assembleRelease -PappVersion=${APP_VERSION#v}
 
+      - name: Upload R8 mapping
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: Vibits-${{ needs.resolve-version.outputs.version }}-mapping
+          path: app/android/build/outputs/mapping/release/mapping.txt
+          retention-days: 90
+
       - name: Rename APK
         env:
           APP_VERSION: ${{ needs.resolve-version.outputs.version }}
