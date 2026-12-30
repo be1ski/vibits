@@ -90,7 +90,7 @@ class MemosEffectHandlerTest {
         }
       val handler = createHandler(memosRepository = memosRepo)
 
-      val actions = handler(MemosEffect.CreateMemo(content = "test", attemptId = null)).toList()
+      val actions = handler(MemosEffect.CreateMemo(content = "test", attemptId = 1)).toList()
 
       assertEquals(1, actions.size)
       assertTrue(actions[0] is MemosAction.Crud.OperationFailed)

@@ -192,6 +192,10 @@ private suspend fun MemosRepository.shownMemo(name: String): Memo = cachedMemos(
 internal suspend fun FakeMemosServer.twoDevices(): Pair<SyncDevice, SyncDevice> =
   SyncDevice(this).also { it.syncedMemos() } to SyncDevice(this).also { it.syncedMemos() }
 
+/** The texts that the next sync sends: a failed one leaves what it has sent in the queue as well. */
+internal suspend fun SyncDevice.waitingTexts(): List<String?> =
+  queue.getAllOperations().filter { it.status == SyncOperationStatus.PENDING }.map { it.content }
+
 /** A sync that ends without a question. */
 internal suspend fun SyncDevice.syncedMemos(): List<Memo> = engine.performSync().settledMemos()
 

@@ -7,8 +7,6 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 
 interface SyncEngine {
-  val isSyncing: Boolean
-
   suspend fun performSync(): SyncResult
 
   /**

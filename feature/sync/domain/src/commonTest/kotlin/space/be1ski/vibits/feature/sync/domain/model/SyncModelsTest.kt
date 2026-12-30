@@ -12,22 +12,15 @@ class SyncModelsTest {
   // ========== SyncStatus Tests ==========
 
   @Test
-  fun `SyncStatus hasPendingOperations returns true when pendingCount greater than zero`() {
-    val status = SyncStatus(pendingCount = 5)
-    assertTrue(status.hasPendingOperations)
+  fun `SyncStatus hasPendingOperations is true only when pendingCount is greater than zero`() {
+    assertTrue(SyncStatus(pendingCount = 1).hasPendingOperations)
+    assertFalse(SyncStatus(pendingCount = 0, refused = listOf(refused)).hasPendingOperations)
   }
 
   @Test
-  fun `SyncStatus hasPendingOperations returns false when pendingCount is zero`() {
-    val status = SyncStatus(pendingCount = 0, refused = listOf(refused))
-    assertFalse(status.hasPendingOperations)
-  }
-
-  @Test
-  fun `SyncStatus is empty by default`() {
-    val status = SyncStatus()
-    assertEquals(0, status.pendingCount)
-    assertEquals(emptyList(), status.refused)
+  fun `SyncStatus hasRefusedChanges is true only when an operation is refused`() {
+    assertTrue(SyncStatus(refused = listOf(refused)).hasRefusedChanges)
+    assertFalse(SyncStatus(pendingCount = 1).hasRefusedChanges)
   }
 
   // ========== SyncOperation Tests ==========

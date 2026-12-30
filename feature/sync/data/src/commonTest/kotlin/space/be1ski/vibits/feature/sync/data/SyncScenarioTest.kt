@@ -10,6 +10,7 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
+import space.be1ski.vibits.feature.sync.domain.model.DayMarks
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
@@ -94,7 +95,7 @@ class SyncScenarioTest {
       assertEquals(listOf("abc"), result.marks())
       assertEquals(listOf("abc"), device.memos.cachedMemos().marks())
       assertEquals(listOf("ab"), server.memos.marks())
-      assertEquals(1, device.queue.getPendingOperations().size)
+      assertEquals(listOf(DayMarks(DAY, mapOf("#habits/c" to true)).toContent()), device.waitingTexts())
 
       device.syncedMemos()
       assertEquals(listOf("abc"), server.memos.marks())
@@ -160,7 +161,7 @@ class SyncScenarioTest {
       val result = device.syncedMemos()
 
       assertEquals(setOf("edited", "sent", "late"), result.texts())
-      assertEquals(listOf("edited", "late"), device.queue.getPendingOperations().map { it.content })
+      assertEquals(listOf("edited", "late"), device.waitingTexts())
       device.syncedMemos()
       assertEquals(setOf("edited", "sent", "late"), server.memos.texts())
     }
@@ -200,7 +201,7 @@ class SyncScenarioTest {
       assertEquals(expected, result.memos?.textsByName())
       assertEquals(expected, device.memos.cachedMemos().textsByName())
       assertEquals(listOf("CREATE sent"), server.acceptedWrites)
-      assertEquals(listOf("edited"), device.queue.getPendingOperations().map { it.content })
+      assertEquals(listOf("edited"), device.waitingTexts())
     }
 
   @Test
@@ -221,7 +222,7 @@ class SyncScenarioTest {
       assertEquals(1, server.fetches - fetchesBefore)
       assertEquals(expected, result.textsByName())
       assertEquals(expected, device.memos.cachedMemos().textsByName())
-      assertEquals(listOf("unsent change"), device.queue.getPendingOperations().map { it.content })
+      assertEquals(listOf("unsent change"), device.waitingTexts())
     }
 
   @Test
@@ -492,7 +493,7 @@ class SyncScenarioTest {
       assertEquals(listOf("CREATE first", "CREATE second"), server.acceptedWrites)
       assertEquals(setOf("first", "second, edited"), result.texts())
       assertEquals(setOf("first", "second, edited"), device.memos.cachedMemos().texts())
-      assertEquals(listOf("second, edited"), device.queue.getPendingOperations().map { it.content })
+      assertEquals(listOf("second, edited"), device.waitingTexts())
 
       device.syncedMemos()
 
@@ -811,7 +812,7 @@ class SyncScenarioTest {
 
       assertIs<SyncResult.Error>(device.engine.performSync())
       assertEquals(listOf("note"), server.memos.map { it.content })
-      assertEquals(listOf("edited"), device.queue.getPendingOperations().map { it.content })
+      assertEquals(listOf("edited"), device.waitingTexts())
 
       server.writeFailure = { null }
       assertEquals(listOf("edited"), device.syncedMemos().map { it.content })
@@ -846,7 +847,7 @@ class SyncScenarioTest {
     }
 
   @Test
-  fun `when marks are set, all removed and set again before the first sync then the server has one memo of the day`() =
+  fun `when marks are set and all removed and set again before the first sync then the server has one memo of the day`() =
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)

@@ -48,7 +48,6 @@ data class MemosState(
 ) {
   val hasCredentials: Boolean get() = baseUrl.isNotBlank() && token.isNotBlank()
   val needsCredentials: Boolean get() = !isOfflineMode && !hasCredentials
-  val hasPendingSync: Boolean get() = syncStatus.hasPendingOperations
   val hasSyncConflicts: Boolean get() = syncConflicts.isNotEmpty()
   val createDialogSaving: Boolean get() = createDialogAttemptId != null
   val editDialogSaving: Boolean get() = editDialogAttemptId != null

@@ -137,7 +137,7 @@ class SyncOperationApplierTest {
     }
 
   @Test
-  fun `when every try fails then the failure is in the result, the operation is PENDING and the next one is not sent`() =
+  fun `when every try fails then the failure is in the result and the operation is PENDING and the next one is not sent`() =
     runTest {
       listOf(withoutRetries to 1, withRetries to 4).forEach { (retryConfig, tries) ->
         queue.operations.clear()
@@ -218,7 +218,7 @@ class SyncOperationApplierTest {
   }
 
   @Test
-  fun `when the name of marks is taken and the server refuses the new list then they are PENDING, not rejected`() =
+  fun `when the name of marks is taken and the server refuses the new list then they are PENDING and not rejected`() =
     runTest {
       server.archived += memo("memos/day", "archived")
 

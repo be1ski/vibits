@@ -101,7 +101,7 @@ class DesktopSidebarUiTest {
     val memo = Memo(name = "memos/1", content = "Buy milk")
     memosReducer.test(MemosState(baseUrl = "https://memos.example", token = "token-1")) {
       send(MemosAction.Loading.LoadMemos)
-      send(MemosAction.Crud.MemoCreated(memo, attemptId = null))
+      send(MemosAction.Crud.MemoCreated(memo, attemptId = 1))
       sidebarTest(memosState = state) { onNodeWithContentDescription("Refresh").assertIsNotEnabled() }
 
       send(MemosAction.Loading.RemoteMemosLoaded(listOf(memo), conflicts = emptyList()))

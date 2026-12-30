@@ -87,7 +87,7 @@ class MemoDraftsSnapshotTest {
   }
 
   @Test
-  fun `when the user is the same or one of the two, or its time of creation, is not known then the edits are there too`() {
+  fun `when the user is the same or one of the two or its time of creation is not known then the edits are there too`() {
     val server = MemosState(baseUrl = "https://a.example", token = "token-1")
     val aliceWithoutTime = alice.copy(createTime = null)
     listOf(

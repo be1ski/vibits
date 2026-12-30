@@ -19,7 +19,7 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
         val updatedMemos = sortedMemos(state.memos.filterNot { it.name == action.memo.name } + action.memo)
         state {
           val created = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1)
-          if (state.createDialogAttemptId.isSameAttempt(action.attemptId)) {
+          if (state.createDialogAttemptId == action.attemptId) {
             created.copy(showCreateDialog = false, createDialogContent = "", createDialogAttemptId = null)
           } else {
             created
@@ -37,7 +37,7 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
         val updatedMemos = sortedMemos(otherMemos + action.memo)
         state {
           val updated = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1)
-          if (state.editDialogAttemptId.isSameAttempt(action.attemptId)) {
+          if (state.editDialogAttemptId == action.attemptId) {
             updated.copy(showEditDialog = false, editDialogContent = "", editDialogMemo = null, editDialogAttemptId = null)
           } else {
             updated
@@ -69,16 +69,14 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
 
       is MemosAction.Crud.OperationFailed -> {
         state {
-          when {
-            state.createDialogAttemptId.isSameAttempt(action.attemptId) ->
-              state.copy(createDialogAttemptId = null, createDialogFailed = true)
-            state.editDialogAttemptId.isSameAttempt(action.attemptId) ->
-              state.copy(editDialogAttemptId = null, editDialogFailed = true)
+          when (action.attemptId) {
+            // A dialog that is not saving has no attempt either and must not take the failure of a deletion.
+            null -> state.copy(writeFailure = action.failure)
+            state.createDialogAttemptId -> state.copy(createDialogAttemptId = null, createDialogFailed = true)
+            state.editDialogAttemptId -> state.copy(editDialogAttemptId = null, editDialogFailed = true)
             else -> state.copy(writeFailure = action.failure)
           }
         }
       }
     }
   }
-
-private fun Int?.isSameAttempt(attemptId: Int?): Boolean = this != null && this == attemptId
