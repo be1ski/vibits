@@ -87,7 +87,7 @@ private fun rememberStatsScreenDerived(
       cached.habitsConfigTimeline.lastOrNull()?.habits ?: emptyList()
     }
   val timeZone = remember { TimeZone.currentSystemDefault() }
-  val todayData = rememberTodayData(state.memos, cached.habitsConfigTimeline, timeZone, state.today)
+  val todayData = rememberTodayData(state.memos, cached.habitsConfigTimeline, state.today)
 
   val showLast7DaysMatrix =
     activityMode == ActivityMode.HABITS &&
@@ -157,12 +157,11 @@ private class TodayData(
 private fun rememberTodayData(
   memos: List<Memo>,
   habitsConfigTimeline: List<HabitsConfigEntry>,
-  timeZone: TimeZone,
   today: kotlinx.datetime.LocalDate,
 ): TodayData {
   val todayMemo =
-    remember(memos, timeZone, today) {
-      ExtractDailyMemosUseCase.forDate(memos, timeZone, today)
+    remember(memos, today) {
+      ExtractDailyMemosUseCase.forDate(memos, today)
     }
   val todayConfig =
     remember(habitsConfigTimeline, today) {

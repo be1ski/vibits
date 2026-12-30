@@ -8,14 +8,23 @@ import space.be1ski.vibits.feature.memos.domain.model.MemoHeader
 import space.be1ski.vibits.feature.memos.domain.model.PostTags
 import space.be1ski.vibits.feature.memos.domain.model.stripHabitPrefixes
 
+/**
+ * Whitespace for use inside a character class. `\s` alone has the no-break space only on Android.
+ * `\p{Z}` goes first: the regex engine of iOS and Web misreads `[^\s\p{Z}]`.
+ */
+private const val WHITESPACE = "\\p{Z}\\s"
+
 /** Regex for matching whitespace sequences (for tag normalization). */
-private val WHITESPACE_REGEX = Regex("\\s+")
+private val WHITESPACE_REGEX = Regex("[$WHITESPACE]+")
 
-/** Regex for matching checkbox format: "- \[x\] habit", "* \[X\] habit" or "- \[ \] habit". */
-private val CHECKBOX_REGEX = Regex("^\\s*[-*]\\s*\\[([ xX])\\]\\s+(.+)$")
+private val UNCHECKED_CHECKBOX_REGEX = Regex("^\\s*[-*]\\s*\\[ \\]")
 
-/** Regex for extracting habit tags from content. */
-private val HABIT_TAG_REGEX = Regex("${PostTags.HABITS_PREFIX}[^\\s]+")
+/**
+ * Regex for a whole habit tag with either prefix and the whitespace after it.
+ * A tag starts a line or follows whitespace; inside a word or a link it is text.
+ */
+internal val HABIT_TAG_REGEX =
+  Regex("(?<![^$WHITESPACE])(?:${PostTags.HABITS_PREFIX}|${PostTags.HABIT_PREFIX})[^$WHITESPACE]+[$WHITESPACE]*")
 
 // Hex color format constants
 private const val HEX_RGB_LENGTH = 6
@@ -123,40 +132,29 @@ fun buildHabitStatuses(
   }
 }
 
-/**
- * Extracts completed habits from memo content.
- * Supports both checkbox format and plain tag format.
- */
 fun extractCompletedHabits(
   content: String,
   habits: Set<String>,
-): Set<String> {
-  val checkboxes = content.lineSequence().mapNotNull { CHECKBOX_REGEX.find(it) }.toList()
-  val doneTags =
-    if (checkboxes.isEmpty()) {
-      extractHabitTagsFromContent(content)
-    } else {
-      checkboxes
-        .filter { it.groupValues[1].isNotBlank() }
-        .flatMap { checkbox -> HABIT_TAG_REGEX.findAll(checkbox.groupValues[2]).map { it.value } }
-        .toSet()
-    }
-  return doneTags.intersect(habits)
+): Set<String> = extractDoneHabitTags(content).intersect(habits)
+
+/**
+ * Extracts done habit tags after the [MemoHeader] marker (the whole content when there is no header):
+ * every tag that is not on an unchecked checkbox, in the canonical PostTags.HABITS_PREFIX format.
+ */
+fun extractDoneHabitTags(content: String): Set<String> {
+  val body = MemoHeader.parse(content)?.body ?: content
+  return body
+    .lineSequence()
+    .filterNot { UNCHECKED_CHECKBOX_REGEX.containsMatchIn(it) }
+    .flatMap { HABIT_TAG_REGEX.findAll(it) }
+    .map { canonicalMarkTag(it.value) }
+    .toSet()
 }
 
 /**
- * Extracts all habit tags below the [MemoHeader] (the whole content when there is no header).
+ * Replaces the leading prefix of a [HABIT_TAG_REGEX] match with PostTags.HABITS_PREFIX; the rest of the tag stays as it is.
  */
-fun extractHabitTagsFromContent(content: String?): Set<String> {
-  if (content.isNullOrBlank()) {
-    return emptySet()
-  }
-  val body = MemoHeader.parse(content)?.body ?: content
-  return HABIT_TAG_REGEX
-    .findAll(body)
-    .map { it.value }
-    .toSet()
-}
+internal fun canonicalMarkTag(match: String): String = PostTags.HABITS_PREFIX + match.trim().substringAfter('/')
 
 /**
  * Parses habit configurations from a memo's content.

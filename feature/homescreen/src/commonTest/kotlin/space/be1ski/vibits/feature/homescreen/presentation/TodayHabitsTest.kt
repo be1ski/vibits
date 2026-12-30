@@ -16,7 +16,7 @@ class TodayHabitsTest {
 
   @Test
   fun `when the date changed before the source updated then the editor opens on the click date`() {
-    val action = todayEditorAction(fixture.timeline, fixture.memos, TimeZone.UTC, LocalDate(2026, 11, 30))
+    val action = todayEditorAction(fixture.timeline, fixture.memos, LocalDate(2026, 11, 30))
 
     assertEquals(LocalDate(2026, 11, 30), action?.day?.date)
     assertEquals(listOf("#habits/exercise", "#habits/water"), action?.config?.map { it.tag })
@@ -29,7 +29,7 @@ class TodayHabitsTest {
 
   @Test
   fun `when the click date has no config then no editor opens`() {
-    assertNull(todayEditorAction(fixture.timeline, fixture.memos, TimeZone.UTC, LocalDate(2026, 10, 1)))
+    assertNull(todayEditorAction(fixture.timeline, fixture.memos, LocalDate(2026, 10, 1)))
   }
 }
 

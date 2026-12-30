@@ -107,6 +107,11 @@ class HabitParserTest {
   }
 
   @Test
+  fun `when tag has a no-break space then replaces it with underscore`() {
+    assertEquals("#habits/morning_run", normalizeHabitTag("morning\u00A0run"))
+  }
+
+  @Test
   fun `when tag has cyrillic characters then preserves them`() {
     assertEquals("#habits/фывфывфывфыв", normalizeHabitTag("фывфывфывфыв"))
   }
@@ -157,18 +162,90 @@ class HabitParserTest {
   }
 
   @Test
-  fun `when checkbox format mixed with tags then prefers checkboxes`() {
+  fun `when checkboxes are mixed with plain tags then checked and plain habits are done`() {
     val content =
       """
+      #habits/daily 2026-12-30
+
       - [x] #habits/exercise
+      - [ ] #habits/meditation
       #habits/reading
       """.trimIndent()
-    val habits = setOf("#habits/exercise", "#habits/reading")
+    val habits = setOf("#habits/exercise", "#habits/meditation", "#habits/reading")
 
     val result = extractCompletedHabits(content, habits)
 
-    // Should only find exercise because checkboxes take precedence
-    assertEquals(setOf("#habits/exercise"), result)
+    assertEquals(setOf("#habits/exercise", "#habits/reading"), result)
+  }
+
+  @Test
+  fun `when tag has singular habit prefix then counts it as the habits tag`() {
+    val content = "#habits/daily 2026-12-30\n\n#habit/gym\n- [x] #habit/read\n- [ ] #habit/water\n"
+
+    val result = extractCompletedHabits(content, setOf("#habits/gym", "#habits/read", "#habits/water"))
+
+    assertEquals(setOf("#habits/gym", "#habits/read"), result)
+  }
+
+  @Test
+  fun `when tag has two prefixes then only the leading one is replaced`() {
+    val content = "#habits/daily 2026-12-30\n\n#habits/gym\n#habits/#habit/gym\n#habit/#habits/read\n#habit/water\n"
+
+    val result = extractDoneHabitTags(content)
+
+    assertEquals(setOf("#habits/gym", "#habits/#habit/gym", "#habits/#habits/read", "#habits/water"), result)
+  }
+
+  @Test
+  fun `when checkboxes have CRLF line endings then unchecked habit is not done`() {
+    val content = "#habits/daily 2026-12-30\r\n\r\n- [x] #habits/gym\r\n- [ ] #habits/read\r\n#habits/water\r\n"
+
+    val result = extractCompletedHabits(content, setOf("#habits/gym", "#habits/read", "#habits/water"))
+
+    assertEquals(setOf("#habits/gym", "#habits/water"), result)
+  }
+
+  @Test
+  fun `when tag is inside a link or a word then it is text`() {
+    val content = "#habits/daily 2026-12-30\n\nsee https://example.org/log#habits/gym for notes\nfoo#habit/read\n#habits/water\n"
+
+    val result = extractCompletedHabits(content, setOf("#habits/gym", "#habits/read", "#habits/water"))
+
+    assertEquals(setOf("#habits/water"), result)
+  }
+
+  @Test
+  fun `when tag follows a bracket without a space then it is text`() {
+    val content = "#habits/daily 2026-12-30\n\n- [x]#habits/gym\n[ ]#habit/read\nsee https://[::1]#habits/water for notes\n#habits/art\n"
+
+    val result = extractCompletedHabits(content, setOf("#habits/gym", "#habits/read", "#habits/water", "#habits/art"))
+
+    assertEquals(setOf("#habits/art"), result)
+  }
+
+  @Test
+  fun `when no-break space follows a box then the box decides`() {
+    val content = "#habits/daily 2026-12-30\n\n- [ ]\u00A0#habit/gym\n- [x]\u00A0#habits/water\n"
+
+    val result = extractCompletedHabits(content, setOf("#habits/gym", "#habits/water"))
+
+    assertEquals(setOf("#habits/water"), result)
+  }
+
+  @Test
+  fun `when no-break space is between tags then both are done`() {
+    val content = "#habits/daily 2026-12-30\n\n#habit/gym\u00A0#habits/read\n"
+
+    val result = extractCompletedHabits(content, setOf("#habits/gym", "#habits/read"))
+
+    assertEquals(setOf("#habits/gym", "#habits/read"), result)
+  }
+
+  @Test
+  fun `when no-break space follows a tag then the rest is text`() {
+    val result = extractDoneHabitTags("#habits/daily 2026-12-30\n\n#habits/morning\u00A0run\n")
+
+    assertEquals(setOf("#habits/morning"), result)
   }
 
   @Test
@@ -181,13 +258,13 @@ class HabitParserTest {
     assertTrue(result.isEmpty())
   }
 
-  // extractHabitTagsFromContent tests
+  // extractDoneHabitTags tests
 
   @Test
   fun `when content has habit tags then extracts them`() {
     val content = "#habits/exercise #habits/meditation"
 
-    val result = extractHabitTagsFromContent(content)
+    val result = extractDoneHabitTags(content)
 
     assertEquals(setOf("#habits/exercise", "#habits/meditation"), result)
   }
@@ -196,7 +273,7 @@ class HabitParserTest {
   fun `when content has daily tag then excludes it`() {
     val content = "#habits/daily 2024-01-15 #habits/exercise"
 
-    val result = extractHabitTagsFromContent(content)
+    val result = extractDoneHabitTags(content)
 
     assertEquals(setOf("#habits/exercise"), result)
   }
@@ -205,7 +282,7 @@ class HabitParserTest {
   fun `when daily memo has daily walk tag then extracts it`() {
     val content = "#habits/daily 2026-11-29\n\n#habits/daily_walk\n"
 
-    val result = extractHabitTagsFromContent(content)
+    val result = extractDoneHabitTags(content)
 
     assertEquals(setOf("#habits/daily_walk"), result)
   }
@@ -214,7 +291,7 @@ class HabitParserTest {
   fun `when daily marker has different case then excludes it`() {
     val content = "#habits/DAILY 2026-11-29\n#habits/exercise"
 
-    val result = extractHabitTagsFromContent(content)
+    val result = extractDoneHabitTags(content)
 
     assertEquals(setOf("#habits/exercise"), result)
   }
@@ -243,7 +320,7 @@ class HabitParserTest {
   fun `when daily memo lists habit named daily then extracts its tag`() {
     val content = "#habits/daily 2026-11-29\n\n#habits/daily\n#habits/exercise\n"
 
-    val result = extractHabitTagsFromContent(content)
+    val result = extractDoneHabitTags(content)
 
     assertEquals(setOf("#habits/daily", "#habits/exercise"), result)
   }
@@ -269,14 +346,8 @@ class HabitParserTest {
   }
 
   @Test
-  fun `when content is null then returns empty set`() {
-    val result = extractHabitTagsFromContent(null)
-    assertTrue(result.isEmpty())
-  }
-
-  @Test
   fun `when content is blank then returns empty set`() {
-    val result = extractHabitTagsFromContent("   ")
+    val result = extractDoneHabitTags("   ")
     assertTrue(result.isEmpty())
   }
 

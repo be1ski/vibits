@@ -61,7 +61,7 @@ class CelebrationUiTest {
   ): Day {
     val daily = noonUtcMemo("memos/d", "#habits/daily $date\n\n#habits/exercise", date)
     val memos = if (done) listOf(config, daily) else listOf(config)
-    return Day(date, buildTodayHabits(timeline, memos, TimeZone.UTC, date))
+    return Day(date, buildTodayHabits(timeline, memos, date))
   }
 
   private fun justCompletedValues(

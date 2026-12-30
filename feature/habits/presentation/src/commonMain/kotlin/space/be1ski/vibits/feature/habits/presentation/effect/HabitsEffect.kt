@@ -1,7 +1,8 @@
 package space.be1ski.vibits.feature.habits.presentation.effect
 
 import kotlinx.datetime.LocalDate
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.domain.model.HabitTag
+import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 
 sealed interface HabitsEffect {
@@ -12,14 +13,12 @@ sealed interface HabitsEffect {
   sealed interface Activity : HabitsEffect
 
   /**
-   * Toggle a single habit for a specific date.
-   * The use case will read current memo state, apply the toggle, and save.
-   * This ensures atomic read-modify-write operations even with rapid toggles.
+   * Sets [marks] of a day and leaves its other marks alone. [memoName] is the memo the user opened, null when there was none.
    */
-  data class ToggleDailyHabit(
+  data class SaveDailyMarks(
     val date: LocalDate,
-    val habitTag: String,
-    val habitsConfig: List<HabitConfig>,
+    val marks: Map<HabitTag, IsSelected>,
+    val memoName: String?,
   ) : Memo
 
   data class CreateMemo(

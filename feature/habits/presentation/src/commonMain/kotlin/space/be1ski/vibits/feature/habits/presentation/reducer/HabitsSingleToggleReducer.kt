@@ -8,8 +8,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 
 /**
  * Sub-reducer for single habit toggle from matrix.
- * Uses ToggleDailyHabit effect which atomically reads current state,
- * applies the toggle, and saves - preventing race conditions.
+ * Sends the value the dialog showed, not an inversion of the stored one, so a repeated confirm changes nothing.
  */
 internal val singleToggleReducer: Reducer<HabitsAction.SingleToggle, HabitsState, HabitsEffect, Nothing> =
   reducer { action, state ->
@@ -28,18 +27,9 @@ internal val singleToggleReducer: Reducer<HabitsAction.SingleToggle, HabitsState
       is HabitsAction.SingleToggle.ConfirmSingleHabitToggle -> {
         val day = state.singleToggleDay ?: return@reducer
         val habitTag = state.singleToggleHabitTag ?: return@reducer
-        val config = state.singleToggleConfig
-
-        // Use atomic toggle operation that reads current state from cache
-        // This prevents race conditions when rapidly toggling multiple habits
+        val isDone = day.habitStatuses.any { it.tag == habitTag && it.done }
         state { state.copy(isLoading = true) }
-        command(
-          HabitsEffect.ToggleDailyHabit(
-            date = day.date,
-            habitTag = habitTag,
-            habitsConfig = config,
-          ),
-        )
+        command(HabitsEffect.SaveDailyMarks(date = day.date, marks = mapOf(habitTag to !isDone), memoName = day.dailyMemo?.name))
       }
 
       is HabitsAction.SingleToggle.CancelSingleHabitToggle -> {

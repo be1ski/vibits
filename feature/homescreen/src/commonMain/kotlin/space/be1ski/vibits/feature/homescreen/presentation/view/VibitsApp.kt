@@ -11,7 +11,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.platform.date.currentLocalDate
 import space.be1ski.vibits.core.ui.celebration.CelebrationAnimation
 import space.be1ski.vibits.core.ui.celebration.CelebrationOverlay
@@ -44,9 +43,8 @@ internal fun VibitsApp(
   val habitsState by features.habits.state.collectAsState()
   val settingsState by features.settings.state.collectAsState()
 
-  val timeZone = remember { TimeZone.currentSystemDefault() }
   val habitsTimeline = rememberHabitsConfigTimeline(memosState.memos)
-  val todayHabits = rememberTodayHabits(habitsTimeline, memosState.memos, timeZone, today)
+  val todayHabits = rememberTodayHabits(habitsTimeline, memosState.memos, today)
 
   val celebrationAnimation = rememberCelebrationState(todayHabits, today, justFinishedOnboarding)
   val changelogEntries = rememberChangelogEntries(config)

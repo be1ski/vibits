@@ -126,7 +126,7 @@ class TodayMarkerUiTest {
     val weekData =
       BuildActivityDataUseCase(BuildDayDataUseCase()).buildWeekData(
         configTimeline = configTimeline,
-        dailyMemos = ExtractDailyMemosUseCase(memos, TimeZone.UTC),
+        dailyMemos = ExtractDailyMemosUseCase(memos),
         timeZone = TimeZone.UTC,
         memos = memos,
         range = week,
