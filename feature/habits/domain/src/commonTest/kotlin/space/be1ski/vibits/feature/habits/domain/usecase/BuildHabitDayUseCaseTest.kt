@@ -1,8 +1,8 @@
 package space.be1ski.vibits.feature.habits.domain.usecase
 
 import kotlinx.datetime.LocalDate
-import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -14,17 +14,46 @@ class BuildHabitDayUseCaseTest {
 
   @Test
   fun `when there are neither habits nor a memo then returns null`() {
-    assertNull(useCase(LocalDate(2024, 1, 15), emptyList(), dailyMemo = null))
+    assertNull(useCase(LocalDate(2024, 1, 15), emptyList(), dailyMemos = emptyList()))
+  }
+
+  @Test
+  fun `when a day has two memos then a habit done in either is done and in none is not`() {
+    val habits = listOf("gym", "read", "water").map { HabitConfig(tag = "#habits/$it", label = it) }
+    val memos =
+      listOf(
+        Memo("memos/1", "#habits/daily 2026-12-30\n\n#habits/gym\n- [ ] #habits/read\n"),
+        Memo("memos/2", "#habits/daily 2026-12-30\n\n#habits/read\n- [ ] #habits/water\n"),
+      )
+
+    val result = assertNotNull(useCase(LocalDate(2026, 12, 30), habits, memos))
+
+    assertEquals(listOf(true, true, false), result.habitStatuses.map { it.done })
+    assertEquals(2, result.count)
+    assertEquals(memos, result.dailyMemos)
+  }
+
+  @Test
+  fun `when a day has two memos then their headers do not mark a habit called daily`() {
+    val memos =
+      listOf(
+        Memo("memos/1", "#habits/daily 2026-12-30\n\n#habits/gym\n"),
+        Memo("memos/2", "#habits/daily 2026-12-30\n\n#habits/read\n"),
+      )
+
+    val result = assertNotNull(useCase(LocalDate(2026, 12, 30), listOf(HabitConfig(tag = "#habits/daily", label = "Daily")), memos))
+
+    assertEquals(listOf(false), result.habitStatuses.map { it.done })
   }
 
   @Test
   fun `when there is a memo without habits then returns a day with the memo and nothing to count`() {
-    val dailyMemo = DailyMemo(name = "test", content = "#daily 2024-01-15\nknee hurts")
+    val dailyMemo = Memo(name = "test", content = "#daily 2024-01-15\nknee hurts")
 
-    val result = useCase(LocalDate(2024, 1, 15), emptyList(), dailyMemo)
+    val result = useCase(LocalDate(2024, 1, 15), emptyList(), listOf(dailyMemo))
 
     assertNotNull(result)
-    assertEquals(dailyMemo, result.dailyMemo)
+    assertEquals(listOf(dailyMemo), result.dailyMemos)
     assertEquals(0, result.count)
     assertEquals(0, result.totalHabits)
     assertEquals(0f, result.completionRatio)
@@ -39,12 +68,12 @@ class BuildHabitDayUseCaseTest {
         HabitConfig(tag = "#habits/reading", label = "Reading"),
       )
     val dailyMemo =
-      DailyMemo(
+      Memo(
         name = "test",
         content = "#daily 2024-01-15\n#habits/exercise\n#habits/reading",
       )
 
-    val result = useCase(date, habitsConfig, dailyMemo)
+    val result = useCase(date, habitsConfig, listOf(dailyMemo))
 
     assertNotNull(result)
     assertEquals(date, result.date)
@@ -64,12 +93,12 @@ class BuildHabitDayUseCaseTest {
         HabitConfig(tag = "#habits/meditation", label = "Meditation"),
       )
     val dailyMemo =
-      DailyMemo(
+      Memo(
         name = "test",
         content = "#daily 2024-01-15\n#habits/exercise",
       )
 
-    val result = useCase(date, habitsConfig, dailyMemo)
+    val result = useCase(date, habitsConfig, listOf(dailyMemo))
 
     assertNotNull(result)
     assertEquals(1, result.count)
@@ -85,12 +114,12 @@ class BuildHabitDayUseCaseTest {
         HabitConfig(tag = "#habits/exercise", label = "Exercise"),
       )
     val dailyMemo =
-      DailyMemo(
+      Memo(
         name = "test",
         content = "#daily 2024-01-15",
       )
 
-    val result = useCase(date, habitsConfig, dailyMemo)
+    val result = useCase(date, habitsConfig, listOf(dailyMemo))
 
     assertNotNull(result)
     assertEquals(0, result.count)
@@ -99,20 +128,20 @@ class BuildHabitDayUseCaseTest {
   }
 
   @Test
-  fun `when dailyMemo is null then returns day with zero completion`() {
+  fun `when there is no memo then returns day with zero completion`() {
     val date = LocalDate(2024, 1, 15)
     val habitsConfig =
       listOf(
         HabitConfig(tag = "#habits/exercise", label = "Exercise"),
       )
 
-    val result = useCase(date, habitsConfig, null)
+    val result = useCase(date, habitsConfig, emptyList())
 
     assertNotNull(result)
     assertEquals(0, result.count)
     assertEquals(1, result.totalHabits)
     assertEquals(0f, result.completionRatio)
-    assertNull(result.dailyMemo)
+    assertEquals(emptyList(), result.dailyMemos)
   }
 
   @Test
@@ -124,12 +153,12 @@ class BuildHabitDayUseCaseTest {
         HabitConfig(tag = "#habits/reading", label = "Reading"),
       )
     val dailyMemo =
-      DailyMemo(
+      Memo(
         name = "test",
         content = "#daily\n#habits/exercise",
       )
 
-    val result = useCase(date, habitsConfig, dailyMemo)
+    val result = useCase(date, habitsConfig, listOf(dailyMemo))
 
     assertNotNull(result)
     assertEquals(2, result.habitStatuses.size)
@@ -151,12 +180,12 @@ class BuildHabitDayUseCaseTest {
         HabitConfig(tag = "#habits/exercise", label = "Exercise"),
       )
     val dailyMemo =
-      DailyMemo(
+      Memo(
         name = "test",
         content = "#habits/exercise",
       )
 
-    val result = useCase(date, habitsConfig, dailyMemo)
+    val result = useCase(date, habitsConfig, listOf(dailyMemo))
 
     assertNotNull(result)
     assertTrue(result.completionRatio >= 0f)

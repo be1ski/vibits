@@ -25,6 +25,8 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.ClickDateFixture
+import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
@@ -35,7 +37,8 @@ class TrackTodayUiTest {
   private val sunday = LocalDate(2026, 11, 29)
   private val monday = LocalDate(2026, 11, 30)
   private val week = ActivityRange.Week(LocalDate(2026, 11, 23))
-  private val fixture = ClickDateFixture(TimeZoneContext.System.currentTimeZone())
+  private val timeZone = TimeZoneContext.System.currentTimeZone()
+  private val fixture = ClickDateFixture(timeZone)
 
   @Test
   fun `when the FAB is tapped after midnight then the editor opens on the new date`() =
@@ -73,7 +76,39 @@ class TrackTodayUiTest {
       }
     }
 
-  private fun ComposeUiTest.startApp(wideLayout: Boolean): AppFeatures {
+  @Test
+  fun `when today has two memos then Track today opens the marks of both and the older memo for Delete`() =
+    withEnglishLocale {
+      runCompactUiTest {
+        val water = noonMemo("memos/d30-2", "#habits/daily 2026-11-30\n\n#habits/water", LocalDate(2026, 12, 1), timeZone)
+        val features = startApp(wideLayout = false, memos = listOf(water) + fixture.memos)
+
+        onNodeWithContentDescription("Track today").performClick()
+
+        val editor = (features.habits as RecordingFeature).actions.filterIsInstance<HabitsAction.Editor.OpenEditor>().last()
+        assertEquals(listOf("#habits/exercise" to true, "#habits/water" to true), editor.day.habitStatuses.map { it.tag to it.done })
+        assertEquals("memos/d30", editor.memoToDelete?.name)
+      }
+    }
+
+  @Test
+  fun `when the FAB is tapped after midnight and the new date has neither habits nor a memo then nothing opens`() =
+    withEnglishLocale {
+      runCompactUiTest {
+        val noHabits = noonMemo("memos/c30-2", "#habits/config\n\n", monday, timeZone)
+        val features = startApp(wideLayout = false, memos = fixture.memos.filter { it.name == "memos/c1" } + noHabits)
+
+        onNodeWithContentDescription("Track today").performClick()
+
+        val actions = (features.habits as RecordingFeature).actions
+        assertEquals(emptyList(), actions.filterIsInstance<HabitsAction.Editor>())
+      }
+    }
+
+  private fun ComposeUiTest.startApp(
+    wideLayout: Boolean,
+    memos: List<Memo> = fixture.memos,
+  ): AppFeatures {
     val features =
       testFeatures(
         appState =
@@ -83,7 +118,7 @@ class TrackTodayUiTest {
             habitsTimeRangeTab = TimeRangeTab.WEEKS,
             periodStartDate = week.startDate,
           ),
-        memosState = MemosState(memos = fixture.memos, initialDataLoaded = true),
+        memosState = MemosState(memos = memos, initialDataLoaded = true),
         habitsState = HabitsState(activityDataCache = mapOf(weekCache())),
       )
     setVibitsAppForTest(features, today = { sunday }, clock = { monday }, wideLayout = wideLayout)
@@ -99,6 +134,6 @@ class TrackTodayUiTest {
     val editor = (features.habits as RecordingFeature).actions.filterIsInstance<HabitsAction.Editor.OpenEditor>().last()
     assertEquals(monday, editor.day.date)
     assertEquals(listOf("#habits/exercise", "#habits/water"), editor.config.map { it.tag })
-    assertEquals("memos/d30", editor.day.dailyMemo?.name)
+    assertEquals("memos/d30", editor.memoToDelete?.name)
   }
 }

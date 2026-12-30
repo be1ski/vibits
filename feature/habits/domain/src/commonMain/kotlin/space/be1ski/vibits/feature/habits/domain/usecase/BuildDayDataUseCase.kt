@@ -1,20 +1,20 @@
 package space.be1ski.vibits.feature.habits.domain.usecase
 
 import dev.zacsweers.metro.Inject
-import space.be1ski.vibits.feature.habits.domain.buildHabitStatuses
+import space.be1ski.vibits.feature.habits.domain.buildDayStatuses
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
-import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.model.DayBuildContext
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 @Inject
 class BuildDayDataUseCase {
   operator fun invoke(context: DayBuildContext): ContributionDay {
-    val dailyMemo = context.dailyMemos[context.date]
+    val dailyMemos = context.dailyMemos[context.date].orEmpty()
     val habitsForDay = habitsForDay(context)
-    val habitState = buildHabitSelectionState(context, dailyMemo, habitsForDay)
+    val habitState = buildHabitSelectionState(context, dailyMemos, habitsForDay)
     val completed = completedCount(context, habitState)
     val totalHabits = if (habitState.useHabits) habitsForDay.size else 0
     val ratio = completionRatio(totalHabits, completed)
@@ -29,7 +29,7 @@ class BuildDayDataUseCase {
       totalHabits = totalHabits,
       completionRatio = ratio.coerceIn(0f, 1f),
       habitStatuses = habitState.habitStatuses,
-      dailyMemo = dailyMemo,
+      dailyMemos = dailyMemos,
       inRange = inRange,
       isClickable = isClickable,
     )
@@ -43,13 +43,13 @@ class BuildDayDataUseCase {
 
   private fun buildHabitSelectionState(
     context: DayBuildContext,
-    dailyMemo: DailyMemo?,
+    dailyMemos: List<Memo>,
     habitsForDay: List<HabitConfig>,
   ): HabitSelectionState {
     val useHabits = context.mode == ActivityMode.HABITS && habitsForDay.isNotEmpty()
     val habitStatuses =
       if (useHabits) {
-        buildHabitStatuses(dailyMemo?.content, habitsForDay)
+        buildDayStatuses(dailyMemos, habitsForDay)
       } else {
         emptyList()
       }

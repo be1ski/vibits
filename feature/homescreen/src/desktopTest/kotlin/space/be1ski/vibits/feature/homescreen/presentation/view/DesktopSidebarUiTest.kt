@@ -22,11 +22,11 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.test.setThemedContent
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
-import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.presentation.view.buildHabitDay
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -143,7 +143,7 @@ class DesktopSidebarUiTest {
         buildHabitDay(
           date = LocalDate(2026, 12, 30),
           habitsConfig = habits,
-          dailyMemo = DailyMemo(name = "memos/1", content = "#habits/gym"),
+          dailyMemos = listOf(Memo(name = "memos/1", content = "#habits/gym")),
         ),
     )
 }
