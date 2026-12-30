@@ -16,9 +16,7 @@
     <string name="action_delete">حذف</string>
     <string name="action_details">التفاصيل</string>
     <string name="action_discard_and_switch">حذف وتبديل الحساب</string>
-    <string name="action_add_first_habit">إضافة أول عادة</string>
     <string name="action_go_to_dashboard">الانتقال إلى لوحة التحكم</string>
-    <string name="action_hide_details">إخفاء التفاصيل</string>
     <string name="action_mark_first_checkin">تسجيل أول علامة</string>
     <string name="action_maybe_later">ربما لاحقاً</string>
     <string name="action_next">التالي</string>
@@ -29,7 +27,6 @@
     <string name="action_reset_settings_only">إعادة تعيين الإعدادات فقط</string>
     <string name="action_reset_with_memos">إعادة تعيين كل شيء (بما في ذلك الذكريات)</string>
     <string name="action_save">حفظ</string>
-    <string name="action_show_details">عرض التفاصيل</string>
     <string name="action_start_tracking">بدء التتبع</string>
     <string name="action_track">تتبع</string>
     <string name="action_track_today">تتبع اليوم</string>
@@ -68,12 +65,7 @@
     <string name="month_dec">ديسمبر</string>
 
     <!-- Format strings -->
-    <string name="format_app_version">الإصدار: %1$s</string>
-    <string name="format_credentials">بيانات الاعتماد: %1$s</string>
-    <string name="format_environment">البيئة: %1$s</string>
     <string name="format_habits_progress">%1$d من %2$d عادات مكتملة</string>
-    <string name="format_memos_db">قاعدة بيانات المذكرات: %1$s</string>
-    <string name="format_offline_storage">غير متصل: %1$s</string>
     <string name="format_month_day">%2$d %1$s</string>
     <string name="format_month_day_year">%2$d %1$s %3$d</string>
     <string name="format_month_year">%1$s %2$d</string>
@@ -94,13 +86,8 @@
         <item quantity="many">%1$d مذكرة اليوم</item>
         <item quantity="other">%1$d مذكرة اليوم</item>
     </plurals>
-    <string name="format_memos_this_week">%1$d مذكرة هذا الأسبوع</string>
-    <string name="format_memos_in_month">%1$d مذكرة في %2$s</string>
-    <string name="format_memos_in_quarter">%1$d مذكرة في %2$s</string>
-    <string name="format_memos_in_year">%1$d مذكرة في %2$d</string>
     <string name="action_show_memos">عرض المذكرات</string>
     <string name="action_hide_memos">إخفاء المذكرات</string>
-    <string name="action_write">كتابة</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d عادات</string>
     <plurals name="format_tooltip_memos">
         <item quantity="zero">%1$s: لا مذكرات</item>
@@ -115,17 +102,14 @@
     <string name="hint_add_habits_config">أضف مذكرة تكوين العادات للبدء في التتبع.</string>
     <string name="hint_base_url">https://memos.example.com</string>
     <string name="hint_habit_name">مثال: تمرين الصباح</string>
-    <string name="hint_habits_config">رياضة | #habits/gym\nقراءة | #habits/reading</string>
     <string name="hint_write_memo">اكتب مذكرة...</string>
 
     <!-- Labels -->
     <string name="label_access_token">رمز الوصول</string>
-    <string name="label_activity">النشاط</string>
     <string name="label_all_habits">الكل</string>
     <string name="label_app_mode">وضع التطبيق</string>
     <string name="label_base_url">عنوان URL الأساسي</string>
     <string name="label_credentials">بيانات الاعتماد</string>
-    <string name="label_demo_mode">الوضع التجريبي</string>
     <string name="label_environment">البيئة</string>
     <string name="label_habits_config">تكوين العادات</string>
     <string name="label_habit_color">لون العادة</string>
@@ -136,7 +120,6 @@
     <string name="label_post_filter">تصفية</string>
     <string name="label_selected">محدد</string>
     <string name="label_storage">التخزين</string>
-    <string name="label_success_rate">معدل النجاح</string>
     <string name="label_summary">ملخص</string>
     <string name="label_sync_debounce">تأخير المزامنة التلقائية</string>
     <string name="label_theme">السمة</string>
@@ -174,7 +157,6 @@
     <string name="msg_save_failed">تعذّر الحفظ. حاول مرة أخرى.</string>
     <string name="msg_delete_day_confirm">لم يتم اختيار عادات. سيتم حذف إدخال اليوم.</string>
     <string name="msg_delete_day_warning">هل أنت متأكد من رغبتك في حذف إدخال هذا اليوم؟ سيؤدي هذا إلى إزالة منشور التتبع من مذكراتك بشكل دائم.</string>
-    <string name="msg_empty_state_no_habits">أنشئ عادة لبدء التتبع في وضع عدم الاتصال.</string>
     <string name="msg_fill_all_fields">يرجى ملء جميع الحقول</string>
     <string name="msg_habit_name_required">اسم العادة مطلوب</string>
     <string name="msg_habit_setup">اختر اسماً ذا معنى لعادتك.</string>
@@ -182,8 +164,6 @@
     <string name="msg_no_habits_tracked">لم يتم تتبع أي عادات</string>
     <string name="msg_no_habits_yet">لم يتم تكوين عادات بعد.</string>
     <string name="msg_no_logs">لا توجد سجلات بعد</string>
-    <string name="msg_no_memos_yet">لا توجد مذكرات في هذه الفترة.</string>
-    <string name="msg_reset_confirm">هل أنت متأكد من إعادة تعيين التطبيق؟ سيتم مسح جميع البيانات.</string>
     <string name="msg_reset_choose_option">اختر خيار إعادة التعيين:</string>
     <string name="msg_reset_unsent_changes">ستُفقد التغييرات التي لم تُرسل إلى الخادم بعد.</string>
     <string name="msg_reset_failed">تعذّرت إعادة التعيين. حاول مرة أخرى.</string>
@@ -250,18 +230,10 @@
     <string name="nav_memos">المذكرات</string>
     <string name="nav_settings">الإعدادات</string>
 
-    <!-- Privacy -->
-    <string name="privacy_hidden_content">محتوى مخفي</string>
-    <string name="privacy_hidden_habit">عادة مخفية</string>
-
     <!-- Time periods -->
-    <string name="time_month">شهر</string>
     <string name="time_months">أشهر</string>
-    <string name="time_quarter">ربع</string>
     <string name="time_quarters">أرباع</string>
-    <string name="time_week">أسبوع</string>
     <string name="time_weeks">أسابيع</string>
-    <string name="time_year">سنة</string>
     <string name="time_years">سنوات</string>
 
     <!-- Titles -->
@@ -275,7 +247,6 @@
     <string name="title_edit_config_warning">تعديل تكوين موجود؟</string>
     <string name="title_edit_day">تعديل اليوم</string>
     <string name="title_edit_memo">تعديل المذكرة</string>
-    <string name="title_empty_state_no_habits">لا توجد عادات حتى الآن</string>
     <string name="title_habit_setup">إعداد عادتك</string>
     <string name="title_logs">السجلات (%1$d)</string>
     <string name="title_sync_logs">سجلات المزامنة (%1$d)</string>
@@ -307,7 +278,6 @@
     <string name="title_state_loading">جارٍ تحميل البيانات</string>
 
     <!-- Sync -->
-    <string name="action_sync">مزامنة</string>
     <string name="action_keep_local">الاحتفاظ بالمحلي</string>
     <string name="action_keep_server">الاحتفاظ بالخادم</string>
     <plurals name="format_pending_sync">
@@ -320,7 +290,6 @@
     </plurals>
     <string name="format_sync_debounce_seconds">%1$d ثانية</string>
     <string name="msg_sync_conflict">تتعارض تغييراتك المحلية مع الخادم. اختر الإصدار الذي تريد الاحتفاظ به.</string>
-    <string name="msg_sync_failed">فشلت المزامنة: %1$s</string>
     <string name="msg_syncing">جارٍ المزامنة...</string>
     <string name="label_sync_failed">فشلت المزامنة</string>
     <string name="label_synced">تمت المزامنة</string>

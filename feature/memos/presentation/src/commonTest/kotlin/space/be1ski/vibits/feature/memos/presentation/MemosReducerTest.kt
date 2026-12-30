@@ -62,15 +62,6 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when EditCredentials then sets credentials mode, clears the write failure and emits LoadCredentials`() =
-    memosReducer.test(MemosState(writeFailure = WriteFailure.DELETE)) {
-      send(MemosAction.Credentials.EditCredentials)
-
-      assertState { credentialsMode && writeFailure == null }
-      assertCommands(MemosEffect.LoadCredentials)
-    }
-
-  @Test
   fun `when CredentialsLoaded then updates baseUrl and token`() =
     memosReducer.test(MemosState()) {
       send(MemosAction.Credentials.CredentialsLoaded("https://api.com", "token123"))
@@ -95,14 +86,6 @@ class MemosReducerTest {
 
       assertState { isLoading && !credentialsMode && writeFailure == null }
       assertCommands(MemosEffect.LoadRemoteMemos)
-    }
-
-  @Test
-  fun `when LoadCachedMemos then emits LoadCachedMemos effect`() =
-    memosReducer.test(MemosState()) {
-      send(MemosAction.Loading.LoadCachedMemos)
-
-      assertCommands(MemosEffect.LoadCachedMemos)
     }
 
   @Test

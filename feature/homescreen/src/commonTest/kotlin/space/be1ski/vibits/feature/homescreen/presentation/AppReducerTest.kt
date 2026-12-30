@@ -12,7 +12,6 @@ import space.be1ski.vibits.feature.homescreen.presentation.effect.AppEffect
 import space.be1ski.vibits.feature.homescreen.presentation.reducer.appReducer
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
-import kotlin.test.assertEquals
 
 class AppReducerTest {
   private val testDate = LocalDate(2024, Month.MARCH, 15)
@@ -23,36 +22,6 @@ class AppReducerTest {
       send(AppAction.Navigation.SelectScreen(Screen.STATS))
 
       assertState { selectedScreen == Screen.STATS }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when TimeRange SetHabitsTab then updates tab without saving it`() =
-    appReducer.test(AppState(periodStartDate = testDate)) {
-      send(AppAction.TimeRange.SetHabitsTab(TimeRangeTab.MONTHS))
-
-      assertState { habitsTimeRangeTab == TimeRangeTab.MONTHS }
-      assertNoEffects()
-    }
-
-  @Test
-  fun `when TimeRange SetPostsTab then updates tab and emits save effect`() =
-    appReducer.test(AppState(periodStartDate = testDate)) {
-      send(AppAction.TimeRange.SetPostsTab(TimeRangeTab.QUARTERS))
-
-      assertState { postsTimeRangeTab == TimeRangeTab.QUARTERS }
-      val effect = assertHasCommand<AppEffect.SavePostsTimeRangeTab>()
-      assertEquals(TimeRangeTab.QUARTERS, effect.tab)
-    }
-
-  @Test
-  fun `when TimeRange SetPeriodStartDate then updates date`() =
-    appReducer.test(AppState(periodStartDate = testDate)) {
-      val newDate = LocalDate(2024, Month.JUNE, 1)
-
-      send(AppAction.TimeRange.SetPeriodStartDate(newDate))
-
-      assertState { periodStartDate == newDate }
       assertNoEffects()
     }
 
@@ -82,7 +51,7 @@ class AppReducerTest {
       send(AppAction.TimeRange.ChangePostsTab(oldTab = TimeRangeTab.YEARS, newTab = TimeRangeTab.QUARTERS))
 
       assertState { postsTimeRangeTab == TimeRangeTab.QUARTERS && periodStartDate == LocalDate(2024, Month.DECEMBER, 31) }
-      assertHasCommand<AppEffect.SavePostsTimeRangeTab>()
+      assertCommands(AppEffect.SavePostsTimeRangeTab(TimeRangeTab.QUARTERS))
     }
 
   @Test

@@ -28,8 +28,10 @@ import space.be1ski.vibits.core.ui.form.DISCARD_UNSENT_CHANGES_TEST_TAG
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.core.utils.date.currentLocalDate
+import space.be1ski.vibits.core.utils.date.startOfWeek
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.model.ServerUser
+import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.homescreen.di.AppFakes
 import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
@@ -66,9 +68,9 @@ class FeatureLifetimeUiTest {
   fun `when the screen is recreated then the tab, period, filter and open editor with its text stay and nothing is loaded again`() =
     lifetimeTest(AppMode.OFFLINE) { screen ->
       val features = screen.features
-      val pastWeek = today.minus(7, DateTimeUnit.DAY)
+      val pastWeek = startOfWeek(today.minus(7, DateTimeUnit.DAY))
       runOnUiThread {
-        features.app.send(AppAction.TimeRange.SetPeriodStartDate(pastWeek))
+        features.app.send(AppAction.TimeRange.SetActivityRange(ActivityRange.Week(pastWeek)))
         features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED))
         features.memos.send(MemosAction.Loading.ChangePostFilter(PostFilter.REGULAR))
         features.memos.send(MemosAction.CreateDialog.ShowCreateDialog)

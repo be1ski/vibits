@@ -16,9 +16,7 @@
     <string name="action_delete">Sil</string>
     <string name="action_details">Təfərrüatlar</string>
     <string name="action_discard_and_switch">Sil və hesabı dəyiş</string>
-    <string name="action_add_first_habit">İlk vərdişi əlavə et</string>
     <string name="action_go_to_dashboard">Panelə get</string>
-    <string name="action_hide_details">Detalları gizlət</string>
     <string name="action_mark_first_checkin">İlk qeydi işarələ</string>
     <string name="action_maybe_later">Bəlkə sonra</string>
     <string name="action_next">Növbəti</string>
@@ -29,7 +27,6 @@
     <string name="action_reset_settings_only">Yalnız tənzimləmələri sıfırla</string>
     <string name="action_reset_with_memos">Hər şeyi sıfırla (xatirələr daxil)</string>
     <string name="action_save">Saxla</string>
-    <string name="action_show_details">Detalları göstər</string>
     <string name="action_start_tracking">İzləməyə başla</string>
     <string name="action_track">Qeyd et</string>
     <string name="action_track_today">Bu gün qeyd et</string>
@@ -68,12 +65,7 @@
     <string name="month_dec">Dek</string>
 
     <!-- Format strings -->
-    <string name="format_app_version">Versiya: %1$s</string>
-    <string name="format_credentials">Hesab məlumatları: %1$s</string>
-    <string name="format_environment">Mühit: %1$s</string>
     <string name="format_habits_progress">%2$d vərdişdən %1$d tamamlandı</string>
-    <string name="format_memos_db">Qeydlər bazası: %1$s</string>
-    <string name="format_offline_storage">Oflayn: %1$s</string>
     <string name="format_month_day">%2$d %1$s</string>
     <string name="format_month_day_year">%2$d %1$s %3$d</string>
     <string name="format_month_year">%1$s %2$d</string>
@@ -86,13 +78,8 @@
         <item quantity="one">Bu gün %1$d qeyd</item>
         <item quantity="other">Bu gün %1$d qeyd</item>
     </plurals>
-    <string name="format_memos_this_week">Bu həftə %1$d qeyd</string>
-    <string name="format_memos_in_month">%2$s ayında %1$d qeyd</string>
-    <string name="format_memos_in_quarter">%2$s rübündə %1$d qeyd</string>
-    <string name="format_memos_in_year">%2$d ilində %1$d qeyd</string>
     <string name="action_show_memos">Qeydləri göstər</string>
     <string name="action_hide_memos">Qeydləri gizlət</string>
-    <string name="action_write">Yaz</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d vərdiş</string>
     <plurals name="format_tooltip_memos">
         <item quantity="one">%1$s: %2$d qeyd</item>
@@ -103,17 +90,14 @@
     <string name="hint_add_habits_config">İzləməyə başlamaq üçün vərdiş konfiqurasiyası əlavə edin.</string>
     <string name="hint_base_url">https://memos.example.com</string>
     <string name="hint_habit_name">məsələn, Səhər idmanı</string>
-    <string name="hint_habits_config">İdman | #habits/gym\nOxu | #habits/reading</string>
     <string name="hint_write_memo">Qeyd yazın...</string>
 
     <!-- Labels -->
     <string name="label_access_token">Giriş tokeni</string>
-    <string name="label_activity">Fəaliyyət</string>
     <string name="label_all_habits">Hamısı</string>
     <string name="label_app_mode">Tətbiq rejimi</string>
     <string name="label_base_url">Base URL</string>
     <string name="label_credentials">Hesab məlumatları</string>
-    <string name="label_demo_mode">Demo rejim</string>
     <string name="label_environment">Mühit</string>
     <string name="label_habits_config">Vərdiş konfiqurasiyası</string>
     <string name="label_habit_color">Vərdiş rəngi</string>
@@ -124,7 +108,6 @@
     <string name="label_post_filter">Filtr</string>
     <string name="label_selected">Seçilmiş</string>
     <string name="label_storage">Yaddaş</string>
-    <string name="label_success_rate">Uğur dərəcəsi</string>
     <string name="label_summary">Xülasə</string>
     <string name="label_sync_debounce">Avtomatik sinxronizasiya gecikmәsi</string>
     <string name="label_theme">Tema</string>
@@ -158,7 +141,6 @@
     <string name="msg_save_failed">Yadda saxlamaq mümkün olmadı. Yenidən cəhd edin.</string>
     <string name="msg_delete_day_confirm">Vərdiş seçilməyib. Günlük qeyd silinəcək.</string>
     <string name="msg_delete_day_warning">Bu günün qeydini silmək istədiyinizdən əminsiniz? Bu, izləmə yazısını qeydlərinizdən birdəfəlik siləcək.</string>
-    <string name="msg_empty_state_no_habits">Oflayn rejimdə izləməyə başlamaq üçün vərdiş yaradın.</string>
     <string name="msg_fill_all_fields">Bütün sahələri doldurun</string>
     <string name="msg_habit_name_required">Vərdiş adı tələb olunur</string>
     <string name="msg_habit_setup">Vərdişiniz üçün mənalı ad düşünün.</string>
@@ -166,8 +148,6 @@
     <string name="msg_no_habits_tracked">Heç bir vərdiş izlənməyib</string>
     <string name="msg_no_habits_yet">Vərdişlər hələ tənzimlənməyib.</string>
     <string name="msg_no_logs">Loglar hələ yoxdur</string>
-    <string name="msg_no_memos_yet">Bu dövrdə qeyd yoxdur.</string>
-    <string name="msg_reset_confirm">Tətbiqi sıfırlamaq istədiyinizə əminsiniz? Bütün məlumatlar silinəcək.</string>
     <string name="msg_reset_choose_option">Sıfırlama variantını seçin:</string>
     <string name="msg_reset_unsent_changes">Serverə hələ göndərilməmiş dəyişikliklər itəcək.</string>
     <string name="msg_reset_failed">Sıfırlamaq mümkün olmadı. Yenidən cəhd edin.</string>
@@ -234,18 +214,10 @@
     <string name="nav_memos">Qeydlər</string>
     <string name="nav_settings">Parametrlər</string>
 
-    <!-- Privacy -->
-    <string name="privacy_hidden_content">Gizli məzmun</string>
-    <string name="privacy_hidden_habit">Gizli vərdiş</string>
-
     <!-- Time periods -->
-    <string name="time_month">Ay</string>
     <string name="time_months">Aylar</string>
-    <string name="time_quarter">Rüb</string>
     <string name="time_quarters">Rüblər</string>
-    <string name="time_week">Həftə</string>
     <string name="time_weeks">Həftələr</string>
-    <string name="time_year">İl</string>
     <string name="time_years">İllər</string>
 
     <!-- Titles -->
@@ -259,7 +231,6 @@
     <string name="title_edit_config_warning">Mövcud konfiqurasiyanı redaktə edək?</string>
     <string name="title_edit_day">Günü redaktə et</string>
     <string name="title_edit_memo">Qeydi redaktə et</string>
-    <string name="title_empty_state_no_habits">Vərdişlər hələ yoxdur</string>
     <string name="title_habit_setup">Vərdişinizi qurun</string>
     <string name="title_logs">Loglar (%1$d)</string>
     <string name="title_sync_logs">Sinxronizasiya logları (%1$d)</string>
@@ -291,7 +262,6 @@
     <string name="title_state_loading">Məlumatlar yüklənir</string>
 
     <!-- Sync -->
-    <string name="action_sync">Sinxronizasiya</string>
     <string name="action_keep_local">Yerli saxla</string>
     <string name="action_keep_server">Server saxla</string>
     <plurals name="format_pending_sync">
@@ -300,7 +270,6 @@
     </plurals>
     <string name="format_sync_debounce_seconds">%1$d san</string>
     <string name="msg_sync_conflict">Yerli dəyişiklikləriniz serverlə ziddiyyət təşkil edir. Hansı versiyanı saxlamaq istədiyinizi seçin.</string>
-    <string name="msg_sync_failed">Sinxronizasiya uğursuz oldu: %1$s</string>
     <string name="msg_syncing">Sinxronizasiya edilir...</string>
     <string name="label_sync_failed">Sinxronizasiya uğursuz oldu</string>
     <string name="label_synced">Sinxronizasiya edilib</string>

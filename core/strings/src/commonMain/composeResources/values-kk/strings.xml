@@ -16,9 +16,7 @@
     <string name="action_delete">Жою</string>
     <string name="action_details">Толығырақ</string>
     <string name="action_discard_and_switch">Жою және ауысу</string>
-    <string name="action_add_first_habit">Бірінші әдетті қосу</string>
     <string name="action_go_to_dashboard">Панельге өту</string>
-    <string name="action_hide_details">Мәліметтерді жасыру</string>
     <string name="action_mark_first_checkin">Бірінші белгіні қою</string>
     <string name="action_maybe_later">Кейінірек</string>
     <string name="action_next">Келесі</string>
@@ -29,7 +27,6 @@
     <string name="action_reset_settings_only">Тек баптауларды қалпына келтіру</string>
     <string name="action_reset_with_memos">Бәрін қалпына келтіру (естеліктерді қоса)</string>
     <string name="action_save">Сақтау</string>
-    <string name="action_show_details">Мәліметтерді көрсету</string>
     <string name="action_start_tracking">Бақылауды бастау</string>
     <string name="action_track">Белгілеу</string>
     <string name="action_track_today">Бүгін белгілеу</string>
@@ -68,12 +65,7 @@
     <string name="month_dec">Жел</string>
 
     <!-- Format strings -->
-    <string name="format_app_version">Нұсқа: %1$s</string>
-    <string name="format_credentials">Тіркелгі деректері: %1$s</string>
-    <string name="format_environment">Орта: %1$s</string>
     <string name="format_habits_progress">%2$d әдеттің %1$d орындалды</string>
-    <string name="format_memos_db">Жазбалар базасы: %1$s</string>
-    <string name="format_offline_storage">Офлайн: %1$s</string>
     <string name="format_month_day">%2$d %1$s</string>
     <string name="format_month_day_year">%3$d ж. %2$d %1$s</string>
     <string name="format_month_year">%2$d ж. %1$s</string>
@@ -86,13 +78,8 @@
         <item quantity="one">Бүгін %1$d жазба</item>
         <item quantity="other">Бүгін %1$d жазба</item>
     </plurals>
-    <string name="format_memos_this_week">Осы аптада %1$d жазба</string>
-    <string name="format_memos_in_month">%2$s айында %1$d жазба</string>
-    <string name="format_memos_in_quarter">%2$s тоқсанында %1$d жазба</string>
-    <string name="format_memos_in_year">%2$d жылында %1$d жазба</string>
     <string name="action_show_memos">Жазбаларды көрсету</string>
     <string name="action_hide_memos">Жазбаларды жасыру</string>
-    <string name="action_write">Жазу</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d әдет</string>
     <plurals name="format_tooltip_memos">
         <item quantity="one">%1$s: %2$d жазба</item>
@@ -103,17 +90,14 @@
     <string name="hint_add_habits_config">Бақылауды бастау үшін әдеттер конфигурациясын қосыңыз.</string>
     <string name="hint_base_url">https://memos.example.com</string>
     <string name="hint_habit_name">мысалы, Таңғы жаттығу</string>
-    <string name="hint_habits_config">Жаттығу | #habits/gym\nОқу | #habits/reading</string>
     <string name="hint_write_memo">Жазба жазыңыз...</string>
 
     <!-- Labels -->
     <string name="label_access_token">Қол жеткізу токені</string>
-    <string name="label_activity">Белсенділік</string>
     <string name="label_all_habits">Барлығы</string>
     <string name="label_app_mode">Қолданба режимі</string>
     <string name="label_base_url">Base URL</string>
     <string name="label_credentials">Тіркелгі деректері</string>
-    <string name="label_demo_mode">Демо режим</string>
     <string name="label_environment">Орта</string>
     <string name="label_habits_config">Әдеттер конфигурациясы</string>
     <string name="label_habit_color">Әдеттің түсі</string>
@@ -124,7 +108,6 @@
     <string name="label_post_filter">Сүзгі</string>
     <string name="label_selected">Таңдалған</string>
     <string name="label_storage">Сақтау орны</string>
-    <string name="label_success_rate">Сәттілік деңгейі</string>
     <string name="label_summary">Жиынтық</string>
     <string name="label_sync_debounce">Автосинхрондау кешігуі</string>
     <string name="label_time_day">Күн</string>
@@ -157,7 +140,6 @@
     <string name="msg_save_failed">Сақтау мүмкін болмады. Қайталап көріңіз.</string>
     <string name="msg_delete_day_confirm">Әдеттер таңдалмаған. Күндік жазба жойылады.</string>
     <string name="msg_delete_day_warning">Осы күннің жазбасын жоюға сенімдісіз бе? Бұл бақылау жазбасын жазбаларыңыздан біржола жояды.</string>
-    <string name="msg_empty_state_no_habits">Желіден тыс режимде бақылауды бастау үшін әдет жасаңыз.</string>
     <string name="msg_fill_all_fields">Барлық өрістерді толтырыңыз</string>
     <string name="msg_habit_name_required">Әдет атауы міндетті</string>
     <string name="msg_habit_setup">Әдетіңізге мағыналы атау ойлап табыңыз.</string>
@@ -165,8 +147,6 @@
     <string name="msg_no_habits_tracked">Әдеттер бақыланбаған</string>
     <string name="msg_no_habits_yet">Әдеттер әлі бапталмаған.</string>
     <string name="msg_no_logs">Логтар әлі жоқ</string>
-    <string name="msg_no_memos_yet">Бұл кезеңде жазбалар жоқ.</string>
-    <string name="msg_reset_confirm">Қолданбаны қалпына келтіргіңіз келе ме? Барлық деректер жойылады.</string>
     <string name="msg_reset_choose_option">Қалпына келтіру нұсқасын таңдаңыз:</string>
     <string name="msg_reset_unsent_changes">Серверге әлі жіберілмеген өзгерістер жоғалады.</string>
     <string name="msg_reset_failed">Қалпына келтіру мүмкін болмады. Қайталап көріңіз.</string>
@@ -234,18 +214,10 @@
     <string name="nav_memos">Жазбалар</string>
     <string name="nav_settings">Параметрлер</string>
 
-    <!-- Privacy -->
-    <string name="privacy_hidden_content">Жасырын мазмұн</string>
-    <string name="privacy_hidden_habit">Жасырын әдет</string>
-
     <!-- Time periods -->
-    <string name="time_month">Ай</string>
     <string name="time_months">Айлар</string>
-    <string name="time_quarter">Тоқсан</string>
     <string name="time_quarters">Тоқсандар</string>
-    <string name="time_week">Апта</string>
     <string name="time_weeks">Апталар</string>
-    <string name="time_year">Жыл</string>
     <string name="time_years">Жылдар</string>
 
     <!-- Titles -->
@@ -259,7 +231,6 @@
     <string name="title_edit_config_warning">Қолданыстағы конфигурацияны өңдеу керек пе?</string>
     <string name="title_edit_day">Күнді өңдеу</string>
     <string name="title_edit_memo">Жазбаны өңдеу</string>
-    <string name="title_empty_state_no_habits">Әдеттер әлі жоқ</string>
     <string name="title_habit_setup">Әдетіңізді баптаңыз</string>
     <string name="title_logs">Логтар (%1$d)</string>
     <string name="title_sync_logs">Синхрондау логтары (%1$d)</string>
@@ -291,7 +262,6 @@
     <string name="title_state_loading">Деректер жүктелуде</string>
 
     <!-- Sync -->
-    <string name="action_sync">Синхрондау</string>
     <string name="action_keep_local">Жергілікті сақтау</string>
     <string name="action_keep_server">Серверді сақтау</string>
     <plurals name="format_pending_sync">
@@ -300,7 +270,6 @@
     </plurals>
     <string name="format_sync_debounce_seconds">%1$d сек</string>
     <string name="msg_sync_conflict">Жергілікті өзгерістеріңіз сервермен қайшы келеді. Қай нұсқаны сақтау керектігін таңдаңыз.</string>
-    <string name="msg_sync_failed">Синхрондау сәтсіз аяқталды: %1$s</string>
     <string name="msg_syncing">Синхрондалуда...</string>
     <string name="label_sync_failed">Синхрондау сәтсіз аяқталды</string>
     <string name="label_synced">Синхрондалды</string>
