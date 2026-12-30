@@ -10,6 +10,8 @@ import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_SYNC_DEBOUNCE_S
 
 data class SettingsState(
   val isOpen: Boolean = false,
+  val openedMode: AppMode = AppMode.NOT_SELECTED,
+  val openedCredentials: Credentials = Credentials(baseUrl = "", token = ""),
   val editBaseUrl: String = "",
   val editToken: String = "",
   val credentialsFillId: Int = 0,
