@@ -22,7 +22,7 @@ internal val inputReducer: Reducer<SettingsAction.Input, SettingsState, Settings
       }
 
       is SettingsAction.Input.SelectLanguage -> {
-        state { state.copy(selectedLanguage = action.language, languageChanged = true) }
+        state { state.copy(selectedLanguage = action.language) }
       }
 
       is SettingsAction.Input.SelectTheme -> {

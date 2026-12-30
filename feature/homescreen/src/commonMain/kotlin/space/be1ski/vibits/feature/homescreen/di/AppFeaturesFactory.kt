@@ -3,7 +3,7 @@ package space.be1ski.vibits.feature.homescreen.di
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import space.be1ski.vibits.core.platform.app.AppDetails
-import space.be1ski.vibits.core.platform.date.currentLocalDate
+import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures

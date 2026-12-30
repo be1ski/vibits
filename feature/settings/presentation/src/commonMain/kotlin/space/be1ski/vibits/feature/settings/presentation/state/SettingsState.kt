@@ -17,7 +17,6 @@ data class SettingsState(
   val credentialsFillId: Int = 0,
   val appMode: AppMode = AppMode.NOT_SELECTED,
   val selectedLanguage: AppLanguage = AppLanguage.SYSTEM,
-  val languageChanged: Boolean = false,
   val selectedTheme: AppTheme = AppTheme.SYSTEM,
   val selectedSyncDebounceSeconds: Int = DEFAULT_SYNC_DEBOUNCE_SECONDS,
   val isValidating: Boolean = false,

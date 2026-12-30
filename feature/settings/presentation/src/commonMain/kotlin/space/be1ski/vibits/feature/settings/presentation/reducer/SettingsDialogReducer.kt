@@ -28,7 +28,6 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
             credentialsFillId = state.credentialsFillId + 1,
             appMode = action.appMode,
             selectedLanguage = action.language,
-            languageChanged = false,
             selectedTheme = action.theme,
             selectedSyncDebounceSeconds = action.syncDebounceSeconds,
             isValidating = false,

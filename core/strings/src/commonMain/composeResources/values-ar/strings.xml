@@ -164,7 +164,6 @@
     <string name="format_server_failure_http">تعذّر تحديث البيانات من الخادم (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">تُعرض آخر البيانات التي تم تحميلها</string>
     <string name="msg_data_load_failure">تعذّر تحميل بياناتك</string>
-    <string name="msg_restart_required">يلزم إعادة التشغيل لتطبيق تغيير اللغة</string>
 
     <!-- Language selection -->
     <string name="language_system">النظام</string>

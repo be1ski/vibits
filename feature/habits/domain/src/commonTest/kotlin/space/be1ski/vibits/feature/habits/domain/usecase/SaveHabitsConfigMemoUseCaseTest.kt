@@ -6,7 +6,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
-import space.be1ski.vibits.core.platform.date.currentLocalDate
+import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.habits.domain.model.SaveConfigMemoResult
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository

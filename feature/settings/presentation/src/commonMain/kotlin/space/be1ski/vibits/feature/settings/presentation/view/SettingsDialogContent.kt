@@ -110,7 +110,6 @@ import space.be1ski.vibits.core.strings.generated.msg_no_logs
 import space.be1ski.vibits.core.strings.generated.msg_reset_choose_option
 import space.be1ski.vibits.core.strings.generated.msg_reset_failed
 import space.be1ski.vibits.core.strings.generated.msg_reset_unsent_changes
-import space.be1ski.vibits.core.strings.generated.msg_restart_required
 import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.strings.generated.theme_dark
 import space.be1ski.vibits.core.strings.generated.theme_light
@@ -179,7 +178,6 @@ internal fun rememberSettingsCredentials(
     onTokenChange = { dispatch(SettingsAction.Input.UpdateToken(it)) },
   )
 
-@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 internal fun SettingsFormContent(
   state: SettingsState,
@@ -217,13 +215,6 @@ internal fun SettingsFormContent(
       selectedLanguage = state.selectedLanguage,
       onSelect = { language -> dispatch(SettingsAction.Input.SelectLanguage(language)) },
     )
-    if (state.languageChanged) {
-      Text(
-        text = stringResource(Res.string.msg_restart_required),
-        color = MaterialTheme.colorScheme.tertiary,
-        style = MaterialTheme.typography.bodySmall,
-      )
-    }
     if (state.appMode == AppMode.ONLINE) {
       CredentialFields(credentials)
       SyncDebounceSlider(

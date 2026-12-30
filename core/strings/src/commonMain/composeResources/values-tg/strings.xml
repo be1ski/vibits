@@ -164,7 +164,6 @@
     <string name="msg_select_habit">Ҳадди ақал як одатро интихоб кунед.</string>
     <string name="msg_mark_done_confirm">«%1$s»-ро барои %2$s ҳамчун иҷрошуда қайд кунем?</string>
     <string name="msg_mark_not_done_confirm">Қайдро аз «%1$s» барои %2$s бардорем?</string>
-    <string name="msg_restart_required">Барои татбиқи тағйироти забон аз нав оғоз кардан лозим аст</string>
 
     <!-- Language selection -->
     <string name="language_system">Системавӣ</string>

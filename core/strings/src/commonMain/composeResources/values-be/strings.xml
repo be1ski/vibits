@@ -163,7 +163,6 @@
     <string name="format_server_failure_http">Не ўдалося абнавіць даныя з сервера (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Паказаны апошнія загружаныя даныя</string>
     <string name="msg_data_load_failure">Не ўдалося загрузіць даныя</string>
-    <string name="msg_restart_required">Для прымянення патрабуецца перазапуск</string>
 
     <!-- Language selection -->
     <string name="language_system">Сістэмная</string>
