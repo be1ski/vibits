@@ -104,7 +104,10 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.PerformSync).toList()
 
-      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC))), actions)
+      assertEquals(
+        listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC))),
+        actions,
+      )
     }
 
   @Test
@@ -124,7 +127,10 @@ class MemosSyncEffectHandlerTest {
 
       val actions = handler(MemosEffect.PerformSync).toList()
 
-      assertEquals(listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD))), actions)
+      assertEquals(
+        listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD))),
+        actions,
+      )
     }
 
   @Test
@@ -139,13 +145,19 @@ class MemosSyncEffectHandlerTest {
     }
 
   @Test
-  fun `when ForceLocalSync fails then emits SyncFailed`() =
+  fun `when ForceLocalSync fails then emits cached memos and SyncFailed`() =
     runTest {
       fakeSyncEngine.forceLocalSyncResult = SyncResult.Error("Error")
 
       val actions = handler(MemosEffect.ForceLocalSync).toList()
 
-      assertEquals(listOf(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_LOCAL_SYNC))), actions)
+      assertEquals(
+        listOf(
+          MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo)),
+          MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_LOCAL_SYNC)),
+        ),
+        actions,
+      )
     }
 
   @Test

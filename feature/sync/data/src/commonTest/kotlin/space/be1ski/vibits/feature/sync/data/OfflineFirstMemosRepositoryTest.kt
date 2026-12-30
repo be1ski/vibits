@@ -144,6 +144,22 @@ class OfflineFirstMemosRepositoryTest {
     }
 
   @Test
+  fun `when deleteMemoLocally with temp memo then keeps pending operations of other memos`() =
+    runTest {
+      val (repository, _, queue) = createRepository()
+      val otherCreate =
+        SyncOperation(id = "op-1", type = SyncOperationType.CREATE, memoName = "local_other", content = "Other new memo")
+      val otherUpdate =
+        SyncOperation(id = "op-2", type = SyncOperationType.UPDATE, memoName = "memos/other", content = "Other edit")
+      queue.operations.addAll(listOf(otherCreate, otherUpdate))
+      val memo = repository.createMemoLocally("Content")
+
+      repository.deleteMemoLocally(memo.name)
+
+      assertEquals(listOf(otherCreate, otherUpdate), queue.operations.toList())
+    }
+
+  @Test
   fun `when updateMemoLocally with temp memo then coalesces into pending CREATE`() =
     runTest {
       val (repository, cache, queue) = createRepository()
@@ -287,6 +303,26 @@ class OfflineFirstMemosRepositoryTest {
       assertEquals(SyncOperationType.UPDATE, updateOp.type)
       assertEquals(memo.name, updateOp.memoName)
       assertEquals("Updated content", updateOp.content)
+    }
+
+  @Test
+  fun `when an edit is coalesced into the pending CREATE then removes the outdated UPDATE of that memo only`() =
+    runTest {
+      val (repository, _, queue) = createRepository()
+      queue.operations.add(
+        SyncOperation(id = "other", type = SyncOperationType.UPDATE, memoName = "memos/other", content = "Other"),
+      )
+      val memo = repository.createMemoLocally("First text")
+      queue.simulateUpdateContentRace = true
+      repository.updateMemoLocally(memo.name, "Second text")
+      queue.simulateUpdateContentRace = false
+
+      repository.updateMemoLocally(memo.name, "Third text")
+
+      assertEquals(
+        listOf(SyncOperationType.UPDATE to "Other", SyncOperationType.CREATE to "Third text"),
+        queue.operations.map { it.type to it.content },
+      )
     }
 
   @Test
@@ -435,6 +471,85 @@ class OfflineFirstMemosRepositoryTest {
       repository.restoreServerMemo("memos/1", Memo(name = "memos/1", content = "Server"))
 
       assertEquals(listOf("Server"), cache.memos.map { it.content })
+    }
+
+  @Test
+  fun `when recreateMemosMissingOnServer then moves the card to a temporary name and keeps its create time`() =
+    runTest {
+      val (repository, cache, syncQueue) = createRepository()
+      val createTime = Instant.fromEpochMilliseconds(1000L)
+      cache.memos.add(Memo(name = "memos/1", content = "Local edit", createTime = createTime))
+      syncQueue.operations.add(
+        SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "Local edit"),
+      )
+
+      repository.recreateMemosMissingOnServer(setOf("memos/2"))
+
+      val memo = cache.memos.single()
+      assertTrue(memo.name.startsWith("local_"))
+      assertEquals("Local edit", memo.content)
+      assertEquals(createTime, memo.createTime)
+    }
+
+  @Test
+  fun `when recreateMemosMissingOnServer and the memo is not cached then caches the queued text`() =
+    runTest {
+      val (repository, cache, syncQueue) = createRepository()
+      syncQueue.operations.add(
+        SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "Local edit"),
+      )
+
+      repository.recreateMemosMissingOnServer(emptySet())
+
+      assertEquals(listOf("Local edit"), cache.memos.map { it.content })
+    }
+
+  @Test
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun `when recreateMemosMissingOnServer then old operations stay queued until the CREATE is stored`() =
+    runTest {
+      val (repository, cache, syncQueue) = createRepository()
+      cache.memos.add(Memo(name = "memos/1", content = "Local edit"))
+      syncQueue.operations.add(
+        SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "Local edit"),
+      )
+      val enqueueGate = CompletableDeferred<Unit>()
+      syncQueue.addOperationGate = enqueueGate
+
+      val recreate = launch { repository.recreateMemosMissingOnServer(emptySet()) }
+      runCurrent()
+      val operationsBeforeCreateIsStored = syncQueue.operations.map { it.id }
+      enqueueGate.complete(Unit)
+      recreate.join()
+
+      assertEquals(listOf("op-1"), operationsBeforeCreateIsStored)
+      assertEquals(listOf(SyncOperationType.CREATE), syncQueue.operations.map { it.type })
+    }
+
+  @Test
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun `when recreateMemosMissingOnServer runs during a local edit then the CREATE holds the edited text`() =
+    runTest {
+      val (repository, cache, syncQueue) = createRepository()
+      cache.memos.add(Memo(name = "memos/1", content = "First edit"))
+      syncQueue.operations.add(
+        SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "First edit"),
+      )
+      val enqueueGate = CompletableDeferred<Unit>()
+      syncQueue.addOperationGate = enqueueGate
+
+      val edit = launch { repository.updateMemoLocally("memos/1", "Last edit") }
+      runCurrent()
+      val recreate = launch { repository.recreateMemosMissingOnServer(emptySet()) }
+      runCurrent()
+      enqueueGate.complete(Unit)
+      joinAll(edit, recreate)
+
+      assertEquals(listOf("Last edit"), cache.memos.map { it.content })
+      assertEquals(
+        listOf(SyncOperationType.CREATE to "Last edit"),
+        syncQueue.operations.map { it.type to it.content },
+      )
     }
 
   // ========== Fake Implementations ==========
