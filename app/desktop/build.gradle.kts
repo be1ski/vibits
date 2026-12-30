@@ -47,15 +47,19 @@ compose.desktop {
   }
 }
 
-tasks.matching { it.name == "run" || it.name == "desktopRun" }.configureEach {
-  doFirst {
-    (this as? JavaExec)?.systemProperty("vibits.env", "dev")
-    (this as? JavaExec)?.systemProperty("memos.version", appVersion)
-    if (org.gradle.internal.os.OperatingSystem
-        .current()
-        .isMacOsX
-    ) {
-      (this as? JavaExec)?.jvmArgs("-Xdock:icon=${project.file("src/desktopMain/resources/icon_dock.png").absolutePath}")
-    }
+tasks.withType<JavaExec>().configureEach {
+  val memosEnv = providers.systemProperty("memos.env").getOrElse("dev")
+  require(memosEnv.trim().lowercase() !in setOf("", "prod")) {
+    "memos.env='$memosEnv': a run from sources must not use the production storage"
+  }
+  systemProperty("memos.env", memosEnv)
+  systemProperty("memos.version", appVersion)
+  if (org.gradle.internal.os.OperatingSystem
+      .current()
+      .isMacOsX
+  ) {
+    val dockIcon = "-Xdock:icon=${project.file("src/desktopMain/resources/icon_dock.png").absolutePath}"
+    // Compose assigns jvmArgs later, with its own icon; argument providers come after them and win.
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf(dockIcon) })
   }
 }
