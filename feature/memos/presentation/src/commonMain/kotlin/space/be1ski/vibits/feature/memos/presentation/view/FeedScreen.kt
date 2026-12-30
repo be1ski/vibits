@@ -73,7 +73,7 @@ fun FeedScreen(
   isRefreshing: Boolean = false,
   enablePullRefresh: Boolean = true,
   demoMode: Boolean = false,
-  callbacks: FeedCallbacks = FeedCallbacks(),
+  callbacks: FeedCallbacks,
   listState: LazyListState = rememberLazyListState(),
 ) {
   var memoToDelete by remember { mutableStateOf<Memo?>(null) }
@@ -150,12 +150,16 @@ private fun FeedContent(
   val containerModifier = if (enablePullRefresh) Modifier.pullRefresh(pullRefreshState) else Modifier
   Box(modifier = Modifier.fillMaxSize().then(containerModifier)) {
     if (filteredMemos.isEmpty()) {
-      FeedEmptyState(
-        isFiltered = activeFilter != PostFilter.ALL,
-        modifier = Modifier.align(Alignment.Center).padding(horizontal = Indent.xl),
-      )
+      // The pull gesture reaches only a container that scrolls.
+      LazyColumn(modifier = Modifier.fillMaxSize()) {
+        item {
+          Box(modifier = Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+            FeedEmptyState(isFiltered = activeFilter != PostFilter.ALL, modifier = Modifier.padding(horizontal = Indent.xl))
+          }
+        }
+      }
     } else {
-      LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(Indent.s)) {
+      LazyColumn(modifier = Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(Indent.s)) {
         items(filteredMemos) { memo ->
           FeedMemoCard(
             memo = memo,

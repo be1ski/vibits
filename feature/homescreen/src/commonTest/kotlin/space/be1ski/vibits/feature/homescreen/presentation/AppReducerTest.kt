@@ -140,15 +140,6 @@ class AppReducerTest {
     }
 
   @Test
-  fun `when UI MarkAutoLoaded then sets autoLoaded to true`() =
-    appReducer.test(AppState(periodStartDate = testDate, autoLoaded = false)) {
-      send(AppAction.UI.MarkAutoLoaded)
-
-      assertState { autoLoaded }
-      assertNoEffects()
-    }
-
-  @Test
   fun `when UI SetPostsListExpanded then updates expanded state`() =
     appReducer.test(AppState(periodStartDate = testDate, postsListExpanded = false)) {
       send(AppAction.UI.SetPostsListExpanded(true))

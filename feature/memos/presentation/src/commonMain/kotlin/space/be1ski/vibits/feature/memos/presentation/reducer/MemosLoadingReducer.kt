@@ -49,6 +49,7 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
             syncStatus = state.syncStatus,
           )
         }
+        command(MemosEffect.LoadCachedMemos)
       }
 
       is MemosAction.Loading.ChangePostFilter -> {
@@ -56,54 +57,46 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
       }
 
       is MemosAction.Loading.CachedMemosLoaded -> {
-        if (state.memos.isNotEmpty()) {
-          // Already have memos, don't overwrite with cache
-          return@reducer
-        }
-
-        if (action.memos.isNotEmpty()) {
-          // Cache has data, use it
-          state {
-            state.copy(
-              memos = sortedMemos(action.memos),
-              memosRevision = state.memosRevision + 1,
-              initialDataLoaded = true,
-            )
-          }
-        } else if (!state.isOfflineMode) {
-          // Cache is empty and we're online - load from server immediately
-          state { state.copy(isLoading = true, remoteLoadsInFlight = state.remoteLoadsInFlight + 1) }
-          command(MemosEffect.LoadRemoteMemos)
+        // Online an empty cache must not end the first loading: the server may have memos.
+        val isFirstList = !state.initialDataLoaded && (state.isOfflineMode || action.memos.isNotEmpty())
+        val shown = if (isFirstList) state.withMemos(action.memos) else state
+        if (state.isOfflineMode) {
+          state(shown)
         } else {
-          // Offline mode with no cache - mark as loaded
-          state { state.copy(initialDataLoaded = true) }
+          startLoadUnlessInFlight(shown)
         }
       }
 
       is MemosAction.Loading.CachedMemosFailed -> {
-        if (state.isOfflineMode && !state.initialDataLoaded) {
+        if (!state.isOfflineMode) {
+          startLoadUnlessInFlight(state)
+        } else if (!state.initialDataLoaded) {
           state { state.copy(isLoading = false, serverFailure = ServerFailure(null, ServerFailure.Retry.LOAD)) }
         }
       }
 
       is MemosAction.Loading.MemosLoaded -> {
-        state { state.withLoadedMemos(action.memos) }
+        state { state.withMemos(action.memos).copy(isLoading = false, errorMessage = null) }
       }
 
       is MemosAction.Loading.RemoteMemosLoaded -> {
-        val loaded = state.withLoadedMemos(action.memos)
+        val loaded = state.withMemos(action.memos)
         state {
           loaded.copy(
+            isLoading = false,
+            errorMessage = null,
             remoteLoadsInFlight = state.remoteLoadsInFlight - 1,
             lastRemoteRevision = loaded.memosRevision,
             serverFailure = null,
+            syncConflicts = action.conflicts,
+            showConflictDialog = action.conflicts.isNotEmpty(),
           )
         }
       }
 
       is MemosAction.Loading.RemoteMemosFailed -> {
         state {
-          state.copy(
+          state.withMemos(action.memos).copy(
             isLoading = false,
             serverFailure = action.failure,
             remoteLoadsInFlight = state.remoteLoadsInFlight - 1,
@@ -112,6 +105,10 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
       }
     }
   }
+
+private fun ReducerContext<MemosState, MemosEffect, Nothing>.startLoadUnlessInFlight(state: MemosState) {
+  if (state.remoteLoadsInFlight > 0) state(state) else startLoad(state)
+}
 
 private fun ReducerContext<MemosState, MemosEffect, Nothing>.startLoad(state: MemosState) {
   if (state.needsCredentials) {
@@ -126,10 +123,12 @@ private fun ReducerContext<MemosState, MemosEffect, Nothing>.startLoad(state: Me
       remoteLoadsInFlight = state.remoteLoadsInFlight + 1,
     )
   }
-  if (!state.isOfflineMode) {
+  if (state.isOfflineMode) {
+    command(MemosEffect.LoadLocalMemos)
+  } else {
     command(MemosEffect.SaveCredentials(state.baseUrl, state.token))
+    command(MemosEffect.LoadRemoteMemos)
   }
-  command(MemosEffect.LoadRemoteMemos)
 }
 
 private fun ReducerContext<MemosState, MemosEffect, Nothing>.startSync(
@@ -151,11 +150,10 @@ internal fun MemosState.withNewLoadGeneration(): MemosState =
     editDialogAttemptId = null,
   )
 
-private fun MemosState.withLoadedMemos(memos: List<Memo>): MemosState =
-  copy(
-    memos = sortedMemos(memos),
-    memosRevision = memosRevision + 1,
-    isLoading = false,
-    errorMessage = null,
-    initialDataLoaded = true,
-  )
+/** Null, from a request that brought no list, leaves the memos on the screen as they are. */
+internal fun MemosState.withMemos(memos: List<Memo>?): MemosState =
+  if (memos == null) {
+    this
+  } else {
+    copy(memos = sortedMemos(memos), memosRevision = memosRevision + 1, initialDataLoaded = true)
+  }

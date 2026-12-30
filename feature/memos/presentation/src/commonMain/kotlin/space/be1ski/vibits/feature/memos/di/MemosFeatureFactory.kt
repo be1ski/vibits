@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.memos.di
 
 import space.be1ski.vibits.core.elm.Feature
+import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.auth.domain.model.isFilled
 import space.be1ski.vibits.feature.memos.presentation.MemosFeature
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
@@ -14,18 +15,18 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 
 fun createMemosFeature(
   dependencies: MemosDependencies,
-  isOfflineMode: Boolean = false,
+  appMode: AppMode,
   initialState: MemosState = MemosState(),
 ): Feature<MemosAction, MemosState, MemosEffect, Nothing> {
   val creds = dependencies.loadCredentials()
-  val needsCredentials = !isOfflineMode && !creds.isFilled
+  val isOfflineMode = appMode == AppMode.OFFLINE || appMode == AppMode.DEMO
 
   return MemosFeature(
     initialState =
       initialState.copy(
         baseUrl = creds.baseUrl,
         token = creds.token,
-        credentialsMode = needsCredentials,
+        credentialsMode = !isOfflineMode && !creds.isFilled,
         isOfflineMode = isOfflineMode,
       ),
     effectHandler =
@@ -51,12 +52,12 @@ fun createMemosFeature(
             syncEngine = dependencies.syncEngine,
             syncQueueRepository = dependencies.syncQueueRepository,
             loadSyncDebounceDuration = dependencies.loadSyncDebounceDuration,
-            loadCachedMemos = dependencies.loadCachedMemos,
           ),
       ),
     initialCommands =
       buildList {
-        if (!needsCredentials) add(MemosEffect.LoadCachedMemos)
+        // A load started before a mode is chosen would send the queue.
+        if (appMode != AppMode.NOT_SELECTED) add(MemosEffect.LoadCachedMemos)
         add(MemosEffect.ObserveSyncStatus)
       },
   )
