@@ -1,6 +1,5 @@
 package space.be1ski.vibits.feature.habits.domain
 
-import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
@@ -13,10 +12,7 @@ import space.be1ski.vibits.feature.memos.domain.model.stripHabitPrefixes
  * Whitespace for use inside a character class. `\s` alone has the no-break space only on Android.
  * `\p{Z}` goes first: the regex engine of iOS and Web misreads `[^\s\p{Z}]`.
  */
-private const val WHITESPACE = "\\p{Z}\\s"
-
-/** Regex for matching whitespace sequences (for tag normalization). */
-private val WHITESPACE_REGEX = Regex("[$WHITESPACE]+")
+internal const val WHITESPACE = "\\p{Z}\\s"
 
 private val UNCHECKED_CHECKBOX_REGEX = Regex("^\\s*[-*]\\s*\\[ \\]")
 
@@ -33,47 +29,6 @@ private const val HEX_ARGB_LENGTH = 8
 private const val FULL_ALPHA_MASK = 0xFF000000L
 private const val RGB_MASK = 0xFFFFFFL
 private const val HEX_RADIX = 16
-
-/**
- * Parses a single line from a habits config memo.
- * Supports formats:
- * - "Label | #habits/tag | #hexcolor"
- * - "Label | #habits/tag"
- * - "#habits/tag" (label derived from tag)
- * - "Label" (tag derived from label)
- */
-fun parseHabitConfigLine(line: String): HabitConfig? {
-  val parts = line.split("|", limit = 3).map { it.trim() }.filter { it.isNotBlank() }
-  if (parts.isEmpty()) {
-    return null
-  }
-  val (label, tagRaw, color) =
-    when (parts.size) {
-      1 -> {
-        val raw = parts.first()
-        val tag = normalizeHabitTag(raw)
-        val lbl =
-          if (raw.startsWith(PostTags.HABITS_PREFIX) || raw.startsWith(PostTags.HABIT_PREFIX)) {
-            labelFromTag(tag)
-          } else {
-            raw
-          }
-        Triple(lbl, tag, DefaultHabitColor)
-      }
-      2 -> {
-        val lbl = parts[0]
-        val tag = normalizeHabitTag(parts[1])
-        Triple(lbl, tag, DefaultHabitColor)
-      }
-      else -> {
-        val lbl = parts[0]
-        val tag = normalizeHabitTag(parts[1])
-        val clr = parseHexColor(parts[2])?.let(::HabitColor) ?: DefaultHabitColor
-        Triple(lbl, tag, clr)
-      }
-    }
-  return HabitConfig(tag = tagRaw, label = label, color = color)
-}
 
 /**
  * Parses a hex color string to ARGB Long.
@@ -94,16 +49,6 @@ fun parseHexColor(hex: String): Long? {
 fun formatHexColor(color: HabitColor): String {
   val rgb = color.argb and RGB_MASK
   return "#${rgb.toString(HEX_RADIX).uppercase().padStart(HEX_RGB_LENGTH, '0')}"
-}
-
-/**
- * Normalizes a raw habit tag to the canonical PostTags.HABITS_PREFIX format.
- */
-fun normalizeHabitTag(raw: String): String {
-  val trimmed = raw.trim()
-  val withoutPrefix = trimmed.stripHabitPrefixes()
-  val sanitized = withoutPrefix.replace(WHITESPACE_REGEX, "_")
-  return "${PostTags.HABITS_PREFIX}$sanitized"
 }
 
 /**
