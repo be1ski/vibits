@@ -1,6 +1,5 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -13,7 +12,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -28,7 +27,6 @@ import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
-import space.be1ski.vibits.core.utils.date.DAYS_IN_WEEK
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -76,7 +74,6 @@ class YearMapsUiTest {
   private val postMemo = noonMemo("memos/p1", "Morning walk notes", LocalDate(2026, 11, 20), timeZone)
   private val june10 = LocalDate(2026, 6, 10)
   private val june11 = LocalDate(2026, 6, 11)
-  private val weekOfJune10 = LocalDate(2026, 6, 8)
   private val firstWeekOfYear = LocalDate(2025, 12, 29)
   private val inStats = hasAnyAncestor(hasTestTag(StatsTestTags.STATS_SCREEN))
   private val inSummary = hasAnyAncestor(hasTestTag(StatsTestTags.SUMMARY_MAP))
@@ -138,7 +135,7 @@ class YearMapsUiTest {
         val features = startWideYears(loadedMemos(yearMemos(sixHabits)))
 
         onNodeWithTag(StatsTestTags.habitMap(h6.tag)).performScrollTo()
-        clickDay(StatsTestTags.habitMap(h6.tag), weekOfJune10, WEDNESDAY)
+        clickDay(StatsTestTags.habitMap(h6.tag), "Jun 10, 2026")
         applySelectDay(features, june10, "habit:${h6.tag}")
 
         onNodeWithText("Jun 10, 2026: 1/1 habits").assertExists()
@@ -148,7 +145,7 @@ class YearMapsUiTest {
         onNodeWithText("Edit day").assertDoesNotExist()
         onNodeWithText("Create day").assertDoesNotExist()
 
-        clickCell(StatsTestTags.habitMap(h6.tag), weekOfJune10, THURSDAY)
+        clickCell(StatsTestTags.habitMap(h6.tag), "Jun 11, 2026")
         applySelectDay(features, june11, "habit:${h6.tag}")
         onNodeWithText("Jun 11, 2026: 0/1 habits").assertExists()
         onNodeWithText("Create day").assertDoesNotExist()
@@ -162,11 +159,11 @@ class YearMapsUiTest {
         val features = startWideYears(loadedMemos(yearMemos(sixHabits)))
 
         // Thursday first: a tooltip opens under its cell and would cover the day below it.
-        clickDay(StatsTestTags.SUMMARY_MAP, weekOfJune10, THURSDAY)
+        clickDay(StatsTestTags.SUMMARY_MAP, "Jun 11, 2026")
         applySelectDay(features, june11, "main")
         onNodeWithText("Create day").assertExists()
 
-        clickDay(StatsTestTags.SUMMARY_MAP, weekOfJune10, WEDNESDAY)
+        clickDay(StatsTestTags.SUMMARY_MAP, "Jun 10, 2026")
         applySelectDay(features, june10, "main")
         onNodeWithText("Edit day").assertExists()
       }
@@ -179,12 +176,12 @@ class YearMapsUiTest {
         val features = startWideYears(loadedMemos(yearMemos(sixHabits)))
         onNodeWithTag(StatsTestTags.habitMap(h6.tag)).performScrollTo()
 
-        clickDay(StatsTestTags.habitMap(h5.tag), weekOfJune10, WEDNESDAY)
+        clickDay(StatsTestTags.habitMap(h5.tag), "Jun 10, 2026")
         applySelectDay(features, june10, "habit:${h5.tag}")
         onNodeWithText("• h5").assertExists()
 
         // A pointer click outside the open Popup would dismiss it on its own; only the selection change may close it.
-        clickCell(StatsTestTags.habitMap(h6.tag), weekOfJune10, WEDNESDAY)
+        clickCell(StatsTestTags.habitMap(h6.tag), "Jun 10, 2026")
         applySelectDay(features, june10, "habit:${h6.tag}")
         onNodeWithText("• h5").assertDoesNotExist()
         onNodeWithText("✓ h6").assertExists()
@@ -223,7 +220,7 @@ class YearMapsUiTest {
         assertAbove(AppShellTestTags.STATUS_REFRESHING, StatsTestTags.SUMMARY_MAP)
         assertMapsInOrder(sixHabits)
         onNodeWithTag(StatsTestTags.habitMap(h1.tag)).performScrollTo()
-        clickDay(StatsTestTags.habitMap(h1.tag), weekOfJune10, WEDNESDAY)
+        clickDay(StatsTestTags.habitMap(h1.tag), "Jun 10, 2026")
         applySelectDay(features, june10, "habit:${h1.tag}")
         onNodeWithText("• h1").assertExists()
       }
@@ -371,26 +368,24 @@ class YearMapsUiTest {
     assertEquals(labelCenter.value, dotCenter.value, onePx.value, "$tag dot is not centred on its name")
   }
 
+  private fun ComposeUiTest.day(
+    gridTag: String,
+    name: String,
+  ) = onNode(hasContentDescription(name) and hasAnyAncestor(hasTestTag(gridTag)))
+
   private fun ComposeUiTest.clickDay(
     gridTag: String,
-    weekStart: LocalDate,
-    row: Int,
+    name: String,
   ) {
-    onNode(hasTestTag(ContributionGridTestTags.week(weekStart)) and hasAnyAncestor(hasTestTag(gridTag))).performTouchInput {
-      val cellSize = width.toFloat()
-      val gap = (height - DAYS_IN_WEEK * cellSize) / (DAYS_IN_WEEK - 1)
-      click(Offset(centerX, row * (cellSize + gap) + cellSize / 2))
-    }
+    day(gridTag, name).performTouchInput { click() }
     // No waitForIdle here: the grid drops its tooltip on the next frame unless applySelectDay has run.
   }
 
   private fun ComposeUiTest.clickCell(
     gridTag: String,
-    weekStart: LocalDate,
-    row: Int,
+    name: String,
   ) {
-    val inWeek = hasAnyAncestor(hasTestTag(ContributionGridTestTags.week(weekStart))) and hasAnyAncestor(hasTestTag(gridTag))
-    onAllNodes(hasClickAction() and inWeek)[row].performSemanticsAction(SemanticsActions.OnClick)
+    day(gridTag, name).performSemanticsAction(SemanticsActions.OnClick)
   }
 
   private fun ComposeUiTest.applySelectDay(
@@ -486,7 +481,5 @@ class YearMapsUiTest {
   private companion object {
     const val EXERCISE = "#habits/exercise"
     const val WATER = "#habits/water"
-    const val WEDNESDAY = 2
-    const val THURSDAY = 3
   }
 }

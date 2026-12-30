@@ -116,10 +116,10 @@ class YearGridFitUiTest {
     }
 
   @Test
-  fun `when the window is 280 dp wide then every day of the week matrix is whole and unclipped`() = assertDaysFit(Screen.HABITS)
+  fun `when the window is 150 dp wide then every day of the week matrix is whole and unclipped`() = assertDaysFit(Screen.HABITS)
 
   @Test
-  fun `when the window is 280 dp wide then every day of the memos heat map is whole and unclipped`() = assertDaysFit(Screen.STATS)
+  fun `when the window is 150 dp wide then every day of the memos heat map is whole and unclipped`() = assertDaysFit(Screen.STATS)
 
   @Test
   fun `when a phone is 448 dp wide at density 3 then every weekly bar of 2026 is whole and unclipped`() =
@@ -205,18 +205,18 @@ class YearGridFitUiTest {
     }
   }
 
-  /** 280 dp leave 46 dp for the days and their gaps after the label column, less than 7 columns of 10 dp. */
+  /** 150 dp leave 69 dp for the days and their gaps after the label column, less than 7 columns of 10 dp. */
   private fun assertDaysFit(screen: Screen) =
     withEnglishLocale {
-      runDesktopComposeUiTest(width = 280, height = 1080) {
+      runDesktopComposeUiTest(width = 150, height = 1080) {
         startApp(TimeRangeTab.WEEKS, LocalDate(2026, 11, 23), screen, wideLayout = false, density = Density(1f))
 
         val days =
           (23..29).map { day ->
             assertUnclipped(onNodeWithTag(StatsTestTags.dayHeading(LocalDate(2026, 11, day))), "day $day")
           }
-        assertEquals(List(7) { 4f }, days.map { it.width.value })
-        assertTrue(days.last().right.value <= 264f, "the last day ends at ${days.last().right}, past the padding of the screen")
+        assertEquals(List(7) { 8f }, days.map { it.width.value })
+        assertTrue(days.last().right.value <= 134f, "the last day ends at ${days.last().right}, past the padding of the screen")
       }
     }
 

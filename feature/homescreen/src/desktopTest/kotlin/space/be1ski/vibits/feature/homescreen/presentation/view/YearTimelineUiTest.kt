@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -282,12 +281,6 @@ class YearTimelineUiTest {
         assertTrue(current.right <= next.left, "labels ${anchors[k].first} and ${anchors[k + 1].first} overlap")
       }
     }
-  }
-
-  private fun SemanticsNodeInteraction.textLayout(): TextLayoutResult {
-    val results = mutableListOf<TextLayoutResult>()
-    assertEquals(true, fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results))
-    return results.single()
   }
 
   private fun TextLayoutResult.textWidth(): Float = multiParagraph.intrinsics.maxIntrinsicWidth

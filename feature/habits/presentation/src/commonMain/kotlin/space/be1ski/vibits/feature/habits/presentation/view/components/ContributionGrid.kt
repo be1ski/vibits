@@ -44,6 +44,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -156,7 +160,7 @@ private fun ContributionGridLayout(
         },
   ) {
     if (state.calendarLayout) {
-      CalendarGridLayout(state, onDaySelected, interaction, constraints.maxWidth)
+      CalendarGridLayout(state, dateFormatter, onDaySelected, interaction, constraints.maxWidth)
     } else {
       ContributionGridContent(state, dateFormatter, onDaySelected, interaction, constraints.maxWidth)
     }
@@ -206,7 +210,7 @@ private fun ContributionGridContent(
 
   Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
     ContributionGridHeaderRow(state, layoutState)
-    ContributionGridWeeks(state, onDaySelected, interaction, layoutState)
+    ContributionGridWeeks(state, dateFormatter, onDaySelected, interaction, layoutState)
     ContributionGridTimelineRow(state, layoutState)
   }
 }
@@ -214,6 +218,7 @@ private fun ContributionGridContent(
 @Composable
 private fun CalendarGridLayout(
   state: ContributionGridState,
+  dateFormatter: DateFormatter,
   onDaySelected: (ContributionDay) -> Unit,
   interaction: ContributionGridInteractionState,
   widthPx: Int,
@@ -242,10 +247,10 @@ private fun CalendarGridLayout(
               ContributionCellState(
                 day = day,
                 maxCount = state.weekData.maxDaily,
-                enabled = day.inRange,
+                enabled = state.hasSomethingToShow(day),
                 size = cellSize,
                 height = cellHeight,
-                isSelected = state.selectedDay?.date == day.date,
+                isSelected = state.shownSelectedDay?.date == day.date,
                 isHovered = interaction.hoveredDate == day.date,
                 isWeekSelected = false,
                 showDayNumber = day.inRange,
@@ -253,6 +258,7 @@ private fun CalendarGridLayout(
                 isWeekend = isWeekend,
                 habitColor = state.habitColor,
               ),
+            dateFormatter = dateFormatter,
             onClick = { offset ->
               onDaySelected(day)
               interaction.tooltipAnchor = TooltipAnchor(day.date, offset)
@@ -265,6 +271,7 @@ private fun CalendarGridLayout(
                   interaction.hoveredDate?.takeIf { it != day.date }
                 }
             },
+            modifier = Modifier,
           )
         }
       }
@@ -328,6 +335,7 @@ private const val WEEKEND_CELL_ALPHA = 0.15f
 @Composable
 private fun ContributionGridWeeks(
   state: ContributionGridState,
+  dateFormatter: DateFormatter,
   onDaySelected: (ContributionDay) -> Unit,
   interaction: ContributionGridInteractionState,
   layoutState: ContributionGridLayoutState,
@@ -354,7 +362,7 @@ private fun ContributionGridWeeks(
       horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {
       state.weekData.weeks.forEach { week ->
-        WeekColumn(state, week, onDaySelected, interaction, layoutState)
+        WeekColumn(state, week, dateFormatter, onDaySelected, interaction, layoutState)
       }
     }
   }
@@ -364,31 +372,31 @@ private fun ContributionGridWeeks(
 private fun WeekColumn(
   state: ContributionGridState,
   week: ActivityWeek,
+  dateFormatter: DateFormatter,
   onDaySelected: (ContributionDay) -> Unit,
   interaction: ContributionGridInteractionState,
   layoutState: ContributionGridLayoutState,
 ) {
   val isWeekSelected = state.selectedWeekStart == week.startDate
-  Column(
-    modifier = Modifier.testTag(ContributionGridTestTags.week(week.startDate)),
-    verticalArrangement = Arrangement.spacedBy(layoutState.spacing),
-  ) {
+  // No semantics on the column: the touch areas of the next weeks cover it, and Android would drop it with all its days.
+  Column(verticalArrangement = Arrangement.spacedBy(layoutState.spacing)) {
     week.days.forEach { day ->
       ContributionCell(
         state =
           ContributionCellState(
             day = day,
             maxCount = state.weekData.maxDaily,
-            enabled = day.inRange,
+            enabled = state.hasSomethingToShow(day),
             size = layoutState.layout.columnSize,
             height = layoutState.cellHeight,
-            isSelected = state.selectedDay?.date == day.date,
+            isSelected = state.shownSelectedDay?.date == day.date,
             isHovered = interaction.hoveredDate == day.date,
             isWeekSelected = isWeekSelected,
             showDayNumber = state.showDayNumbers,
             isToday = state.today == day.date,
             habitColor = state.habitColor,
           ),
+        dateFormatter = dateFormatter,
         onClick = { offset ->
           onDaySelected(day)
           interaction.tooltipAnchor = TooltipAnchor(day.date, offset)
@@ -401,6 +409,7 @@ private fun WeekColumn(
               interaction.hoveredDate?.takeIf { it != day.date }
             }
         },
+        modifier = if (day.date == week.startDate) Modifier.testTag(ContributionGridTestTags.week(week.startDate)) else Modifier,
       )
     }
   }
@@ -464,7 +473,7 @@ private fun ContributionGridTooltip(
   onOpenDay: (() -> Unit)?,
 ) {
   val anchor = interaction.tooltipAnchor ?: return
-  val day = state.selectedDay?.takeIf { state.isActiveSelection && it.date == anchor.date } ?: return
+  val day = state.shownSelectedDay?.takeIf { state.isActiveSelection && it.date == anchor.date } ?: return
   val positionProvider =
     remember(anchor.offset) {
       object : PopupPositionProvider {
@@ -704,35 +713,59 @@ internal data class ChartLayout(
 )
 
 /**
+ * The map of one habit, the only one with a [ContributionGridState.habitColor], has nothing to show for a day whose set did not have it.
+ */
+private fun ContributionGridState.hasSomethingToShow(day: ContributionDay): Boolean =
+  day.inRange && (habitColor == null || day.totalHabits > 0)
+
+/** The set of habits can change after the tap and leave the selected day with nothing to show. */
+private val ContributionGridState.shownSelectedDay: ContributionDay?
+  get() = selectedDay?.takeIf { hasSomethingToShow(it) }
+
+/**
  * Renders an individual activity cell.
  */
 @Composable
 private fun ContributionCell(
   state: ContributionCellState,
+  dateFormatter: DateFormatter,
   onClick: ((IntOffset) -> Unit)?,
   onHoverChange: ((Boolean) -> Unit)?,
+  modifier: Modifier,
 ) {
+  val day = state.day
   var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
   val cellColor = rememberCellColor(state)
   val border = rememberCellBorder(state)
 
   Box(
     modifier =
-      Modifier
+      modifier
         .size(width = state.size, height = state.height)
         .background(color = cellColor, shape = MaterialTheme.shapes.extraSmall)
         .border(width = border.width.value, color = border.color.value, shape = MaterialTheme.shapes.extraSmall)
         .onGloballyPositioned { coordinates = it }
         .then(if (onHoverChange != null) Modifier.hoverAware(onHoverChange) else Modifier)
-        .then(cellClickModifier(onClick, state.enabled) { coordinates }),
+        .then(
+          if (state.enabled) {
+            // Built inside this block, the texts of the hundreds of cells of a year are not built again on every hover.
+            cellClickModifier(onClick) { coordinates }.semantics {
+              contentDescription = dateFormatter.monthDayYear(day.date)
+              stateDescription = if (day.totalHabits > 0) "${day.count}/${day.totalHabits}" else day.count.toString()
+            }
+          } else {
+            Modifier
+          },
+        ),
     contentAlignment = Alignment.Center,
   ) {
     if (state.showDayNumber) {
       Text(
-        state.day.date.day
-          .toString(),
+        day.date.day.toString(),
+        // Android would read the number after the date of the cell, and the number of a day with nothing to show alone.
+        modifier = Modifier.semantics { hideFromAccessibility() },
         style = MaterialTheme.typography.labelSmall,
-        color = if (state.day.inRange) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (state.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
   }
@@ -806,10 +839,9 @@ private fun rememberCellBorder(state: ContributionCellState): CellBorderState {
 
 private fun cellClickModifier(
   onClick: ((IntOffset) -> Unit)?,
-  enabled: Boolean,
   coordinates: () -> LayoutCoordinates?,
 ): Modifier =
-  if (onClick != null && enabled) {
+  if (onClick != null) {
     Modifier.clickable {
       val coords = coordinates()
       if (coords != null) {

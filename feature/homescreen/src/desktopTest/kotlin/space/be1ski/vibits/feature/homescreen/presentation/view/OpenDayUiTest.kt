@@ -1,18 +1,33 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
@@ -31,6 +46,7 @@ import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
+import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGridTestTags
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
@@ -41,6 +57,7 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -60,7 +77,10 @@ class OpenDayUiTest {
 
   private val inMatrix = hasAnyAncestor(hasTestTag(StatsTestTags.WEEK_MATRIX))
   private val inSummary = hasAnyAncestor(hasTestTag(StatsTestTags.SUMMARY_MAP))
+  private val waterMap = StatsTestTags.habitMap("#habits/water")
+  private val inWaterMap = hasAnyAncestor(hasTestTag(waterMap))
   private val inEditor = hasAnyAncestor(hasTestTag(AppShellTestTags.HABIT_EDITOR_DIALOG))
+  private val isCheckbox = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
 
   // region Week matrix
 
@@ -134,6 +154,169 @@ class OpenDayUiTest {
     }
   }
 
+  @Test
+  fun `when a screen reader goes over the matrix then every cell that can be tapped has a name and the others are silent`() =
+    runApp(app(Screen.HABITS, TimeRangeTab.WEEKS), memos) {
+      val named = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription) and inMatrix).fetchSemanticsNodes()
+      assertEquals(
+        listOf(
+          "Read, Nov 16",
+          "Read, Nov 17",
+          "Read, Nov 18",
+          "Read, Nov 19",
+          "Read, Nov 20",
+          "Water, Nov 18",
+          "Water, Nov 19",
+          "Water, Nov 20",
+        ),
+        named.map { it.config[SemanticsProperties.ContentDescription].single() },
+      )
+      onAllNodes(hasClickAction() and inMatrix).assertCountEquals(8)
+    }
+
+  @Test
+  fun `when a done cell of the matrix is found by its name then it is on and a tap asks to remove the mark`() {
+    val readOnThursday = memo("memos/d19", "#habits/daily 2026-11-19\n\n#habits/read\n", LocalDate(2026, 11, 19))
+    runApp(app(Screen.HABITS, TimeRangeTab.WEEKS), memos + readOnThursday) {
+      val cell = onNode(hasContentDescription("Read, Nov 19") and inMatrix)
+      cell.assert(isCheckbox).assertIsOn().performClick()
+      applyHabitsActions()
+
+      onNodeWithText("Mark as not done?").assertExists()
+    }
+  }
+
+  @Test
+  fun `when a cell of the matrix that is not done is found by its name then it is off and a tap asks to set the mark`() =
+    runApp(app(Screen.HABITS, TimeRangeTab.WEEKS), memos) {
+      val cell = onNode(hasContentDescription("Water, Nov 19") and inMatrix)
+      cell.assert(isCheckbox).assertIsOff().performClick()
+      applyHabitsActions()
+
+      onNodeWithText("Mark as done?").assertExists()
+    }
+
+  // endregion
+
+  // region Maps
+
+  @Test
+  fun `when a screen reader goes over the summary map then a day says its date and how many habits are done`() {
+    val threeHabits = memo("memos/c1", gymAndRead.content + "\nWater | #habits/water", LocalDate(2026, 11, 2))
+    val twoDone = memo("memos/d17", "#habits/daily 2026-11-17\n\n#habits/gym\n#habits/read\n", LocalDate(2026, 11, 17))
+    listOf(TimeRangeTab.MONTHS, TimeRangeTab.YEARS).forEach { tab ->
+      runApp(app(Screen.HABITS, tab), listOf(threeHabits, twoDone)) {
+        onNode(hasContentDescription("Nov 17, 2026") and inSummary).assert(hasClickAction()).assert(hasStateDescription("2/3"))
+        onNode(hasContentDescription("Nov 18, 2026") and inSummary).assert(hasStateDescription("0/3"))
+      }
+    }
+  }
+
+  @Test
+  fun `when a screen reader goes over the map of the notes then a day says its date and how many notes it has`() {
+    val notes = (1..3).map { memo("memos/n$it", "Note $it", LocalDate(2026, 11, 17)) }
+    runApp(app(Screen.STATS, TimeRangeTab.MONTHS), notes) {
+      onNode(hasContentDescription("Nov 17, 2026") and inSummary).assert(hasClickAction()).assert(hasStateDescription("3"))
+      onNode(hasContentDescription("Nov 18, 2026") and inSummary).assert(hasStateDescription("0"))
+    }
+  }
+
+  @Test
+  fun `when a habit joined in the middle of the period then the earlier days of its map cannot be tapped`() =
+    mapOf(TimeRangeTab.MONTHS to 13, TimeRangeTab.YEARS to 44).forEach { (tab, daysSinceNovember18) ->
+      runApp(app(Screen.HABITS, tab), memos) {
+        onNodeWithTag(waterMap).performScrollTo()
+        onAllNodes(hasClickAction() and inWaterMap).assertCountEquals(daysSinceNovember18)
+        onNode(hasContentDescription("Nov 17, 2026") and inWaterMap).assertDoesNotExist()
+        onNode(hasContentDescription("Nov 18, 2026") and inWaterMap).assert(hasStateDescription("0/1")).performClick()
+        applyHabitsActions()
+
+        assertEquals(LocalDate(2026, 11, 18), habitsState.selectedDate)
+        assertEquals("habit:#habits/water", habitsState.activeSelectionId)
+      }
+    }
+
+  @Test
+  fun `when a day before the habit joined is tapped in its map then nothing opens and in the summary the day opens`() =
+    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), memos) {
+      onNodeWithTag(waterMap).performScrollTo()
+      onNode(hasText("17") and inWaterMap).performClick()
+      applyHabitsActions()
+      assertNull(habitsState.selectedDate)
+
+      onNodeWithTag(StatsTestTags.SUMMARY_MAP).performScrollTo()
+      selectDay("17")
+      onNodeWithText("Edit day").assertExists()
+    }
+
+  /** Android drops a node with all its children when the 48 dp of the days after it cover it, and a week is 4 to 6 dp wide. */
+  @Test
+  fun `when a year is shown then no node of the semantics tree stands between the row of the weeks and a day`() =
+    runApp(app(Screen.HABITS, TimeRangeTab.YEARS), memos) {
+      mapOf(inSummary to 365, inWaterMap to 44).forEach { (inMap, namedDays) ->
+        val weeks = onNode(hasTestTag(ContributionGridTestTags.WEEKS) and inMap, useUnmergedTree = true).fetchSemanticsNode()
+
+        assertEquals(namedDays, weeks.children.count { SemanticsProperties.ContentDescription in it.config })
+      }
+    }
+
+  /** A day that can be tapped says its whole date, and the 17th is before the habit joined. */
+  @Test
+  fun `when the calendar shows the number of a day then a screen reader does not read it`() =
+    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), memos) {
+      val isHidden = SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
+
+      listOf(inWaterMap, inSummary).forEach { inMap ->
+        listOf("17", "18").forEach { day -> onNode(hasText(day) and inMap, useUnmergedTree = true).assert(isHidden) }
+      }
+    }
+
+  @Test
+  fun `when a habit joined in the middle of the period then the earlier days of its map look like days outside the period`() =
+    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), memos) {
+      onNodeWithTag(waterMap).performScrollTo()
+      val cell = onNode(hasContentDescription("Nov 19, 2026") and inWaterMap).fetchSemanticsNode().boundsInRoot
+      val pixels = onRoot().captureToImage().toPixelMap()
+
+      /** Over the day number and away from the round corners. */
+      fun colorAt(center: Offset): Color = pixels[center.x.toInt(), (center.y - cell.height / 2 + 4).toInt()]
+
+      fun centerOfDay(day: String): Offset {
+        val number = onNode(hasText(day) and inWaterMap).fetchSemanticsNode()
+        return number.boundsInRoot.center
+      }
+
+      // 1 November is a Sunday and the 2nd a Monday, so 26 October is over the 2nd and beside the 1st.
+      val outsideThePeriod = colorAt(Offset(centerOfDay("2").x, centerOfDay("1").y))
+      assertEquals(outsideThePeriod, colorAt(centerOfDay("17")))
+      assertEquals(outsideThePeriod, colorAt(centerOfDay("2")))
+      assertNotEquals(outsideThePeriod, colorAt(centerOfDay("19")))
+    }
+
+  // endregion
+
+  // region Day editor
+
+  @Test
+  fun `when a screen reader goes over the day editor then a row is one checkbox that is on or off and a tap changes it`() =
+    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), memos) {
+      selectDay("17")
+      onNodeWithText("Edit day").performClick()
+      applyHabitsActions()
+
+      onAllNodes(isToggleable() and inEditor, useUnmergedTree = true).assertCountEquals(2)
+      onNode(hasText("Gym") and inEditor).assert(isCheckbox).assertIsOn()
+      onNode(hasText("Read") and inEditor).assert(isCheckbox).assertIsOff().performClick()
+      applyHabitsActions()
+
+      onNode(hasText("Read") and inEditor).assertIsOn()
+      onNode(hasText("Gym") and inEditor).performClick()
+      applyHabitsActions()
+
+      onNode(hasText("Gym") and inEditor).assertIsOff()
+      assertEquals(mapOf("#habits/gym" to false, "#habits/read" to true), habitsState.editorSelections)
+    }
+
   // endregion
 
   // region Calendar tooltip
@@ -180,6 +363,33 @@ class OpenDayUiTest {
       waitForIdle()
 
       onNodeWithText("Nov 17, 2026: 2/2 habits").assertExists()
+    }
+
+  @Test
+  fun `when the start of a habit moves past the open day of its map then the day has neither a tooltip nor a frame`() =
+    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), memos) {
+      onNodeWithTag(waterMap).performScrollTo()
+      val thursday = onNode(hasContentDescription("Nov 19, 2026") and inWaterMap)
+      val cellHeight = thursday.fetchSemanticsNode().boundsInRoot.height
+
+      fun edgeColor(day: String): Color {
+        val map = onNodeWithTag(waterMap)
+        val number = onNode(hasText(day) and inWaterMap, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+        val inMap = number - map.fetchSemanticsNode().boundsInRoot.topLeft
+        return map.captureToImage().toPixelMap()[inMap.x.toInt(), (inMap.y - cellHeight / 2 + 1).toInt()]
+      }
+
+      thursday.performClick()
+      applyHabitsActions()
+      onNodeWithText("Nov 19, 2026: 0/1 habits").assertExists()
+      assertNotEquals(edgeColor("18"), edgeColor("19"))
+
+      val waterSinceFriday = memo("memos/c2", readAndWater.content, friday)
+      habits.setState(habitsState.copy(activityDataCache = mapOf(statistics(listOf(gymAndRead, waterSinceFriday)))))
+      waitForIdle()
+
+      onNode(hasText("Nov 19, 2026", substring = true)).assertDoesNotExist()
+      assertEquals(edgeColor("18"), edgeColor("19"))
     }
 
   @Test
