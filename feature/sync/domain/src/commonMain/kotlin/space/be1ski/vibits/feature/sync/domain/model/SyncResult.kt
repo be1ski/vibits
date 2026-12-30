@@ -11,15 +11,23 @@ sealed interface SyncResult {
     val syncedMemos: List<Memo>,
   ) : SyncResult
 
-  /** Sync detected conflicts that need user resolution. */
+  /**
+   * Sync detected conflicts that need user resolution.
+   * @param memos the server list with the unsent changes laid over it
+   */
   data class Conflict(
     val conflicts: List<SyncConflict>,
+    val memos: List<Memo>,
   ) : SyncResult
 
-  /** Sync failed due to an error. */
+  /**
+   * Sync failed due to an error.
+   * @param memos the local memos after the failure, or null when the sync has not changed them or they cannot be read
+   */
   data class Error(
     val message: String,
-    val exception: Throwable? = null,
+    val exception: Throwable?,
+    val memos: List<Memo>?,
   ) : SyncResult
 
   /** No credentials configured. */

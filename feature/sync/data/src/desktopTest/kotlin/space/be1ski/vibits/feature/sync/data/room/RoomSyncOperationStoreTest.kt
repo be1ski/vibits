@@ -90,17 +90,6 @@ class RoomSyncOperationStoreTest {
     }
 
   @Test
-  fun `when the memo name is updated then the new name is stored for that operation only`() =
-    runTest {
-      store.upsertOperation(operation("op1", memoName = "local/1"))
-      store.upsertOperation(operation("op2", memoName = "local/2"))
-
-      store.updateMemoName("op1", "memos/1")
-
-      assertEquals(listOf("memos/1", "local/2"), store.getAllOperations().map { it.memoName })
-    }
-
-  @Test
   fun `when the content of a pending operation is updated then it is stored and reported`() =
     runTest {
       store.upsertOperation(operation("op1", content = "Old"))
@@ -169,16 +158,6 @@ class RoomSyncOperationStoreTest {
     }
 
   @Test
-  fun `when operations have different statuses then pending and failed ones are counted apart`() =
-    runTest {
-      addOperationWithEachStatus()
-      store.upsertOperation(operation("failed2", status = SyncOperationStatus.FAILED))
-
-      assertEquals(1, store.getPendingCount())
-      assertEquals(2, store.getFailedCount())
-    }
-
-  @Test
   fun `when a pending operation fails then both observed counts follow`() =
     runTest {
       addOperationWithEachStatus()
@@ -194,7 +173,6 @@ class RoomSyncOperationStoreTest {
 
       assertEquals(0, pendingCounts.receive())
       assertEquals(3, failedCounts.receive())
-      assertEquals(0, store.getPendingCount())
     }
 
   @Test
@@ -222,7 +200,6 @@ class RoomSyncOperationStoreTest {
       addOperationsWhileClockGoesBack("first", "second", "third")
 
       store.updateStatus("first", SyncOperationStatus.IN_PROGRESS)
-      store.updateMemoName("first", "memos/renamed")
       store.updateStatus("first", SyncOperationStatus.PENDING)
       store.updateContent("second", "Changed")
       store.updateStatus("second", SyncOperationStatus.IN_PROGRESS)

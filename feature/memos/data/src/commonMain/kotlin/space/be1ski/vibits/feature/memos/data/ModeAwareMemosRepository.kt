@@ -12,7 +12,9 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.mode.domain.repository.AppModeRepository
+import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
+import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
 
 private const val TAG = SyncLogTags.MODE_AWARE_REPO
@@ -22,68 +24,56 @@ private const val TAG = SyncLogTags.MODE_AWARE_REPO
 @ContributesBinding(AppScope::class)
 internal class ModeAwareMemosRepository(
   private val appModeRepository: AppModeRepository,
-  private val onlineRepository: OnlineMemosRepository,
   private val offlineRepository: OfflineMemosRepository,
   private val demoRepository: DemoMemosRepository,
   private val memoCache: MemoCache,
   private val offlineFirstRepository: OfflineFirstMemoOperations,
+  private val syncEngine: SyncEngine,
 ) : MemosRepository {
   private var lastKnownMode: AppMode? = null
 
-  private fun currentRepository(): MemosRepository {
-    val currentMode = appModeRepository.loadMode()
-    return when (currentMode) {
-      AppMode.DEMO -> demoRepository
-      AppMode.OFFLINE -> offlineRepository
-      else -> onlineRepository
-    }
-  }
-
   override suspend fun listMemos(): List<Memo> {
     checkModeChange()
-    return currentRepository().listMemos()
+    return when (appModeRepository.loadMode()) {
+      AppMode.ONLINE -> syncEngine.performSync().memosOrThrow()
+      AppMode.NOT_SELECTED -> offlineFirstRepository.getCachedMemos()
+      AppMode.OFFLINE -> offlineRepository.listMemos()
+      AppMode.DEMO -> demoRepository.listMemos()
+    }
   }
 
   override suspend fun cachedMemos(): List<Memo> {
     checkModeChange()
     return when (appModeRepository.loadMode()) {
-      AppMode.ONLINE -> offlineFirstRepository.getCachedMemos()
-      else -> currentRepository().cachedMemos()
+      AppMode.ONLINE, AppMode.NOT_SELECTED -> offlineFirstRepository.getCachedMemos()
+      AppMode.OFFLINE -> offlineRepository.cachedMemos()
+      AppMode.DEMO -> demoRepository.cachedMemos()
     }
   }
 
   override suspend fun updateMemo(
     name: String,
     content: String,
-  ): Memo {
-    return when (appModeRepository.loadMode()) {
-      AppMode.ONLINE -> {
-        Log.d(TAG, "Offline-first update: $name")
-        offlineFirstRepository.updateMemoLocally(name, content)
-      }
-      else -> currentRepository().updateMemo(name, content)
-    }
-  }
-
-  override suspend fun createMemo(content: String): Memo {
-    return when (appModeRepository.loadMode()) {
-      AppMode.ONLINE -> {
-        Log.d(TAG, "Offline-first create")
-        offlineFirstRepository.createMemoLocally(content)
-      }
-      else -> currentRepository().createMemo(content)
-    }
-  }
-
-  override suspend fun deleteMemo(name: String) {
+  ): Memo =
     when (appModeRepository.loadMode()) {
-      AppMode.ONLINE -> {
-        Log.d(TAG, "Offline-first delete: $name")
-        offlineFirstRepository.deleteMemoLocally(name)
-      }
-      else -> currentRepository().deleteMemo(name)
+      AppMode.ONLINE, AppMode.NOT_SELECTED -> offlineFirstRepository.updateMemoLocally(name, content)
+      AppMode.OFFLINE -> offlineRepository.updateMemo(name, content)
+      AppMode.DEMO -> demoRepository.updateMemo(name, content)
     }
-  }
+
+  override suspend fun createMemo(content: String): Memo =
+    when (appModeRepository.loadMode()) {
+      AppMode.ONLINE, AppMode.NOT_SELECTED -> offlineFirstRepository.createMemoLocally(content)
+      AppMode.OFFLINE -> offlineRepository.createMemo(content)
+      AppMode.DEMO -> demoRepository.createMemo(content)
+    }
+
+  override suspend fun deleteMemo(name: String) =
+    when (appModeRepository.loadMode()) {
+      AppMode.ONLINE, AppMode.NOT_SELECTED -> offlineFirstRepository.deleteMemoLocally(name)
+      AppMode.OFFLINE -> offlineRepository.deleteMemo(name)
+      AppMode.DEMO -> demoRepository.deleteMemo(name)
+    }
 
   private suspend fun checkModeChange() {
     val currentMode = appModeRepository.loadMode()
@@ -106,3 +96,11 @@ internal class ModeAwareMemosRepository(
     lastKnownMode = currentMode
   }
 }
+
+private fun SyncResult.memosOrThrow(): List<Memo> =
+  when (this) {
+    is SyncResult.Success -> syncedMemos
+    is SyncResult.Conflict -> memos
+    is SyncResult.Error -> throw exception ?: IllegalStateException(message)
+    is SyncResult.NoCredentials -> error("Base URL and token are required.")
+  }

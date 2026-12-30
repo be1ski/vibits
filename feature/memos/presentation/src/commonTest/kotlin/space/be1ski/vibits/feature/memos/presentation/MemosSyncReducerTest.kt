@@ -13,6 +13,7 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -76,6 +77,17 @@ class MemosSyncReducerTest {
           errorMessage == null
       }
       assertCommands(MemosEffect.LoadSyncStatus)
+    }
+
+  @Test
+  fun `when SyncCompleted brings an older daily memo first then the newer memo is first on the screen`() =
+    memosReducer.test(MemosState(isSyncing = true)) {
+      val olderDailyMemo = Memo(name = "memos/daily", content = "#habits/daily 2026-12-01\n\n#habits/a\n")
+      val newerNote = Memo(name = "memos/note", content = "note", createTime = Instant.parse("2026-12-20T10:00:00Z"))
+
+      send(MemosAction.Sync.SyncCompleted(listOf(olderDailyMemo, newerNote)))
+
+      assertEquals(listOf("memos/note", "memos/daily"), state.memos.map { it.name })
     }
 
   @Test

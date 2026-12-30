@@ -3,7 +3,7 @@ package space.be1ski.vibits.feature.memos.data.room
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 
-internal class RoomMemoCache(
+class RoomMemoCache(
   private val memoDao: () -> MemoDao,
 ) : MemoCache {
   override suspend fun readMemos(): List<Memo> = memoDao().loadAll().map(MemoEntityMapper::toDomain)

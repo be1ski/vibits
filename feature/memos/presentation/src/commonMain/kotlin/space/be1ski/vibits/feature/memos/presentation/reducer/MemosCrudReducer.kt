@@ -25,7 +25,8 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
       }
 
       is MemosAction.Crud.MemoCreated -> {
-        val updatedMemos = sortedMemos(state.memos + action.memo)
+        // A sync that ended after the local write may already have brought the memo.
+        val updatedMemos = sortedMemos(state.memos.filterNot { it.name == action.memo.name } + action.memo)
         state {
           val created = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1, isLoading = false)
           if (state.createDialogAttemptId.isSameAttempt(action.attemptId)) {

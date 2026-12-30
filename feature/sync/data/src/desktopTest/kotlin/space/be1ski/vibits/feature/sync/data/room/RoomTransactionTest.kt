@@ -1,0 +1,200 @@
+package space.be1ski.vibits.feature.sync.data.room
+
+import androidx.room.Room
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import space.be1ski.vibits.feature.memos.data.room.MemoDatabase
+import space.be1ski.vibits.feature.memos.data.room.MemoDatabaseConstructor
+import space.be1ski.vibits.feature.memos.data.room.RoomMemoCache
+import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
+import space.be1ski.vibits.feature.sync.data.FakeMemosServer
+import space.be1ski.vibits.feature.sync.data.LocalWrites
+import space.be1ski.vibits.feature.sync.data.OfflineFirstMemosRepository
+import space.be1ski.vibits.feature.sync.data.SyncDevice
+import space.be1ski.vibits.feature.sync.data.SyncLocalStore
+import space.be1ski.vibits.feature.sync.data.SyncQueueRepositoryImpl
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
+import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
+import space.be1ski.vibits.feature.sync.domain.model.SyncResult
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+class RoomTransactionTest {
+  private val directory = createTempDirectory("vibits-transaction").toFile()
+  private val database: MemoDatabase =
+    Room
+      .databaseBuilder<MemoDatabase>(name = File(directory, "memos.db").path, factory = MemoDatabaseConstructor::initialize)
+      .setDriver(BundledSQLiteDriver())
+      .build()
+  private val cache = RoomMemoCache { database.memoDao() }
+  private val queue = SyncQueueRepositoryImpl(RoomSyncOperationStore { database.syncOperationDao() })
+  private val localWrites = LocalWrites(RoomLocalTransaction { database })
+  private val june = Instant.parse("2026-06-01T08:00:00.123Z")
+  private val july = Instant.parse("2026-07-01T08:00:00.456Z")
+  private val august = Instant.parse("2026-08-01T08:00:00.789Z")
+  private val stored = Memo(name = "memos/1", content = "Stored", createTime = june, updateTime = june)
+  private val webMemo = Memo(name = "memos/web", content = "From the web", createTime = july, updateTime = july)
+  private val update =
+    SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "Local text", createdAt = july)
+
+  @AfterTest
+  fun tearDown() {
+    database.close()
+    directory.deleteRecursively()
+  }
+
+  @Test
+  fun `when the last write of a Keep server choice fails then the queue and the cache stay as they were and nothing is sent`() =
+    runTest {
+      val server = FakeMemosServer(stored.copy(content = "Web text", updateTime = august), webMemo)
+      storeEditedMemo()
+      cache.upsertMemo(Memo(name = "local_1", content = "Row of an older version", createTime = june, updateTime = june))
+      queue.addOperation(update.copy(id = "op-2", memoName = "local_1"))
+      val before = tables()
+      failOn("DELETE ON memos WHEN OLD.name = 'local_1'")
+
+      val result = assertWriteRefused(engine(server).forceServerSync(setOf("op-1", "op-2")))
+
+      assertNull(result.memos)
+      assertEquals(before, tables())
+      assertEquals(emptyList(), server.acceptedWrites)
+    }
+
+  @Test
+  fun `when the server list of Keep server cannot be stored then the choice stays done and the cache is as before`() =
+    runTest {
+      val server = FakeMemosServer(stored.copy(content = "Web text", updateTime = august), webMemo)
+      storeEditedMemo()
+      failOn("INSERT ON memos WHEN NEW.name = 'memos/web'")
+
+      val result = assertWriteRefused(engine(server).forceServerSync(setOf("op-1")))
+
+      assertEquals(listOf(stored), result.memos)
+      assertEquals(listOf(stored) to emptyList(), tables())
+      assertEquals(emptyList(), server.acceptedWrites)
+    }
+
+  @Test
+  fun `when the last write of Keep local fails then the queue and the cache stay as they were and nothing is sent`() =
+    runTest {
+      val server = FakeMemosServer(webMemo)
+      storeEditedMemo()
+      val before = tables()
+      failOn("INSERT ON memos WHEN NEW.name = 'memos/web'")
+
+      val result = assertWriteRefused(engine(server).forceLocalSync())
+
+      assertNull(result.memos)
+      assertEquals(before, tables())
+      assertEquals(emptyList(), server.acceptedWrites)
+    }
+
+  @Test
+  fun `when an accepted operation cannot be stored then both tables stay as before it and the next sync sends it again`() =
+    runTest {
+      val server = FakeMemosServer(stored)
+      val engine = engine(server)
+      storeEditedMemo()
+      failOn("UPDATE ON sync_operations WHEN NEW.status = 'SYNCED'")
+      var beforeCompletion: Pair<List<Memo>, List<SyncOperation>>? = null
+      server.beforeUpdateReturns = { beforeCompletion = tables() }
+
+      val result = assertWriteRefused(engine.performSync())
+
+      assertEquals(listOf("Local text"), result.memos?.map { it.content })
+      assertEquals(listOf(stored) to listOf(update.copy(status = SyncOperationStatus.IN_PROGRESS)), beforeCompletion)
+      assertEquals(beforeCompletion, tables())
+      assertEquals(listOf("UPDATE memos/1 Local text"), server.acceptedWrites)
+
+      database.useWriterConnection { it.execSQL("DROP TRIGGER failure") }
+      assertIs<SyncResult.Success>(engine.performSync())
+      assertEquals(listOf("UPDATE memos/1 Local text", "UPDATE memos/1 Local text"), server.acceptedWrites)
+      assertEquals(listOf(stored.copy(content = "Local text")) to emptyList(), tables())
+    }
+
+  @Test
+  fun `when the queue and a memo are changed during a transaction then both wait for its end and nothing is lost`() =
+    runTest {
+      val insideTransaction = CompletableDeferred<Unit>()
+      val gate = CompletableDeferred<Unit>()
+      val cacheWithGate =
+        object : MemoCache by cache {
+          override suspend fun upsertMemo(memo: Memo) {
+            cache.upsertMemo(memo)
+            insideTransaction.complete(Unit)
+            gate.await()
+          }
+        }
+      val repository = OfflineFirstMemosRepository(cacheWithGate, queue, localWrites)
+      val localStore = SyncLocalStore(cacheWithGate, queue, localWrites)
+      storeEditedMemo()
+      val outsideOperation = SyncOperation(id = "op-outside", type = SyncOperationType.DELETE, memoName = "memos/2", createdAt = august)
+
+      // A scope of its own: a transaction cannot be cancelled, so after a deadlock the test would wait for its children forever.
+      val operations = CoroutineScope(Dispatchers.Default)
+      withContext(Dispatchers.Default) {
+        withTimeout(10.seconds) {
+          val completion = operations.async { localStore.completeOperation(update, stored.copy(content = "Local text")) }
+          insideTransaction.await()
+          val outsideWrite = operations.async { queue.addOperation(outsideOperation) }
+          val localChange = operations.async { repository.createMemoLocally("New note") }
+          delay(300.milliseconds)
+          assertFalse(outsideWrite.isCompleted)
+          assertFalse(localChange.isCompleted)
+
+          gate.complete(Unit)
+          awaitAll(completion, outsideWrite, localChange)
+        }
+      }
+
+      assertEquals(listOf(stored.copy(content = "Local text")), cache.readMemos())
+      assertEquals(
+        setOf("Local text" to SyncOperationStatus.SYNCED, null to SyncOperationStatus.PENDING, "New note" to SyncOperationStatus.PENDING),
+        queue.getAllOperations().map { it.content to it.status }.toSet(),
+      )
+    }
+
+  private fun engine(server: FakeMemosServer) = SyncDevice(server, cache, queue, localWrites).engine
+
+  private suspend fun storeEditedMemo() {
+    cache.upsertMemo(stored)
+    queue.addOperation(update)
+  }
+
+  private suspend fun tables(): Pair<List<Memo>, List<SyncOperation>> = cache.readMemos() to queue.getAllOperations()
+
+  /** The transaction ended at the trigger, not at an earlier step that had changed nothing yet. */
+  private fun assertWriteRefused(result: SyncResult): SyncResult.Error {
+    val error = assertIs<SyncResult.Error>(result)
+    assertContains(error.exception?.message.orEmpty(), "write refused")
+    return error
+  }
+
+  private suspend fun failOn(write: String) {
+    database.useWriterConnection {
+      it.execSQL("CREATE TRIGGER failure BEFORE $write BEGIN SELECT RAISE(ABORT, 'write refused'); END")
+    }
+  }
+}
