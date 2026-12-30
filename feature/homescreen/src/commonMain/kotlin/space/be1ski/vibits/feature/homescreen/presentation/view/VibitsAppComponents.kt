@@ -84,11 +84,11 @@ internal fun MemosHeader(
     }
   }
 
-  MemosDialogs(memosState = memosState, dispatchMemos = dispatchMemos)
+  SyncDialogs(memosState = memosState, dispatchMemos = dispatchMemos)
 }
 
 @Composable
-private fun MemosDialogs(
+internal fun SyncDialogs(
   memosState: MemosState,
   dispatchMemos: (MemosAction) -> Unit,
 ) {

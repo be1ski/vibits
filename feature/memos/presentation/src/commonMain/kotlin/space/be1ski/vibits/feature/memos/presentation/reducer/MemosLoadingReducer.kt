@@ -71,20 +71,18 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
         if (!state.isOfflineMode) {
           startLoadUnlessInFlight(state)
         } else if (!state.initialDataLoaded) {
-          state { state.copy(isLoading = false, serverFailure = ServerFailure(null, ServerFailure.Retry.LOAD)) }
+          state { state.copy(serverFailure = ServerFailure(null, ServerFailure.Retry.LOAD)) }
         }
       }
 
       is MemosAction.Loading.MemosLoaded -> {
-        state { state.withMemos(action.memos).copy(isLoading = false, errorMessage = null) }
+        state { state.withMemos(action.memos) }
       }
 
       is MemosAction.Loading.RemoteMemosLoaded -> {
         val loaded = state.withMemos(action.memos)
         state {
           loaded.copy(
-            isLoading = false,
-            errorMessage = null,
             remoteLoadsInFlight = state.remoteLoadsInFlight - 1,
             lastRemoteRevision = loaded.memosRevision,
             serverFailure = null,
@@ -97,7 +95,6 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
       is MemosAction.Loading.RemoteMemosFailed -> {
         state {
           state.withMemos(action.memos).copy(
-            isLoading = false,
             serverFailure = action.failure,
             remoteLoadsInFlight = state.remoteLoadsInFlight - 1,
           )
@@ -112,13 +109,12 @@ private fun ReducerContext<MemosState, MemosEffect, Nothing>.startLoadUnlessInFl
 
 private fun ReducerContext<MemosState, MemosEffect, Nothing>.startLoad(state: MemosState) {
   if (state.needsCredentials) {
-    state { state.copy(credentialsMode = true, errorMessage = null) }
+    state { state.copy(credentialsMode = true, writeFailure = null) }
     return
   }
   state {
     state.copy(
-      isLoading = true,
-      errorMessage = null,
+      writeFailure = null,
       credentialsMode = false,
       remoteLoadsInFlight = state.remoteLoadsInFlight + 1,
     )
@@ -138,7 +134,6 @@ private fun ReducerContext<MemosState, MemosEffect, Nothing>.startSync(
 internal fun MemosState.withNewLoadGeneration(): MemosState =
   copy(
     loadGeneration = loadGeneration + 1,
-    isLoading = false,
     isSyncing = false,
     remoteLoadsInFlight = 0,
     createDialogAttemptId = null,

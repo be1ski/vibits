@@ -10,6 +10,7 @@ import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
 import space.be1ski.vibits.feature.memos.presentation.state.EditDraft
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
+import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
 import space.be1ski.vibits.feature.sync.domain.model.ConflictType
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
@@ -44,28 +45,28 @@ class MemosReducerTest {
 
   @Test
   fun `when UpdateBaseUrl then updates baseUrl and clears error`() =
-    memosReducer.test(MemosState(errorMessage = "some error")) {
+    memosReducer.test(MemosState(writeFailure = WriteFailure.SAVE)) {
       send(MemosAction.Credentials.UpdateBaseUrl("https://example.com"))
 
-      assertState { baseUrl == "https://example.com" && errorMessage == null }
+      assertState { baseUrl == "https://example.com" && writeFailure == null }
       assertNoEffects()
     }
 
   @Test
   fun `when UpdateToken then updates token and clears error`() =
-    memosReducer.test(MemosState(errorMessage = "some error")) {
+    memosReducer.test(MemosState(writeFailure = WriteFailure.SAVE)) {
       send(MemosAction.Credentials.UpdateToken("secret-token"))
 
-      assertState { token == "secret-token" && errorMessage == null }
+      assertState { token == "secret-token" && writeFailure == null }
       assertNoEffects()
     }
 
   @Test
-  fun `when EditCredentials then sets credentials mode and emits LoadCredentials`() =
-    memosReducer.test(MemosState()) {
+  fun `when EditCredentials then sets credentials mode, clears the write failure and emits LoadCredentials`() =
+    memosReducer.test(MemosState(writeFailure = WriteFailure.DELETE)) {
       send(MemosAction.Credentials.EditCredentials)
 
-      assertState { credentialsMode && errorMessage == null }
+      assertState { credentialsMode && writeFailure == null }
       assertCommands(MemosEffect.LoadCredentials)
     }
 
@@ -79,20 +80,20 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when LoadMemos without credentials then shows error`() =
-    memosReducer.test(MemosState(baseUrl = "", token = "")) {
+  fun `when LoadMemos without credentials then opens the credentials form and clears the write failure`() =
+    memosReducer.test(MemosState(baseUrl = "", token = "", writeFailure = WriteFailure.DELETE)) {
       send(MemosAction.Loading.LoadMemos)
 
-      assertState { credentialsMode && errorMessage == null }
+      assertState { credentialsMode && writeFailure == null }
       assertNoEffects()
     }
 
   @Test
-  fun `when LoadMemos with credentials then starts loading and emits effects`() =
-    memosReducer.test(MemosState(baseUrl = "https://api.com", token = "token123")) {
+  fun `when LoadMemos with credentials then starts loading and clears the write failure before the answer`() =
+    memosReducer.test(MemosState(baseUrl = "https://api.com", token = "token123", writeFailure = WriteFailure.DELETE)) {
       send(MemosAction.Loading.LoadMemos)
 
-      assertState { isLoading && !credentialsMode && errorMessage == null }
+      assertState { isLoading && !credentialsMode && writeFailure == null }
       assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
@@ -199,7 +200,7 @@ class MemosReducerTest {
 
   @Test
   fun `when ResetForModeChange to OFFLINE then clears memos and sets isOfflineMode true`() =
-    memosReducer.test(MemosState(memos = listOf(testMemo), initialDataLoaded = true, isLoading = true)) {
+    memosReducer.test(MemosState(memos = listOf(testMemo), initialDataLoaded = true, remoteLoadsInFlight = 1)) {
       send(MemosAction.Loading.ResetForModeChange(AppMode.OFFLINE))
 
       assertState { memos.isEmpty() && !initialDataLoaded && !isLoading && isOfflineMode }
@@ -226,7 +227,7 @@ class MemosReducerTest {
 
   @Test
   fun `when ResetForModeChange to ONLINE then clears memos and sets isOfflineMode false`() =
-    memosReducer.test(MemosState(memos = listOf(testMemo), initialDataLoaded = true, isLoading = true, isOfflineMode = true)) {
+    memosReducer.test(MemosState(memos = listOf(testMemo), initialDataLoaded = true, remoteLoadsInFlight = 1, isOfflineMode = true)) {
       send(MemosAction.Loading.ResetForModeChange(AppMode.ONLINE))
 
       assertState { memos.isEmpty() && !initialDataLoaded && !isLoading && !isOfflineMode }
@@ -234,70 +235,67 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when MemosLoaded then updates memos and stops loading`() =
-    memosReducer.test(MemosState(isLoading = true, errorMessage = "old error")) {
+  fun `when MemosLoaded then updates memos and leaves the write failure`() =
+    memosReducer.test(MemosState(writeFailure = WriteFailure.DELETE)) {
       send(MemosAction.Loading.MemosLoaded(listOf(testMemo)))
 
-      assertState { memos.size == 1 && !isLoading && errorMessage == null && initialDataLoaded }
+      assertState { memos.size == 1 && writeFailure == WriteFailure.DELETE && initialDataLoaded }
       assertNoEffects()
     }
 
   @Test
-  fun `when CreateMemo then starts loading and emits CreateMemo effect`() =
+  fun `when CreateMemo then emits CreateMemo effect`() =
     memosReducer.test(MemosState()) {
       send(MemosAction.Crud.CreateMemo("New memo content"))
 
-      assertState { isLoading }
       assertCommands(MemosEffect.CreateMemo("New memo content", null))
     }
 
   @Test
-  fun `when UpdateMemo then starts loading and emits UpdateMemo effect`() =
+  fun `when UpdateMemo then emits UpdateMemo effect`() =
     memosReducer.test(MemosState()) {
       send(MemosAction.Crud.UpdateMemo("memos/1", "Updated content"))
 
-      assertState { isLoading }
       assertCommands(MemosEffect.UpdateMemo("memos/1", "Updated content", null))
     }
 
   @Test
-  fun `when DeleteMemo then starts loading and emits DeleteMemo effect`() =
+  fun `when DeleteMemo then emits DeleteMemo effect`() =
     memosReducer.test(MemosState()) {
       send(MemosAction.Crud.DeleteMemo("memos/1"))
 
-      assertState { isLoading }
       val effect = assertHasCommand<MemosEffect.DeleteMemo>()
       assertEquals("memos/1", effect.name)
     }
 
   @Test
-  fun `when MemoCreated then adds memo stops loading and triggers sync`() =
-    memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo))) {
+  fun `when MemoCreated then adds memo and triggers sync`() =
+    memosReducer.test(MemosState(memos = listOf(testMemo))) {
       send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "New"), null))
 
-      assertState { memos.size == 2 && !isLoading }
+      assertState { memos.size == 2 }
       assertCommands(MemosEffect.PerformSync)
     }
 
   @Test
   fun `when MemoCreated and a sync already brought the memo then there is one card with the created text`() {
     val fromSync = Memo(name = "memos/new", content = "text from the sync")
-    memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo, fromSync))) {
+    memosReducer.test(MemosState(memos = listOf(testMemo, fromSync))) {
       val created = fromSync.copy(content = "created text")
 
       send(MemosAction.Crud.MemoCreated(created, null))
 
-      assertState { memos.toSet() == setOf(testMemo, created) && memos.size == 2 && !isLoading }
+      assertState { memos.toSet() == setOf(testMemo, created) && memos.size == 2 }
       assertCommands(MemosEffect.PerformSync)
     }
   }
 
   @Test
-  fun `when MemoUpdated then updates memo stops loading and triggers sync`() =
-    memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo))) {
+  fun `when MemoUpdated then updates memo and triggers sync`() =
+    memosReducer.test(MemosState(memos = listOf(testMemo))) {
       send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), null))
 
-      assertState { memos.size == 1 && memos.first().content == "Updated content" && !isLoading }
+      assertState { memos.size == 1 && memos.first().content == "Updated content" }
       assertCommands(MemosEffect.PerformSync)
     }
 
@@ -305,47 +303,47 @@ class MemosReducerTest {
   fun `when MemoUpdated Online for a memo that is not in the list then it is in its place there and one sync follows`() {
     val newest = testMemo.copy(name = "memos/2", createTime = Instant.fromEpochMilliseconds(3000L))
     val saved = Memo(name = "memos/gone", content = "a restored edit", createTime = Instant.fromEpochMilliseconds(2000L))
-    memosReducer.test(MemosState(isLoading = true, memos = listOf(newest, testMemo))) {
+    memosReducer.test(MemosState(memos = listOf(newest, testMemo))) {
       send(MemosAction.Crud.MemoUpdated(saved, null))
 
-      assertState { memos == listOf(newest, saved, testMemo) && !isLoading }
+      assertState { memos == listOf(newest, saved, testMemo) }
       assertCommands(MemosEffect.PerformSync)
     }
   }
 
   @Test
   fun `when MemoUpdated without a server for a memo that is not in the list then the list stays and the stored memos are read`() =
-    memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo), isOfflineMode = true)) {
+    memosReducer.test(MemosState(memos = listOf(testMemo), isOfflineMode = true)) {
       send(MemosAction.Crud.MemoUpdated(Memo(name = "memos/gone", content = "a restored edit"), null))
 
-      assertState { memos == listOf(testMemo) && !isLoading }
+      assertState { memos == listOf(testMemo) }
       assertCommands(MemosEffect.RefreshMemos)
     }
 
   @Test
-  fun `when MemoDeleted then removes memo stops loading and triggers sync`() =
-    memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo))) {
+  fun `when MemoDeleted then removes memo and triggers sync`() =
+    memosReducer.test(MemosState(memos = listOf(testMemo))) {
       send(MemosAction.Crud.MemoDeleted("memos/1"))
 
-      assertState { memos.isEmpty() && !isLoading }
+      assertState { memos.isEmpty() }
       assertCommands(MemosEffect.PerformSync)
     }
 
   @Test
   fun `when MemoCreated in offline mode then does not trigger sync`() =
-    memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo), isOfflineMode = true)) {
+    memosReducer.test(MemosState(memos = listOf(testMemo), isOfflineMode = true)) {
       send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "New"), null))
 
-      assertState { memos.size == 2 && !isLoading }
+      assertState { memos.size == 2 }
       assertNoEffects()
     }
 
   @Test
-  fun `when OperationFailed then sets error and stops loading`() =
-    memosReducer.test(MemosState(isLoading = true)) {
-      send(MemosAction.Crud.OperationFailed("Network error", null))
+  fun `when a write without a dialog fails then its failure is set`() =
+    memosReducer.test(MemosState()) {
+      send(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null))
 
-      assertState { !isLoading && errorMessage == "Network error" }
+      assertEquals(WriteFailure.DELETE, state.writeFailure)
       assertNoEffects()
     }
 
@@ -433,7 +431,7 @@ class MemosReducerTest {
     memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "  New memo  ")) {
       send(MemosAction.CreateDialog.ConfirmCreateDialog)
 
-      assertState { showCreateDialog && createDialogContent == "  New memo  " && createDialogSaving && isLoading }
+      assertState { showCreateDialog && createDialogContent == "  New memo  " && createDialogSaving }
       assertCommands(MemosEffect.CreateMemo("New memo", 1))
     }
 
@@ -450,11 +448,9 @@ class MemosReducerTest {
   fun `when creating a memo fails then the dialog stays open with the typed text and the failure`() =
     memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
       send(MemosAction.CreateDialog.ConfirmCreateDialog)
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
 
-      assertState {
-        showCreateDialog && createDialogContent == "Buy milk" && !createDialogSaving && createDialogFailed && !isLoading
-      }
+      assertState { showCreateDialog && createDialogContent == "Buy milk" && !createDialogSaving && createDialogFailed }
       assertNoEffects()
     }
 
@@ -462,16 +458,16 @@ class MemosReducerTest {
   fun `when creating a memo fails then the error stays in the dialog only`() =
     memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
       send(MemosAction.CreateDialog.ConfirmCreateDialog)
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
 
-      assertEquals(null, state.errorMessage)
+      assertEquals(null, state.writeFailure)
     }
 
   @Test
   fun `when retrying after a failed create then emits CreateMemo with a new attempt and clears the failure`() =
     memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
       send(MemosAction.CreateDialog.ConfirmCreateDialog)
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       send(MemosAction.CreateDialog.ConfirmCreateDialog)
 
       assertState { showCreateDialog && createDialogSaving && !createDialogFailed }
@@ -482,11 +478,11 @@ class MemosReducerTest {
   fun `when a retried create succeeds then no error is left`() =
     memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
       send(MemosAction.CreateDialog.ConfirmCreateDialog)
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       send(MemosAction.CreateDialog.ConfirmCreateDialog)
       send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "Buy milk"), 2))
 
-      assertState { !showCreateDialog && !createDialogFailed && errorMessage == null }
+      assertState { !showCreateDialog && !createDialogFailed && writeFailure == null }
     }
 
   @Test
@@ -526,7 +522,7 @@ class MemosReducerTest {
     memosReducer.test(MemosState(showCreateDialog = true, createDialogContent = "Buy milk")) {
       send(MemosAction.CreateDialog.ConfirmCreateDialog)
       send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk and eggs"))
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
 
       assertState { showCreateDialog && createDialogContent == "Buy milk" && createDialogFailed }
 
@@ -540,10 +536,10 @@ class MemosReducerTest {
       send(MemosAction.Crud.DeleteMemo("memos/1"))
       send(MemosAction.CreateDialog.ShowCreateDialog)
       send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk"))
-      send(MemosAction.Crud.OperationFailed("Memo not found", null))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null))
 
       assertState { showCreateDialog && createDialogContent == "Buy milk" && !createDialogFailed }
-      assertEquals("Memo not found", state.errorMessage)
+      assertEquals(WriteFailure.DELETE, state.writeFailure)
 
       send(MemosAction.CreateDialog.ConfirmCreateDialog)
       assertCommands(MemosEffect.CreateMemo("Buy milk", 1))
@@ -556,10 +552,10 @@ class MemosReducerTest {
       send(MemosAction.CreateDialog.ShowCreateDialog)
       send(MemosAction.CreateDialog.UpdateCreateContent("Buy milk"))
       send(MemosAction.CreateDialog.ConfirmCreateDialog)
-      send(MemosAction.Crud.OperationFailed("Memo not found", null))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null))
 
       assertState { showCreateDialog && createDialogContent == "Buy milk" && createDialogSaving && !createDialogFailed }
-      assertEquals("Memo not found", state.errorMessage)
+      assertEquals(WriteFailure.DELETE, state.writeFailure)
 
       send(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "Buy milk"), 1))
       assertState { !showCreateDialog && createDialogContent == "" }
@@ -604,10 +600,10 @@ class MemosReducerTest {
       send(MemosAction.CreateDialog.ShowCreateDialog)
       send(MemosAction.CreateDialog.UpdateCreateContent("Call mom"))
       send(MemosAction.CreateDialog.ConfirmCreateDialog)
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
 
       assertState { showCreateDialog && createDialogContent == "Call mom" && createDialogSaving && !createDialogFailed }
-      assertEquals("disk I/O error", state.errorMessage)
+      assertEquals(WriteFailure.SAVE, state.writeFailure)
     }
 
   @Test
@@ -617,7 +613,7 @@ class MemosReducerTest {
       send(MemosAction.EditDialog.ShowEditDialog(testMemo))
       send(MemosAction.EditDialog.UpdateEditContent("Edited"))
       send(MemosAction.EditDialog.ConfirmEditDialog)
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
 
       assertState { createDialogFailed && !createDialogSaving && editDialogSaving && !editDialogFailed }
     }
@@ -669,7 +665,7 @@ class MemosReducerTest {
 
       assertState {
         showEditDialog && editDialogContent == "  Updated  " && editDialogMemo == testMemo && editDialogSaving &&
-          !editDialogFailed && isLoading
+          !editDialogFailed
       }
       assertCommands(MemosEffect.UpdateMemo("memos/1", "Updated", 1))
     }
@@ -711,11 +707,11 @@ class MemosReducerTest {
   fun `when editing a memo fails then the dialog stays open with the edited text and the failure`() =
     memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo)) {
       send(MemosAction.EditDialog.ConfirmEditDialog)
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
 
       assertState {
         showEditDialog && editDialogContent == "Edited" && editDialogMemo == testMemo && !editDialogSaving &&
-          editDialogFailed && !isLoading
+          editDialogFailed
       }
       assertNoEffects()
     }
@@ -724,9 +720,9 @@ class MemosReducerTest {
   fun `when editing a memo fails then the error stays in the dialog only`() =
     memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo)) {
       send(MemosAction.EditDialog.ConfirmEditDialog)
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
 
-      assertEquals(null, state.errorMessage)
+      assertEquals(null, state.writeFailure)
     }
 
   @Test
@@ -735,12 +731,12 @@ class MemosReducerTest {
       MemosState(memos = listOf(testMemo), showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo),
     ) {
       send(MemosAction.EditDialog.ConfirmEditDialog)
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       send(MemosAction.EditDialog.ConfirmEditDialog)
       assertCommands(MemosEffect.UpdateMemo("memos/1", "Edited", 2))
       send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Edited"), 2))
 
-      assertState { !showEditDialog && !editDialogFailed && errorMessage == null }
+      assertState { !showEditDialog && !editDialogFailed && writeFailure == null }
     }
 
   @Test
@@ -782,7 +778,7 @@ class MemosReducerTest {
     memosReducer.test(MemosState(showEditDialog = true, editDialogContent = "Edited", editDialogMemo = testMemo)) {
       send(MemosAction.EditDialog.ConfirmEditDialog)
       send(MemosAction.EditDialog.UpdateEditContent("Edited again"))
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
 
       assertState { showEditDialog && editDialogContent == "Edited" && editDialogFailed }
 
@@ -796,10 +792,10 @@ class MemosReducerTest {
       send(MemosAction.Crud.DeleteMemo("memos/2"))
       send(MemosAction.EditDialog.ShowEditDialog(testMemo))
       send(MemosAction.EditDialog.UpdateEditContent("Edited"))
-      send(MemosAction.Crud.OperationFailed("Memo not found", null))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null))
 
       assertState { showEditDialog && editDialogContent == "Edited" && !editDialogFailed }
-      assertEquals("Memo not found", state.errorMessage)
+      assertEquals(WriteFailure.DELETE, state.writeFailure)
 
       send(MemosAction.EditDialog.ConfirmEditDialog)
       assertCommands(MemosEffect.UpdateMemo("memos/1", "Edited", 1))
@@ -812,10 +808,10 @@ class MemosReducerTest {
       send(MemosAction.EditDialog.ShowEditDialog(testMemo))
       send(MemosAction.EditDialog.UpdateEditContent("Edited"))
       send(MemosAction.EditDialog.ConfirmEditDialog)
-      send(MemosAction.Crud.OperationFailed("Memo not found", null))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null))
 
       assertState { showEditDialog && editDialogContent == "Edited" && editDialogSaving && !editDialogFailed }
-      assertEquals("Memo not found", state.errorMessage)
+      assertEquals(WriteFailure.DELETE, state.writeFailure)
 
       send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Edited"), 1))
       assertState { !showEditDialog && editDialogContent == "" }
@@ -868,11 +864,63 @@ class MemosReducerTest {
       send(MemosAction.EditDialog.ShowEditDialog(testMemo))
       send(MemosAction.EditDialog.UpdateEditContent("Edited again"))
       send(MemosAction.EditDialog.ConfirmEditDialog)
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
 
       assertState { showEditDialog && editDialogContent == "Edited again" && editDialogSaving && !editDialogFailed }
-      assertEquals("disk I/O error", state.errorMessage)
+      assertEquals(WriteFailure.SAVE, state.writeFailure)
     }
+
+  @Test
+  fun `when the next write starts then the failure of the last one is cleared`() {
+    val failed =
+      MemosState(
+        writeFailure = WriteFailure.DELETE,
+        showCreateDialog = true,
+        createDialogContent = "Buy milk",
+        showEditDialog = true,
+        editDialogContent = "Edited",
+        editDialogMemo = testMemo,
+      )
+    listOf(
+      MemosAction.Crud.DeleteMemo("memos/1"),
+      MemosAction.CreateDialog.ConfirmCreateDialog,
+      MemosAction.EditDialog.ConfirmEditDialog,
+    ).forEach { write ->
+      memosReducer.test(failed) {
+        send(write)
+
+        assertCommandCount(1)
+        assertNull(state.writeFailure, "after $write")
+      }
+    }
+  }
+
+  @Test
+  fun `when a delete fails during a load then the answer of the load leaves the failure and the next load clears it`() =
+    memosReducer.test(onlineState.copy(memos = listOf(testMemo))) {
+      send(MemosAction.Loading.LoadMemos)
+      send(MemosAction.Crud.DeleteMemo("memos/1"))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null))
+      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), emptyList()))
+      assertEquals(WriteFailure.DELETE, state.writeFailure)
+
+      send(MemosAction.Loading.LoadMemos)
+      assertNull(state.writeFailure)
+    }
+
+  @Test
+  fun `when a dialog without a text is confirmed then no write starts and the failure stays`() {
+    val failed =
+      MemosState(writeFailure = WriteFailure.DELETE, showCreateDialog = true, showEditDialog = true, editDialogMemo = testMemo)
+    listOf(MemosAction.CreateDialog.ConfirmCreateDialog, MemosAction.EditDialog.ConfirmEditDialog).forEach { confirm ->
+      memosReducer.test(failed) {
+        send(confirm)
+
+        assertNoEffects()
+        assertEquals(WriteFailure.DELETE, state.writeFailure, "after $confirm")
+      }
+    }
+  }
 
   // ============ Loading Reducer - Additional Tests ============
 
@@ -895,7 +943,7 @@ class MemosReducerTest {
 
   @Test
   fun `when ResetForModeChange to DEMO then clears memos and sets isOfflineMode true`() =
-    memosReducer.test(MemosState(memos = listOf(testMemo), initialDataLoaded = true, isLoading = true)) {
+    memosReducer.test(MemosState(memos = listOf(testMemo), initialDataLoaded = true, remoteLoadsInFlight = 1)) {
       send(MemosAction.Loading.ResetForModeChange(AppMode.DEMO))
 
       assertState { memos.isEmpty() && !initialDataLoaded && !isLoading && isOfflineMode }
@@ -909,11 +957,10 @@ class MemosReducerTest {
       MemosState(
         memos = listOf(testMemo),
         memosRevision = 7,
-        isLoading = true,
         remoteLoadsInFlight = 2,
         loadGeneration = 3,
         lastRemoteRevision = 6,
-        errorMessage = "error",
+        writeFailure = WriteFailure.SAVE,
         serverFailure = loadFailure,
         credentialsMode = true,
         baseUrl = "https://api.com",
@@ -965,7 +1012,6 @@ class MemosReducerTest {
   fun `when the address or the token changes then nothing waits for the results of the old ones`() {
     val running =
       onlineState.copy(
-        isLoading = true,
         isSyncing = true,
         remoteLoadsInFlight = 2,
         showCreateDialog = true,
@@ -979,7 +1025,6 @@ class MemosReducerTest {
     val idle =
       running.copy(
         loadGeneration = 1,
-        isLoading = false,
         isSyncing = false,
         remoteLoadsInFlight = 0,
         createDialogAttemptId = null,
@@ -1041,7 +1086,7 @@ class MemosReducerTest {
         MemosAction.Crud.MemoCreated(testMemo.copy(name = "memos/2"), null),
         MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), null),
         MemosAction.Crud.MemoDeleted("memos/2"),
-        MemosAction.Crud.OperationFailed("x", null),
+        MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null),
       ).forEach { action ->
         send(action)
         assertEquals(1, state.remoteLoadsInFlight, "after $action")
@@ -1050,12 +1095,82 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when a server load succeeds then its memos are shown`() =
-    memosReducer.test(onlineState.copy(remoteLoadsInFlight = 1, isLoading = true, errorMessage = "old error")) {
+  fun `when a write ends during a load then isLoading stays until the load ends`() {
+    val bothSaving = onlineState.copy(memos = listOf(testMemo), createDialogAttemptId = 1, editDialogAttemptId = 2)
+    listOf(
+      MemosAction.Crud.MemoCreated(testMemo.copy(name = "memos/2"), 1),
+      MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), 2),
+      MemosAction.Crud.MemoDeleted("memos/1"),
+      MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1),
+      MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 2),
+      MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null),
+    ).forEach { result ->
+      memosReducer.test(bothSaving) {
+        send(MemosAction.Loading.LoadMemos)
+        send(result)
+        assertTrue(state.isLoading, "after $result")
+
+        send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), emptyList()))
+        assertFalse(state.isLoading, "after $result and the load")
+      }
+    }
+  }
+
+  @Test
+  fun `when the cache is refreshed during a load then isLoading stays until the load ends`() =
+    memosReducer.test(onlineState) {
+      send(MemosAction.Loading.LoadMemos)
+      send(MemosAction.Loading.MemosLoaded(listOf(testMemo)))
+      assertTrue(state.isLoading)
+
+      send(MemosAction.Loading.RemoteMemosFailed(loadFailure, null))
+      assertFalse(state.isLoading)
+    }
+
+  @Test
+  fun `when the offline cache cannot be read during a load then isLoading stays until the load ends`() =
+    memosReducer.test(MemosState(isOfflineMode = true)) {
+      send(MemosAction.Loading.LoadMemos)
+      send(MemosAction.Loading.CachedMemosFailed)
+      assertTrue(state.isLoading)
+
+      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), emptyList()))
+      assertFalse(state.isLoading)
+    }
+
+  @Test
+  fun `when a write starts without a load then isLoading stays false`() {
+    val bothOpen =
+      onlineState.copy(
+        showCreateDialog = true,
+        createDialogContent = "Buy milk",
+        showEditDialog = true,
+        editDialogContent = "Edited",
+        editDialogMemo = testMemo,
+      )
+    listOf(
+      MemosAction.Crud.CreateMemo("Buy milk"),
+      MemosAction.Crud.UpdateMemo("memos/1", "Edited"),
+      MemosAction.Crud.DeleteMemo("memos/1"),
+      MemosAction.CreateDialog.ConfirmCreateDialog,
+      MemosAction.EditDialog.ConfirmEditDialog,
+    ).forEach { write ->
+      memosReducer.test(bothOpen) {
+        send(write)
+
+        assertCommandCount(1)
+        assertFalse(state.isLoading, "after $write")
+      }
+    }
+  }
+
+  @Test
+  fun `when a server load succeeds then its memos are shown and the write failure stays`() =
+    memosReducer.test(onlineState.copy(remoteLoadsInFlight = 1, writeFailure = WriteFailure.DELETE)) {
       send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), emptyList()))
 
       assertEquals(listOf(testMemo), state.memos)
-      assertState { !isLoading && errorMessage == null && initialDataLoaded }
+      assertState { !isLoading && writeFailure == WriteFailure.DELETE && initialDataLoaded }
       assertNoEffects()
     }
 
@@ -1080,7 +1195,6 @@ class MemosReducerTest {
         memosRevision = 7,
         lastRemoteRevision = 4,
         remoteLoadsInFlight = 1,
-        isLoading = true,
         initialDataLoaded = true,
       ),
     ) {
@@ -1098,7 +1212,7 @@ class MemosReducerTest {
   @Test
   fun `when a failed load carries memos then the screen shows them sorted and offers to load again`() {
     val olderMemo = testMemo.copy(name = "memos/0", createTime = Instant.fromEpochMilliseconds(500L))
-    memosReducer.test(onlineState.copy(memosRevision = 7, lastRemoteRevision = 4, remoteLoadsInFlight = 1, isLoading = true)) {
+    memosReducer.test(onlineState.copy(memosRevision = 7, lastRemoteRevision = 4, remoteLoadsInFlight = 1)) {
       send(MemosAction.Loading.RemoteMemosFailed(loadFailure, listOf(olderMemo, testMemo)))
 
       assertEquals(listOf(testMemo, olderMemo), state.memos)
@@ -1112,7 +1226,7 @@ class MemosReducerTest {
 
   @Test
   fun `when a failed load carries an empty list then the screen is empty`() =
-    memosReducer.test(onlineState.copy(memos = listOf(testMemo), memosRevision = 7, remoteLoadsInFlight = 1, isLoading = true)) {
+    memosReducer.test(onlineState.copy(memos = listOf(testMemo), memosRevision = 7, remoteLoadsInFlight = 1)) {
       send(MemosAction.Loading.RemoteMemosFailed(loadFailure, emptyList()))
 
       assertState { memos.isEmpty() && memosRevision == 8 && initialDataLoaded && !isLoading && remoteLoadsInFlight == 0 }
@@ -1121,7 +1235,7 @@ class MemosReducerTest {
 
   @Test
   fun `when the first load of a mode ends in a conflict then its memos and the conflict dialog are shown`() =
-    memosReducer.test(onlineState.copy(remoteLoadsInFlight = 1, isLoading = true, serverFailure = loadFailure)) {
+    memosReducer.test(onlineState.copy(remoteLoadsInFlight = 1, serverFailure = loadFailure)) {
       send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), listOf(conflict)))
 
       assertEquals(listOf(testMemo), state.memos)
@@ -1338,19 +1452,19 @@ class MemosReducerTest {
 
   @Test
   fun `when MemoUpdated in offline mode then does not trigger sync`() =
-    memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo), isOfflineMode = true)) {
+    memosReducer.test(MemosState(memos = listOf(testMemo), isOfflineMode = true)) {
       send(MemosAction.Crud.MemoUpdated(testMemo.copy(content = "Updated content"), null))
 
-      assertState { memos.size == 1 && memos.first().content == "Updated content" && !isLoading }
+      assertState { memos.size == 1 && memos.first().content == "Updated content" }
       assertNoEffects()
     }
 
   @Test
   fun `when MemoDeleted in offline mode then does not trigger sync`() =
-    memosReducer.test(MemosState(isLoading = true, memos = listOf(testMemo), isOfflineMode = true)) {
+    memosReducer.test(MemosState(memos = listOf(testMemo), isOfflineMode = true)) {
       send(MemosAction.Crud.MemoDeleted("memos/1"))
 
-      assertState { memos.isEmpty() && !isLoading }
+      assertState { memos.isEmpty() }
       assertNoEffects()
     }
 
@@ -1358,10 +1472,10 @@ class MemosReducerTest {
 
   @Test
   fun `when StartSync in online mode then emits PerformSync without setting isSyncing`() =
-    memosReducer.test(MemosState(isOfflineMode = false, errorMessage = "old error")) {
+    memosReducer.test(MemosState(isOfflineMode = false, writeFailure = WriteFailure.SAVE)) {
       send(MemosAction.Sync.StartSync)
 
-      assertState { !isSyncing && errorMessage == "old error" }
+      assertState { !isSyncing && writeFailure == WriteFailure.SAVE }
       assertCommands(MemosEffect.PerformSync)
     }
 
@@ -1375,7 +1489,7 @@ class MemosReducerTest {
     }
 
   @Test
-  fun `when SyncCompleted in online mode then updates memos and clears sync state`() {
+  fun `when SyncCompleted in online mode then updates memos, clears sync state and leaves the write failure`() {
     val syncedMemos = listOf(testMemo.copy(name = "memos/synced"))
     memosReducer.test(
       MemosState(
@@ -1391,7 +1505,7 @@ class MemosReducerTest {
             ),
           ),
         showConflictDialog = true,
-        errorMessage = "old error",
+        writeFailure = WriteFailure.DELETE,
       ),
     ) {
       send(MemosAction.Sync.SyncCompleted(syncedMemos))
@@ -1402,7 +1516,7 @@ class MemosReducerTest {
           !isSyncing &&
           syncConflicts.isEmpty() &&
           !showConflictDialog &&
-          errorMessage == null
+          writeFailure == WriteFailure.DELETE
       }
       assertNoEffects()
     }

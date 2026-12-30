@@ -9,6 +9,7 @@ import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.DeleteMemoUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.UpdateMemoUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -60,30 +61,13 @@ class MemosWriteEffectHandlerTest {
     }
 
   @Test
-  fun `when CreateMemo fails then emits OperationFailed with error message`() =
+  fun `when CreateMemo fails then emits OperationFailed without the text of the exception`() =
     runTest {
-      val handler = createHandler(createMemoResult = Result.failure(RuntimeException("Network error")))
+      val handler = createHandler(createMemoResult = Result.failure(RuntimeException("No space left on device")))
 
       val actions = handler(MemosEffect.CreateMemo("content", 7)).toList()
 
-      assertEquals(1, actions.size)
-      assertIs<MemosAction.Crud.OperationFailed>(actions[0])
-      val action = actions[0] as MemosAction.Crud.OperationFailed
-      assertEquals("Network error", action.error)
-      assertEquals(7, action.attemptId)
-    }
-
-  @Test
-  fun `when CreateMemo fails with null message then emits default error message`() =
-    runTest {
-      val handler = createHandler(createMemoResult = Result.failure(RuntimeException()))
-
-      val actions = handler(MemosEffect.CreateMemo("content", null)).toList()
-
-      assertEquals(1, actions.size)
-      assertIs<MemosAction.Crud.OperationFailed>(actions[0])
-      val action = actions[0] as MemosAction.Crud.OperationFailed
-      assertEquals("Failed to create memo", action.error)
+      assertEquals(listOf<MemosAction>(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 7)), actions)
     }
 
   // ========== UpdateMemo Tests ==========
@@ -105,30 +89,13 @@ class MemosWriteEffectHandlerTest {
     }
 
   @Test
-  fun `when UpdateMemo fails then emits OperationFailed with error message`() =
+  fun `when UpdateMemo fails then emits OperationFailed without the text of the exception`() =
     runTest {
-      val handler = createHandler(updateMemoResult = Result.failure(RuntimeException("Update failed")))
+      val handler = createHandler(updateMemoResult = Result.failure(RuntimeException("No space left on device")))
 
       val actions = handler(MemosEffect.UpdateMemo("memos/1", "content", 8)).toList()
 
-      assertEquals(1, actions.size)
-      assertIs<MemosAction.Crud.OperationFailed>(actions[0])
-      val action = actions[0] as MemosAction.Crud.OperationFailed
-      assertEquals("Update failed", action.error)
-      assertEquals(8, action.attemptId)
-    }
-
-  @Test
-  fun `when UpdateMemo fails with null message then emits default error message`() =
-    runTest {
-      val handler = createHandler(updateMemoResult = Result.failure(RuntimeException()))
-
-      val actions = handler(MemosEffect.UpdateMemo("memos/1", "content", null)).toList()
-
-      assertEquals(1, actions.size)
-      assertIs<MemosAction.Crud.OperationFailed>(actions[0])
-      val action = actions[0] as MemosAction.Crud.OperationFailed
-      assertEquals("Failed to update memo", action.error)
+      assertEquals(listOf<MemosAction>(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 8)), actions)
     }
 
   // ========== DeleteMemo Tests ==========
@@ -147,30 +114,13 @@ class MemosWriteEffectHandlerTest {
     }
 
   @Test
-  fun `when DeleteMemo fails then emits OperationFailed with error message`() =
+  fun `when DeleteMemo fails then emits OperationFailed without the text of the exception`() =
     runTest {
-      val handler = createHandler(deleteMemoResult = Result.failure(RuntimeException("Delete failed")))
+      val handler = createHandler(deleteMemoResult = Result.failure(RuntimeException("No space left on device")))
 
       val actions = handler(MemosEffect.DeleteMemo("memos/1")).toList()
 
-      assertEquals(1, actions.size)
-      assertIs<MemosAction.Crud.OperationFailed>(actions[0])
-      val action = actions[0] as MemosAction.Crud.OperationFailed
-      assertEquals("Delete failed", action.error)
-      assertEquals(null, action.attemptId)
-    }
-
-  @Test
-  fun `when DeleteMemo fails with null message then emits default error message`() =
-    runTest {
-      val handler = createHandler(deleteMemoResult = Result.failure(RuntimeException()))
-
-      val actions = handler(MemosEffect.DeleteMemo("memos/1")).toList()
-
-      assertEquals(1, actions.size)
-      assertIs<MemosAction.Crud.OperationFailed>(actions[0])
-      val action = actions[0] as MemosAction.Crud.OperationFailed
-      assertEquals("Failed to delete memo", action.error)
+      assertEquals(listOf<MemosAction>(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null)), actions)
     }
 
   // ========== Cancellation Tests ==========

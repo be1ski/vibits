@@ -74,11 +74,6 @@ object AppColors {
       light = Color(0xFF2196F3),
       dark = Color(0xFF60A5FA),
     )
-  val habitPurple =
-    ColorPair(
-      light = Color(0xFF9C27B0),
-      dark = Color(0xFFC084FC),
-    )
 
   // Onboarding colors
   val background =

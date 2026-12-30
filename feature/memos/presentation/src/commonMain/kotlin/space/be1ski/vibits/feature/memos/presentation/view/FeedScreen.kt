@@ -204,12 +204,11 @@ private fun FeedMemoCard(
 ) {
   Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
     Row(
-      modifier = Modifier.padding(start = 0.dp, top = Indent.s, bottom = Indent.s, end = Indent.xs),
+      modifier = Modifier.padding(start = Indent.m, top = Indent.s, bottom = Indent.s, end = Indent.xs),
       verticalAlignment = Alignment.Top,
     ) {
-      PostTypeIndicator(memo = memo)
       Column(
-        modifier = Modifier.weight(1f).padding(start = Indent.s),
+        modifier = Modifier.weight(1f),
         verticalArrangement = Arrangement.spacedBy(Indent.x2s),
       ) {
         MemoCardContent(

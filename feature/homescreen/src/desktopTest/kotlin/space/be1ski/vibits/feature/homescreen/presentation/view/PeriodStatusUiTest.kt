@@ -47,6 +47,7 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
+import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -187,16 +188,16 @@ class PeriodStatusUiTest {
     }
 
   @Test
-  fun `when calc failed, a load is in flight and a load error exists then all three lines show`() =
+  fun `when calc failed, a load is in flight and a write failed then all three lines show`() =
     inBothLayouts { wideLayout ->
       startApp(
         habitsApp(AppMode.ONLINE),
-        memos(remoteLoadsInFlight = 1).copy(errorMessage = "Server down"),
+        memos(remoteLoadsInFlight = 1).copy(writeFailure = WriteFailure.SAVE),
         failedHabits(AppMode.ONLINE),
         wideLayout,
       )
 
-      onNodeWithText("Server down").assertExists()
+      onNodeWithText("Couldn't save the memo. Try again.").assertExists()
       onNodeWithTag(AppShellTestTags.STATUS_CALC_FAILED).assertExists()
       onNodeWithTag(AppShellTestTags.STATUS_REFRESHING).assertExists()
     }

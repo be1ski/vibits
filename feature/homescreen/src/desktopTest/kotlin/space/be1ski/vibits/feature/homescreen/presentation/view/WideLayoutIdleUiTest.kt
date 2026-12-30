@@ -21,16 +21,17 @@ class WideLayoutIdleUiTest {
   private val today = LocalDate(2026, 12, 30)
 
   @Test
-  fun `when nothing refreshes then the wide layout asks for no frames`() = assertEquals(0, framesAsked(isLoading = false))
+  fun `when nothing refreshes then the wide layout asks for no frames`() = assertEquals(0, framesAsked(remoteLoadsInFlight = 0))
 
   @Test
-  fun `when memos load then the refresh icon keeps asking for frames`() = assertEquals(OBSERVED_FRAMES, framesAsked(isLoading = true))
+  fun `when memos load then the refresh icon keeps asking for frames`() =
+    assertEquals(OBSERVED_FRAMES, framesAsked(remoteLoadsInFlight = 1))
 
-  private fun framesAsked(isLoading: Boolean): Int {
+  private fun framesAsked(remoteLoadsInFlight: Int): Int {
     val features =
       testFeatures(
         appState = AppState(appMode = AppMode.OFFLINE, periodStartDate = today, selectedScreen = Screen.FEED),
-        memosState = MemosState(initialDataLoaded = true, isOfflineMode = true, isLoading = isLoading),
+        memosState = MemosState(initialDataLoaded = true, isOfflineMode = true, remoteLoadsInFlight = remoteLoadsInFlight),
         habitsState = HabitsState(),
       )
     val scene = ImageComposeScene(1000, 700, Density(1f)) { VibitsAppForTest(features, today, { today }, wideLayout = true) }

@@ -8,12 +8,11 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 data class MemosState(
   val memos: List<Memo> = emptyList(),
   val memosRevision: Int = 0,
-  val isLoading: Boolean = false,
   val remoteLoadsInFlight: Int = 0,
   // Grows with a change of the mode, the address or the token: what was started before it no longer counts
   val loadGeneration: Int = 0,
   val lastRemoteRevision: Int = 0,
-  val errorMessage: String? = null,
+  val writeFailure: WriteFailure? = null,
   val serverFailure: ServerFailure? = null,
   val credentialsMode: Boolean = false,
   val baseUrl: String = "",
@@ -52,6 +51,7 @@ data class MemosState(
   val editDialogSaving: Boolean get() = editDialogAttemptId != null
   val hasSyncError: Boolean get() = serverFailure != null || syncStatus.hasFailedOperations
   val showsLastLoadedData: Boolean get() = serverFailure != null && initialDataLoaded
-  val hasRequestInFlight: Boolean get() = remoteLoadsInFlight > 0 || isSyncing
+  val isLoading: Boolean get() = remoteLoadsInFlight > 0
+  val hasRequestInFlight: Boolean get() = isLoading || isSyncing
   val firstLoadFailure: ServerFailure? get() = serverFailure?.takeIf { !initialDataLoaded }
 }
