@@ -48,6 +48,17 @@ class SettingsReducerTest {
     }
 
   @Test
+  fun `when Open fills credentials in then the fields are told to take them and typing does not`() =
+    settingsReducer.test(SettingsState(editToken = "typed", credentialsFillId = 1)) {
+      send(openSettings)
+      assertState { credentialsFillId == 2 }
+
+      send(SettingsAction.Input.UpdateBaseUrl("https://typed.com"))
+      send(SettingsAction.Input.UpdateToken("typed"))
+      assertState { credentialsFillId == 2 }
+    }
+
+  @Test
   fun `when Close then closes dialog and emits NotifyDialogClosed`() =
     settingsReducer.test(
       SettingsState(
