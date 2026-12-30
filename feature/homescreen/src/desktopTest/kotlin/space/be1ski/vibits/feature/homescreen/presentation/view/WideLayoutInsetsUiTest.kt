@@ -135,7 +135,7 @@ class WideLayoutInsetsUiTest {
     val today = LocalDate(2026, 12, 30)
     val features =
       testFeatures(
-        appState = AppState(appMode = AppMode.OFFLINE, periodStartDate = today, selectedScreen = Screen.HABITS, autoLoaded = true),
+        appState = AppState(appMode = AppMode.OFFLINE, periodStartDate = today, selectedScreen = Screen.HABITS),
         memosState = MemosState(initialDataLoaded = true, isOfflineMode = true),
         habitsState = HabitsState(),
         settingsState = settingsState,

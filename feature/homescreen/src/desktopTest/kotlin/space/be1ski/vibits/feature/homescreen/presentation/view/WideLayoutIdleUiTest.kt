@@ -29,7 +29,7 @@ class WideLayoutIdleUiTest {
   private fun framesAsked(isLoading: Boolean): Int {
     val features =
       testFeatures(
-        appState = AppState(appMode = AppMode.OFFLINE, periodStartDate = today, selectedScreen = Screen.FEED, autoLoaded = true),
+        appState = AppState(appMode = AppMode.OFFLINE, periodStartDate = today, selectedScreen = Screen.FEED),
         memosState = MemosState(initialDataLoaded = true, isOfflineMode = true, isLoading = isLoading),
         habitsState = HabitsState(),
       )

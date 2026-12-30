@@ -2,12 +2,16 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import space.be1ski.vibits.core.elm.Feature
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.onboarding.presentation.action.OnboardingAction
+import space.be1ski.vibits.feature.onboarding.presentation.effect.OnboardingEffect
+import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 
@@ -18,27 +22,11 @@ internal fun FeatureCoordinator(
   memosState: MemosState,
   settingsState: SettingsState,
 ) {
-  val dispatchers = features.dispatchers()
-
   // Auto-open settings when credentials required (skip for DEMO/OFFLINE modes)
   LaunchedEffect(memosState.credentialsMode, settingsState.isOpen, appState.appMode) {
     val skipCredentialsCheck = appState.skipCredentialsCheck
     if (!skipCredentialsCheck && memosState.credentialsMode && !settingsState.isOpen) {
       features.openSettings()
-    }
-  }
-
-  // Auto-load memos on app start
-  LaunchedEffect(memosState.credentialsMode, appState.autoLoaded, memosState.isLoading, appState.appMode) {
-    val skipCredentialsCheck = appState.skipCredentialsCheck
-    val shouldAutoLoad =
-      !memosState.credentialsMode &&
-        !appState.autoLoaded &&
-        !memosState.isLoading &&
-        (skipCredentialsCheck || memosState.hasCredentials)
-    if (shouldAutoLoad) {
-      dispatchers.dispatchApp(AppAction.UI.MarkAutoLoaded)
-      dispatchers.dispatchMemos(MemosAction.Loading.LoadMemos)
     }
   }
 }
@@ -51,14 +39,27 @@ internal fun ObserveSettingsNotifications(
   LaunchedEffect(features.settings) {
     val dispatchers = features.dispatchers()
     features.settings.notifications.collect { notification ->
-      val currentMemosState = features.memos.state.value
-      handleNotification(
-        notification,
-        currentMemosState.baseUrl,
-        currentMemosState.token,
-        dispatchers,
-        callbacks,
-      )
+      handleNotification(notification, features.memos.state.value, dispatchers, callbacks)
+    }
+  }
+}
+
+@Composable
+internal fun ObserveOnboardingNotifications(
+  onboarding: Feature<OnboardingAction, OnboardingState, OnboardingEffect.Command, OnboardingEffect.Notification>,
+  features: AppFeatures,
+  onOnboardingCompleted: () -> Unit,
+) {
+  LaunchedEffect(onboarding) {
+    onboarding.notifications.collect { notification ->
+      when (notification) {
+        is OnboardingEffect.Notification.Completed,
+        is OnboardingEffect.Notification.Skipped,
+        -> {
+          features.memos.send(MemosAction.Loading.LoadMemos)
+          onOnboardingCompleted()
+        }
+      }
     }
   }
 }
@@ -72,8 +73,7 @@ private fun AppFeatures.dispatchers() =
 
 private fun handleNotification(
   effect: SettingsEffect.Notification,
-  currentMemosBaseUrl: String,
-  currentMemosToken: String,
+  memosState: MemosState,
   dispatchers: FeatureDispatchers,
   callbacks: AppContentCallbacks,
 ) {
@@ -81,15 +81,15 @@ private fun handleNotification(
     is SettingsEffect.Notification.ModeChanged -> {
       dispatchers.dispatchApp(AppAction.Mode.SetAppMode(effect.newMode))
       dispatchers.dispatchMemos(MemosAction.Loading.ResetForModeChange(effect.newMode))
-      dispatchers.dispatchMemos(MemosAction.Loading.LoadMemos)
       dispatchers.dispatchHabits(HabitsAction.Cache.InvalidateAllCache)
     }
     is SettingsEffect.Notification.ResetCompleted -> callbacks.onResetApp()
     is SettingsEffect.Notification.CredentialsSaved -> {
-      val credentialsChanged = effect.baseUrl != currentMemosBaseUrl || effect.token != currentMemosToken
+      val credentialsChanged = effect.baseUrl != memosState.baseUrl || effect.token != memosState.token
       dispatchers.dispatchMemos(MemosAction.Credentials.UpdateBaseUrl(effect.baseUrl))
       dispatchers.dispatchMemos(MemosAction.Credentials.UpdateToken(effect.token))
-      if (credentialsChanged) {
+      // From a local mode the switch to Online follows and starts the load itself.
+      if (credentialsChanged && !memosState.isOfflineMode) {
         dispatchers.dispatchMemos(MemosAction.Loading.LoadMemos)
       }
     }

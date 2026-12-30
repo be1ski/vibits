@@ -31,7 +31,7 @@ sealed interface MemosAction : Action {
 
     data object LoadCachedMemos : Loading
 
-    /** Refresh memos from cache, always updating state (used after local changes). */
+    /** Refresh memos from cache, also when memos are already shown (used after local changes). */
     data object RefreshMemos : Loading
 
     data object Retry : Loading
@@ -56,10 +56,12 @@ sealed interface MemosAction : Action {
 
     data class RemoteMemosLoaded(
       val memos: List<Memo>,
+      val conflicts: List<SyncConflict>,
     ) : Loading
 
     data class RemoteMemosFailed(
       val failure: ServerFailure,
+      val memos: List<Memo>?,
     ) : Loading
   }
 
@@ -140,17 +142,14 @@ sealed interface MemosAction : Action {
       val memos: List<Memo>,
     ) : Sync
 
-    /** The local cache after a sync that did not complete, so the screen matches it. */
-    data class CachedMemosReloaded(
-      val memos: List<Memo>,
-    ) : Sync
-
     data class SyncConflictDetected(
       val conflicts: List<SyncConflict>,
+      val memos: List<Memo>,
     ) : Sync
 
     data class SyncFailed(
       val failure: ServerFailure,
+      val memos: List<Memo>?,
     ) : Sync
 
     data class SyncStatusUpdated(

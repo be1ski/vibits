@@ -243,12 +243,12 @@ class OnboardingReducerTest {
     }
 
   @Test
-  fun `when FirstCheckInCreated then emits notification and completes onboarding`() =
+  fun `when FirstCheckInCreated then completes onboarding`() =
     onboardingReducer.test(OnboardingState(currentStep = OnboardingStep.Success)) {
       send(OnboardingAction.Completion.FirstCheckInCreated)
 
       assertCommands(Command.MarkOnboardingCompleted)
-      assertNotifications(Notification.FirstCheckInCreated, Notification.Completed)
+      assertNotifications(Notification.Completed)
     }
 
   @Test
@@ -269,7 +269,7 @@ class OnboardingReducerTest {
         listOf(Command.MarkFirstCheckIn, Command.MarkFirstCheckIn, Command.MarkOnboardingCompleted),
         allEmittedCommands,
       )
-      assertEquals(listOf(Notification.FirstCheckInCreated, Notification.Completed), allEmittedNotifications)
+      assertEquals(listOf<Notification>(Notification.Completed), allEmittedNotifications)
     }
 
   @Test

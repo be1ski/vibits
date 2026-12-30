@@ -7,24 +7,19 @@ import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosFileDto
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosRepository
 import space.be1ski.vibits.feature.memos.data.platform.OfflineMemoStorage
 import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
 import space.be1ski.vibits.feature.mode.domain.repository.AppModeRepository
 import space.be1ski.vibits.feature.sync.data.LocalWrites
 import space.be1ski.vibits.feature.sync.data.OfflineFirstMemosRepository
 import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
-import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
-import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
-import space.be1ski.vibits.feature.sync.domain.test.FakeSyncEngine
 import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ModeAwareMemosRepositoryTest {
@@ -56,54 +51,21 @@ class ModeAwareMemosRepositoryTest {
     }
 
   @Test
-  fun `when ONLINE mode then listMemos gives the memos of one sync and nothing else`() =
+  fun `when ONLINE mode then listMemos gives the stored memos with the unsent changes`() =
     runTest {
-      val synced = listOf(Memo(name = "memos/1", content = "synced"))
-      val results = listOf(SyncResult.Success(synced), SyncResult.Conflict(conflicts = emptyList(), memos = synced))
-      results.forEach { result ->
-        val syncEngine = FakeSyncEngine().apply { performSyncResult = result }
-        val cache = FakeMemoCache(listOf(Memo(name = "memos/2", content = "cached")))
-        val repository = createModeAwareRepository(FakeAppModeRepository(AppMode.ONLINE), cache = cache, syncEngine = syncEngine)
+      val cache = FakeMemoCache(listOf(Memo(name = "memos/1", content = "stored")))
+      val syncQueue = FakeSyncQueueRepository()
+      syncQueue.operations += SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "edited")
+      val repository = createModeAwareRepository(FakeAppModeRepository(AppMode.ONLINE), cache = cache, syncQueue = syncQueue)
 
-        assertEquals(synced, repository.listMemos(), "$result")
-        assertEquals(1, syncEngine.performSyncCallCount, "$result")
-      }
-    }
-
-  @Test
-  fun `when the sync of an ONLINE load fails then listMemos throws its exception`() =
-    runTest {
-      val exception = MemosHttpException(503)
-      val syncEngine = FakeSyncEngine().apply { performSyncResult = SyncResult.Error("HTTP 503", exception, memos = emptyList()) }
-      val repository = createModeAwareRepository(FakeAppModeRepository(AppMode.ONLINE), syncEngine = syncEngine)
-
-      assertSame(exception, assertFailsWith<MemosHttpException> { repository.listMemos() })
-    }
-
-  @Test
-  fun `when the sync of an ONLINE load fails without an exception then listMemos throws its message`() =
-    runTest {
-      val syncEngine = FakeSyncEngine().apply { performSyncResult = SyncResult.Error("Sync failed", exception = null, memos = null) }
-      val repository = createModeAwareRepository(FakeAppModeRepository(AppMode.ONLINE), syncEngine = syncEngine)
-
-      assertEquals("Sync failed", assertFailsWith<IllegalStateException> { repository.listMemos() }.message)
-    }
-
-  @Test
-  fun `when an ONLINE load has no credentials then listMemos throws`() =
-    runTest {
-      val syncEngine = FakeSyncEngine().apply { performSyncResult = SyncResult.NoCredentials }
-      val repository = createModeAwareRepository(FakeAppModeRepository(AppMode.ONLINE), syncEngine = syncEngine)
-
-      assertEquals("Base URL and token are required.", assertFailsWith<IllegalStateException> { repository.listMemos() }.message)
+      assertEquals(listOf("edited"), repository.listMemos().map { it.content })
     }
 
   @Test
   fun `when no mode is selected then reads and writes stay on the device`() =
     runTest {
-      val syncEngine = FakeSyncEngine()
       val cache = FakeMemoCache(listOf(Memo(name = "memos/1", content = "stored"), Memo(name = "memos/2", content = "to delete")))
-      val repository = createModeAwareRepository(FakeAppModeRepository(AppMode.NOT_SELECTED), cache = cache, syncEngine = syncEngine)
+      val repository = createModeAwareRepository(FakeAppModeRepository(AppMode.NOT_SELECTED), cache = cache)
 
       repository.updateMemo("memos/1", "edited")
       repository.deleteMemo("memos/2")
@@ -111,7 +73,6 @@ class ModeAwareMemosRepositoryTest {
 
       assertEquals(listOf("edited", "new"), repository.listMemos().map { it.content })
       assertEquals(repository.listMemos(), repository.cachedMemos())
-      assertEquals(0, syncEngine.performSyncCallCount)
     }
 
   @Test
@@ -204,6 +165,40 @@ class ModeAwareMemosRepositoryTest {
     }
 
   @Test
+  fun `when the cache cannot be cleared on the way out of Demo then the switch goes on and the next Demo data are fresh`() =
+    runTest {
+      val appModeRepo = FakeAppModeRepository(AppMode.DEMO)
+      val repository = createModeAwareRepository(appModeRepo, cache = CacheFailingToClearOnce())
+      val changed = repository.createMemo("changed Demo data")
+      assertTrue(changed in repository.cachedMemos())
+
+      appModeRepo.mode = AppMode.ONLINE
+      assertTrue(repository.cachedMemos().isEmpty())
+      appModeRepo.mode = AppMode.DEMO
+      val memos = repository.cachedMemos()
+
+      assertTrue(memos.isNotEmpty())
+      assertTrue(changed !in memos)
+    }
+
+  @Test
+  fun `when the online data cannot be cleared then the switch is not done and the next read clears them`() =
+    runTest {
+      val appModeRepo = FakeAppModeRepository(AppMode.ONLINE)
+      val syncQueue = FakeSyncQueueRepository()
+      val repository = createModeAwareRepository(appModeRepo, cache = CacheFailingToClearOnce(), syncQueue = syncQueue)
+      repository.cachedMemos()
+      repository.createMemo("online note")
+      appModeRepo.mode = AppMode.OFFLINE
+
+      assertFailsWith<IllegalStateException> { repository.cachedMemos() }
+      assertEquals(1, syncQueue.operations.size)
+
+      assertTrue(repository.cachedMemos().isEmpty())
+      assertTrue(syncQueue.operations.isEmpty())
+    }
+
+  @Test
   fun `when ONLINE mode then createMemo uses offline-first repository`() =
     runTest {
       val appModeRepo = FakeAppModeRepository(AppMode.ONLINE)
@@ -291,6 +286,20 @@ class ModeAwareMemosRepositoryTest {
     }
 }
 
+private class CacheFailingToClearOnce(
+  private val cache: FakeMemoCache = FakeMemoCache(),
+) : MemoCache by cache {
+  private var failed = false
+
+  override suspend fun clear() {
+    if (!failed) {
+      failed = true
+      error("cache clear failure")
+    }
+    cache.clear()
+  }
+}
+
 private class FakeAppModeRepository(
   var mode: AppMode,
 ) : AppModeRepository {
@@ -321,7 +330,6 @@ private fun createModeAwareRepository(
   demoRepo: DemoMemosRepository = DemoMemosRepository(),
   cache: MemoCache = FakeMemoCache(),
   syncQueue: SyncQueueRepository = FakeSyncQueueRepository(),
-  syncEngine: SyncEngine = FakeSyncEngine(),
 ): ModeAwareMemosRepository =
   ModeAwareMemosRepository(
     appModeRepository = appModeRepo,
@@ -329,5 +337,4 @@ private fun createModeAwareRepository(
     demoRepository = demoRepo,
     memoCache = cache,
     offlineFirstRepository = OfflineFirstMemosRepository(cache, syncQueue, LocalWrites(FakeLocalTransaction)),
-    syncEngine = syncEngine,
   )

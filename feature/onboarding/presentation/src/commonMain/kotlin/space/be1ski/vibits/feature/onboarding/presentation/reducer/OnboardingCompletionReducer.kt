@@ -19,7 +19,6 @@ internal val completionReducer:
 
       is OnboardingAction.Completion.FirstCheckInCreated -> {
         command(OnboardingEffect.Command.MarkOnboardingCompleted)
-        notify(OnboardingEffect.Notification.FirstCheckInCreated)
         notify(OnboardingEffect.Notification.Completed)
       }
 

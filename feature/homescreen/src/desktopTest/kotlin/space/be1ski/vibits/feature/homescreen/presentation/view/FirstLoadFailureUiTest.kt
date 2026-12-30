@@ -125,7 +125,7 @@ class FirstLoadFailureUiTest {
         }
       val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
       try {
-        val memos = createMemosFeature(offlineMemosDependencies(repository), isOfflineMode = true).also { it.launchIn(scope) }
+        val memos = createMemosFeature(offlineMemosDependencies(repository), AppMode.OFFLINE).also { it.launchIn(scope) }
         val features =
           AppFeatures(
             app = RecordingFeature(AppState(appMode = AppMode.OFFLINE, periodStartDate = LocalDate(2026, 11, 30))),
@@ -293,13 +293,11 @@ class FirstLoadFailureUiTest {
       val features = startApp(retryingFirstLoad, wideLayout = wideLayout)
 
       features.settingsNotification(SettingsEffect.Notification.ModeChanged(AppMode.DEMO))
-      waitUntil { features.memosActions().size == 2 }
+      waitUntil { features.memosActions().isNotEmpty() }
+      waitForIdle()
 
       assertEquals(listOf<AppAction>(AppAction.Mode.SetAppMode(AppMode.DEMO)), (features.app as RecordingFeature).actions)
-      assertEquals(
-        listOf(MemosAction.Loading.ResetForModeChange(AppMode.DEMO), MemosAction.Loading.LoadMemos),
-        features.memosActions(),
-      )
+      assertEquals(listOf<MemosAction>(MemosAction.Loading.ResetForModeChange(AppMode.DEMO)), features.memosActions())
     }
 
   @Test

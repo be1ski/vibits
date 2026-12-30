@@ -10,7 +10,6 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.homescreen.di.AppDependencies
 import space.be1ski.vibits.feature.homescreen.di.AppGraph
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.mode.di.createModeSelectionFeature
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect
@@ -37,7 +36,7 @@ internal fun rememberFeaturesState(
     key(featuresVersion) {
       rememberModeSelectionFeature(dependencies, onModeSelected)
     }
-  val appFeatures = rememberAppFeatures(featuresVersion)
+  val appFeatures = rememberAppFeatures(dependencies, featuresVersion)
   val onboardingFeature =
     key(featuresVersion) {
       rememberOnboardingFeature(dependencies, appFeatures, onOnboardingCompleted)
@@ -47,11 +46,14 @@ internal fun rememberFeaturesState(
 }
 
 @Composable
-private fun rememberAppFeatures(version: Int): AppFeatures =
+private fun rememberAppFeatures(
+  dependencies: AppDependencies,
+  version: Int,
+): AppFeatures =
   remember(version) {
     val factory = AppGraph.getFeaturesFactory()
     val scope = AppGraph.getAppScope()
-    factory.create(scope)
+    factory.create(scope, dependencies.loadAppDetails())
   }
 
 @Composable
@@ -87,17 +89,6 @@ private fun rememberOnboardingFeature(
     }
   val scope = rememberCoroutineScope()
   LaunchedEffect(feature) { feature.launchIn(scope) }
-  LaunchedEffect(feature) {
-    feature.notifications.collect { notification ->
-      when (notification) {
-        is OnboardingEffect.Notification.Completed,
-        is OnboardingEffect.Notification.Skipped,
-        -> onOnboardingCompleted()
-        is OnboardingEffect.Notification.FirstCheckInCreated -> {
-          features.memos.send(MemosAction.Loading.LoadMemos)
-        }
-      }
-    }
-  }
+  ObserveOnboardingNotifications(feature, features, onOnboardingCompleted)
   return feature
 }
