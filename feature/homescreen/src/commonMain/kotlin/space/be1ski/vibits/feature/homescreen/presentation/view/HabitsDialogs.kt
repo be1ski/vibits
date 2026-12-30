@@ -225,7 +225,7 @@ private fun DeleteDayConfirmDialog(
   habitsState: HabitsState,
   dispatch: (HabitsAction) -> Unit,
 ) {
-  if (!habitsState.showDeleteConfirm) {
+  if (habitsState.deleteConfirmation == null) {
     return
   }
 

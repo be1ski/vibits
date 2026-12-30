@@ -132,6 +132,8 @@ sealed interface HabitsAction : Action {
       val memo: Memo,
     ) : Response
 
+    data object MemoUnchanged : Response
+
     data class MemoDeleted(
       val name: String,
     ) : Response

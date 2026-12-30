@@ -8,7 +8,7 @@ import space.be1ski.vibits.feature.memos.domain.model.MemoHeader
 import kotlin.time.Instant as KtInstant
 
 /**
- * Parses the date of a daily memo from its [MemoHeader]; null for other memos and for a header without a date.
+ * Parses the date of a daily memo from its [MemoHeader]; null for other memos.
  */
 fun parseDailyDateFromContent(content: String): LocalDate? = (MemoHeader.parse(content) as? MemoHeader.Daily)?.date
 

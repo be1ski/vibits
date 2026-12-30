@@ -97,10 +97,19 @@ class PostFilteringUseCasesTest {
   @Test
   fun `when classification is case insensitive then works correctly`() {
     val memo1 = Memo(name = "test1", content = "#HABITS/CONFIG", createTime = testInstant)
-    val memo2 = Memo(name = "test2", content = "#Habits/Daily", createTime = testInstant)
+    val memo2 = Memo(name = "test2", content = "#Habits/Daily 2026-11-29", createTime = testInstant)
 
     assertEquals(PostFilter.CONFIG, ClassifyPostTypeUseCase(memo1))
     assertEquals(PostFilter.HABIT_TRACKING, ClassifyPostTypeUseCase(memo2))
+  }
+
+  @Test
+  fun `when daily marker has no date then classifies as REGULAR`() {
+    val note = Memo(name = "test1", content = "#daily Met Ann, long talk", createTime = testInstant)
+    val marker = Memo(name = "test2", content = "#habits/daily", createTime = testInstant)
+
+    assertEquals(PostFilter.REGULAR, ClassifyPostTypeUseCase(note))
+    assertEquals(PostFilter.REGULAR, ClassifyPostTypeUseCase(marker))
   }
 
   @Test
@@ -230,7 +239,7 @@ class PostFilteringUseCasesTest {
     val memos =
       listOf(
         Memo(name = "1", content = "#habits/config", createTime = testInstant),
-        Memo(name = "2", content = "#habits/daily", createTime = testInstant),
+        Memo(name = "2", content = "#habits/daily 2026-11-29", createTime = testInstant),
         Memo(name = "3", content = "regular note", createTime = testInstant),
       )
 
@@ -244,7 +253,7 @@ class PostFilteringUseCasesTest {
   fun `when filter is CONFIG then returns only config memos`() {
     val configMemo1 = Memo(name = "1", content = "#habits/config", createTime = testInstant)
     val configMemo2 = Memo(name = "2", content = "#habits_config", createTime = testInstant)
-    val trackingMemo = Memo(name = "3", content = "#habits/daily", createTime = testInstant)
+    val trackingMemo = Memo(name = "3", content = "#habits/daily 2026-11-29", createTime = testInstant)
     val regularMemo = Memo(name = "4", content = "note", createTime = testInstant)
 
     val memos = listOf(configMemo1, trackingMemo, configMemo2, regularMemo)
@@ -257,8 +266,8 @@ class PostFilteringUseCasesTest {
 
   @Test
   fun `when filter is HABIT_TRACKING then returns only tracking memos`() {
-    val trackingMemo1 = Memo(name = "1", content = "#habits/daily", createTime = testInstant)
-    val trackingMemo2 = Memo(name = "2", content = "#daily", createTime = testInstant)
+    val trackingMemo1 = Memo(name = "1", content = "#habits/daily 2026-11-29", createTime = testInstant)
+    val trackingMemo2 = Memo(name = "2", content = "#daily 2026-11-28", createTime = testInstant)
     val configMemo = Memo(name = "3", content = "#habits/config", createTime = testInstant)
     val regularMemo = Memo(name = "4", content = "note", createTime = testInstant)
 
@@ -275,7 +284,7 @@ class PostFilteringUseCasesTest {
     val regularMemo1 = Memo(name = "1", content = "note 1", createTime = testInstant)
     val regularMemo2 = Memo(name = "2", content = "note 2 #other", createTime = testInstant)
     val configMemo = Memo(name = "3", content = "#habits/config", createTime = testInstant)
-    val trackingMemo = Memo(name = "4", content = "#daily", createTime = testInstant)
+    val trackingMemo = Memo(name = "4", content = "#daily 2026-11-29", createTime = testInstant)
 
     val memos = listOf(regularMemo1, configMemo, regularMemo2, trackingMemo)
 
@@ -297,7 +306,7 @@ class PostFilteringUseCasesTest {
     val memos =
       listOf(
         Memo(name = "1", content = "#habits/config", createTime = testInstant),
-        Memo(name = "2", content = "#habits/daily", createTime = testInstant),
+        Memo(name = "2", content = "#habits/daily 2026-11-29", createTime = testInstant),
       )
 
     val result = FilterMemosByTypeUseCase(memos, PostFilter.REGULAR)

@@ -1,18 +1,20 @@
 package space.be1ski.vibits.feature.habits.presentation.reducer
 
-import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.elm.Reducer
 import space.be1ski.vibits.core.elm.reducer
-import space.be1ski.vibits.feature.habits.domain.buildDailyContent
 import space.be1ski.vibits.feature.habits.domain.buildHabitStatuses
 import space.be1ski.vibits.feature.habits.domain.buildHabitsEditorSelections
+import space.be1ski.vibits.feature.habits.domain.hasOnlyDailyHeader
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.domain.model.HabitTag
+import space.be1ski.vibits.feature.habits.domain.model.IsSelected
+import space.be1ski.vibits.feature.habits.domain.setHabitMarks
 import space.be1ski.vibits.feature.habits.domain.usecase.parseDailyDateFromContent
-import space.be1ski.vibits.feature.habits.domain.usecase.parseMemoDate
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
+import space.be1ski.vibits.feature.habits.presentation.state.DeleteConfirmation
 import space.be1ski.vibits.feature.habits.presentation.state.EditorError
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -30,7 +32,7 @@ internal val editorReducer: Reducer<HabitsAction.Editor, HabitsState, HabitsEffe
             editorSelections = selections,
             editorExisting = day.dailyMemo,
             editorError = null,
-            showDeleteConfirm = false,
+            deleteConfirmation = null,
           )
         }
       }
@@ -44,47 +46,52 @@ internal val editorReducer: Reducer<HabitsAction.Editor, HabitsState, HabitsEffe
       }
 
       is HabitsAction.Editor.ConfirmEditor -> {
-        val hasSelection = state.editorSelections.values.any { it }
+        val day = state.editorDay ?: return@reducer
+        val existing = state.editorExisting
+        val changedMarks = state.changedMarks(day)
         when {
-          !hasSelection && state.editorExisting != null -> {
-            state { state.copy(showDeleteConfirm = true) }
-          }
-          !hasSelection -> {
+          existing == null && state.editorSelections.values.none { it } -> {
             state { state.copy(editorError = EditorError.NoHabitSelected) }
           }
+          changedMarks.isEmpty() -> {
+            state { state.clearEditor() }
+          }
+          existing != null && hasOnlyDailyHeader(setHabitMarks(existing.content, changedMarks)) -> {
+            state { state.copy(deleteConfirmation = DeleteConfirmation.NOTHING_LEFT) }
+          }
           else -> {
-            val day = state.editorDay ?: return@reducer
-            val content = buildDailyContent(day.date, state.editorConfig, state.editorSelections)
-            val existing = state.editorExisting
             state { state.copy(isLoading = true, editorError = null) }
-            if (existing != null) {
-              command(HabitsEffect.UpdateMemo(existing.name, content))
-            } else {
-              command(HabitsEffect.CreateMemo(content))
-            }
+            command(HabitsEffect.SaveDailyMarks(date = day.date, marks = changedMarks, memoName = existing?.name))
           }
         }
       }
 
       is HabitsAction.Editor.RequestDelete -> {
-        state { state.copy(showDeleteConfirm = true) }
+        state { state.copy(deleteConfirmation = DeleteConfirmation.DELETE_REQUESTED) }
       }
 
       is HabitsAction.Editor.ConfirmDelete -> {
+        val day = state.editorDay ?: return@reducer
         val existing = state.editorExisting ?: return@reducer
+        val effect =
+          when (state.deleteConfirmation) {
+            // Marks may have reached the memo since it was opened: the use case deletes it only if nothing else is there.
+            DeleteConfirmation.NOTHING_LEFT -> HabitsEffect.SaveDailyMarks(day.date, state.changedMarks(day), existing.name)
+            DeleteConfirmation.DELETE_REQUESTED -> HabitsEffect.DeleteMemo(existing.name)
+            null -> return@reducer
+          }
         state { state.copy(isLoading = true) }
-        command(HabitsEffect.DeleteMemo(existing.name))
+        command(effect)
       }
 
       is HabitsAction.Editor.CancelDelete -> {
-        state { state.copy(showDeleteConfirm = false) }
+        state { state.copy(deleteConfirmation = null) }
       }
     }
   }
 
 private fun Memo.toDayWithConfig(config: List<HabitConfig>): ContributionDay? {
-  val timeZone = TimeZone.currentSystemDefault()
-  val date = parseDailyDateFromContent(content) ?: parseMemoDate(this, timeZone) ?: return null
+  val date = parseDailyDateFromContent(content) ?: return null
   val habitStatuses = buildHabitStatuses(content, config)
   val completedCount = habitStatuses.count { it.done }
   return ContributionDay(
@@ -99,12 +106,17 @@ private fun Memo.toDayWithConfig(config: List<HabitConfig>): ContributionDay? {
   )
 }
 
-private fun HabitsState.clearEditor() =
+private fun HabitsState.changedMarks(day: ContributionDay): Map<HabitTag, IsSelected> {
+  val openedSelections = buildHabitsEditorSelections(day, editorConfig)
+  return editorSelections.filter { (tag, selected) -> selected != openedSelections[tag] }
+}
+
+internal fun HabitsState.clearEditor() =
   copy(
     editorDay = null,
     editorConfig = emptyList(),
     editorSelections = emptyMap(),
     editorExisting = null,
     editorError = null,
-    showDeleteConfirm = false,
+    deleteConfirmation = null,
   )

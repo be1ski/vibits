@@ -8,6 +8,11 @@ import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.memos.domain.model.MemoHeader
 import space.be1ski.vibits.feature.memos.domain.model.PostTags
 
+/** Regex for a trimmed line with nothing but list or checkbox markup. */
+private val EMPTY_LINE_REGEX = Regex("(?:[-*]\\s*(?:\\[[ xX]\\])?)?")
+
+fun emptyDailyContent(date: LocalDate): String = "${PostTags.HABITS_DAILY} $date\n\n"
+
 /**
  * Builds the content for a daily habits memo.
  */
@@ -15,16 +20,56 @@ fun buildDailyContent(
   date: LocalDate,
   habitsConfig: List<HabitConfig>,
   selections: Map<HabitTag, IsSelected>,
-): String =
-  buildString {
-    append(PostTags.HABITS_DAILY).append(" ").append(date).append("\n\n")
-    habitsConfig.forEach { habit ->
-      val done = selections[habit.tag] == true
-      if (done) {
-        append(habit.tag).append('\n')
-      }
+): String = setHabitMarks(emptyDailyContent(date), habitsConfig.associate { it.tag to (selections[it.tag] == true) })
+
+/**
+ * Sets [marks] in the content of a daily memo. Only marks in another state are edited; everything else stays as it is.
+ */
+fun setHabitMarks(
+  content: String,
+  marks: Map<HabitTag, IsSelected>,
+): String {
+  val done = extractDoneHabitTags(content)
+  val changes = marks.filter { (tag, selected) -> selected != (tag in done) }
+  if (changes.isEmpty()) return content
+  val normalized = content.lines().joinToString("\n")
+  return appendTags(removeTags(normalized, changes.keys), changes.filterValues { it }.keys)
+}
+
+private fun removeTags(
+  content: String,
+  tags: Set<HabitTag>,
+): String {
+  val body = MemoHeader.parse(content)?.body ?: content
+  val lines =
+    body.split('\n').mapNotNull { line ->
+      val edited = HABIT_TAG_REGEX.replace(line) { if (canonicalMarkTag(it.value) in tags) "" else it.value }
+      val markup = edited.trim()
+      val isEmptied = edited != line && EMPTY_LINE_REGEX.matches(markup) && line.trim().startsWith(markup)
+      edited.takeUnless { isEmptied }
     }
-  }
+  return content.removeSuffix(body) + lines.joinToString("\n")
+}
+
+private fun appendTags(
+  content: String,
+  tags: Set<HabitTag>,
+): String {
+  if (tags.isEmpty()) return content
+  val hasOnlyHeaderLine = '\n' !in content.trim()
+  val start =
+    when {
+      hasOnlyHeaderLine -> content.trimEnd('\n') + "\n\n"
+      content.endsWith('\n') -> content
+      else -> content + "\n"
+    }
+  return start + tags.joinToString("") { "$it\n" }
+}
+
+fun hasOnlyDailyHeader(content: String): Boolean {
+  val header = MemoHeader.parse(content) as? MemoHeader.Daily ?: return false
+  return header.body.trim() == header.date.toString()
+}
 
 /**
  * Date for the tracking card summary: only a `#habits/daily` header has one; a `#daily` memo shows its text.
