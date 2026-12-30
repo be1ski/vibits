@@ -171,15 +171,19 @@ class SyncAccountChangeTest {
     runTest {
       val server = FakeMemosServer()
       val device = deviceOfA(server)
-      device.memos.createMemo("note")
-      server.beforeCreateReturns = { device.credentials.save(accountA.copy(token = "renewed-token")) }
+      val note = device.memos.createMemo("note")
+      val renewed = accountA.copy(token = "renewed-token")
+      server.beforeCreateReturns = { device.credentials.save(renewed) }
 
       assertIs<SyncResult.Success>(device.engine.performSync())
 
-      assertEquals(listOf("memos/new-1" to "note"), device.cache.readMemos().map { it.name to it.content })
+      assertEquals(listOf(note.name to "note"), device.cache.readMemos().map { it.name to it.content })
       assertEquals(emptyList(), device.queue.getAllOperations())
+      server.requests.clear()
       assertIs<SyncResult.Success>(device.engine.performSync())
       assertEquals(listOf("CREATE note"), server.acceptedWrites)
+      // The server would answer a second CREATE with "already there" and not count it as accepted.
+      assertEquals(listOf(renewed), server.requests.toList())
     }
 
   @Test
@@ -240,7 +244,7 @@ class SyncAccountChangeTest {
         SyncOperation(
           "op-1",
           SyncOperationType.CREATE,
-          memoName = "local_1",
+          memoName = "memos/new",
           content = "note of B",
           status = SyncOperationStatus.IN_PROGRESS,
         )

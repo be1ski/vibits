@@ -20,11 +20,6 @@ private class WasmSyncOperationStore : SyncOperationStore {
     status: SyncOperationStatus,
   ) = Unit
 
-  override suspend fun updateContent(
-    id: String,
-    content: String,
-  ): Boolean = false
-
   override suspend fun removeOperation(id: String) = Unit
 
   override suspend fun clearOperations(syncedOnly: Boolean) = Unit

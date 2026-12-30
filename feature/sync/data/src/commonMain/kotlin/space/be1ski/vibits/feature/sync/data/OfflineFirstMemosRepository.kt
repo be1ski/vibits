@@ -12,12 +12,13 @@ import space.be1ski.vibits.feature.sync.domain.model.OperationId
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
-import space.be1ski.vibits.feature.sync.domain.model.TempMemoName
 import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import space.be1ski.vibits.feature.sync.domain.usecase.ApplyUnsentOperationsUseCase
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 private const val TAG = SyncLogTags.OFFLINE_FIRST_MEMOS
 
@@ -36,7 +37,7 @@ class OfflineFirstMemosRepository(
   override suspend fun createMemoLocally(content: String): Memo =
     write {
       val now = Clock.System.now()
-      val memo = Memo(name = TempMemoName.generate(), content = content, createTime = now, updateTime = now)
+      val memo = Memo(name = newMemoName(), content = content, createTime = now, updateTime = now)
       syncQueue.addOperation(newOperation(SyncOperationType.CREATE, memo.name, content, now))
       Log.d(TAG, "Queued CREATE: ${memo.name}")
       memo
@@ -48,37 +49,17 @@ class OfflineFirstMemosRepository(
   ): Memo =
     write {
       val queued = syncQueue.getAllOperations()
-      val pendingOfMemo = queued.filter { it.memoName == name && it.status == SyncOperationStatus.PENDING }
-      val pendingCreate = pendingOfMemo.find { it.type == SyncOperationType.CREATE && TempMemoName.isTemporary(name) }
-
-      val edit =
-        if (pendingCreate != null && syncQueue.updateContent(pendingCreate.id, content)) {
-          // An UPDATE queued after the CREATE now holds older text, and the last operation of a memo wins.
-          pendingOfMemo.filter { it.type == SyncOperationType.UPDATE }.forEach { syncQueue.removeOperation(it.id) }
-          Log.d(TAG, "Updated content in pending CREATE: $name")
-          pendingCreate.copy(content = content)
-        } else {
-          val update = newOperation(SyncOperationType.UPDATE, name, content, Clock.System.now())
-          syncQueue.addOperation(update)
-          Log.d(TAG, "Queued UPDATE: $name")
-          update
-        }
+      val update = newOperation(SyncOperationType.UPDATE, name, content, Clock.System.now())
+      syncQueue.addOperation(update)
+      Log.d(TAG, "Queued UPDATE: $name")
       // Not read back: the Web build keeps neither the cache nor the queue.
-      ApplyUnsentOperationsUseCase(memoCache.readMemos(), queued + edit).first { it.name == name }
+      ApplyUnsentOperationsUseCase(memoCache.readMemos(), queued + update).first { it.name == name }
     }
 
   override suspend fun deleteMemoLocally(name: String) =
     write {
-      if (TempMemoName.isTemporary(name)) {
-        // No operation would hide a row left by an older version of the app or by a rejected CREATE.
-        memoCache.deleteMemo(name)
-        // An UPDATE left behind would bring the deleted memo back when the user keeps the local version.
-        syncQueue.getPendingOperations().filter { it.memoName == name }.forEach { syncQueue.removeOperation(it.id) }
-        Log.d(TAG, "Removed temp memo with its pending operations: $name")
-      } else {
-        syncQueue.addOperation(newOperation(SyncOperationType.DELETE, name, content = null, Clock.System.now()))
-        Log.d(TAG, "Queued DELETE: $name")
-      }
+      syncQueue.addOperation(newOperation(SyncOperationType.DELETE, name, content = null, Clock.System.now()))
+      Log.d(TAG, "Queued DELETE: $name")
     }
 
   override suspend fun getCachedMemos(): List<Memo> =
@@ -101,6 +82,10 @@ class OfflineFirstMemosRepository(
       afterwards = afterwards,
     )
 }
+
+/** The server takes the part after "memos/" as the ID of the memo, so the name never changes. */
+@OptIn(ExperimentalUuidApi::class)
+internal fun newMemoName(): String = "memos/${Uuid.random()}"
 
 internal fun newOperation(
   type: SyncOperationType,

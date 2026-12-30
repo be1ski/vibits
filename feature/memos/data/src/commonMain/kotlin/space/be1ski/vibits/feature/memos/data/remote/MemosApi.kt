@@ -19,6 +19,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
@@ -31,10 +32,13 @@ import space.be1ski.vibits.feature.memos.data.remote.dto.ListMemosResponseDto
 import space.be1ski.vibits.feature.memos.data.remote.dto.MemoDto
 import space.be1ski.vibits.feature.memos.data.remote.dto.UpdateMemoRequestDto
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
+import kotlin.time.Instant
 
 private const val TAG = "MemosApi"
 private const val GRPC_NOT_FOUND = 5
+private const val GRPC_ALREADY_EXISTS = 6
 private const val MEMO_NOT_FOUND_MESSAGE = "memo not found"
+private const val MEMO_NAME_PREFIX = "memos/"
 
 private fun String.normalizeBaseUrl(): String = trim().trimEnd('/')
 
@@ -45,11 +49,17 @@ private fun HttpResponse.requireSuccess(): HttpResponse = apply { if (!status.is
 // The body is read only for these two fields and never logged; any other shape counts as a plain 404.
 private suspend fun HttpResponse.isMemoNotFound(): Boolean =
   status == HttpStatusCode.NotFound &&
-    runSuspendCatching {
-      val error = Json.parseToJsonElement(bodyAsText()).jsonObject
-      error["code"]?.jsonPrimitive?.intOrNull == GRPC_NOT_FOUND &&
-        error["message"]?.jsonPrimitive?.contentOrNull == MEMO_NOT_FOUND_MESSAGE
-    }.getOrDefault(false)
+    hasError { it.grpcCode() == GRPC_NOT_FOUND && it["message"]?.jsonPrimitive?.contentOrNull == MEMO_NOT_FOUND_MESSAGE }
+
+// CreateMemo answers a known memoId with 409 and gRPC ALREADY_EXISTS (Memos 26.10.0, 26.11.3).
+// The message holds the ID, so only the code tells it from the 409 of a proxy.
+private suspend fun HttpResponse.isMemoAlreadyStored(): Boolean =
+  status == HttpStatusCode.Conflict && hasError { it.grpcCode() == GRPC_ALREADY_EXISTS }
+
+private suspend fun HttpResponse.hasError(matches: (JsonObject) -> Boolean): Boolean =
+  runSuspendCatching { matches(Json.parseToJsonElement(bodyAsText()).jsonObject) }.getOrDefault(false)
+
+private fun JsonObject.grpcCode(): Int? = get("code")?.jsonPrimitive?.intOrNull
 
 @Inject
 @SingleIn(AppScope::class)
@@ -111,24 +121,32 @@ class MemosApi(
     }.getOrThrow()
   }
 
+  /** @return null when the server already has a memo of this name */
   suspend fun createMemo(
     baseUrl: String,
     token: String,
+    name: String,
     content: String,
-  ): MemoDto {
+    createdAt: Instant,
+  ): MemoDto? {
     val fullUrl = "${baseUrl.normalizeBaseUrl()}/api/memos"
     Log.i(TAG, "POST $fullUrl")
     return runSuspendCatching {
-      val response: MemoDto =
-        httpClient
-          .post(fullUrl) {
-            header(HttpHeaders.Authorization, "Bearer $token")
-            contentType(ContentType.Application.Json)
-            setBody(CreateMemoRequestDto(content = content))
-          }.requireSuccess()
-          .body()
-      Log.i(TAG, "POST $fullUrl -> OK")
-      response
+      val response =
+        httpClient.post(fullUrl) {
+          header(HttpHeaders.Authorization, "Bearer $token")
+          parameter("memoId", name.removePrefix(MEMO_NAME_PREFIX))
+          contentType(ContentType.Application.Json)
+          setBody(CreateMemoRequestDto(content = content, createTime = createdAt.toString(), updateTime = createdAt.toString()))
+        }
+      if (response.isMemoAlreadyStored()) {
+        Log.i(TAG, "POST $fullUrl -> already stored")
+        null
+      } else {
+        val memo: MemoDto = response.requireSuccess().body()
+        Log.i(TAG, "POST $fullUrl -> OK")
+        memo
+      }
     }.onFailure { e ->
       Log.e(TAG, "POST $fullUrl -> FAILED", e)
     }.getOrThrow()

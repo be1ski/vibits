@@ -6,6 +6,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
@@ -15,9 +16,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class MemosRemoteSourceImplTest {
   private val credentials = Credentials("https://example.com", "token")
+  private val createdAt = Instant.parse("2026-03-01T10:20:30Z")
 
   @Test
   fun `when listMemos then returns mapped domain memos`() =
@@ -56,10 +59,18 @@ class MemosRemoteSourceImplTest {
     runTest {
       val source = createSource("""{"name":"memos/2","content":"Created"}""")
 
-      val memo = source.createMemo(credentials, "Created")
+      val memo = source.createMemo(credentials, "memos/2", "Created", createdAt)
 
-      assertEquals("memos/2", memo.name)
-      assertEquals("Created", memo.content)
+      assertEquals("memos/2", memo?.name)
+      assertEquals("Created", memo?.content)
+    }
+
+  @Test
+  fun `when the server already has the memo then createMemo returns null`() =
+    runTest {
+      val source = createSource("""{"code":6,"message":"already exists"}""", status = HttpStatusCode.Conflict)
+
+      assertNull(source.createMemo(credentials, "memos/2", "Created", createdAt))
     }
 
   @Test
@@ -97,7 +108,7 @@ class MemosRemoteSourceImplTest {
       val source = MemosRemoteSourceImpl(MemosApi(client))
 
       source.listMemos(Credentials(" https://list.example.com ", " token-list "), 50, null)
-      source.createMemo(Credentials("https://create.example.com", "token-create"), "Created")
+      source.createMemo(Credentials("https://create.example.com", "token-create"), "memos/2", "Created", createdAt)
       source.updateMemo(Credentials("https://update.example.com", "token-update"), "memos/1", "Updated")
       source.deleteMemo(Credentials("https://delete.example.com", "token-delete"), "memos/1")
 
@@ -143,12 +154,16 @@ class MemosRemoteSourceImplTest {
       assertTrue(error.message!!.contains("required"))
     }
 
-  private fun createSource(responseBody: String): MemosRemoteSourceImpl {
+  private fun createSource(
+    responseBody: String,
+    status: HttpStatusCode = HttpStatusCode.OK,
+  ): MemosRemoteSourceImpl {
     val client =
       HttpClient(
         MockEngine {
           respond(
             content = responseBody,
+            status = status,
             headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
           )
         },

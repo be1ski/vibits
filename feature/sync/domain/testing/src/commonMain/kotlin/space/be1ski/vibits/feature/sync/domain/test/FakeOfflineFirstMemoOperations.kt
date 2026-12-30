@@ -9,7 +9,7 @@ class FakeOfflineFirstMemoOperations : OfflineFirstMemoOperations {
   var hasUnsentChangesResult: Result<Boolean> = Result.success(false)
 
   override suspend fun createMemoLocally(content: String): Memo =
-    Memo(name = "local_${cachedMemos.size}", content = content).also { cachedMemos += it }
+    Memo(name = "memos/new-${cachedMemos.size}", content = content).also { cachedMemos += it }
 
   override suspend fun updateMemoLocally(
     name: String,

@@ -208,7 +208,7 @@ class ModeAwareMemosRepositoryTest {
 
       val memo = repository.createMemo("New content")
 
-      assertTrue(memo.name.startsWith("local_"), "Should create local temp memo")
+      assertTrue(memo.name.startsWith("memos/"), "Should create the memo with its final name")
       assertEquals(1, syncQueue.operations.size, "Should queue CREATE operation")
     }
 
@@ -250,14 +250,14 @@ class ModeAwareMemosRepositoryTest {
       syncQueue.operations +=
         listOf(
           SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "edited"),
-          SyncOperation(id = "op-2", type = SyncOperationType.CREATE, memoName = "local_1", content = "new"),
+          SyncOperation(id = "op-2", type = SyncOperationType.CREATE, memoName = "memos/new", content = "new"),
           SyncOperation(id = "op-3", type = SyncOperationType.DELETE, memoName = "memos/2"),
         )
       val repository = createModeAwareRepository(FakeAppModeRepository(AppMode.ONLINE), cache = cache, syncQueue = syncQueue)
 
       val memos = repository.cachedMemos()
 
-      assertEquals(mapOf("memos/1" to "edited", "local_1" to "new"), memos.associate { it.name to it.content })
+      assertEquals(mapOf("memos/1" to "edited", "memos/new" to "new"), memos.associate { it.name to it.content })
       assertEquals(storedMemos, cache.readMemos())
     }
 
