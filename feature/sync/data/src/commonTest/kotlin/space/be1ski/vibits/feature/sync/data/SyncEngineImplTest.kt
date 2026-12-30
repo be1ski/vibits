@@ -221,6 +221,49 @@ class SyncEngineImplTest {
       assertTrue(syncQueue.resetInProgressCalls > 0)
     }
 
+  @Test
+  fun `when an UPDATE cannot be sent then next performSync sends it and keeps the local text`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource(memos = listOf(Memo(name = "memos/1", content = "original")), failWrites = true)
+      val pendingUpdate =
+        SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "local content")
+      val (engine, memoCache, _) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localEditedMemo),
+          pendingOperations = listOf(pendingUpdate),
+        )
+
+      assertIs<SyncResult.Error>(engine.performSync())
+      remoteSource.failWrites = false
+      val result = engine.performSync()
+
+      assertIs<SyncResult.Success>(result)
+      assertEquals(listOf("local content"), result.syncedMemos.map { it.content })
+      assertEquals(listOf("local content"), memoCache.readMemos().map { it.content })
+    }
+
+  @Test
+  fun `when a new memo cannot be sent and is deleted then next performSync does not create it`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource(failWrites = true)
+      val (engine, memoCache, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localNewMemo),
+          pendingOperations = listOf(unrelatedCreate),
+        )
+
+      assertIs<SyncResult.Error>(engine.performSync())
+      OfflineFirstMemosRepository(memoCache, syncQueue).deleteMemoLocally("local_123_456")
+      remoteSource.failWrites = false
+      val result = engine.performSync()
+
+      assertIs<SyncResult.Success>(result)
+      assertEquals(emptyList(), result.syncedMemos)
+      assertEquals(emptyList(), syncQueue.operations.toList())
+    }
+
   // ========== forceServerSync Tests ==========
 
   @Test
@@ -643,7 +686,7 @@ class SyncEngineImplTest {
     memos: List<Memo> = emptyList(),
     private val pages: List<List<Memo>>? = null,
     private val shouldFail: Boolean = false,
-    private val failWrites: Boolean = false,
+    var failWrites: Boolean = false,
     private val exceptionToThrow: Exception? = null,
   ) : MemosRemoteSource {
     private val serverMemos = memos.toMutableList()
