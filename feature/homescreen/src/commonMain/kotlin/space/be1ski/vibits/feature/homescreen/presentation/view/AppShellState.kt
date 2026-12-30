@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.date.rememberDateFormatter
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
@@ -48,7 +49,7 @@ internal fun rememberAppShellState(
   today: LocalDate,
   clock: () -> LocalDate,
 ): AppShellState {
-  val timeZone = remember { TimeZone.currentSystemDefault() }
+  val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
   val dateFormatter = rememberDateFormatter()
   val habitsTimeline = rememberHabitsConfigTimeline(memosState.memos)
   val todayHabits = rememberTodayHabits(habitsTimeline, memosState.memos, today)

@@ -17,7 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
@@ -197,7 +197,7 @@ class DateChangeUiTest {
     )
 
   private fun records(from: LocalDate): List<Memo> {
-    val timeZone = TimeZone.currentSystemDefault()
+    val timeZone = TimeZoneContext.System.currentTimeZone()
     return listOf(
       noonMemo("memos/1", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", from, timeZone),
       noonMemo("memos/2", "#habits/daily $from\n\n#habits/exercise", from, timeZone),

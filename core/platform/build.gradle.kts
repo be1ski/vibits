@@ -40,6 +40,7 @@ kotlin {
       dependencies {
         implementation(libs.kotlinx.browser)
         implementation(libs.ktor.client.js)
+        implementation(projects.core.env)
       }
     }
   }

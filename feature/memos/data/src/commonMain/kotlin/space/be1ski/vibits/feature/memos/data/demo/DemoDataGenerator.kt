@@ -3,7 +3,7 @@ package space.be1ski.vibits.feature.memos.data.demo
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import space.be1ski.vibits.core.utils.habits.DemoHabit
@@ -50,7 +50,7 @@ internal object DemoDataGenerator {
   fun generateDemoMemos(): List<Memo> {
     val memos = mutableListOf<Memo>()
     val now = Clock.System.now()
-    val timeZone = TimeZone.currentSystemDefault()
+    val timeZone = TimeZoneContext.System.currentTimeZone()
     val today = now.toLocalDateTime(timeZone).date
 
     // Config memo (created at the start of history)

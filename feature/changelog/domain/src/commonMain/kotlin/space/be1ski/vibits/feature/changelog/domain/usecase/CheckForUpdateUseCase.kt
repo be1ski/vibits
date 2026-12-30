@@ -18,7 +18,7 @@ class CheckForUpdateUseCase(
   private val installationSource: InstallationSource,
 ) {
   suspend operator fun invoke(currentVersion: String): UpdateAvailability? {
-    if (currentVersion == "dev" || currentVersion == "web") {
+    if (currentVersion == "dev" || currentVersion.startsWith("web")) {
       Log.d(TAG, "Skipping update check for version: $currentVersion")
       return null
     }

@@ -42,7 +42,7 @@ class GetChangelogUseCaseTest {
   @Test
   fun `when web version then returns empty`() =
     runTest {
-      val result = useCase("web")
+      val result = useCase("web 1.8.1")
 
       assertTrue(result.isEmpty())
       assertEquals(0, repository.getReleaseCalls)
