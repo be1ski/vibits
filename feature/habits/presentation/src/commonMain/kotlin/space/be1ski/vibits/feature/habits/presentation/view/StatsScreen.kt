@@ -62,7 +62,7 @@ fun StatsScreen(
     PeriodContent.LOADING -> StatsPeriodLoading(state.activityMode)
     PeriodContent.CALC_ERROR -> Unit
   }
-  StatsScreenDialogs(derived, onHabitsAction)
+  SingleHabitToggleDialog(derived, onHabitsAction)
 }
 
 @Composable
@@ -199,13 +199,4 @@ private fun StatsPeriodLoading(activityMode: ActivityMode) {
       Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
   }
-}
-
-@Composable
-private fun StatsScreenDialogs(
-  derived: StatsScreenDerivedState,
-  dispatch: (HabitsAction) -> Unit,
-) {
-  EmptyDeleteDialog(derived, dispatch)
-  SingleHabitToggleDialog(derived, dispatch)
 }

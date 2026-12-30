@@ -6,6 +6,7 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
+import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
@@ -13,9 +14,9 @@ import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.shouldStartPrewarm
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -58,23 +59,13 @@ class HabitsCacheTest {
 
   @Test
   fun `TC-06 memo operations should close editor and trigger refresh`() {
-    val initialState = HabitsState(isLoading = true)
-    val testMemo =
-      space.be1ski.vibits.feature.memos.domain.model.Memo(
-        name = "memos/1",
-        content = "test",
-      )
-
-    val actions =
-      listOf(
-        HabitsAction.Response.MemoCreated(testMemo),
-        HabitsAction.Response.MemoUpdated(testMemo),
-        HabitsAction.Response.MemoDeleted("test.md"),
-      )
+    val initialState = savingEditor
+    val actions = listOf(HabitsAction.Response.MemoSaved(saveId = 1), HabitsAction.Response.MemoUnchanged(saveId = 1))
 
     actions.forEach { action ->
       val (newState, effects) = reducer.invoke(action, initialState)
-      assertEquals(false, newState.isLoading, "Action $action should stop loading")
+      assertEquals(false, newState.isSaving, "Action $action should end the save")
+      assertEquals(false, newState.isEditorOpen, "Action $action should close the editor")
       assertTrue(effects.commands.any { it is HabitsEffect.RefreshMemos }, "Action $action should trigger RefreshMemos")
     }
   }
@@ -94,22 +85,36 @@ class HabitsCacheTest {
         successRate = null,
       )
     val initialState =
-      HabitsState(
+      savingEditor.copy(
         activityDataCache = mapOf(week1Key to cachedData, week2Key to cachedData),
       )
 
-    // When: memo updated
-    val testMemo =
-      space.be1ski.vibits.feature.memos.domain.model.Memo(
-        name = "memos/1",
-        content = "test",
-      )
-    val (newState, effects) = reducer.invoke(HabitsAction.Response.MemoUpdated(testMemo), initialState)
+    // When: the running save is answered, or a late answer arrives
+    mapOf(savingEditor.runningSaveId to false, null to true).forEach { (runningSaveId, isEditorOpen) ->
+      val (newState, effects) =
+        reducer.invoke(HabitsAction.Response.MemoSaved(saveId = 1), initialState.copy(runningSaveId = runningSaveId))
 
-    // Then: cache should not be cleared
-    assertEquals(2, newState.activityDataCache.size, "Cache size should remain unchanged")
-    assertNotNull(newState.activityDataCache[week1Key], "Week 1 cache should exist")
-    assertNotNull(newState.activityDataCache[week2Key], "Week 2 cache should exist")
-    assertTrue(effects.commands.any { it is HabitsEffect.RefreshMemos }, "Should trigger memos refresh")
+      // Then: only the running save closes the editor, and the cache is never cleared
+      assertEquals(isEditorOpen, newState.isEditorOpen, "Running save: $runningSaveId")
+      assertEquals(initialState.activityDataCache, newState.activityDataCache, "Running save: $runningSaveId")
+      assertEquals(listOf<HabitsEffect>(HabitsEffect.RefreshMemos), effects.commands, "Running save: $runningSaveId")
+    }
   }
+
+  private val savingEditor =
+    HabitsState(
+      editorDay =
+        ContributionDay(
+          date = LocalDate(2026, 1, 20),
+          count = 0,
+          totalHabits = 0,
+          completionRatio = 0f,
+          habitStatuses = emptyList(),
+          dailyMemos = emptyList(),
+          inRange = true,
+        ),
+      memoToDelete = Memo("memos/1", "content"),
+      lastSaveId = 1,
+      runningSaveId = 1,
+    )
 }

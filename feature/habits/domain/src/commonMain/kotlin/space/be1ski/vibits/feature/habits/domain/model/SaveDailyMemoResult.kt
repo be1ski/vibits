@@ -22,7 +22,6 @@ sealed interface SaveDailyMemoResult {
   data object DeleteNotConfirmed : SaveDailyMemoResult
 
   data class Error(
-    val message: String,
-    val exception: Throwable? = null,
+    val exception: Throwable,
   ) : SaveDailyMemoResult
 }

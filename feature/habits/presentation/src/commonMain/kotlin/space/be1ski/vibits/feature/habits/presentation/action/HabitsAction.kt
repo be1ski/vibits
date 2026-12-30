@@ -1,14 +1,12 @@
 package space.be1ski.vibits.feature.habits.presentation.action
 
-import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.Action
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.model.HabitTag
-import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
+import space.be1ski.vibits.feature.habits.presentation.state.HabitsDialogError
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
@@ -129,38 +127,33 @@ sealed interface HabitsAction : Action {
   }
 
   /**
-   * API response handling.
+   * One answer for each save, with the id of its effect.
    */
   sealed interface Response : HabitsAction {
-    data class MemoCreated(
-      val memo: Memo,
+    /** Everything is written, a delete included. */
+    data class MemoSaved(
+      val saveId: Int,
     ) : Response
 
-    data class MemoUpdated(
-      val memo: Memo,
+    data class MemoUnchanged(
+      val saveId: Int,
     ) : Response
-
-    data object MemoUnchanged : Response
 
     /**
-     * One memo of the day is written, but [MemoOperationFailed] follows for the next one: the editor stays open to show it.
+     * A part of the day is written, and the answer [MemoOperationFailed] follows: the dialog stays open to show it.
      */
     data object DayPartlySaved : Response
 
     /**
-     * Nothing is written: saving [marks] would delete the memo of [date], so the user has to agree first.
+     * Nothing is written: the save would delete the memo of the day, so the user has to agree first.
      */
     data class DeleteNotConfirmed(
-      val date: LocalDate,
-      val marks: Map<HabitTag, IsSelected>,
-    ) : Response
-
-    data class MemoDeleted(
-      val name: String,
+      val saveId: Int,
     ) : Response
 
     data class MemoOperationFailed(
-      val error: String,
+      val saveId: Int,
+      val error: HabitsDialogError,
     ) : Response
   }
 
