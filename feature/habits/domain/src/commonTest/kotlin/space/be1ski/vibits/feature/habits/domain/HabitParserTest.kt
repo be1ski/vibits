@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.habits.domain
 import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -69,15 +70,87 @@ class HabitParserTest {
   }
 
   @Test
-  fun `when line has tag and color without label then tag becomes label`() {
-    // This format "#habits/tag | #color" is NOT supported -
-    // parser treats first part as label, second as tag
-    // This test documents current behavior to prevent regression
-    val result = parseHabitConfigLine("#habits/exercise | #4CAF50")
-    // Current behavior: #habits/exercise is treated as label, #4CAF50 as tag
-    assertEquals("#habits/exercise", result?.label)
-    assertEquals("#habits/#4CAF50", result?.tag) // Color becomes tag with #habits/ prefix
-  }
+  fun `when line has tag and color without label then label comes from the tag`() =
+    assertLine("#habits/exercise | #2196F3", HabitConfig("#habits/exercise", "exercise", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when field before the tag is empty then label comes from the tag`() =
+    assertLine("| #habits/morning_run | #2196F3", HabitConfig("#habits/morning_run", "morning run", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when label has a bar then label keeps it and tag and color are read`() =
+    assertLine("Gym | evening | #habits/gym | #2196F3", HabitConfig("#habits/gym", "Gym | evening", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when label has a bar and line has no color then default color is used`() =
+    assertLine("Gym | evening | #habits/gym", HabitConfig("#habits/gym", "Gym | evening", DefaultHabitColor))
+
+  @Test
+  fun `when label has a bar and color is invalid then default color is used`() =
+    assertLine("Gym | evening | #habits/gym | green", HabitConfig("#habits/gym", "Gym | evening", DefaultHabitColor))
+
+  @Test
+  fun `when label has several bars then label keeps them as typed`() =
+    assertLine(
+      "Gym |  legs || evening | #habits/gym | #2196F3",
+      HabitConfig("#habits/gym", "Gym |  legs || evening", HabitColor(0xFF2196F3L)),
+    )
+
+  @Test
+  fun `when label ends with a bar then label keeps it`() =
+    assertLine("Gym | | #habits/gym | #2196F3", HabitConfig("#habits/gym", "Gym |", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when label has a bar without spaces then label keeps it as typed`() =
+    assertLine("Gym|evening | #habits/gym | #2196F3", HabitConfig("#habits/gym", "Gym|evening", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when label holds a tag and a bar then the last tag is the tag`() =
+    assertLine(
+      "see #habits/read | x | #habits/gym | #2196F3",
+      HabitConfig("#habits/gym", "see #habits/read | x", HabitColor(0xFF2196F3L)),
+    )
+
+  @Test
+  fun `when label is a tag then the last tag is the tag`() =
+    assertLine("#habits/read | #habits/gym | #2196F3", HabitConfig("#habits/gym", "#habits/read", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when tag after a label with a bar has the habit prefix then it is normalized`() =
+    assertLine("Gym | evening | #habit/gym | #2196F3", HabitConfig("#habits/gym", "Gym | evening", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when old app wrote a bar into the tag then line keeps its old reading`() =
+    assertLine("Gym | evening | #habits/Gym_|_evening | #2196F3", HabitConfig("#habits/evening", "Gym", DefaultHabitColor))
+
+  @Test
+  fun `when only empty fields follow a tag then label comes from the tag`() =
+    assertLine("#habits/exercise | |", HabitConfig("#habits/exercise", "exercise", DefaultHabitColor))
+
+  @Test
+  fun `when line has no tag field then its first fields are label tag and color`() =
+    assertLine("Gym | gym | #2196F3", HabitConfig("#habits/gym", "Gym", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when old app wrote a tag from a name with a bar at its end then line keeps its old reading`() =
+    assertLine("Gym | | #habits/Gym_| | #2196F3", HabitConfig("#habits/Gym_|_|_#2196F3", "Gym", DefaultHabitColor))
+
+  @Test
+  fun `when old app wrote a tag from a name with a bar at its start then line keeps its old reading`() =
+    assertLine("| Gym | #habits/|_Gym | #2196F3", HabitConfig("#habits/|_Gym_|_#2196F3", "Gym", DefaultHabitColor))
+
+  @Test
+  fun `when tag of a line has a second habits prefix then it stays`() =
+    assertLine("x | #habits/#habits/x | #2196F3", HabitConfig("#habits/#habits/x", "x", HabitColor(0xFF2196F3L)))
+
+  @Test
+  fun `when tag of a line has a habit prefix after the habits one then both are read as one`() =
+    assertLine("x | #habits/#habit/x | #2196F3", HabitConfig("#habits/x", "x", HabitColor(0xFF2196F3L)))
+
+  private fun assertLine(
+    line: String,
+    expected: HabitConfig,
+  ) = assertEquals(expected, parseHabitConfigLine(line))
 
   // normalizeHabitTag tests
 
@@ -112,8 +185,56 @@ class HabitParserTest {
   }
 
   @Test
+  fun `when tag has a bar with spaces around then all become one underscore`() {
+    assertEquals("#habits/Gym_evening", normalizeHabitTag("Gym | evening"))
+  }
+
+  @Test
+  fun `when tag has a bar without spaces then replaces it with underscore`() {
+    assertEquals("#habits/Gym_evening", normalizeHabitTag("Gym|evening"))
+  }
+
+  @Test
   fun `when tag has cyrillic characters then preserves them`() {
     assertEquals("#habits/фывфывфывфыв", normalizeHabitTag("фывфывфывфыв"))
+  }
+
+  @Test
+  fun `when name starts with several prefixes then only those that reading would remove go away`() {
+    assertEquals("#habits/gym", normalizeHabitTag("#habit/#habit/gym"))
+    assertEquals("#habits/#habits/gym", normalizeHabitTag("#habits/#habits/gym"))
+    assertEquals("#habits/#habits/#habit/gym", normalizeHabitTag("#habit/#habits/#habit/gym"))
+    assertEquals("#habits/#habits/", normalizeHabitTag("#habits/#habits/"))
+  }
+
+  @Test
+  fun `when tag made from a name is written to a line then the same tag is read back`() {
+    listOf(
+      "#habit/#habit/gym",
+      "#habits/#habits/gym",
+      "#habit/#habits/#habit/gym",
+      "#habits/gym",
+      "Gym | evening",
+      "Gym |",
+      "| Gym",
+      "morning\u00A0run",
+    ).forEach { name ->
+      val tag = normalizeHabitTag(name)
+
+      assertEquals(tag, parseHabitConfigLine("$name | $tag | #2196F3")?.tag, name)
+    }
+  }
+
+  // singleLineLabel tests
+
+  @Test
+  fun `when name has line breaks then its lines are joined with one space`() {
+    assertEquals("Gym Legs Arms", singleLineLabel(" Gym \r\n\r\n Legs\nArms\n"))
+  }
+
+  @Test
+  fun `when name is one line then it is only trimmed`() {
+    assertEquals("Gym |  evening", singleLineLabel(" Gym |  evening "))
   }
 
   // labelFromTag tests
@@ -367,6 +488,30 @@ class HabitParserTest {
     assertEquals(2, result.size)
     assertEquals(true, result.first { it.tag == "#habits/exercise" }.done)
     assertEquals(false, result.first { it.tag == "#habits/reading" }.done)
+  }
+
+  @Test
+  fun `when habit was renamed to a name with a bar then its old marks are done`() {
+    val habits = parseConfigFromContent("#habits/config\n\nGym | evening | #habits/gym | #4CAF50\n")
+
+    val result = buildHabitStatuses("#habits/daily 2026-11-29\n\n#habits/gym\n", habits)
+
+    assertEquals(listOf(HabitStatus("#habits/gym", "Gym | evening", done = true)), result)
+  }
+
+  @Test
+  fun `when old app wrote marks with bars in the tag then they are still done`() {
+    val habits = parseConfigFromContent("#habits/config\n\nGym | | #habits/Gym_| | #4CAF50\n| Run | #habits/|_Run | #4CAF50\n")
+
+    val result = buildHabitStatuses("#habits/daily 2026-11-29\n\n#habits/Gym_|_|_#4CAF50\n#habits/|_Run_|_#4CAF50\n", habits)
+
+    assertEquals(
+      listOf(
+        HabitStatus("#habits/Gym_|_|_#4CAF50", "Gym", done = true),
+        HabitStatus("#habits/|_Run_|_#4CAF50", "Run", done = true),
+      ),
+      result,
+    )
   }
 
   @Test

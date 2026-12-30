@@ -4,6 +4,7 @@ import space.be1ski.vibits.core.elm.Reducer
 import space.be1ski.vibits.core.elm.reducer
 import space.be1ski.vibits.feature.habits.domain.buildHabitsConfigContentFromList
 import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
+import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.state.EditableHabit
@@ -43,7 +44,7 @@ internal val configReducer: Reducer<HabitsAction.Config, HabitsState, HabitsEffe
       }
 
       is HabitsAction.Config.SaveConfigDialog -> {
-        val validHabits = state.editingHabits.filter { it.label.isNotBlank() }.map { it.toHabitConfig() }
+        val validHabits = state.editingHabits.toHabitsToSave()
         val existingMemo = state.editingConfigMemo
         if (existingMemo != null) {
           state {
@@ -57,6 +58,22 @@ internal val configReducer: Reducer<HabitsAction.Config, HabitsState, HabitsEffe
       }
     }
   }
+
+/**
+ * Existing habits keep their tags, and a new habit (blank tag) gets the tag of its name when no habit has it yet.
+ * Otherwise it gets the first of `_2`, `_3` and so on that no habit has and no name in the list gives.
+ */
+private fun List<EditableHabit>.toHabitsToSave(): List<HabitConfig> {
+  val habits = filter { it.label.isNotBlank() }
+  val wantedTags = habits.map { it.toHabitConfig().tag }.toSet()
+  val takenTags = habits.map { it.tag }.toMutableSet()
+  return habits.map { habit ->
+    val config = habit.toHabitConfig()
+    if (habit.tag.isNotBlank() || takenTags.add(config.tag)) return@map config
+    val numberedTags = generateSequence(2) { it + 1 }.map { "${config.tag}_$it" }
+    config.copy(tag = numberedTags.first { it !in wantedTags && takenTags.add(it) })
+  }
+}
 
 private inline fun List<EditableHabit>.withUpdated(
   id: String,

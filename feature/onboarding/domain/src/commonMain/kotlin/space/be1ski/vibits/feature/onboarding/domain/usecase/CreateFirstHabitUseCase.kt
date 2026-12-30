@@ -6,6 +6,7 @@ import space.be1ski.vibits.feature.habits.domain.buildHabitsConfigContentFromLis
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.normalizeHabitTag
+import space.be1ski.vibits.feature.habits.domain.singleLineLabel
 import space.be1ski.vibits.feature.memos.domain.model.PostTags
 import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
 
@@ -18,14 +19,9 @@ class CreateFirstHabitUseCase(
     color: HabitColor,
   ): Result<Unit> =
     runSuspendCatching {
-      val label =
-        name
-          .lineSequence()
-          .map { it.trim() }
-          .filter { it.isNotEmpty() }
-          .joinToString(" ")
+      val label = singleLineLabel(name)
       val habit = HabitConfig(tag = normalizeHabitTag(label.lowercase()), label = label, color = color)
-      check(normalizeHabitTag(habit.tag) != PostTags.HABITS_PREFIX) { "The habit name gives an empty tag" }
+      check(habit.tag != PostTags.HABITS_PREFIX) { "The habit name gives an empty tag" }
       createMemo(buildHabitsConfigContentFromList(listOf(habit)))
     }
 }

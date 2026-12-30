@@ -9,6 +9,7 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.habits.domain.normalizeHabitTag
+import space.be1ski.vibits.feature.habits.domain.singleLineLabel
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 /**
@@ -21,8 +22,9 @@ data class EditableHabit(
   val color: HabitColor,
 ) {
   fun toHabitConfig(): HabitConfig {
-    val finalTag = tag.ifBlank { normalizeHabitTag(label) }
-    return HabitConfig(tag = finalTag, label = label, color = color)
+    val finalLabel = singleLineLabel(label)
+    val finalTag = tag.ifBlank { normalizeHabitTag(finalLabel) }
+    return HabitConfig(tag = finalTag, label = finalLabel, color = color)
   }
 
   companion object {
