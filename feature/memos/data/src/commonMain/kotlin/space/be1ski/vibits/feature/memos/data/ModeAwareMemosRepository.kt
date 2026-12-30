@@ -84,7 +84,7 @@ internal class ModeAwareMemosRepository(
       // (cache + pending operations) to prevent data leakage
       if (lastKnownMode == AppMode.ONLINE) {
         Log.i(TAG, "Clearing online data on mode switch")
-        offlineFirstRepository.clearOnlineData()
+        offlineFirstRepository.clearOnlineData(afterwards = {})
       } else {
         memoCache.clear()
       }

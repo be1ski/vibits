@@ -22,7 +22,8 @@ sealed interface SyncResult {
 
   /**
    * Sync failed due to an error.
-   * @param memos the local memos after the failure, or null when the sync has not changed them or they cannot be read
+   * @param memos the local memos after the failure, or null when the sync has not changed them, they cannot be read or
+   * the online data was cleared during the sync
    */
   data class Error(
     val message: String,

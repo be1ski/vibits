@@ -335,7 +335,7 @@ class OfflineFirstMemosRepositoryTest {
         queue.operations += SyncOperation(id = "op-$status", type = SyncOperationType.UPDATE, memoName = "memos/1", status = status)
       }
 
-      repository(cache).clearOnlineData()
+      repository(cache).clearOnlineData(afterwards = {})
 
       assertEquals(emptyList(), cache.readMemos())
       assertEquals(emptyList(), queue.operations.toList())

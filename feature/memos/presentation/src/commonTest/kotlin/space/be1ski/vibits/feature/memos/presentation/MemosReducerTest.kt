@@ -7,6 +7,7 @@ import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
+import space.be1ski.vibits.feature.memos.presentation.state.EditDraft
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.sync.domain.model.ConflictType
@@ -131,7 +132,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.CachedMemosLoaded(emptyList()))
 
       assertState { memos.isEmpty() && !initialDataLoaded && isLoading }
-      assertCommands(MemosEffect.LoadRemoteMemos(0))
+      assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
   @Test
@@ -819,6 +820,99 @@ class MemosReducerTest {
       assertNoEffects()
     }
 
+  @Test
+  fun `when the mode changes then only what outlives a mode stays`() {
+    val operation = SyncOperation(id = "op1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "Local")
+    val everyFieldChanged =
+      MemosState(
+        memos = listOf(testMemo),
+        memosRevision = 7,
+        isLoading = true,
+        remoteLoadsInFlight = 2,
+        loadGeneration = 3,
+        lastRemoteRevision = 6,
+        errorMessage = "error",
+        serverFailure = loadFailure,
+        credentialsMode = true,
+        baseUrl = "https://api.com",
+        token = "token123",
+        isOfflineMode = false,
+        activePostFilter = PostFilter.HABIT_TRACKING,
+        initialDataLoaded = true,
+        lastWriteAttemptId = 5,
+        showCreateDialog = true,
+        createDialogOpeningId = 8,
+        createDialogContent = "Buy bread",
+        createDialogAttemptId = 4,
+        createDialogFailed = true,
+        showEditDialog = true,
+        editDialogOpeningId = 9,
+        editDialogContent = "Oat milk",
+        editDialogMemo = testMemo,
+        editDialogAttemptId = 5,
+        editDialogFailed = true,
+        editDrafts = mapOf("memos/1" to EditDraft(testMemo, "Oat milk")),
+        syncStatus = SyncStatus(pendingCount = 1),
+        isSyncing = true,
+        syncConflicts = listOf(SyncConflict(operation, testMemo, testMemo, ConflictType.BOTH_MODIFIED)),
+        showConflictDialog = true,
+        showSyncLogDialog = true,
+      )
+    memosReducer.test(everyFieldChanged) {
+      send(MemosAction.Loading.ResetForModeChange(AppMode.DEMO))
+
+      assertState(
+        MemosState(
+          memosRevision = 8,
+          loadGeneration = 4,
+          baseUrl = "https://api.com",
+          token = "token123",
+          isOfflineMode = true,
+          activePostFilter = PostFilter.HABIT_TRACKING,
+          createDialogOpeningId = 8,
+          createDialogContent = "Buy bread",
+          editDialogOpeningId = 9,
+          syncStatus = SyncStatus(pendingCount = 1),
+        ),
+      )
+      assertNoEffects()
+    }
+  }
+
+  @Test
+  fun `when the address or the token changes then nothing waits for the results of the old ones`() {
+    val running =
+      onlineState.copy(
+        isLoading = true,
+        isSyncing = true,
+        remoteLoadsInFlight = 2,
+        showCreateDialog = true,
+        createDialogContent = "Buy bread",
+        createDialogAttemptId = 1,
+        showEditDialog = true,
+        editDialogContent = "Oat milk",
+        editDialogMemo = testMemo,
+        editDialogAttemptId = 2,
+      )
+    val idle =
+      running.copy(
+        loadGeneration = 1,
+        isLoading = false,
+        isSyncing = false,
+        remoteLoadsInFlight = 0,
+        createDialogAttemptId = null,
+        editDialogAttemptId = null,
+      )
+    memosReducer.test(running) {
+      send(MemosAction.Credentials.UpdateBaseUrl("https://new.example"))
+      assertState(idle.copy(baseUrl = "https://new.example"))
+    }
+    memosReducer.test(running) {
+      send(MemosAction.Credentials.UpdateToken("token456"))
+      assertState(idle.copy(token = "token456"))
+    }
+  }
+
   // ============ Server Loads ============
 
   @Test
@@ -836,7 +930,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.CachedMemosLoaded(emptyList()))
 
       assertEquals(1, state.remoteLoadsInFlight)
-      assertCommands(MemosEffect.LoadRemoteMemos(0))
+      assertCommands(MemosEffect.LoadRemoteMemos)
     }
 
   @Test
@@ -846,10 +940,10 @@ class MemosReducerTest {
       send(MemosAction.Loading.LoadMemos)
       assertEquals(2, state.remoteLoadsInFlight)
 
-      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), 0))
+      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo)))
       assertEquals(1, state.remoteLoadsInFlight)
 
-      send(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD), 0))
+      send(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD)))
       assertEquals(0, state.remoteLoadsInFlight)
     }
 
@@ -876,7 +970,7 @@ class MemosReducerTest {
   @Test
   fun `when a server load succeeds then its memos are shown`() =
     memosReducer.test(onlineState.copy(remoteLoadsInFlight = 1, isLoading = true, errorMessage = "old error")) {
-      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), 0))
+      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo)))
 
       assertEquals(listOf(testMemo), state.memos)
       assertState { !isLoading && errorMessage == null && initialDataLoaded }
@@ -886,7 +980,7 @@ class MemosReducerTest {
   @Test
   fun `when a server load succeeds then its revision is remembered`() =
     memosReducer.test(onlineState.copy(memosRevision = 3, remoteLoadsInFlight = 1)) {
-      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), 0))
+      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo)))
       assertEquals(4, state.memosRevision)
       assertEquals(4, state.lastRemoteRevision)
       assertEquals(0, state.remoteLoadsInFlight)
@@ -908,7 +1002,7 @@ class MemosReducerTest {
         initialDataLoaded = true,
       ),
     ) {
-      send(MemosAction.Loading.RemoteMemosFailed(loadFailure, 0))
+      send(MemosAction.Loading.RemoteMemosFailed(loadFailure))
 
       assertEquals(listOf(testMemo), state.memos)
       assertEquals(7, state.memosRevision)
@@ -930,7 +1024,7 @@ class MemosReducerTest {
   @Test
   fun `when a server load succeeds after a failure then the failure clears`() =
     memosReducer.test(onlineState.copy(memos = listOf(testMemo), serverFailure = loadFailure, remoteLoadsInFlight = 1)) {
-      send(MemosAction.Loading.RemoteMemosLoaded(emptyList(), 0))
+      send(MemosAction.Loading.RemoteMemosLoaded(emptyList()))
 
       assertEquals(null, state.serverFailure)
       assertState { memos.isEmpty() && !hasSyncError && !showsLastLoadedData }
@@ -948,9 +1042,9 @@ class MemosReducerTest {
   fun `when a load returned no memos and the next load fails then the failure marks the last loaded data`() =
     memosReducer.test(onlineState) {
       send(MemosAction.Loading.LoadMemos)
-      send(MemosAction.Loading.RemoteMemosLoaded(emptyList(), 0))
+      send(MemosAction.Loading.RemoteMemosLoaded(emptyList()))
       send(MemosAction.Loading.LoadMemos)
-      send(MemosAction.Loading.RemoteMemosFailed(loadFailure, 0))
+      send(MemosAction.Loading.RemoteMemosFailed(loadFailure))
 
       assertEquals(loadFailure, state.serverFailure)
       assertState { memos.isEmpty() && showsLastLoadedData }
@@ -993,7 +1087,7 @@ class MemosReducerTest {
     memosReducer.test(onlineState.copy(serverFailure = loadFailure)) {
       send(MemosAction.Loading.Retry)
 
-      assertCommands(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos(0))
+      assertCommands(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos)
       assertEquals(1, state.remoteLoadsInFlight)
     }
 
@@ -1012,7 +1106,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.Retry)
       send(MemosAction.Loading.Retry)
 
-      assertEquals(listOf(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos(0)), allEmittedCommands)
+      assertEquals(listOf(MemosEffect.SaveCredentials("https://api.com", "token123"), MemosEffect.LoadRemoteMemos), allEmittedCommands)
       assertEquals(1, state.remoteLoadsInFlight)
     }
 
@@ -1040,7 +1134,7 @@ class MemosReducerTest {
       send(MemosAction.Loading.CachedMemosLoaded(emptyList()))
       assertNull(state.firstLoadFailure)
 
-      send(MemosAction.Loading.RemoteMemosFailed(loadFailure, 0))
+      send(MemosAction.Loading.RemoteMemosFailed(loadFailure))
       assertEquals(loadFailure, state.firstLoadFailure)
       assertFalse(state.initialDataLoaded)
 
@@ -1048,7 +1142,7 @@ class MemosReducerTest {
       assertEquals(loadFailure, state.firstLoadFailure)
       assertEquals(1, state.remoteLoadsInFlight)
 
-      send(MemosAction.Loading.RemoteMemosLoaded(emptyList(), 0))
+      send(MemosAction.Loading.RemoteMemosLoaded(emptyList()))
       assertState { initialDataLoaded && memos.isEmpty() && firstLoadFailure == null && serverFailure == null }
     }
 
@@ -1057,9 +1151,9 @@ class MemosReducerTest {
     memosReducer.test(onlineState) {
       val noStatus = ServerFailure(null, ServerFailure.Retry.LOAD)
       send(MemosAction.Loading.CachedMemosLoaded(emptyList()))
-      send(MemosAction.Loading.RemoteMemosFailed(loadFailure, 0))
+      send(MemosAction.Loading.RemoteMemosFailed(loadFailure))
       send(MemosAction.Loading.Retry)
-      send(MemosAction.Loading.RemoteMemosFailed(noStatus, 0))
+      send(MemosAction.Loading.RemoteMemosFailed(noStatus))
 
       assertEquals(noStatus, state.firstLoadFailure)
     }
@@ -1099,78 +1193,15 @@ class MemosReducerTest {
   }
 
   @Test
-  fun `when the mode resets during a load then the old load stops counting and its answer is dropped`() =
-    memosReducer.test(onlineState) {
-      send(MemosAction.Loading.LoadMemos)
-
-      send(MemosAction.Loading.ResetForModeChange(AppMode.OFFLINE))
-      assertEquals(0, state.remoteLoadsInFlight)
-
-      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), 0))
-      assertEquals(0, state.remoteLoadsInFlight)
-      assertState { memos.isEmpty() && !initialDataLoaded }
-    }
-
-  @Test
-  fun `when the mode resets while a retried first load runs then the old request's late answer is dropped`() {
-    val oldServerMemo = testMemo.copy(name = "memos/old", content = "Old server")
-    val demoMemo = testMemo.copy(name = "memos/demo", content = "Demo")
-    memosReducer.test(onlineState) {
-      send(MemosAction.Loading.CachedMemosLoaded(emptyList()))
-      send(MemosAction.Loading.RemoteMemosFailed(loadFailure, 0))
-      send(MemosAction.Loading.Retry)
-      send(MemosAction.Loading.ResetForModeChange(AppMode.DEMO))
-      send(MemosAction.Loading.LoadMemos)
-      send(MemosAction.Loading.RemoteMemosLoaded(listOf(demoMemo), 1))
-
-      send(MemosAction.Loading.RemoteMemosLoaded(listOf(oldServerMemo), 0))
-
-      assertEquals(listOf(demoMemo), state.memos)
-      assertState { !hasRequestInFlight && serverFailure == null && initialDataLoaded }
-      assertTrue(MemosEffect.LoadRemoteMemos(1) in allEmittedCommands, "commands: $allEmittedCommands")
-    }
-  }
-
-  @Test
-  fun `when the token changes while a retried first load runs then the old request's late answers are dropped`() {
-    val oldServerMemo = testMemo.copy(name = "memos/old", content = "Old token")
-    val newServerMemo = testMemo.copy(name = "memos/new", content = "New token")
-    memosReducer.test(onlineState) {
-      send(MemosAction.Loading.CachedMemosLoaded(emptyList()))
-      send(MemosAction.Loading.RemoteMemosFailed(loadFailure, 0))
-      send(MemosAction.Loading.Retry)
-      send(MemosAction.Credentials.UpdateToken("token456"))
-      send(MemosAction.Loading.LoadMemos)
-      send(MemosAction.Loading.RemoteMemosLoaded(listOf(newServerMemo), 1))
-
-      send(MemosAction.Loading.RemoteMemosLoaded(listOf(oldServerMemo), 0))
-      send(MemosAction.Loading.RemoteMemosFailed(loadFailure, 0))
-
-      assertEquals(listOf(newServerMemo), state.memos)
-      assertState { !hasRequestInFlight && serverFailure == null }
-      assertTrue(MemosEffect.LoadRemoteMemos(1) in allEmittedCommands, "commands: $allEmittedCommands")
-    }
-  }
-
-  @Test
-  fun `when the base URL changes during a load then the old answer is dropped`() =
-    memosReducer.test(onlineState) {
-      send(MemosAction.Loading.LoadMemos)
-      send(MemosAction.Credentials.UpdateBaseUrl("https://new.example"))
-
-      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), 0))
-
-      assertState { memos.isEmpty() && remoteLoadsInFlight == 0 && !initialDataLoaded }
-    }
-
-  @Test
   fun `when the same base URL and token are set again then the running load still counts`() =
     memosReducer.test(onlineState) {
       send(MemosAction.Loading.LoadMemos)
       send(MemosAction.Credentials.UpdateBaseUrl("https://api.com"))
       send(MemosAction.Credentials.UpdateToken("token123"))
+      assertEquals(0, state.loadGeneration)
+      assertEquals(1, state.remoteLoadsInFlight)
 
-      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), 0))
+      send(MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo)))
 
       assertEquals(listOf(testMemo), state.memos)
       assertEquals(0, state.remoteLoadsInFlight)
@@ -1326,17 +1357,6 @@ class MemosReducerTest {
       send(MemosAction.Sync.SyncStatusUpdated(newStatus))
 
       assertState { syncStatus.pendingCount == 5 && syncStatus.failedCount == 1 }
-      assertNoEffects()
-    }
-  }
-
-  @Test
-  fun `when SyncStatusUpdated in offline mode then does nothing`() {
-    val newStatus = SyncStatus(pendingCount = 5)
-    memosReducer.test(MemosState(isOfflineMode = true, syncStatus = SyncStatus())) {
-      send(MemosAction.Sync.SyncStatusUpdated(newStatus))
-
-      assertState { syncStatus.pendingCount == 0 }
       assertNoEffects()
     }
   }

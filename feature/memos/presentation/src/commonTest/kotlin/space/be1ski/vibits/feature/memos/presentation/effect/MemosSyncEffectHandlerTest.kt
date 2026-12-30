@@ -145,7 +145,7 @@ class MemosSyncEffectHandlerTest {
     }
 
   @Test
-  fun `when ForceLocalSync fails then emits cached memos and SyncFailed`() =
+  fun `when ForceLocalSync fails then emits SyncFailed and cached memos`() =
     runTest {
       fakeSyncEngine.forceLocalSyncResult = SyncResult.Error("Error", exception = null, memos = null)
 
@@ -153,8 +153,8 @@ class MemosSyncEffectHandlerTest {
 
       assertEquals(
         listOf(
-          MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo)),
           MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_LOCAL_SYNC)),
+          MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo)),
         ),
         actions,
       )
@@ -201,7 +201,7 @@ class MemosSyncEffectHandlerTest {
     }
 
   @Test
-  fun `when ForceServerSync fails then emits cached memos and SyncFailed retried as a regular sync`() =
+  fun `when ForceServerSync fails then emits SyncFailed retried as a regular sync and cached memos`() =
     runTest {
       fakeSyncEngine.forceServerSyncResult = SyncResult.Error("Error", exception = null, memos = null)
 
@@ -209,8 +209,8 @@ class MemosSyncEffectHandlerTest {
 
       assertEquals(
         listOf(
-          MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo)),
           MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC)),
+          MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo)),
         ),
         actions,
       )
@@ -233,7 +233,7 @@ class MemosSyncEffectHandlerTest {
     }
 
   @Test
-  fun `when ForceServerSync returns conflict then emits cached memos and SyncConflictDetected`() =
+  fun `when ForceServerSync returns conflict then emits SyncConflictDetected and cached memos`() =
     runTest {
       val conflicts =
         listOf(
@@ -249,7 +249,7 @@ class MemosSyncEffectHandlerTest {
       val actions = handler(MemosEffect.ForceServerSync(emptySet())).toList()
 
       assertEquals(
-        listOf(MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo)), MemosAction.Sync.SyncConflictDetected(conflicts)),
+        listOf(MemosAction.Sync.SyncConflictDetected(conflicts), MemosAction.Sync.CachedMemosReloaded(listOf(cachedMemo))),
         actions,
       )
     }

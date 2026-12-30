@@ -9,10 +9,12 @@ import kotlinx.coroutines.sync.withLock
 import space.be1ski.vibits.core.platform.di.AppScope
 import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.model.isFilled
 import space.be1ski.vibits.feature.auth.domain.repository.CredentialsRepository
 import space.be1ski.vibits.feature.memos.domain.config.MemosDefaults
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
@@ -26,23 +28,28 @@ import space.be1ski.vibits.feature.sync.domain.usecase.DetectSyncConflictsUseCas
 private const val TAG = SyncLogTags.SYNC_ENGINE
 private const val LOG_CONTENT_PREVIEW_LENGTH = 50
 
+/**
+ * The connection and the local data one sync works with from its start to its end.
+ */
+private class SyncAttempt(
+  val credentials: Credentials,
+  val localStore: SyncLocalStore,
+)
+
 @Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class SyncEngineImpl(
   private val memosRemoteSource: MemosRemoteSource,
   private val credentialsRepository: CredentialsRepository,
+  private val memoCache: MemoCache,
   private val syncQueue: SyncQueueRepository,
-  private val localStore: SyncLocalStore,
+  private val localWrites: LocalWrites,
   private val offlineFirstRepository: OfflineFirstMemoOperations,
 ) : SyncEngine {
   private val syncMutex = Mutex()
   private val _isSyncing = atomic(false)
   override val isSyncing: Boolean get() = _isSyncing.value
-
-  private val operationApplier by lazy {
-    SyncOperationApplier(memosRemoteSource, syncQueue, localStore)
-  }
 
   override suspend fun performSync(): SyncResult = sync(discardedOperationIds = emptySet(), keepLocal = false)
 
@@ -57,26 +64,30 @@ internal class SyncEngineImpl(
   ): SyncResult =
     syncMutex.withLock {
       _isSyncing.value = true
-      var isViewChanged = false
+      var changedStore: SyncLocalStore? = null
       try {
         runSuspendCatching {
-          if (!credentialsRepository.load().isFilled) {
+          val attempt =
+            localWrites.withGeneration { generation ->
+              SyncAttempt(credentialsRepository.load(), SyncLocalStore(memoCache, syncQueue, localWrites, generation))
+            }
+          if (!attempt.credentials.isFilled) {
             Log.w(TAG, "No credentials configured")
             return@runSuspendCatching SyncResult.NoCredentials
           }
           Log.i(TAG, "Starting sync: ${discardedOperationIds.size} operations to discard, keep local: $keepLocal")
           syncQueue.resetInProgressToPending()
           if (discardedOperationIds.isNotEmpty()) {
-            localStore.discardOperations(discardedOperationIds)
-            isViewChanged = true
+            attempt.localStore.discardOperations(discardedOperationIds)
+            changedStore = attempt.localStore
           }
-          val serverMemos = fetchServerMemos()
-          val local = localStore.storeServerMemos(serverMemos, recreateMissing = keepLocal)
-          isViewChanged = true
-          sendPendingOperations(local, serverMemos, keepLocal)
+          val serverMemos = fetchServerMemos(attempt)
+          val local = attempt.localStore.storeServerMemos(serverMemos, recreateMissing = keepLocal)
+          changedStore = attempt.localStore
+          sendPendingOperations(attempt, local, serverMemos, keepLocal)
         }.getOrElse { e ->
           Log.e(TAG, "Sync failed", e)
-          SyncResult.Error(e.message ?: "Sync failed", e, if (isViewChanged) readMemosAfterFailure() else null)
+          SyncResult.Error(e.message ?: "Sync failed", e, changedStore?.let { readMemosAfterFailure(it) })
         }
       } finally {
         _isSyncing.value = false
@@ -84,6 +95,7 @@ internal class SyncEngineImpl(
     }
 
   private suspend fun sendPendingOperations(
+    attempt: SyncAttempt,
     local: LocalMemos,
     serverMemos: List<Memo>,
     keepLocal: Boolean,
@@ -97,18 +109,20 @@ internal class SyncEngineImpl(
         SyncResult.Conflict(conflicts, local.memos)
       }
       else -> {
-        operationApplier.applyOperations(local.pendingOperations)
-        val updatedServerMemos = fetchServerMemos()
+        SyncOperationApplier(memosRemoteSource, attempt.credentials, syncQueue, attempt.localStore)
+          .applyOperations(local.pendingOperations)
+        val updatedServerMemos = fetchServerMemos(attempt)
         syncQueue.clearOperations(syncedOnly = true)
-        val updatedLocal = localStore.storeServerMemos(updatedServerMemos, recreateMissing = false)
+        val updatedLocal = attempt.localStore.storeServerMemos(updatedServerMemos, recreateMissing = false)
         Log.i(TAG, "Sync completed successfully")
         SyncResult.Success(updatedLocal.memos)
       }
     }
   }
 
-  private suspend fun readMemosAfterFailure(): List<Memo>? =
-    runSuspendCatching { offlineFirstRepository.getCachedMemos() }
+  // The check comes after the read: what was not cleared by then has been read from the data of this sync.
+  private suspend fun readMemosAfterFailure(localStore: SyncLocalStore): List<Memo>? =
+    runSuspendCatching { offlineFirstRepository.getCachedMemos().also { localStore.ensureNotCleared() } }
       .onFailure { e -> Log.e(TAG, "Memos cannot be read after a failed sync", e) }
       .getOrNull()
 
@@ -130,14 +144,16 @@ internal class SyncEngineImpl(
 
   private fun String?.preview(): String = this?.take(LOG_CONTENT_PREVIEW_LENGTH)?.replace("\n", " ").toString()
 
-  private suspend fun fetchServerMemos(): List<Memo> {
+  private suspend fun fetchServerMemos(attempt: SyncAttempt): List<Memo> {
     val allMemos = mutableListOf<Memo>()
     val seenPageTokens = mutableSetOf<String>()
     var nextPageToken: String? = null
 
     do {
+      attempt.localStore.ensureNotCleared()
       val page =
         memosRemoteSource.listMemos(
+          credentials = attempt.credentials,
           pageSize = MemosDefaults.DEFAULT_PAGE_SIZE,
           pageToken = nextPageToken,
         )

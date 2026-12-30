@@ -8,12 +8,12 @@ import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 
 /**
  * Reducer for sync-related actions.
- * Sync is only enabled in online mode - all sync actions are no-ops in offline/demo modes.
+ * Sync is only enabled in online mode - all sync actions are no-ops in offline/demo modes, except the state of the
+ * queue: the queue outlives the online mode.
  */
 internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Nothing> =
   reducer { action, state ->
-    // Skip all sync actions in offline mode (offline or demo)
-    if (state.isOfflineMode) {
+    if (state.isOfflineMode && action !is MemosAction.Sync.SyncStatusUpdated) {
       return@reducer
     }
 

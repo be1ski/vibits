@@ -148,7 +148,7 @@ class RoomTransactionTest {
           }
         }
       val repository = OfflineFirstMemosRepository(cacheWithGate, queue, localWrites)
-      val localStore = SyncLocalStore(cacheWithGate, queue, localWrites)
+      val localStore = SyncLocalStore(cacheWithGate, queue, localWrites, generation = 0)
       storeEditedMemo()
       val outsideOperation = SyncOperation(id = "op-outside", type = SyncOperationType.DELETE, memoName = "memos/2", createdAt = august)
 
