@@ -31,26 +31,34 @@ class HabitsMemoEffectHandler(
   private fun handleSaveDailyMarks(effect: HabitsEffect.SaveDailyMarks): Flow<HabitsAction> =
     actions {
       Log.d(TAG, "Saving marks for ${effect.date}: ${effect.marks}")
-      when (val result = saveDailyHabitMemo(effect.date, effect.marks, effect.memoName)) {
-        is SaveDailyMemoResult.Created -> {
-          Log.d(TAG, "Daily memo created: ${result.memo.name}")
-          emit(HabitsAction.Response.MemoCreated(result.memo))
-        }
-        is SaveDailyMemoResult.Updated -> {
-          Log.d(TAG, "Daily memo updated: ${result.memo.name}")
-          emit(HabitsAction.Response.MemoUpdated(result.memo))
-        }
-        is SaveDailyMemoResult.Deleted -> {
-          Log.d(TAG, "Daily memo deleted: ${result.memoName}")
-          emit(HabitsAction.Response.MemoDeleted(result.memoName))
-        }
-        is SaveDailyMemoResult.Unchanged -> {
-          Log.d(TAG, "Daily memo already has these marks")
-          emit(HabitsAction.Response.MemoUnchanged)
-        }
-        is SaveDailyMemoResult.Error -> {
-          Log.e(TAG, "Failed to save marks: ${result.message}", result.exception)
-          emit(HabitsAction.Response.MemoOperationFailed(result.message))
+      val results = saveDailyHabitMemo(effect.date, effect.marks, effect.isDeleteConfirmed)
+      if (results.isEmpty()) {
+        Log.d(TAG, "The day already has these marks")
+        emit(HabitsAction.Response.MemoUnchanged)
+      }
+      val hasFailed = results.any { it is SaveDailyMemoResult.Error }
+      results.forEach { result ->
+        when (result) {
+          is SaveDailyMemoResult.Created -> {
+            Log.d(TAG, "Daily memo created: ${result.memo.name}")
+            emit(HabitsAction.Response.MemoCreated(result.memo))
+          }
+          is SaveDailyMemoResult.Updated -> {
+            Log.d(TAG, "Daily memo updated: ${result.memo.name}")
+            emit(if (hasFailed) HabitsAction.Response.DayPartlySaved else HabitsAction.Response.MemoUpdated(result.memo))
+          }
+          is SaveDailyMemoResult.Deleted -> {
+            Log.d(TAG, "Daily memo deleted: ${result.memoName}")
+            emit(HabitsAction.Response.MemoDeleted(result.memoName))
+          }
+          is SaveDailyMemoResult.DeleteNotConfirmed -> {
+            Log.d(TAG, "Nothing would be left in the daily memo, asking before the delete")
+            emit(HabitsAction.Response.DeleteNotConfirmed(effect.date, effect.marks))
+          }
+          is SaveDailyMemoResult.Error -> {
+            Log.e(TAG, "Failed to save marks: ${result.message}", result.exception)
+            emit(HabitsAction.Response.MemoOperationFailed(result.message))
+          }
         }
       }
     }

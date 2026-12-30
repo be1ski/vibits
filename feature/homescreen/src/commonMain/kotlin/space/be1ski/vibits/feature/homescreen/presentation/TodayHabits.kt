@@ -20,6 +20,6 @@ internal fun buildTodayHabits(
   date: LocalDate,
 ): TodayHabits {
   val config = ExtractHabitsConfigUseCase.forDate(habitsTimeline, date)?.habits.orEmpty()
-  val dailyMemo = ExtractDailyMemosUseCase.forDate(memos, date)
-  return TodayHabits(config = config, day = buildHabitDay(date = date, habitsConfig = config, dailyMemo = dailyMemo))
+  val dailyMemos = ExtractDailyMemosUseCase.forDate(memos, date)
+  return TodayHabits(config = config, day = buildHabitDay(date = date, habitsConfig = config, dailyMemos = dailyMemos))
 }

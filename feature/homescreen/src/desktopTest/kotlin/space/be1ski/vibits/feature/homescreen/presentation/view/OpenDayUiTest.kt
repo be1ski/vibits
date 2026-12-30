@@ -53,6 +53,7 @@ class OpenDayUiTest {
   private val gymAndRead = memo("memos/c1", "#habits/config\n\nGym | #habits/gym\nRead | #habits/read", LocalDate(2026, 11, 2))
   private val readAndWater = memo("memos/c2", "#habits/config\n\nRead | #habits/read\nWater | #habits/water", LocalDate(2026, 11, 18))
   private val gymOnTuesday = memo("memos/d17", "#habits/daily 2026-11-17\n\n#habits/gym\n", LocalDate(2026, 11, 17))
+  private val readOnTuesday = memo("memos/d17-2", "#habits/daily 2026-11-17\n\n#habits/read\n", LocalDate(2026, 11, 18))
   private val memos = listOf(gymAndRead, readAndWater, gymOnTuesday)
   private val beforeFirstConfig =
     memo("memos/d1020", "#habits/daily 2026-10-20\n\n#habits/morning_run\n- [ ] #habits/gym\n", LocalDate(2026, 10, 20))
@@ -76,6 +77,15 @@ class OpenDayUiTest {
     }
 
   @Test
+  fun `when a matrix day has two memos then a mark of the later one is offered to be removed`() =
+    runApp(app(Screen.HABITS, TimeRangeTab.WEEKS), listOf(readOnTuesday) + memos) {
+      assertNotNull(matrixCell("Tu", "Read")).performClick()
+      applyHabitsActions()
+
+      onNodeWithText("Mark as not done?").assertExists()
+    }
+
+  @Test
   fun `when a habit was not in the set of a day yet then its matrix cell is not clickable`() =
     runApp(app(Screen.HABITS, TimeRangeTab.WEEKS), memos) {
       assertNull(matrixCell("Tu", "Water"))
@@ -93,7 +103,7 @@ class OpenDayUiTest {
       onNodeWithText("Mark as not done?").assertExists()
       habitsReducer.test(habitsState) {
         send(HabitsAction.SingleToggle.ConfirmSingleHabitToggle)
-        assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/read" to false), "memos/d19"))
+        assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/read" to false), isDeleteConfirmed = true))
       }
     }
   }
@@ -119,7 +129,7 @@ class OpenDayUiTest {
       onNodeWithText("Mark as done?").assertExists()
       habitsReducer.test(habitsState) {
         send(HabitsAction.SingleToggle.ConfirmSingleHabitToggle)
-        assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/water" to true), null))
+        assertCommands(HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/water" to true), isDeleteConfirmed = true))
       }
     }
   }
@@ -135,7 +145,7 @@ class OpenDayUiTest {
       onNodeWithText("Edit day").performClick()
       applyHabitsActions()
 
-      assertEquals("memos/d17", habitsState.editorExisting?.name)
+      assertEquals("memos/d17", habitsState.memoToDelete?.name)
       assertEquals(mapOf("#habits/gym" to true, "#habits/read" to false), habitsState.editorSelections)
     }
 
@@ -204,7 +214,7 @@ class OpenDayUiTest {
       applyHabitsActions()
 
       assertEquals(LocalDate(2026, 11, 19), habitsState.editorDay?.date)
-      assertNull(habitsState.editorExisting)
+      assertNull(habitsState.memoToDelete)
       assertEquals(mapOf("#habits/read" to false, "#habits/water" to false), habitsState.editorSelections)
     }
 
@@ -253,7 +263,7 @@ class OpenDayUiTest {
       onNodeWithText("Edit day").performClick()
       applyHabitsActions()
 
-      assertEquals("memos/d17", habitsState.editorExisting?.name)
+      assertEquals("memos/d17", habitsState.memoToDelete?.name)
       assertEquals(mapOf("#habits/gym" to true), habitsState.editorSelections)
     }
 
@@ -272,21 +282,46 @@ class OpenDayUiTest {
     }
 
   @Test
-  fun `when two memos have the same date then the clicked one opens`() {
-    val readOnTuesday = memo("memos/second", "#habits/daily 2026-11-17\n\n#habits/read\n", LocalDate(2026, 11, 17))
+  fun `when either of two memos of a date is clicked then the marks of both open and Delete removes the clicked one`() =
     runApp(app(Screen.FEED), memos + readOnTuesday) {
-      onNode(hasClickAction() and hasText("1/2") and hasText("Gym")).performClick()
-      applyHabitsActions()
-      assertEquals("memos/d17", habitsState.editorExisting?.name)
-      assertEquals(mapOf("#habits/gym" to true, "#habits/read" to false), habitsState.editorSelections)
-      habits.send(HabitsAction.Editor.CloseEditor)
+      listOf("Gym" to "memos/d17", "Read" to "memos/d17-2").forEach { (card, memoName) ->
+        onNode(hasClickAction() and hasText("1/2") and hasText(card)).performClick()
+        applyHabitsActions()
+
+        assertEquals(mapOf("#habits/gym" to true, "#habits/read" to true), habitsState.editorSelections)
+        habitsReducer.test(habitsState) {
+          send(HabitsAction.Editor.RequestDelete)
+          send(HabitsAction.Editor.ConfirmDelete)
+          assertCommands(HabitsEffect.DeleteMemo(memoName))
+        }
+        habits.send(HabitsAction.Editor.CloseEditor)
+        applyHabitsActions()
+      }
+    }
+
+  @Test
+  fun `when a day with two memos is opened in the calendar then the marks of both open and Delete removes the older memo`() =
+    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), listOf(readOnTuesday) + memos) {
+      selectDay("17")
+      onNodeWithText("2026-11-17: 2/2 habits").assertExists()
+      onNodeWithText("Edit day").performClick()
       applyHabitsActions()
 
-      onNode(hasClickAction() and hasText("1/2") and hasText("Read")).performClick()
-      applyHabitsActions()
-      assertEquals("memos/second", habitsState.editorExisting?.name)
-      assertEquals(mapOf("#habits/gym" to false, "#habits/read" to true), habitsState.editorSelections)
+      assertEquals(mapOf("#habits/gym" to true, "#habits/read" to true), habitsState.editorSelections)
+      habitsReducer.test(habitsState) {
+        send(HabitsAction.Editor.RequestDelete)
+        send(HabitsAction.Editor.ConfirmDelete)
+        assertCommands(HabitsEffect.DeleteMemo("memos/d17"))
+      }
     }
+
+  @Test
+  fun `when the clicked memo is no longer in the list then no day opens`() {
+    val opened = mutableListOf<HabitsAction>()
+
+    handleMemoClick(gymOnTuesday, memos = emptyList(), onMemosAction = {}, onHabitsAction = { opened += it })
+
+    assertEquals(emptyList(), opened.toList())
   }
 
   @Test

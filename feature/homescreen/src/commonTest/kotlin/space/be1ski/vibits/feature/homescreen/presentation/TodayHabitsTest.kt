@@ -23,6 +23,15 @@ class TodayHabitsTest {
     assertEquals(emptyList(), today.config)
     assertEquals(0, today.day?.totalHabits)
   }
+
+  @Test
+  fun `when today has two memos then the marks of both are done`() {
+    val water = noonUtcMemo("memos/d31", "#habits/daily 2026-11-30\n\n#habits/water", LocalDate(2026, 12, 1))
+
+    val today = buildTodayHabits(fixture.timeline, fixture.memos + water, LocalDate(2026, 11, 30))
+
+    assertEquals(listOf("#habits/exercise" to true, "#habits/water" to true), today.day?.habitStatuses?.map { it.tag to it.done })
+  }
 }
 
 internal class ClickDateFixture(
