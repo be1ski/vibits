@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.sync.data
 import kotlinx.coroutines.delay
 import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
@@ -19,6 +20,17 @@ private const val TAG = SyncLogTags.SYNC_OPERATION_APPLIER
 private const val DEFAULT_MAX_RETRIES = 3
 private val DEFAULT_INITIAL_DELAY = 500.milliseconds
 private val DEFAULT_MAX_DELAY = 10.seconds
+
+private const val FIRST_CLIENT_ERROR = 400
+private const val LAST_CLIENT_ERROR = 499
+private const val UNAUTHORIZED = 401
+private const val REQUEST_TIMEOUT = 408
+private const val TOO_MANY_REQUESTS = 429
+
+private fun Exception?.isRejection(): Boolean =
+  this is MemosHttpException &&
+    statusCode in FIRST_CLIENT_ERROR..LAST_CLIENT_ERROR &&
+    statusCode !in setOf(UNAUTHORIZED, REQUEST_TIMEOUT, TOO_MANY_REQUESTS)
 
 /**
  * Configuration for retry behavior.
@@ -77,7 +89,10 @@ internal class SyncOperationApplier(
       }
     }
 
-    syncQueue.updateStatus(operation.id, SyncOperationStatus.FAILED)
+    // A FAILED operation is never sent again, and the next sync replaces its local change with the server version.
+    // Only a rejection ends there: kept PENDING, it would block every operation queued after it.
+    val status = if (lastException.isRejection()) SyncOperationStatus.FAILED else SyncOperationStatus.PENDING
+    syncQueue.updateStatus(operation.id, status)
     Log.e(TAG, "Failed to sync operation after ${retryConfig.maxRetries} retries: ${operation.id}", lastException)
     throw lastException ?: Exception("Unknown error syncing operation ${operation.id}")
   }
