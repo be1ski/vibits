@@ -281,6 +281,8 @@
     <string name="msg_sync_conflict">Ваші локальні зміни конфліктують із сервером. Виберіть, яку версію зберегти.</string>
     <string name="msg_sync_failed">Помилка синхронізації: %1$s</string>
     <string name="msg_syncing">Синхронізація...</string>
+    <string name="label_sync_failed">Помилка синхронізації</string>
+    <string name="label_synced">Синхронізовано</string>
     <string name="title_sync_conflict">Конфлікт синхронізації</string>
     <!-- Update -->
     <string name="label_update_available">Доступна v%1$s</string>

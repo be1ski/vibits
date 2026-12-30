@@ -281,6 +281,8 @@
     <string name="msg_sync_conflict">Тағйироти маҳаллии шумо бо сервер ихтилоф дорад. Интихоб кунед, ки кадом версияро нигоҳ доред.</string>
     <string name="msg_sync_failed">Ҳамоҳангсозӣ ноком шуд: %1$s</string>
     <string name="msg_syncing">Ҳамоҳангсозӣ...</string>
+    <string name="label_sync_failed">Ҳамоҳангсозӣ ноком шуд</string>
+    <string name="label_synced">Ҳамоҳанг шуд</string>
     <string name="title_sync_conflict">Ихтилофи ҳамоҳангсозӣ</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s дастрас аст</string>

@@ -48,12 +48,13 @@ fun testFeatures(
   appState: AppState,
   memosState: MemosState,
   habitsState: HabitsState,
+  settingsState: SettingsState = SettingsState(),
 ): AppFeatures =
   AppFeatures(
     app = RecordingFeature(appState),
     memos = RecordingFeature(memosState),
     habits = RecordingFeature(habitsState),
-    settings = RecordingFeature(SettingsState()),
+    settings = RecordingFeature(settingsState),
     loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
   )
 
