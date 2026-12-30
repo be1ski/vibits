@@ -6,6 +6,7 @@ import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.repository.CredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
@@ -81,11 +82,21 @@ class SyncEngineImplTest {
     }
 
   @Test
-  fun `when the build stores nothing then the result still has the memos of the server`() =
+  fun `when a sync failed after its first operation then the next one removes that before it asks for the list`() =
     runTest {
-      val webEngine = engine(cache = CacheWithoutStorage, queue = QueueWithoutStorage)
+      everyKindOfSync.forEach { sync ->
+        queue.operations.clear()
+        queue.operations += listOf(create.copy(memoName = "memos/new-${server.fetches}"), create.copy(id = "op-later", content = "later"))
+        server.refuse(failure = { MemosHttpException(503) }) { it == "CREATE later" }
+        assertIs<SyncResult.Error>(engine().performSync())
+        assertEquals(listOf(SyncOperationStatus.SYNCED, SyncOperationStatus.PENDING), queue.operations.map { it.status })
+        var left: List<String>? = null
+        server.beforeListReturns = { left = queue.operations.map { it.id } }
 
-      assertEquals(listOf(serverMemo), webEngine.performSync().settledMemos())
+        assertIs<SyncResult.Error>(engine().sync())
+
+        assertEquals(listOf("op-later"), left)
+      }
     }
 
   // ========== The choices ==========

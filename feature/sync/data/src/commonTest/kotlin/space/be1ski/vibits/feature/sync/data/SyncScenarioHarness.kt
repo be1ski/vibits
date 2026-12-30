@@ -5,6 +5,7 @@ import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.repository.CredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
+import space.be1ski.vibits.feature.memos.data.internal.InMemoryMemoCache
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
@@ -12,6 +13,11 @@ import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
+import space.be1ski.vibits.feature.sync.data.internal.BrowserLocalTransaction
+import space.be1ski.vibits.feature.sync.data.internal.BrowserSyncOperationStore
+import space.be1ski.vibits.feature.sync.data.internal.FakeBrowserStorage
+import space.be1ski.vibits.feature.sync.data.internal.UndoableStorage
+import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
 import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
@@ -131,14 +137,48 @@ internal fun FakeMemosServer.acceptAll() {
   writeFailure = { null }
 }
 
+/** What an installation stores. */
+internal open class DeviceStores(
+  val cache: MemoCache,
+  val queue: SyncQueueRepository,
+  val transaction: LocalTransaction,
+)
+
+/** The stores of one page of the Web build. All pages over one [storage] share the queue and nothing else. */
+internal class WebStores private constructor(
+  val storage: FakeBrowserStorage,
+  page: UndoableStorage,
+  cache: MemoCache,
+) : DeviceStores(cache, SyncQueueRepositoryImpl(BrowserSyncOperationStore(page)), BrowserLocalTransaction(page, cache)) {
+  constructor(storage: FakeBrowserStorage = FakeBrowserStorage()) : this(storage, UndoableStorage(storage), InMemoryMemoCache())
+}
+
 /** One installation of the app in Online mode. A start of the app is `restarted().engine.performSync()`. */
 internal class SyncDevice(
   private val server: MemosRemoteSource,
-  val cache: MemoCache = FakeMemoCache(),
-  val queue: SyncQueueRepository = FakeSyncQueueRepository(),
-  localWrites: LocalWrites = LocalWrites(FakeLocalTransaction),
-  val credentials: CredentialsRepository = FakeCredentialsRepository(Credentials("https://memos.example.com", "test-token")),
+  private val stores: DeviceStores,
+  localWrites: LocalWrites = LocalWrites(stores.transaction),
+  val credentials: CredentialsRepository = onlineCredentials(),
 ) {
+  /** Without stores of its own it is the Web build. Room has its own tests of the same contract. */
+  constructor(server: MemosRemoteSource) : this(server, WebStores())
+
+  constructor(server: MemosRemoteSource, credentials: CredentialsRepository) : this(server, WebStores(), credentials = credentials)
+
+  constructor(
+    server: MemosRemoteSource,
+    cache: MemoCache = FakeMemoCache(),
+    queue: SyncQueueRepository = FakeSyncQueueRepository(),
+    localWrites: LocalWrites = LocalWrites(FakeLocalTransaction),
+    credentials: CredentialsRepository = onlineCredentials(),
+  ) : this(server, DeviceStores(cache, queue, FakeLocalTransaction), localWrites, credentials)
+
+  val cache: MemoCache get() = stores.cache
+  val queue: SyncQueueRepository get() = stores.queue
+
+  /** Of the Web build only. */
+  val storage: FakeBrowserStorage get() = assertIs<WebStores>(stores).storage
+
   /** Runs once, between a click on a habit and its write. */
   var beforeChangeIsQueued: suspend () -> Unit = {}
   val offlineFirst = OfflineFirstMemosRepository(cache, queue, localWrites)
@@ -172,8 +212,17 @@ internal class SyncDevice(
       offlineFirstRepository = offlineFirst,
     )
 
-  fun restarted() = SyncDevice(server, cache, queue)
+  /** With the list at once, as the platforms with a database have it. */
+  fun restarted() = SyncDevice(server, stores, credentials = credentials)
+
+  /** The page of the Web build is loaded again: without a list. */
+  fun reloaded() = SyncDevice(server, WebStores(storage), credentials = credentials)
+
+  /** A second page, while this one lives on. */
+  fun otherTab() = reloaded()
 }
+
+private fun onlineCredentials() = FakeCredentialsRepository(Credentials("https://memos.example.com", "test-token"))
 
 /** An edit of the memo as the device shows it now. An editor that was open before passes the memo it was opened with. */
 internal suspend fun MemosRepository.updateMemo(

@@ -1,30 +1,6 @@
 package space.be1ski.vibits.feature.sync.data.platform
 
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
-import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
-import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
+import space.be1ski.vibits.feature.sync.data.internal.BrowserSyncOperationStore
+import space.be1ski.vibits.feature.sync.data.internal.pageStorage
 
-actual fun createSyncOperationStore(): SyncOperationStore = WasmSyncOperationStore()
-
-@Suppress("TooManyFunctions")
-private class WasmSyncOperationStore : SyncOperationStore {
-  override suspend fun getAllOperations(): List<SyncOperation> = emptyList()
-
-  override suspend fun upsertOperation(operation: SyncOperation) = Unit
-
-  override suspend fun updateStatus(
-    id: String,
-    status: SyncOperationStatus,
-  ) = Unit
-
-  override suspend fun removeOperation(id: String) = Unit
-
-  override suspend fun clearOperations(syncedOnly: Boolean) = Unit
-
-  override suspend fun resetInProgressToPending() = Unit
-
-  override fun observePendingCount(): Flow<Int> = flowOf(0)
-
-  override fun observeRefused(): Flow<List<SyncOperation>> = flowOf(emptyList())
-}
+actual fun createSyncOperationStore(): SyncOperationStore = BrowserSyncOperationStore(pageStorage)

@@ -13,12 +13,14 @@ import space.be1ski.vibits.feature.sync.domain.model.markChanges
  * The refused text changes that [change] was made on, oldest first: [change] goes in place of them.
  * There are none if another operation of the memo, or one that concerns a day of theirs, stands between the first of them
  * and [change]: it was made on that operation too and has to wait for it.
+ * There are none either if [change] is not in the queue any more: what is refused there now can have been made after it.
  * @param unsent the unsent operations in queue order
  */
 fun continuedRefusals(
   change: SyncOperation,
   unsent: List<SyncOperation>,
 ): List<SyncOperation> {
+  if (unsent.none { it.id == change.id }) return emptyList()
   val earlier = unsent.takeWhile { it.id != change.id }
   val chain = ArrayDeque<SyncOperation>()
   var base = change.baseContent

@@ -1,7 +1,7 @@
 package space.be1ski.vibits.feature.sync.data.platform
 
-actual fun createLocalTransaction(): LocalTransaction = WasmLocalTransaction()
+import space.be1ski.vibits.feature.memos.data.platform.pageMemoCache
+import space.be1ski.vibits.feature.sync.data.internal.BrowserLocalTransaction
+import space.be1ski.vibits.feature.sync.data.internal.pageStorage
 
-private class WasmLocalTransaction : LocalTransaction {
-  override suspend fun <R> invoke(block: suspend () -> R): R = block()
-}
+actual fun createLocalTransaction(): LocalTransaction = BrowserLocalTransaction(pageStorage, pageMemoCache)
