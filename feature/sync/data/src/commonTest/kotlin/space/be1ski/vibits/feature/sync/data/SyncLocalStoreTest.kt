@@ -402,16 +402,7 @@ class SyncLocalStoreTest {
 
         val result = localStore(cache).storeServerMemos(emptyList(), recreateMissing = true)
 
-        val memo = result.memos.single()
-        assertTrue(NEW_MEMO_NAME.matches(memo.name), memo.name)
-        assertEquals("Last", memo.content)
-        assertEquals(june, memo.createTime)
-        val create = queue.operations.single()
-        assertEquals(SyncOperationType.CREATE, create.type)
-        assertEquals("Last", create.content)
-        assertEquals(memo.name, create.memoName)
-        assertEquals(june, create.createdAt)
-        assertEquals(listOf(create), result.pendingOperations)
+        assertOnlyMemoIsRecreated(result, "Last", createTime = june)
         assertEquals(emptyList(), cache.readMemos())
       }
     }
@@ -425,8 +416,7 @@ class SyncLocalStoreTest {
 
         val result = localStore(FakeMemoCache(cachedMemos)).storeServerMemos(emptyList(), recreateMissing = true)
 
-        assertEquals(listOf("Local edit" to july), result.memos.map { it.content to it.createTime }, "$cachedMemos")
-        assertEquals(listOf(july), result.pendingOperations.map { it.createdAt }, "$cachedMemos")
+        assertOnlyMemoIsRecreated(result, "Local edit", createTime = july)
       }
     }
 
@@ -525,6 +515,23 @@ class SyncLocalStoreTest {
       assertEquals(listOf(SyncOperationType.CREATE to "Last edit"), queue.operations.map { it.type to it.content })
       assertEquals(listOf("Last edit"), repository.getCachedMemos().map { it.content })
     }
+
+  private fun assertOnlyMemoIsRecreated(
+    result: LocalMemos,
+    content: String,
+    createTime: Instant,
+  ) {
+    val memo = result.memos.single()
+    assertTrue(NEW_MEMO_NAME.matches(memo.name), memo.name)
+    assertEquals(content, memo.content)
+    assertEquals(createTime, memo.createTime)
+    val create = queue.operations.single()
+    assertEquals(SyncOperationType.CREATE, create.type)
+    assertEquals(content, create.content)
+    assertEquals(memo.name, create.memoName)
+    assertEquals(createTime, create.createdAt)
+    assertEquals(listOf(create), result.pendingOperations)
+  }
 
   private fun operation(
     id: String,
