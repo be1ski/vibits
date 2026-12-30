@@ -41,6 +41,7 @@ fun createSettingsFeature(
             switchAppMode = dependencies.switchAppMode,
             resetApp = dependencies.resetApp,
             resetAppWithMemos = dependencies.resetAppWithMemos,
+            offlineFirstMemoOperations = dependencies.offlineFirstMemoOperations,
           ),
         preferencesHandler =
           SettingsPreferencesEffectHandler(
