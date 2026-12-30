@@ -15,6 +15,7 @@
     <string name="action_continue">გაგრძელება</string>
     <string name="action_delete">წაშლა</string>
     <string name="action_details">დეტალები</string>
+    <string name="action_discard_and_switch">წაშლა და გადართვა</string>
     <string name="action_add_first_habit">პირველი ჩვევის დამატება</string>
     <string name="action_go_to_dashboard">პანელზე გადასვლა</string>
     <string name="action_hide_details">დეტალების დამალვა</string>
@@ -154,6 +155,7 @@
     <string name="msg_reset_choose_option">აირჩიეთ გადაყენების ვარიანტი:</string>
     <string name="msg_reset_unsent_changes">ცვლილებები, რომლებიც სერვერზე ჯერ არ გაგზავნილა, დაიკარგება.</string>
     <string name="msg_reset_failed">გადაყენება ვერ მოხერხდა. სცადეთ ხელახლა.</string>
+    <string name="msg_discard_unsent_changes">ამ მოწყობილობაზე არსებული ზოგიერთი ცვლილება წინა ანგარიშზე არ გაგზავნილა. თუ გადაერთვებით, ისინი დაიკარგება.</string>
     <string name="msg_select_habit">აირჩიეთ მინიმუმ ერთი ჩვევა.</string>
     <string name="msg_mark_done_confirm">მონიშნოთ «%1$s» როგორც შესრულებული %2$s-ისთვის?</string>
     <string name="msg_mark_not_done_confirm">მოხსნათ მონიშვნა «%1$s»-ს %2$s-ისთვის?</string>
@@ -238,6 +240,7 @@
     <string name="title_delete_config">წაიშალოს კონფიგურაცია?</string>
     <string name="title_delete_day">დღის წაშლა?</string>
     <string name="title_delete_memo">ჩანაწერის წაშლა?</string>
+    <string name="title_discard_unsent_changes">გაუგზავნელი ცვლილებების წაშლა?</string>
     <string name="title_edit_config_warning">არსებული კონფიგურაციის რედაქტირება?</string>
     <string name="title_edit_day">დღის რედაქტირება</string>
     <string name="title_edit_memo">ჩანაწერის რედაქტირება</string>

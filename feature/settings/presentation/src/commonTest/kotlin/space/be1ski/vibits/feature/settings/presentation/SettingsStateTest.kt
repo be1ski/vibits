@@ -25,6 +25,13 @@ class SettingsStateTest {
   }
 
   @Test
+  fun `when a reset or a connect step runs then settings are busy`() {
+    assertTrue(SettingsState(isResetting = true).isBusy)
+    assertTrue(SettingsState(isConnecting = true).isBusy)
+    assertFalse(SettingsState(isValidating = true, showDiscardQuestion = true).isBusy)
+  }
+
+  @Test
   fun `when the confirmation is closed then a reset cannot be confirmed`() {
     assertFalse(answered.copy(showResetConfirmation = false).canConfirmReset)
   }

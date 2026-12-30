@@ -57,6 +57,7 @@ import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.form.CredentialFields
 import space.be1ski.vibits.core.ui.form.CredentialFormFields
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
+import space.be1ski.vibits.core.ui.form.DiscardUnsentChangesDialog
 import space.be1ski.vibits.core.ui.form.credentialValidationErrorMessage
 import space.be1ski.vibits.core.ui.form.rememberCredentialFormFields
 import space.be1ski.vibits.core.ui.icons.Icons
@@ -118,6 +119,13 @@ private fun ModeSelectionDialogs(
   if (state.showCredentialsDialog) {
     CredentialsSetupDialog(state = state, dispatch = dispatch)
   }
+  if (state.showDiscardQuestion) {
+    DiscardUnsentChangesDialog(
+      enabled = !state.isConnecting,
+      onConfirm = { dispatch(ModeSelectionAction.Connection.ConfirmDiscard) },
+      onCancel = { dispatch(ModeSelectionAction.Connection.CancelDiscard) },
+    )
+  }
 }
 
 @Composable
@@ -126,21 +134,22 @@ private fun QuickOnlineDialog(
   dispatch: (ModeSelectionAction) -> Unit,
 ) {
   AlertDialog(
-    onDismissRequest = { if (!state.isValidating) dispatch(ModeSelectionAction.QuickOnline.Dismiss) },
+    onDismissRequest = { if (!state.isBusy) dispatch(ModeSelectionAction.QuickOnline.Dismiss) },
     modifier = Modifier.testTag(ModeSelectionTestTags.QUICK_ONLINE_DIALOG),
     title = { Text(stringResource(Res.string.mode_quick_online_title)) },
-    text = { Text(stringResource(Res.string.mode_quick_online_desc)) },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(Indent.s)) {
+        Text(stringResource(Res.string.mode_quick_online_desc))
+        state.error?.let { ConnectionError(it) }
+      }
+    },
     confirmButton = {
       Button(
         onClick = { dispatch(ModeSelectionAction.QuickOnline.UseStoredCredentials) },
-        enabled = !state.isValidating,
+        enabled = !state.isBusy,
       ) {
-        if (state.isValidating) {
-          CircularProgressIndicator(
-            modifier = Modifier.size(16.dp),
-            strokeWidth = 2.dp,
-            color = MaterialTheme.colorScheme.onPrimary,
-          )
+        if (state.isBusy) {
+          CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
         } else {
           Text(stringResource(Res.string.action_use_saved))
         }
@@ -149,7 +158,7 @@ private fun QuickOnlineDialog(
     dismissButton = {
       TextButton(
         onClick = { dispatch(ModeSelectionAction.QuickOnline.Dismiss) },
-        enabled = !state.isValidating,
+        enabled = !state.isBusy,
       ) {
         Text(stringResource(Res.string.action_cancel))
       }
@@ -171,7 +180,7 @@ private fun CredentialsSetupDialog(
       onTokenChange = { dispatch(ModeSelectionAction.Input.UpdateToken(it)) },
     )
   AlertDialog(
-    onDismissRequest = { if (!state.isValidating) dispatch(ModeSelectionAction.Dialog.Dismiss) },
+    onDismissRequest = { if (!state.isBusy) dispatch(ModeSelectionAction.Dialog.Dismiss) },
     modifier = Modifier.testTag(ModeSelectionTestTags.CREDENTIALS_DIALOG),
     title = { Text(stringResource(Res.string.mode_online_title)) },
     text = { CredentialsSetupDialogContent(state = state, credentials = credentials, dispatch = dispatch) },
@@ -181,9 +190,9 @@ private fun CredentialsSetupDialog(
           credentials.flush()
           dispatch(ModeSelectionAction.Validation.Submit)
         },
-        enabled = !state.isValidating,
+        enabled = !state.isBusy,
       ) {
-        if (state.isValidating) {
+        if (state.isBusy) {
           CircularProgressIndicator(
             modifier = Modifier.size(16.dp),
             strokeWidth = 2.dp,
@@ -195,7 +204,7 @@ private fun CredentialsSetupDialog(
       }
     },
     dismissButton = {
-      TextButton(onClick = { dispatch(ModeSelectionAction.Dialog.Dismiss) }, enabled = !state.isValidating) {
+      TextButton(onClick = { dispatch(ModeSelectionAction.Dialog.Dismiss) }, enabled = !state.isBusy) {
         Text(stringResource(Res.string.action_cancel))
       }
     },
@@ -209,20 +218,9 @@ private fun CredentialsSetupDialogContent(
   dispatch: (ModeSelectionAction) -> Unit,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(Indent.s)) {
-    CredentialFields(credentials, enabled = !state.isValidating)
+    CredentialFields(credentials, enabled = !state.isBusy)
     if (state.error != null) {
-      Text(
-        text = credentialValidationErrorMessage(state.error),
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodySmall,
-      )
-      if (state.error == CredentialValidationError.CONNECTION_FAILED) {
-        Text(
-          text = stringResource(Res.string.msg_connection_failed_hint),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+      ConnectionError(state.error)
     } else {
       Text(
         stringResource(Res.string.msg_credentials_stored_locally),
@@ -233,11 +231,27 @@ private fun CredentialsSetupDialogContent(
     if (state.isKeychainAvailable) {
       TextButton(
         onClick = { dispatch(ModeSelectionAction.Keychain.Restore) },
-        enabled = !state.isValidating,
+        enabled = !state.isBusy,
       ) {
         Text(stringResource(Res.string.action_restore_from_keychain))
       }
     }
+  }
+}
+
+@Composable
+private fun ConnectionError(error: CredentialValidationError) {
+  Text(
+    text = credentialValidationErrorMessage(error),
+    color = MaterialTheme.colorScheme.error,
+    style = MaterialTheme.typography.bodySmall,
+  )
+  if (error == CredentialValidationError.CONNECTION_FAILED) {
+    Text(
+      text = stringResource(Res.string.msg_connection_failed_hint),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
   }
 }
 

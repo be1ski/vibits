@@ -15,6 +15,7 @@
     <string name="action_continue">Weiter</string>
     <string name="action_delete">Löschen</string>
     <string name="action_details">Details</string>
+    <string name="action_discard_and_switch">Verwerfen und wechseln</string>
     <string name="action_add_first_habit">Fügen Sie Ihre erste Gewohnheit hinzu</string>
     <string name="action_go_to_dashboard">Zum Dashboard</string>
     <string name="action_hide_details">Details ausblenden</string>
@@ -154,6 +155,7 @@
     <string name="msg_reset_choose_option">Zurücksetzungsoption wählen:</string>
     <string name="msg_reset_unsent_changes">Änderungen, die noch nicht an den Server gesendet wurden, gehen verloren.</string>
     <string name="msg_reset_failed">Das Zurücksetzen ist fehlgeschlagen. Versuchen Sie es erneut.</string>
+    <string name="msg_discard_unsent_changes">Einige Änderungen auf diesem Gerät wurden nicht an den vorherigen Account gesendet. Wenn Sie wechseln, gehen sie verloren.</string>
     <string name="msg_select_habit">Wählen Sie mindestens eine Gewohnheit aus.</string>
     <string name="msg_mark_done_confirm">"%1$s" als erledigt für %2$s markieren?</string>
     <string name="msg_mark_not_done_confirm">Erledigung von "%1$s" am %2$s entfernen?</string>
@@ -238,6 +240,7 @@
     <string name="title_delete_config">Konfiguration löschen?</string>
     <string name="title_delete_day">Tag löschen?</string>
     <string name="title_delete_memo">Notiz löschen?</string>
+    <string name="title_discard_unsent_changes">Nicht gesendete Änderungen verwerfen?</string>
     <string name="title_edit_config_warning">Bestehende Konfiguration bearbeiten?</string>
     <string name="title_edit_day">Tag bearbeiten</string>
     <string name="title_edit_memo">Notiz bearbeiten</string>

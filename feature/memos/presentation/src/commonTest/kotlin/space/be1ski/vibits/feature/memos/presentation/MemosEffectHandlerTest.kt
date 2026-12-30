@@ -5,7 +5,6 @@ import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
-import space.be1ski.vibits.feature.auth.domain.usecase.SaveCredentialsUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
@@ -46,20 +45,6 @@ class MemosEffectHandlerTest {
         listOf(MemosAction.Credentials.CredentialsLoaded(baseUrl = "https://test.com", token = "test-token")),
         actions,
       )
-    }
-
-  @Test
-  fun `when SaveCredentials effect then saves to repository`() =
-    runTest {
-      val credentialsRepo = FakeCredentialsRepository()
-      val handler = createHandler(credentialsRepository = credentialsRepo)
-
-      handler(
-        MemosEffect.SaveCredentials(baseUrl = "https://new.com", token = "new-token"),
-      ).toList()
-
-      assertEquals("https://new.com", credentialsRepo.stored.baseUrl)
-      assertEquals("new-token", credentialsRepo.stored.token)
     }
 
   @Test
@@ -200,7 +185,6 @@ class MemosEffectHandlerTest {
       credentialsHandler =
         MemosCredentialsEffectHandler(
           loadCredentials = LoadCredentialsUseCase(credentialsRepository),
-          saveCredentials = SaveCredentialsUseCase(credentialsRepository),
         ),
       loadHandler =
         MemosLoadEffectHandler(

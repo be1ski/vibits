@@ -22,11 +22,11 @@ fun createModeSelectionFeature(
       ModeSelectionEffectHandler(
         credentialsHandler =
           ModeSelectionCredentialsEffectHandler(
-            connectionTester = dependencies.connectionTester,
-            initializeCredentialsFromEnv = dependencies.initializeCredentialsFromEnv,
+            checkConnection = dependencies.checkConnection,
+            connectOnline = dependencies.connectOnline,
+            loadStoredOrConfiguredCredentials = dependencies.loadStoredOrConfiguredCredentials,
             loadCredentials = dependencies.loadCredentials,
             loadKeychainCredentials = dependencies.loadKeychainCredentials,
-            saveCredentials = dependencies.saveCredentials,
           ),
         modeHandler =
           ModeSelectionModeEffectHandler(

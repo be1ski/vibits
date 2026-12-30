@@ -15,6 +15,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -98,6 +99,25 @@ class MemosApiTest {
         )
 
       assertEquals(listOf("memos/1"), response.memos.map { it.name })
+    }
+
+  @Test
+  fun `when getCurrentUser then sends get with auth`() =
+    runTest {
+      val client =
+        clientWithHandler { request ->
+          assertEquals(HttpMethod.Get, request.method)
+          assertEquals("https://example.com/api/auth/me", request.url.toString())
+          assertEquals("Bearer token", request.headers[HttpHeaders.Authorization])
+          respond(
+            content = """{"user":{"name":"users/alice","role":"USER","createTime":"2026-01-02T03:04:05Z"}}""",
+            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+          )
+        }
+
+      val user = MemosApi(client).getCurrentUser(baseUrl = " https://example.com/ ", token = "token")
+
+      assertEquals(ServerUser("users/alice", Instant.parse("2026-01-02T03:04:05Z")), user)
     }
 
   @Test

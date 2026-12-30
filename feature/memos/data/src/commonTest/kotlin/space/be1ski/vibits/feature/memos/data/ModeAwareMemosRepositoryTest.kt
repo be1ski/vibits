@@ -19,7 +19,6 @@ import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class ModeAwareMemosRepositoryTest {
@@ -76,22 +75,20 @@ class ModeAwareMemosRepositoryTest {
     }
 
   @Test
-  fun `when mode changes then clears cache`() =
+  fun `when Offline is switched to Demo and back then the stored online memos stay`() =
     runTest {
       val appModeRepo = FakeAppModeRepository(AppMode.OFFLINE)
-      val cache = FakeMemoCache()
+      val storedMemos = listOf(Memo(name = "memos/1", content = "stored"))
+      val cache = FakeMemoCache(storedMemos)
       val repository = createModeAwareRepository(appModeRepo, cache = cache)
 
-      // First call sets lastKnownMode
-      repository.listMemos()
+      listOf(AppMode.OFFLINE, AppMode.DEMO, AppMode.OFFLINE).forEach { mode ->
+        appModeRepo.mode = mode
+        repository.listMemos()
+        repository.cachedMemos()
+      }
 
-      // Change mode
-      appModeRepo.mode = AppMode.DEMO
-
-      // Second call should detect mode change and clear cache
-      repository.listMemos()
-
-      assertTrue(cache.clearCalls > 0)
+      assertEquals(storedMemos, cache.readMemos())
     }
 
   @Test
@@ -165,12 +162,12 @@ class ModeAwareMemosRepositoryTest {
     }
 
   @Test
-  fun `when the cache cannot be cleared on the way out of Demo then the switch goes on and the next Demo data are fresh`() =
+  fun `when Demo is left and entered again then a memo added there is gone`() =
     runTest {
       val appModeRepo = FakeAppModeRepository(AppMode.DEMO)
-      val repository = createModeAwareRepository(appModeRepo, cache = CacheFailingToClearOnce())
+      val repository = createModeAwareRepository(appModeRepo)
       val changed = repository.createMemo("changed Demo data")
-      assertTrue(changed in repository.cachedMemos())
+      repeat(2) { assertTrue(changed in repository.cachedMemos()) }
 
       appModeRepo.mode = AppMode.ONLINE
       assertTrue(repository.cachedMemos().isEmpty())
@@ -179,23 +176,6 @@ class ModeAwareMemosRepositoryTest {
 
       assertTrue(memos.isNotEmpty())
       assertTrue(changed !in memos)
-    }
-
-  @Test
-  fun `when the online data cannot be cleared then the switch is not done and the next read clears them`() =
-    runTest {
-      val appModeRepo = FakeAppModeRepository(AppMode.ONLINE)
-      val syncQueue = FakeSyncQueueRepository()
-      val repository = createModeAwareRepository(appModeRepo, cache = CacheFailingToClearOnce(), syncQueue = syncQueue)
-      repository.cachedMemos()
-      repository.createMemo("online note")
-      appModeRepo.mode = AppMode.OFFLINE
-
-      assertFailsWith<IllegalStateException> { repository.cachedMemos() }
-      assertEquals(1, syncQueue.operations.size)
-
-      assertTrue(repository.cachedMemos().isEmpty())
-      assertTrue(syncQueue.operations.isEmpty())
     }
 
   @Test
@@ -262,42 +242,30 @@ class ModeAwareMemosRepositoryTest {
     }
 
   @Test
-  fun `when mode changes from ONLINE then clears online data`() =
+  fun `when Online is left for a local mode and entered again then the stored memos and the unsent change are there`() =
     runTest {
-      val appModeRepo = FakeAppModeRepository(AppMode.ONLINE)
-      val cache = FakeMemoCache()
-      val syncQueue = FakeSyncQueueRepository()
-      val repository = createModeAwareRepository(appModeRepo, cache = cache, syncQueue = syncQueue)
+      listOf(AppMode.OFFLINE, AppMode.DEMO).forEach { localMode ->
+        val appModeRepo = FakeAppModeRepository(AppMode.ONLINE)
+        val storedMemos = listOf(Memo(name = "memos/1", content = "stored"))
+        val cache = FakeMemoCache(storedMemos)
+        val syncQueue = FakeSyncQueueRepository()
+        val repository = createModeAwareRepository(appModeRepo, cache = cache, syncQueue = syncQueue)
+        repository.cachedMemos()
+        repository.updateMemo("memos/1", "edited")
+        val queued = syncQueue.operations.toList()
+        assertEquals(1, queued.size)
 
-      // First call sets lastKnownMode to ONLINE (use cachedMemos to avoid stub)
-      repository.cachedMemos()
+        appModeRepo.mode = localMode
+        assertTrue(repository.listMemos().none { it.name == "memos/1" })
+        assertTrue(repository.cachedMemos().none { it.name == "memos/1" })
+        appModeRepo.mode = AppMode.ONLINE
 
-      // Add some operations to sync queue
-      repository.createMemo("test")
-
-      // Change mode from ONLINE to OFFLINE
-      appModeRepo.mode = AppMode.OFFLINE
-
-      // This should trigger clearOnlineData (use cachedMemos to avoid stub)
-      repository.cachedMemos()
-
-      assertTrue(cache.clearCalls > 0, "Should clear cache when leaving ONLINE mode")
-      assertTrue(syncQueue.operations.isEmpty(), "Should clear sync queue when leaving ONLINE mode")
+        assertEquals(listOf("edited"), repository.cachedMemos().map { it.content }, "$localMode")
+        assertEquals(listOf("edited"), repository.listMemos().map { it.content }, "$localMode")
+        assertEquals(storedMemos, cache.readMemos(), "$localMode")
+        assertEquals(queued, syncQueue.operations.toList(), "$localMode")
+      }
     }
-}
-
-private class CacheFailingToClearOnce(
-  private val cache: FakeMemoCache = FakeMemoCache(),
-) : MemoCache by cache {
-  private var failed = false
-
-  override suspend fun clear() {
-    if (!failed) {
-      failed = true
-      error("cache clear failure")
-    }
-    cache.clear()
-  }
 }
 
 private class FakeAppModeRepository(
@@ -335,6 +303,5 @@ private fun createModeAwareRepository(
     appModeRepository = appModeRepo,
     offlineRepository = offlineRepo,
     demoRepository = demoRepo,
-    memoCache = cache,
     offlineFirstRepository = OfflineFirstMemosRepository(cache, syncQueue, LocalWrites(FakeLocalTransaction)),
   )

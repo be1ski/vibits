@@ -16,6 +16,7 @@
     <string name="action_create_memo">Bellik döret</string>
     <string name="action_delete">Poz</string>
     <string name="action_details">Jikme-jiklik</string>
+    <string name="action_discard_and_switch">Poz we çalyş</string>
     <string name="action_hide_details">Jikme-jiklikleri gizle</string>
     <string name="action_mark_first_checkin">Ilkinji belligi goý</string>
     <string name="action_maybe_later">Soň bolsa</string>
@@ -161,6 +162,7 @@
     <string name="msg_reset_choose_option">Täzeden düzmek wariantyny saýlaň:</string>
     <string name="msg_reset_unsent_changes">Serwere entek iberilmedik üýtgeşmeler ýitiriler.</string>
     <string name="msg_reset_failed">Täzeden düzüp bolmady. Gaýtadan synanyşyň.</string>
+    <string name="msg_discard_unsent_changes">Bu enjamdaky käbir üýtgeşmeler öňki hasaba iberilmedi. Hasaby çalyşsaňyz, olar ýitiriler.</string>
     <string name="msg_select_habit">Azyndan bir endik saýlaň.</string>
     <string name="msg_mark_done_confirm">«%1$s» %2$s üçin ýerine ýetirilen diýip bellesinmi?</string>
     <string name="msg_mark_not_done_confirm">%2$s güni «%1$s» belligini aýyrmak isleýärsiňizmi?</string>
@@ -238,6 +240,7 @@
     <string name="title_delete_config">Konfigurasiýany öçürmeli?</string>
     <string name="title_delete_day">Güni poz?</string>
     <string name="title_delete_memo">Belligi poz?</string>
+    <string name="title_discard_unsent_changes">Iberilmedik üýtgeşmeleri poz?</string>
     <string name="title_edit_config_warning">Bar bolan konfigurasiýany redaktirleýärsiňizmi?</string>
     <string name="title_edit_day">Güni redaktirle</string>
     <string name="title_edit_memo">Belligi redaktirle</string>

@@ -94,14 +94,18 @@ class AppFeaturesTest {
   }
 
   @Test
-  fun `when a screen is chosen during a reset then nothing changes`() {
-    val settings = recordingSettings(SettingsState(isOpen = true, showResetConfirmation = true, isResetting = true))
+  fun `when a screen is chosen during a reset or a connect step then nothing changes`() =
+    listOf(
+      SettingsState(isOpen = true, showResetConfirmation = true, isResetting = true),
+      SettingsState(isOpen = true, isConnecting = true),
+    ).forEach { busy ->
+      val settings = recordingSettings(busy)
 
-    features(settings).selectScreen(Screen.FEED)
+      features(settings).selectScreen(Screen.FEED)
 
-    assertEquals(emptyList(), settings.actions)
-    assertEquals(emptyList(), app.actions)
-  }
+      assertEquals(emptyList(), settings.actions)
+      assertEquals(emptyList(), app.actions)
+    }
 
   private fun recordingSettings(state: SettingsState) =
     RecordingFeature<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>(state)

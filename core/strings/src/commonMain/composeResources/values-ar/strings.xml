@@ -15,6 +15,7 @@
     <string name="action_continue">متابعة</string>
     <string name="action_delete">حذف</string>
     <string name="action_details">التفاصيل</string>
+    <string name="action_discard_and_switch">حذف وتبديل الحساب</string>
     <string name="action_add_first_habit">إضافة أول عادة</string>
     <string name="action_go_to_dashboard">الانتقال إلى لوحة التحكم</string>
     <string name="action_hide_details">إخفاء التفاصيل</string>
@@ -154,6 +155,7 @@
     <string name="msg_reset_choose_option">اختر خيار إعادة التعيين:</string>
     <string name="msg_reset_unsent_changes">ستُفقد التغييرات التي لم تُرسل إلى الخادم بعد.</string>
     <string name="msg_reset_failed">تعذّرت إعادة التعيين. حاول مرة أخرى.</string>
+    <string name="msg_discard_unsent_changes">لم تُرسل بعض التغييرات على هذا الجهاز إلى الحساب السابق. إذا بدّلت الحساب، فستُفقد.</string>
     <string name="msg_select_habit">اختر عادة واحدة على الأقل.</string>
     <string name="msg_mark_done_confirm">وضع علامة "%1$s" كمكتمل لـ %2$s؟</string>
     <string name="msg_mark_not_done_confirm">إزالة إكمال "%1$s" في %2$s؟</string>
@@ -238,6 +240,7 @@
     <string name="title_delete_config">حذف الإعدادات؟</string>
     <string name="title_delete_day">حذف اليوم؟</string>
     <string name="title_delete_memo">حذف المذكرة؟</string>
+    <string name="title_discard_unsent_changes">حذف التغييرات غير المُرسلة؟</string>
     <string name="title_edit_config_warning">تعديل تكوين موجود؟</string>
     <string name="title_edit_day">تعديل اليوم</string>
     <string name="title_edit_memo">تعديل المذكرة</string>

@@ -44,4 +44,12 @@ interface OfflineFirstMemoOperations {
    * It does not run when the clearing fails; when it fails itself, the data is cleared and the caller gets its exception.
    */
   suspend fun clearOnlineData(afterwards: () -> Unit)
+
+  /**
+   * Clears the online data unless there are unsent changes, as [hasUnsentChanges] counts them.
+   * No local write comes between the look at them and the clearing.
+   * @param afterwards as in [clearOnlineData]; it does not run when the data stays
+   * @return whether the data was cleared
+   */
+  suspend fun clearOnlineDataIfSent(afterwards: () -> Unit): Boolean
 }

@@ -16,6 +16,7 @@
     <string name="action_create_memo">Creează notă</string>
     <string name="action_delete">Șterge</string>
     <string name="action_details">Detalii</string>
+    <string name="action_discard_and_switch">Renunță și schimbă</string>
     <string name="action_hide_details">Ascunde detalii</string>
     <string name="action_mark_first_checkin">Marchează prima verificare</string>
     <string name="action_maybe_later">Poate mai târziu</string>
@@ -161,6 +162,7 @@
     <string name="msg_reset_choose_option">Alege opțiunea de resetare:</string>
     <string name="msg_reset_unsent_changes">Modificările care nu au fost încă trimise la server se vor pierde.</string>
     <string name="msg_reset_failed">Resetarea nu a reușit. Încearcă din nou.</string>
+    <string name="msg_discard_unsent_changes">Unele modificări de pe acest dispozitiv nu au fost trimise către contul anterior. Dacă schimbi contul, se vor pierde.</string>
     <string name="msg_select_habit">Selectați cel puțin un obicei.</string>
     <string name="msg_mark_done_confirm">Marcați «%1$s» ca finalizat pentru %2$s?</string>
     <string name="msg_mark_not_done_confirm">Eliminați marcajul pentru «%1$s» pe %2$s?</string>
@@ -238,6 +240,7 @@
     <string name="title_delete_config">Ștergeți configurația?</string>
     <string name="title_delete_day">Șterge ziua?</string>
     <string name="title_delete_memo">Șterge nota?</string>
+    <string name="title_discard_unsent_changes">Renunți la modificările netrimise?</string>
     <string name="title_edit_config_warning">Editezi configurația existentă?</string>
     <string name="title_edit_day">Editează ziua</string>
     <string name="title_edit_memo">Editează nota</string>

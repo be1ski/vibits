@@ -5,6 +5,7 @@ import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
@@ -26,6 +27,11 @@ class SettingsReducerTest {
   private val resetConfirmation = SettingsState(isOpen = true, showResetConfirmation = true, hasUnsentChanges = false)
   private val runningReset = resetConfirmation.copy(isResetting = true)
   private val confirmations = listOf(SettingsAction.Reset.ConfirmReset, SettingsAction.Reset.ConfirmResetWithMemos)
+  private val checkSucceeded =
+    SettingsAction.Validation.ValidationSucceeded(
+      validationId = 1,
+      checked = CheckedCredentials(Credentials("https://api.com", "token123"), user = null),
+    )
 
   @Test
   fun `when Open then opens dialog with provided values`() =
@@ -151,6 +157,29 @@ class SettingsReducerTest {
     }
 
   @Test
+  fun `when SelectMode during a check then the check ends and its answer changes nothing`() =
+    listOf(
+      SettingsAction.Validation.ValidationSucceeded(
+        validationId = 1,
+        checked = CheckedCredentials(Credentials("https://api.com", "secret"), user = null),
+      ),
+      SettingsAction.Validation.ValidationFailed(validationId = 1, error = CredentialValidationError.CONNECTION_FAILED),
+    ).forEach { answer ->
+      settingsReducer.test(SettingsState(isOpen = true, appMode = AppMode.ONLINE, isValidating = true, validationId = 1)) {
+        send(SettingsAction.Input.SelectMode(AppMode.OFFLINE))
+
+        assertState { appMode == AppMode.OFFLINE && !isValidating }
+        assertNoEffects()
+        val withoutCheck = state
+
+        send(answer)
+
+        assertState(withoutCheck)
+        assertNoEffects()
+      }
+    }
+
+  @Test
   fun `when SelectLanguage then updates language and marks changed`() =
     settingsReducer.test(SettingsState()) {
       send(SettingsAction.Input.SelectLanguage(AppLanguage.ENGLISH))
@@ -175,37 +204,6 @@ class SettingsReducerTest {
 
       assertState { selectedSyncDebounceSeconds == 60 }
       assertNoEffects()
-    }
-
-  @Test
-  fun `when ValidationSucceeded then saves all settings with the checked pair and closes dialog`() =
-    settingsReducer.test(
-      SettingsState(
-        isOpen = true,
-        isValidating = true,
-        validationId = 3,
-        checkedCredentials = Credentials(baseUrl = "https://checked.com", token = "checked-token"),
-        editBaseUrl = "https://api.com",
-        editToken = "token123",
-        selectedLanguage = AppLanguage.ENGLISH,
-        selectedTheme = AppTheme.DARK,
-        selectedSyncDebounceSeconds = 45,
-      ),
-    ) {
-      send(SettingsAction.Validation.ValidationSucceeded(validationId = 3))
-
-      assertState { !isValidating && !isOpen && appMode == AppMode.ONLINE }
-      assertCommandCount(5)
-      assertHasCommand<SettingsEffect.Command.SaveCredentials> { it.baseUrl == "https://checked.com" && it.token == "checked-token" }
-      assertHasCommand<SettingsEffect.Command.SwitchMode>()
-      assertHasCommand<SettingsEffect.Command.SaveLanguage>()
-      assertHasCommand<SettingsEffect.Command.SaveTheme>()
-      assertHasCommand<SettingsEffect.Command.SaveSyncDebounce> { it.seconds == 45 }
-      assertHasNotification<SettingsEffect.Notification.LanguageChanged>()
-      assertHasNotification<SettingsEffect.Notification.ThemeChanged>()
-      assertHasNotification<SettingsEffect.Notification.CredentialsSaved> {
-        it.baseUrl == "https://checked.com" && it.token == "checked-token"
-      }
     }
 
   @Test
@@ -562,7 +560,7 @@ class SettingsReducerTest {
     }
 
   @Test
-  fun `when a check succeeds while the reset confirmation is open then the confirmation closes with the settings`() =
+  fun `when a check succeeds while the reset confirmation is open then the confirmation closes and the settings stay`() =
     settingsReducer.test(
       SettingsState(isOpen = true, appMode = AppMode.ONLINE, editBaseUrl = "https://api.com", editToken = "token123"),
     ) {
@@ -570,15 +568,15 @@ class SettingsReducerTest {
       send(SettingsAction.Reset.RequestReset)
       assertState { isOpen && isValidating && showResetConfirmation }
 
-      send(SettingsAction.Validation.ValidationSucceeded(validationId = 1))
+      send(checkSucceeded)
 
-      assertState { !isOpen && !showResetConfirmation }
+      assertState { isOpen && !showResetConfirmation }
     }
 
   @Test
   fun `when ValidationSucceeded for another check then it is ignored`() =
     settingsReducer.test(SettingsState(isOpen = true, isValidating = true, validationId = 2)) {
-      send(SettingsAction.Validation.ValidationSucceeded(validationId = 1))
+      send(checkSucceeded)
 
       assertState(SettingsState(isOpen = true, isValidating = true, validationId = 2))
       assertNoEffects()
@@ -590,7 +588,7 @@ class SettingsReducerTest {
       send(SettingsAction.Dialog.Dismiss)
       val dismissedState = state
 
-      send(SettingsAction.Validation.ValidationSucceeded(validationId = 1))
+      send(checkSucceeded)
 
       assertState(dismissedState)
       assertNoEffects()
@@ -615,7 +613,7 @@ class SettingsReducerTest {
 
       assertState { !isValidating }
 
-      send(SettingsAction.Validation.ValidationSucceeded(validationId = 1))
+      send(checkSucceeded)
 
       assertState { isOpen && appMode == AppMode.ONLINE }
       assertNoEffects()
@@ -650,14 +648,14 @@ class SettingsReducerTest {
 
       assertState { !isValidating && validationError == CredentialValidationError.FILL_ALL_FIELDS }
 
-      send(SettingsAction.Validation.ValidationSucceeded(validationId = 1))
+      send(checkSucceeded)
 
       assertState { isOpen }
       assertNoEffects()
     }
 
   @Test
-  fun `when a check succeeds then the trimmed checked pair is saved`() =
+  fun `when Save with spaces around the credentials then the trimmed pair is checked`() =
     settingsReducer.test(
       SettingsState(
         isOpen = true,
@@ -667,9 +665,7 @@ class SettingsReducerTest {
       ),
     ) {
       send(SettingsAction.SaveAndLogs.Save)
-      send(SettingsAction.Validation.ValidationSucceeded(validationId = 1))
 
-      assertHasCommand<SettingsEffect.Command.SaveCredentials> { it.baseUrl == "https://api.com" && it.token == "token123" }
-      assertHasNotification<SettingsEffect.Notification.CredentialsSaved> { it.baseUrl == "https://api.com" && it.token == "token123" }
+      assertCommands(SettingsEffect.Command.ValidateCredentials("https://api.com", "token123", AppMode.ONLINE, validationId = 1))
     }
 }

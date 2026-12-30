@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
+import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
@@ -329,6 +330,7 @@ class SyncAccountChangeTest {
           preferencesRepository = FakePreferencesRepository(),
           onboardingStore = FakeOnboardingStore(),
           offlineFirstMemoOperations = device.offlineFirst,
+          onlineAccountStore = FakeOnlineAccountStore(),
         )
       server.beforeListReturns = { resetApp() }
 

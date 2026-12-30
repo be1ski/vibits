@@ -15,6 +15,7 @@
     <string name="action_continue">Continuer</string>
     <string name="action_delete">Supprimer</string>
     <string name="action_details">Détails</string>
+    <string name="action_discard_and_switch">Abandonner et changer</string>
     <string name="action_add_first_habit">Ajoutez votre première habitude</string>
     <string name="action_go_to_dashboard">Aller au tableau de bord</string>
     <string name="action_hide_details">Masquer les détails</string>
@@ -154,6 +155,7 @@
     <string name="msg_reset_choose_option">Choisissez l option de réinitialisation :</string>
     <string name="msg_reset_unsent_changes">Les modifications qui n'ont pas encore été envoyées au serveur seront perdues.</string>
     <string name="msg_reset_failed">Impossible de réinitialiser. Réessayez.</string>
+    <string name="msg_discard_unsent_changes">Certaines modifications de cet appareil n'ont pas été envoyées au compte précédent. Si vous changez de compte, elles seront perdues.</string>
     <string name="msg_select_habit">Sélectionnez au moins une habitude.</string>
     <string name="msg_mark_done_confirm">Marquer « %1$s » comme accompli pour %2$s ?</string>
     <string name="msg_mark_not_done_confirm">Retirer l'accomplissement de « %1$s » le %2$s ?</string>
@@ -238,6 +240,7 @@
     <string name="title_delete_config">Supprimer la configuration ?</string>
     <string name="title_delete_day">Supprimer le jour ?</string>
     <string name="title_delete_memo">Supprimer la note ?</string>
+    <string name="title_discard_unsent_changes">Abandonner les modifications non envoyées ?</string>
     <string name="title_edit_config_warning">Modifier la configuration existante ?</string>
     <string name="title_edit_day">Modifier le jour</string>
     <string name="title_edit_memo">Modifier la note</string>
