@@ -19,7 +19,11 @@ internal fun Json.decodeOfflineMemos(content: String): OfflineMemosFileDto =
 internal fun SerializationException.withoutInput(): SerializationException {
   val offset =
     (this as? JsonDecodingException)?.offset?.takeIf { it >= 0 }
-      ?: offsetInMessage.find(message.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
+      ?: offsetInMessage
+        .find(message.orEmpty())
+        ?.groupValues
+        ?.get(1)
+        ?.toIntOrNull()
   return SerializationException(
     if (offset == null) "Offline storage cannot be decoded" else "Offline storage cannot be decoded at offset $offset",
   )

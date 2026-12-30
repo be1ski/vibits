@@ -10,6 +10,7 @@ import space.be1ski.vibits.feature.mode.domain.usecase.SwitchAppModeUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.SaveLanguageUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.SaveSyncDebounceUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.SaveThemeUseCase
+import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
 
 @Inject
 @Suppress("LongParameterList")
@@ -19,6 +20,7 @@ class SettingsDependencies(
   val saveCredentials: SaveCredentialsUseCase,
   val resetApp: ResetAppUseCase,
   val resetAppWithMemos: ResetAppWithMemosUseCase,
+  val offlineFirstMemoOperations: OfflineFirstMemoOperations,
   val saveLanguage: SaveLanguageUseCase,
   val saveTheme: SaveThemeUseCase,
   val saveSyncDebounce: SaveSyncDebounceUseCase,

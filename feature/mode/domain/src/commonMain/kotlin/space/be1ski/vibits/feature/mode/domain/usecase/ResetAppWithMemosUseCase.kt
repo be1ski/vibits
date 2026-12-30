@@ -8,7 +8,7 @@ class ResetAppWithMemosUseCase(
   private val resetApp: ResetAppUseCase,
   private val memoStorageManager: MemoStorageManager,
 ) {
-  operator fun invoke() {
+  suspend operator fun invoke() {
     // Memos first: if clearing them fails, credentials, preferences, mode and onboarding stay as they were.
     memoStorageManager.clearAll()
     resetApp()

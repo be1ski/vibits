@@ -81,9 +81,7 @@ private fun overlapRatio(
 
 private val PAIR_SUFFIX_REGEX = Regex("-(desktop|mobile)-(front|back)$")
 
-private fun pairKeyFor(
-  id: String,
-): String? {
+private fun pairKeyFor(id: String): String? {
   val match = PAIR_SUFFIX_REGEX.find(id) ?: return null
   return id.removeRange(match.range)
 }

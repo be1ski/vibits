@@ -14,19 +14,23 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SettingsReducerTest {
+  private val openSettings =
+    SettingsAction.Dialog.Open(
+      baseUrl = "https://api.com",
+      token = "secret",
+      appMode = AppMode.ONLINE,
+      language = AppLanguage.SYSTEM,
+      theme = AppTheme.SYSTEM,
+      syncDebounceSeconds = 45,
+    )
+  private val resetConfirmation = SettingsState(isOpen = true, showResetConfirmation = true, hasUnsentChanges = false)
+  private val runningReset = resetConfirmation.copy(isResetting = true)
+  private val confirmations = listOf(SettingsAction.Reset.ConfirmReset, SettingsAction.Reset.ConfirmResetWithMemos)
+
   @Test
   fun `when Open then opens dialog with provided values`() =
     settingsReducer.test(SettingsState(resetFailed = true)) {
-      send(
-        SettingsAction.Dialog.Open(
-          baseUrl = "https://api.com",
-          token = "secret",
-          appMode = AppMode.ONLINE,
-          language = AppLanguage.SYSTEM,
-          theme = AppTheme.SYSTEM,
-          syncDebounceSeconds = 45,
-        ),
-      )
+      send(openSettings)
 
       assertState {
         isOpen &&
@@ -41,6 +45,17 @@ class SettingsReducerTest {
           !resetFailed
       }
       assertNoEffects()
+    }
+
+  @Test
+  fun `when Open fills credentials in then the fields are told to take them and typing does not`() =
+    settingsReducer.test(SettingsState(editToken = "typed", credentialsFillId = 1)) {
+      send(openSettings)
+      assertState { credentialsFillId == 2 }
+
+      send(SettingsAction.Input.UpdateBaseUrl("https://typed.com"))
+      send(SettingsAction.Input.UpdateToken("typed"))
+      assertState { credentialsFillId == 2 }
     }
 
   @Test
@@ -191,35 +206,113 @@ class SettingsReducerTest {
     }
 
   @Test
-  fun `when RequestReset then shows reset confirmation`() =
-    settingsReducer.test(SettingsState()) {
+  fun `when RequestReset then opens the confirmation at once and starts a new check for unsent changes`() =
+    settingsReducer.test(SettingsState(isOpen = true, hasUnsentChanges = true, resetCheckId = 4)) {
       send(SettingsAction.Reset.RequestReset)
 
-      assertState { showResetConfirmation }
+      assertState { showResetConfirmation && hasUnsentChanges == null && resetCheckId == 5 }
+      assertCommands(SettingsEffect.Command.CheckUnsentChanges(checkId = 5))
+    }
+
+  @Test
+  fun `when unsent changes are found then the open confirmation shows it`() =
+    settingsReducer.test(SettingsState(isOpen = true, showResetConfirmation = true, resetCheckId = 5)) {
+      send(SettingsAction.Reset.UnsentChangesChecked(checkId = 5, hasUnsentChanges = true))
+
+      assertState { showResetConfirmation && hasUnsentChanges == true }
       assertNoEffects()
     }
 
   @Test
-  fun `when ConfirmReset then hides confirmation, clears a previous failure and emits ResetApp`() =
-    settingsReducer.test(SettingsState(showResetConfirmation = true, resetFailed = true)) {
+  fun `when no unsent changes are found then the open confirmation shows it`() =
+    settingsReducer.test(SettingsState(isOpen = true, showResetConfirmation = true, resetCheckId = 5)) {
+      send(SettingsAction.Reset.UnsentChangesChecked(checkId = 5, hasUnsentChanges = false))
+
+      assertState { showResetConfirmation && hasUnsentChanges == false }
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when the unsent changes check answers after CancelReset then the confirmation stays closed`() =
+    settingsReducer.test(SettingsState(isOpen = true)) {
+      send(SettingsAction.Reset.RequestReset)
+      send(SettingsAction.Reset.CancelReset)
+      send(SettingsAction.Reset.UnsentChangesChecked(checkId = 1, hasUnsentChanges = true))
+
+      assertState { !showResetConfirmation && !canConfirmReset }
+    }
+
+  @Test
+  fun `when a cancelled check answers after a new request then only the answer to the new one counts`() =
+    settingsReducer.test(SettingsState(isOpen = true)) {
+      send(SettingsAction.Reset.RequestReset)
+      send(SettingsAction.Reset.CancelReset)
+      send(SettingsAction.Reset.RequestReset)
+
+      send(SettingsAction.Reset.UnsentChangesChecked(checkId = 1, hasUnsentChanges = false))
+      assertState { hasUnsentChanges == null && !canConfirmReset }
+
+      send(SettingsAction.Reset.UnsentChangesChecked(checkId = 2, hasUnsentChanges = true))
+      assertState { hasUnsentChanges == true && canConfirmReset }
+    }
+
+  @Test
+  fun `when settings were opened again between two requests then the answer to the first one is still ignored`() =
+    settingsReducer.test(SettingsState(isOpen = true)) {
+      send(SettingsAction.Reset.RequestReset)
+      send(SettingsAction.Dialog.Dismiss)
+      send(openSettings)
+      send(SettingsAction.Reset.RequestReset)
+
+      send(SettingsAction.Reset.UnsentChangesChecked(checkId = 1, hasUnsentChanges = false))
+
+      assertState { hasUnsentChanges == null && !canConfirmReset }
+    }
+
+  @Test
+  fun `when ConfirmReset then keeps the confirmation, stops a connection check and emits ResetApp`() =
+    settingsReducer.test(resetConfirmation.copy(resetFailed = true, isValidating = true)) {
       send(SettingsAction.Reset.ConfirmReset)
 
-      assertState { !showResetConfirmation && isResetting && !resetFailed }
+      assertState { showResetConfirmation && isResetting && !resetFailed && !isValidating }
       assertCommands(SettingsEffect.Command.ResetApp)
     }
 
   @Test
-  fun `when ConfirmResetWithMemos then hides confirmation, clears a previous failure and emits ResetAppWithMemos`() =
-    settingsReducer.test(SettingsState(showResetConfirmation = true, resetFailed = true)) {
+  fun `when ConfirmResetWithMemos then keeps the confirmation, stops a connection check and emits ResetAppWithMemos`() =
+    settingsReducer.test(resetConfirmation.copy(resetFailed = true, isValidating = true)) {
       send(SettingsAction.Reset.ConfirmResetWithMemos)
 
-      assertState { !showResetConfirmation && isResetting && !resetFailed }
+      assertState { showResetConfirmation && isResetting && !resetFailed && !isValidating }
       assertCommands(SettingsEffect.Command.ResetAppWithMemos)
     }
 
   @Test
+  fun `when a reset is confirmed before the unsent changes check answers then it is ignored`() =
+    confirmations.forEach { confirmation ->
+      val checking = resetConfirmation.copy(hasUnsentChanges = null)
+      settingsReducer.test(checking) {
+        send(confirmation)
+
+        assertState(checking)
+        assertNoEffects()
+      }
+    }
+
+  @Test
+  fun `when a reset is confirmed while another one runs then it is ignored`() =
+    confirmations.forEach { confirmation ->
+      settingsReducer.test(runningReset) {
+        send(confirmation)
+
+        assertState(runningReset)
+        assertNoEffects()
+      }
+    }
+
+  @Test
   fun `when CancelReset then hides reset confirmation`() =
-    settingsReducer.test(SettingsState(showResetConfirmation = true)) {
+    settingsReducer.test(resetConfirmation) {
       send(SettingsAction.Reset.CancelReset)
 
       assertState { !showResetConfirmation }
@@ -227,30 +320,36 @@ class SettingsReducerTest {
     }
 
   @Test
-  fun `when ResetCompleted then closes dialog and emits NotifyResetCompleted`() =
-    settingsReducer.test(
-      SettingsState(
-        isOpen = true,
-        isResetting = true,
-      ),
-    ) {
+  fun `when the user tries to leave during a reset then settings and the confirmation stay`() =
+    listOf(
+      SettingsAction.Reset.CancelReset,
+      SettingsAction.Dialog.Dismiss,
+      SettingsAction.Dialog.Close,
+      openSettings,
+    ).forEach { action ->
+      settingsReducer.test(runningReset) {
+        send(action)
+
+        assertState(runningReset)
+        assertNoEffects()
+      }
+    }
+
+  @Test
+  fun `when ResetCompleted then closes the confirmation and settings and emits NotifyResetCompleted`() =
+    settingsReducer.test(runningReset) {
       send(SettingsAction.Reset.ResetCompleted)
 
-      assertState { !isOpen && !isResetting }
+      assertState { !isOpen && !showResetConfirmation && !isResetting }
       assertNotifications(SettingsEffect.Notification.ResetCompleted)
     }
 
   @Test
-  fun `when ResetFailed then keeps dialog open and shows the failure`() =
-    settingsReducer.test(
-      SettingsState(
-        isOpen = true,
-        isResetting = true,
-      ),
-    ) {
+  fun `when ResetFailed then closes the confirmation and shows the failure in open settings`() =
+    settingsReducer.test(runningReset) {
       send(SettingsAction.Reset.ResetFailed)
 
-      assertState { isOpen && !isResetting && resetFailed }
+      assertState { isOpen && !showResetConfirmation && !isResetting && resetFailed }
       assertNoEffects()
     }
 
@@ -273,25 +372,114 @@ class SettingsReducerTest {
     }
 
   @Test
-  fun `when Save in Offline mode then saves all settings and closes dialog`() =
-    settingsReducer.test(
-      SettingsState(
-        isOpen = true,
-        appMode = AppMode.OFFLINE,
-        selectedLanguage = AppLanguage.RUSSIAN,
-        selectedTheme = AppTheme.LIGHT,
-        selectedSyncDebounceSeconds = 60,
-      ),
-    ) {
+  fun `when Save in Offline or Demo mode then saves everything but the edited credentials and closes dialog`() =
+    listOf(AppMode.OFFLINE, AppMode.DEMO).forEach { mode ->
+      settingsReducer.test(SettingsState()) {
+        send(openSettings)
+        send(SettingsAction.Input.UpdateToken("half-edi"))
+        send(SettingsAction.Input.SelectMode(mode))
+        send(SettingsAction.Input.SelectLanguage(AppLanguage.RUSSIAN))
+        send(SettingsAction.Input.SelectTheme(AppTheme.LIGHT))
+        send(SettingsAction.Input.SelectSyncDebounce(20))
+        send(SettingsAction.SaveAndLogs.Save)
+
+        assertState { !isOpen }
+        assertCommands(
+          SettingsEffect.Command.SwitchMode(mode),
+          SettingsEffect.Command.SaveLanguage(AppLanguage.RUSSIAN),
+          SettingsEffect.Command.SaveTheme(AppTheme.LIGHT),
+          SettingsEffect.Command.SaveSyncDebounce(20),
+        )
+        assertNotifications(
+          SettingsEffect.Notification.LanguageChanged(AppLanguage.RUSSIAN),
+          SettingsEffect.Notification.ThemeChanged(AppTheme.LIGHT),
+        )
+      }
+    }
+
+  @Test
+  fun `when Save in Online mode with unchanged credentials then saves the other settings without a check`() =
+    settingsReducer.test(SettingsState()) {
+      send(openSettings)
+      send(SettingsAction.Input.SelectLanguage(AppLanguage.RUSSIAN))
+      send(SettingsAction.Input.SelectTheme(AppTheme.DARK))
+      send(SettingsAction.Input.SelectSyncDebounce(20))
       send(SettingsAction.SaveAndLogs.Save)
 
-      assertState { !isOpen }
-      assertCommandCount(5)
-      assertHasCommand<SettingsEffect.Command.SaveCredentials>()
-      assertHasCommand<SettingsEffect.Command.SwitchMode>()
-      assertHasCommand<SettingsEffect.Command.SaveLanguage>()
-      assertHasCommand<SettingsEffect.Command.SaveTheme>()
-      assertHasCommand<SettingsEffect.Command.SaveSyncDebounce> { it.seconds == 60 }
+      assertState { !isOpen && !isValidating }
+      assertCommands(
+        SettingsEffect.Command.SaveLanguage(AppLanguage.RUSSIAN),
+        SettingsEffect.Command.SaveTheme(AppTheme.DARK),
+        SettingsEffect.Command.SaveSyncDebounce(20),
+      )
+      assertNotifications(
+        SettingsEffect.Notification.LanguageChanged(AppLanguage.RUSSIAN),
+        SettingsEffect.Notification.ThemeChanged(AppTheme.DARK),
+      )
+    }
+
+  @Test
+  fun `when credentials differ only in the spaces around them then Save in Online mode starts no check`() =
+    settingsReducer.test(SettingsState()) {
+      send(openSettings.copy(baseUrl = " https://api.com", token = " secret"))
+      send(SettingsAction.Input.UpdateBaseUrl("https://api.com "))
+      send(SettingsAction.Input.UpdateToken("secret "))
+      send(SettingsAction.SaveAndLogs.Save)
+
+      assertState { !isOpen && !isValidating }
+      assertCommands(
+        SettingsEffect.Command.SaveLanguage(AppLanguage.SYSTEM),
+        SettingsEffect.Command.SaveTheme(AppTheme.SYSTEM),
+        SettingsEffect.Command.SaveSyncDebounce(45),
+      )
+    }
+
+  @Test
+  fun `when the token changed then Save in Online mode only starts a check`() =
+    settingsReducer.test(SettingsState()) {
+      send(openSettings)
+      send(SettingsAction.Input.UpdateToken("other"))
+      send(SettingsAction.SaveAndLogs.Save)
+
+      assertState { isOpen && isValidating }
+      assertCommands(SettingsEffect.Command.ValidateCredentials("https://api.com", "other", AppMode.ONLINE, validationId = 1))
+      assertNoNotifications()
+    }
+
+  @Test
+  fun `when the address changed then Save in Online mode only starts a check`() =
+    settingsReducer.test(SettingsState()) {
+      send(openSettings)
+      send(SettingsAction.Input.UpdateBaseUrl("https://other.com"))
+      send(SettingsAction.SaveAndLogs.Save)
+
+      assertState { isOpen && isValidating }
+      assertCommands(SettingsEffect.Command.ValidateCredentials("https://other.com", "secret", AppMode.ONLINE, validationId = 1))
+      assertNoNotifications()
+    }
+
+  @Test
+  fun `when Online is chosen in settings opened in another mode then Save checks even unchanged credentials`() =
+    listOf(AppMode.OFFLINE, AppMode.DEMO).forEach { openedMode ->
+      settingsReducer.test(SettingsState()) {
+        send(openSettings.copy(appMode = openedMode))
+        send(SettingsAction.Input.SelectMode(AppMode.ONLINE))
+        send(SettingsAction.SaveAndLogs.Save)
+
+        assertState { isOpen && isValidating }
+        assertCommands(SettingsEffect.Command.ValidateCredentials("https://api.com", "secret", AppMode.ONLINE, validationId = 1))
+        assertNoNotifications()
+      }
+    }
+
+  @Test
+  fun `when settings were opened in Online mode without credentials then Save still asks for them`() =
+    settingsReducer.test(SettingsState()) {
+      send(openSettings.copy(baseUrl = "", token = ""))
+      send(SettingsAction.SaveAndLogs.Save)
+
+      assertState { isOpen && validationError == CredentialValidationError.FILL_ALL_FIELDS }
+      assertNoEffects()
     }
 
   @Test
@@ -345,6 +533,20 @@ class SettingsReducerTest {
 
       assertState { validationId == 2 }
       assertHasCommand<SettingsEffect.Command.ValidateCredentials> { it.validationId == 2 }
+    }
+
+  @Test
+  fun `when a check succeeds while the reset confirmation is open then the confirmation closes with the settings`() =
+    settingsReducer.test(
+      SettingsState(isOpen = true, appMode = AppMode.ONLINE, editBaseUrl = "https://api.com", editToken = "token123"),
+    ) {
+      send(SettingsAction.SaveAndLogs.Save)
+      send(SettingsAction.Reset.RequestReset)
+      assertState { isOpen && isValidating && showResetConfirmation }
+
+      send(SettingsAction.Validation.ValidationSucceeded(validationId = 1))
+
+      assertState { !isOpen && !showResetConfirmation }
     }
 
   @Test

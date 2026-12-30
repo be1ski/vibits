@@ -37,6 +37,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -112,6 +113,7 @@ import space.be1ski.vibits.core.strings.generated.msg_logs_empty_hint
 import space.be1ski.vibits.core.strings.generated.msg_no_logs
 import space.be1ski.vibits.core.strings.generated.msg_reset_choose_option
 import space.be1ski.vibits.core.strings.generated.msg_reset_failed
+import space.be1ski.vibits.core.strings.generated.msg_reset_unsent_changes
 import space.be1ski.vibits.core.strings.generated.msg_restart_required
 import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.strings.generated.theme_dark
@@ -122,7 +124,9 @@ import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.LogViewer
 import space.be1ski.vibits.core.ui.SegmentedSelector
 import space.be1ski.vibits.core.ui.form.CredentialFields
+import space.be1ski.vibits.core.ui.form.CredentialFormFields
 import space.be1ski.vibits.core.ui.form.credentialValidationErrorMessage
+import space.be1ski.vibits.core.ui.form.rememberCredentialFormFields
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.core.utils.logging.LogEntry
 import space.be1ski.vibits.feature.memos.domain.model.ExportResult
@@ -143,16 +147,17 @@ fun SettingsDialog(
   if (!state.isOpen) {
     return
   }
+  val credentials = rememberSettingsCredentials(state, dispatch)
   AlertDialog(
     onDismissRequest = { dispatch(SettingsAction.Dialog.Dismiss) },
     modifier = Modifier.testTag(SettingsTestTags.SETTINGS_DIALOG),
     title = { Text(stringResource(Res.string.nav_settings)) },
     text = {
       Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
-        SettingsFormContent(state = state, dispatch = dispatch, exportService = exportService)
+        SettingsFormContent(state = state, credentials = credentials, dispatch = dispatch, exportService = exportService)
       }
     },
-    confirmButton = { SettingsDialogConfirmButton(dispatch) },
+    confirmButton = { SettingsSaveButton(credentials, dispatch) },
     dismissButton = { SettingsDialogDismissButton(dispatch) },
   )
 
@@ -162,20 +167,26 @@ fun SettingsDialog(
       initialLogs = testLogs ?: Log.logs,
     )
   }
-
-  if (state.showResetConfirmation) {
-    ResetConfirmationDialog(
-      onConfirm = { dispatch(SettingsAction.Reset.ConfirmReset) },
-      onConfirmWithMemos = { dispatch(SettingsAction.Reset.ConfirmResetWithMemos) },
-      onDismiss = { dispatch(SettingsAction.Reset.CancelReset) },
-    )
-  }
 }
+
+@Composable
+internal fun rememberSettingsCredentials(
+  state: SettingsState,
+  dispatch: (SettingsAction) -> Unit,
+): CredentialFormFields =
+  rememberCredentialFormFields(
+    baseUrl = state.editBaseUrl,
+    token = state.editToken,
+    fillId = state.credentialsFillId,
+    onBaseUrlChange = { dispatch(SettingsAction.Input.UpdateBaseUrl(it)) },
+    onTokenChange = { dispatch(SettingsAction.Input.UpdateToken(it)) },
+  )
 
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 internal fun SettingsFormContent(
   state: SettingsState,
+  credentials: CredentialFormFields,
   dispatch: (SettingsAction) -> Unit,
   exportService: ExportService,
 ) {
@@ -217,12 +228,7 @@ internal fun SettingsFormContent(
       )
     }
     if (state.appMode == AppMode.ONLINE) {
-      CredentialFields(
-        baseUrl = state.editBaseUrl,
-        token = state.editToken,
-        onBaseUrlChange = { dispatch(SettingsAction.Input.UpdateBaseUrl(it)) },
-        onTokenChange = { dispatch(SettingsAction.Input.UpdateToken(it)) },
-      )
+      CredentialFields(credentials)
       SyncDebounceSlider(
         seconds = state.selectedSyncDebounceSeconds,
         onSecondsChange = { dispatch(SettingsAction.Input.SelectSyncDebounce(it)) },
@@ -506,8 +512,16 @@ private fun getLanguageLabel(language: AppLanguage): String =
   }
 
 @Composable
-private fun SettingsDialogConfirmButton(dispatch: (SettingsAction) -> Unit) {
-  Button(onClick = { dispatch(SettingsAction.SaveAndLogs.Save) }) {
+internal fun SettingsSaveButton(
+  credentials: CredentialFormFields,
+  dispatch: (SettingsAction) -> Unit,
+) {
+  Button(
+    onClick = {
+      credentials.flush()
+      dispatch(SettingsAction.SaveAndLogs.Save)
+    },
+  ) {
     Text(stringResource(Res.string.action_save))
   }
 }
@@ -517,19 +531,6 @@ private fun SettingsDialogDismissButton(dispatch: (SettingsAction) -> Unit) {
   TextButton(onClick = { dispatch(SettingsAction.Dialog.Dismiss) }) {
     Text(stringResource(Res.string.action_cancel))
   }
-}
-
-@Composable
-internal fun ResetConfirmationDialog(
-  onConfirm: () -> Unit,
-  onConfirmWithMemos: () -> Unit,
-  onDismiss: () -> Unit,
-) {
-  ResetOptionsDialog(
-    onResetSettings = onConfirm,
-    onResetAll = onConfirmWithMemos,
-    onDismiss = onDismiss,
-  )
 }
 
 @Suppress("LongMethod")
@@ -614,27 +615,38 @@ private fun ActionsRow(
 
 @Suppress("LongMethod")
 @Composable
-private fun ResetOptionsDialog(
-  onResetSettings: () -> Unit,
-  onResetAll: () -> Unit,
-  onDismiss: () -> Unit,
+fun ResetConfirmationDialog(
+  state: SettingsState,
+  dispatch: (SettingsAction) -> Unit,
 ) {
+  if (!state.showResetConfirmation) {
+    return
+  }
   AlertDialog(
-    onDismissRequest = onDismiss,
+    onDismissRequest = { dispatch(SettingsAction.Reset.CancelReset) },
     modifier = Modifier.testTag(SettingsTestTags.RESET_OPTIONS_DIALOG),
     title = { Text(stringResource(Res.string.action_reset_app)) },
     text = {
-      Column(verticalArrangement = Arrangement.spacedBy(Indent.s)) {
+      Column(
+        // The warning is added at the top: start there again, or it stays above the visible part.
+        modifier = Modifier.verticalScroll(key(state.hasUnsentChanges) { rememberScrollState() }),
+        verticalArrangement = Arrangement.spacedBy(Indent.s),
+      ) {
+        if (state.hasUnsentChanges == true) {
+          Text(
+            text = stringResource(Res.string.msg_reset_unsent_changes),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+          )
+        }
         Text(
           text = stringResource(Res.string.msg_reset_choose_option),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedButton(
-          onClick = {
-            onResetSettings()
-            onDismiss()
-          },
+          onClick = { dispatch(SettingsAction.Reset.ConfirmReset) },
+          enabled = state.canConfirmReset,
           modifier = Modifier.fillMaxWidth(),
         ) {
           Icon(
@@ -648,10 +660,8 @@ private fun ResetOptionsDialog(
           )
         }
         Button(
-          onClick = {
-            onResetAll()
-            onDismiss()
-          },
+          onClick = { dispatch(SettingsAction.Reset.ConfirmResetWithMemos) },
+          enabled = state.canConfirmReset,
           modifier = Modifier.fillMaxWidth(),
           colors =
             ButtonDefaults.buttonColors(
@@ -673,7 +683,10 @@ private fun ResetOptionsDialog(
     },
     confirmButton = {},
     dismissButton = {
-      TextButton(onClick = onDismiss) {
+      TextButton(
+        onClick = { dispatch(SettingsAction.Reset.CancelReset) },
+        enabled = !state.isResetting,
+      ) {
         Text(stringResource(Res.string.action_cancel))
       }
     },

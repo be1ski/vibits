@@ -15,7 +15,7 @@ internal val quickOnlineReducer: Reducer<ModeSelectionAction.QuickOnline, ModeSe
       }
 
       is ModeSelectionAction.QuickOnline.UseStoredCredentials -> {
-        state { state.copy(showQuickOnlineDialog = false, isValidating = true) }
+        state { state.copy(showQuickOnlineDialog = false, isValidating = true, checkedCredentials = null) }
         command(Command.UseStoredCredentialsWithValidation)
       }
     }

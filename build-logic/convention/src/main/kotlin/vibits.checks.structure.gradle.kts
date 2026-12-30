@@ -9,11 +9,13 @@
  * - Feature layers follow dependency rules: domain <- data, domain <- presentation
  * - No empty modules (registered in settings.gradle.kts but containing no Kotlin sources)
  * - No raw runCatching in suspend code (use runSuspendCatching instead)
+ * - No class names taken at run time (R8 renames classes in the Android release)
  */
 
 // region Constants
 
-val kotlinSourceSets = listOf("commonMain", "androidMain", "desktopMain", "iosMain", "nonWasmMain", "wasmJsMain")
+// "main" is the source set of app/android, the only module that is not multiplatform
+val kotlinSourceSets = listOf("commonMain", "androidMain", "desktopMain", "iosMain", "nonWasmMain", "wasmJsMain", "main")
 
 val uiPackageSegments = listOf(".ui.", ".view.")
 val platformPackageSegments = listOf(".platform.", ".room.")
@@ -25,11 +27,13 @@ val expectDeclarationPattern = Regex("""\bexpect\s+(fun|class|interface|object|v
 val featureDependencyPattern = Regex("""projects\.feature\.|project\(":feature:""")
 val rawRunCatchingPattern = Regex("""\brunCatching\s*[\(\{]""")
 val suspendPattern = Regex("""\bsuspend\b""")
+val classNamePattern = Regex("""\b(simpleName|qualifiedName|javaClass)\b|::class\.java\.name\b""")
 
 val coreModulePrefix = ":core:"
 val featureModulePrefix = ":feature:"
 val composableAnnotation = "@Composable"
 val productionSourceSet = "commonMain"
+val logNameHelperLine = "fun Throwable.logName(): String? = this::class.simpleName"
 
 val featureLayers = setOf("domain", "data", "presentation")
 val exemptFeatures = setOf("homescreen")
@@ -42,7 +46,7 @@ val stringFeatureDepPattern = Regex("""project\(":feature:(\w+):(domain|data|pre
 // endregion
 
 fun String.matchesAnySegment(segments: List<String>): Boolean =
-  segments.any { segment -> contains(segment) || endsWith(segment.removeSurrounding(".")) }
+  segments.any { ".$this.".contains(it) }
 
 fun checkComposablePlacement(
   pkg: String,
@@ -82,19 +86,33 @@ fun checkTestFakePlacement(
 
 fun checkRawRunCatching(
   fileName: String,
-  sourceSet: String,
   content: String,
   lines: List<String>,
   relativePath: String,
   violations: MutableList<String>,
 ) {
-  if (!sourceSet.endsWith("Main")) return
   if (fileName == "RunSuspendCatching.kt") return
   if (!suspendPattern.containsMatchIn(content)) return
 
   lines.forEachIndexed { index, line ->
     if (rawRunCatchingPattern.containsMatchIn(line)) {
       violations += "$relativePath:${index + 1} — raw runCatching in suspend code. Use runSuspendCatching to avoid swallowing CancellationException."
+    }
+  }
+}
+
+// Matches whole lines, so a comment or a string that mentions one of the names is reported too.
+fun checkClassNames(
+  pkg: String,
+  lines: List<String>,
+  relativePath: String,
+  violations: MutableList<String>,
+) {
+  if (pkg.matchesAnySegment(testPackageSegments)) return
+
+  lines.forEachIndexed { index, line ->
+    if (line != logNameHelperLine && classNamePattern.containsMatchIn(line)) {
+      violations += "$relativePath:${index + 1} — class name taken at run time, R8 renames classes in the Android release. Use a constant; for an exception use Throwable.logName() or write the exception itself."
     }
   }
 }
@@ -236,7 +254,8 @@ tasks.register("checkConventions") {
           checkComposablePlacement(pkg, content, relativePath, violations)
           checkExpectDeclarationPlacement(pkg, content, relativePath, violations)
           checkTestFakePlacement(pkg, file.name, sourceSet, relativePath, violations)
-          checkRawRunCatching(file.name, sourceSet, content, lines, relativePath, violations)
+          checkRawRunCatching(file.name, content, lines, relativePath, violations)
+          checkClassNames(pkg, lines, relativePath, violations)
         }
       }
     }
