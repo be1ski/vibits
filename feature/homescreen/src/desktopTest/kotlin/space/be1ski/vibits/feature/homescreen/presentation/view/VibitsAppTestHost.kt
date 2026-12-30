@@ -107,6 +107,8 @@ fun AppContentForTest(
   startWithOnboarding: Boolean = false,
   modeSelection: Feature<ModeSelectionAction, ModeSelectionState, ModeSelectionEffect.Command, ModeSelectionEffect.Notification> =
     remember { RecordingFeature(ModeSelectionState()) },
+  justFinishedOnboarding: Boolean = false,
+  onHomeScreenShown: () -> Unit = {},
 ) {
   val config = remember { testConfig() }
   var showOnboarding by remember { mutableStateOf(startWithOnboarding) }
@@ -114,7 +116,7 @@ fun AppContentForTest(
   AppContent(
     appMode = appMode,
     showOnboarding = showOnboarding,
-    justFinishedOnboarding = false,
+    justFinishedOnboarding = justFinishedOnboarding,
     featuresState =
       FeaturesState(
         modeSelection = modeSelection,
@@ -122,7 +124,13 @@ fun AppContentForTest(
         app = features,
       ),
     config = config,
-    callbacks = AppContentCallbacks(onResetApp = {}, onThemeChanged = {}, onLanguageChanged = {}),
+    callbacks =
+      AppContentCallbacks(
+        onHomeScreenShown = onHomeScreenShown,
+        onResetApp = {},
+        onThemeChanged = {},
+        onLanguageChanged = {},
+      ),
   )
 }
 

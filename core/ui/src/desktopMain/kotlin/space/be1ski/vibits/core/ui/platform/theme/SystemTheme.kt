@@ -18,14 +18,9 @@ actual fun rememberSystemDarkTheme(): Boolean {
 
   LaunchedEffect(Unit) {
     while (true) {
+      isDark = withContext(Dispatchers.IO) { isSystemInDarkThemeDesktop() }
+      cachedDarkTheme = isDark
       delay(THEME_POLL_INTERVAL_MS)
-      val currentIsDark =
-        withContext(Dispatchers.IO) {
-          isSystemInDarkThemeDesktop()
-        }
-      if (currentIsDark != isDark) {
-        isDark = currentIsDark
-      }
     }
   }
 
