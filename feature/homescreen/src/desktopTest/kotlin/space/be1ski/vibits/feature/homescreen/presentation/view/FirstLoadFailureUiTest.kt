@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.core.elm.Feature
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -35,8 +36,11 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosRepository
+import space.be1ski.vibits.feature.memos.data.platform.createOfflineMemoStorage
 import space.be1ski.vibits.feature.memos.di.MemosDependencies
 import space.be1ski.vibits.feature.memos.di.createMemosFeature
+import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.DeleteMemoUseCase
@@ -44,6 +48,7 @@ import space.be1ski.vibits.feature.memos.domain.usecase.LoadCachedMemosUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.LoadMemosUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.UpdateMemoUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
@@ -58,6 +63,8 @@ import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsTestTags
 import space.be1ski.vibits.feature.sync.domain.test.FakeSyncEngine
 import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
+import java.io.File
+import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -123,20 +130,7 @@ class FirstLoadFailureUiTest {
           cachedMemosError = unreadable
           listMemosResult = Result.failure(unreadable)
         }
-      val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-      try {
-        val memos = createMemosFeature(offlineMemosDependencies(repository), AppMode.OFFLINE).also { it.launchIn(scope) }
-        val features =
-          AppFeatures(
-            app = RecordingFeature(AppState(appMode = AppMode.OFFLINE, periodStartDate = LocalDate(2026, 11, 30))),
-            memos = memos,
-            habits = RecordingFeature(HabitsState()),
-            settings = RecordingFeature(SettingsState()),
-            loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
-          )
-        setAppContentForTest(AppMode.OFFLINE, features, wideLayout)
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(AppShellTestTags.FIRST_LOAD_FAILURE).fetchSemanticsNodes().isNotEmpty() }
-
+      withFailedOfflineStart(repository, wideLayout) { memos ->
         onNodeWithText("Couldn't load your data").assertExists()
         onNodeWithText("Settings").assertHasClickAction()
         onNodeWithTag(AppShellTestTags.LOADING_SCREEN).assertDoesNotExist()
@@ -146,8 +140,17 @@ class FirstLoadFailureUiTest {
         waitForIdle()
         onNodeWithText("Couldn't load your data").assertExists()
         onNodeWithText("Retry").assertHasClickAction()
-      } finally {
-        scope.cancel()
+      }
+    }
+
+  @Test
+  fun `when memos json is an object of another shape at startup then the failure shows and not an empty app`() =
+    inBothLayouts { wideLayout ->
+      withMemosJson("""{"version":2,"items":[{"text":"two years of notes"}]}""") {
+        withFailedOfflineStart(OfflineMemosRepository(createOfflineMemoStorage()), wideLayout) {
+          onNodeWithText("Couldn't load your data").assertExists()
+          onNodeWithText("No habits configured yet.").assertDoesNotExist()
+        }
       }
     }
 
@@ -315,6 +318,30 @@ class FirstLoadFailureUiTest {
       onNodeWithText("No habits configured yet.").assertExists()
     }
 
+  private fun ComposeUiTest.withFailedOfflineStart(
+    repository: MemosRepository,
+    wideLayout: Boolean,
+    block: (Feature<MemosAction, MemosState, MemosEffect, Nothing>) -> Unit,
+  ) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    try {
+      val memos = createMemosFeature(offlineMemosDependencies(repository), AppMode.OFFLINE).also { it.launchIn(scope) }
+      val features =
+        AppFeatures(
+          app = RecordingFeature(AppState(appMode = AppMode.OFFLINE, periodStartDate = LocalDate(2026, 11, 30))),
+          memos = memos,
+          habits = RecordingFeature(HabitsState()),
+          settings = RecordingFeature(SettingsState()),
+          loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+        )
+      setAppContentForTest(AppMode.OFFLINE, features, wideLayout)
+      waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(AppShellTestTags.FIRST_LOAD_FAILURE).fetchSemanticsNodes().isNotEmpty() }
+      block(memos)
+    } finally {
+      scope.cancel()
+    }
+  }
+
   private fun ComposeUiTest.startApp(
     memosState: MemosState,
     appMode: AppMode = AppMode.ONLINE,
@@ -344,7 +371,26 @@ class FirstLoadFailureUiTest {
   }
 }
 
-private fun offlineMemosDependencies(repository: FakeMemosRepository): MemosDependencies {
+private fun withMemosJson(
+  content: String,
+  block: () -> Unit,
+) {
+  val originalHome = System.getProperty("user.home")
+  val home = createTempDirectory("vibits-offline-start").toFile()
+  val originalEnvironment = System.clearProperty("memos.env")
+  System.setProperty("user.home", home.path)
+  try {
+    File(home, "Documents/Vibits").mkdirs()
+    File(home, "Documents/Vibits/memos.json").writeText(content)
+    block()
+  } finally {
+    System.setProperty("user.home", originalHome)
+    if (originalEnvironment != null) System.setProperty("memos.env", originalEnvironment)
+    home.deleteRecursively()
+  }
+}
+
+private fun offlineMemosDependencies(repository: MemosRepository): MemosDependencies {
   val credentialsRepository = FakeCredentialsRepository()
   return MemosDependencies(
     loadMemos = LoadMemosUseCase(repository),
