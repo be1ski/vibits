@@ -1,5 +1,9 @@
 package space.be1ski.vibits.feature.auth.data
 
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import space.be1ski.vibits.core.platform.di.AppScope
 import space.be1ski.vibits.core.platform.storage.KeyValueStore
 import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
 import space.be1ski.vibits.feature.auth.domain.model.ServerUser
@@ -7,7 +11,10 @@ import space.be1ski.vibits.feature.auth.domain.repository.OnlineAccountStore
 import kotlin.time.Instant
 
 /** One value with three lines: address, name and creation time, the last one empty if it is unknown. */
-class OnlineAccountStoreImpl(
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+internal class OnlineAccountStoreImpl(
   private val store: KeyValueStore,
 ) : OnlineAccountStore {
   override fun load(): OnlineAccount? {
