@@ -35,7 +35,7 @@ internal class SyncLocalStore(
   /**
    * For a list request and a read of the memos after a failure, which no other function of this class guards.
    */
-  suspend fun ensureNotCleared() = write {}
+  suspend fun ensureNotCleared() = localWrites.ensureGeneration(generation)
 
   /**
    * The "Keep server" choice. Called before the server is asked: the conflict has already stored the server list,

@@ -39,9 +39,16 @@ class LocalWrites(
     block: suspend () -> R,
   ): R =
     mutex.withLock {
-      check(generation == expected) { "The online data was cleared during the sync" }
+      checkGeneration(expected)
       transaction(block)
     }
+
+  /**
+   * The check of [inGeneration] alone. Without a transaction it also works when the database can only be read.
+   */
+  suspend fun ensureGeneration(expected: Int) = mutex.withLock { checkGeneration(expected) }
+
+  private fun checkGeneration(expected: Int) = check(generation == expected) { "The online data was cleared during the sync" }
 
   /**
    * @param afterwards changes the credentials that belong to the data. It runs after the commit, a process that dies

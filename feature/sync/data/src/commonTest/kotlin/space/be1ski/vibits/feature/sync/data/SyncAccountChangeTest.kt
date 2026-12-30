@@ -17,6 +17,7 @@ import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
 import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -118,6 +119,26 @@ class SyncAccountChangeTest {
       assertNull(result.memos)
       assertEquals("The online data was cleared during the sync", result.exception?.message)
       assertEquals(listOf("note of B"), device.memos.cachedMemos().map { it.content })
+    }
+
+  @Test
+  fun `when nothing can be written after an accepted CREATE and nothing was cleared then the failed sync reports the memos`() =
+    runTest {
+      var isDiskFull = false
+      val transaction =
+        object : LocalTransaction {
+          override suspend fun <R> invoke(block: suspend () -> R): R = if (isDiskFull) error("disk full") else block()
+        }
+      val server = FakeMemosServer(memoOfA)
+      val device = SyncDevice(server, localWrites = LocalWrites(transaction), credentials = FakeCredentialsRepository(accountA))
+      device.memos.createMemo("unsent note of A")
+      server.beforeCreateReturns = { isDiskFull = true }
+
+      val result = assertIs<SyncResult.Error>(device.engine.performSync())
+
+      assertEquals("disk full", result.exception?.message)
+      assertEquals(listOf("CREATE unsent note of A"), server.acceptedWrites)
+      assertEquals(setOf("note of A", "unsent note of A"), result.memos?.map { it.content }?.toSet())
     }
 
   @Test
