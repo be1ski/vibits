@@ -38,20 +38,20 @@ class DemoMemosRepository : MemosRepository {
   }
 
   override suspend fun updateMemo(
-    name: String,
+    memo: Memo,
     content: String,
   ): Memo {
     ensureInitialized()
     val now = Clock.System.now()
-    val index = memos.indexOfFirst { it.name == name }
+    val index = memos.indexOfFirst { it.name == memo.name }
     return if (index >= 0) {
       val updated = memos[index].copy(content = content, updateTime = now)
       memos[index] = updated
       updated
     } else {
-      val memo = Memo(name = name, content = content, createTime = now, updateTime = now)
-      memos.add(0, memo)
-      memo
+      val added = Memo(name = memo.name, content = content, createTime = now, updateTime = now)
+      memos.add(0, added)
+      added
     }
   }
 
@@ -71,8 +71,9 @@ class DemoMemosRepository : MemosRepository {
     return memo
   }
 
-  override suspend fun deleteMemo(name: String) {
+  override suspend fun deleteMemo(memo: Memo): String {
     ensureInitialized()
-    memos.removeAll { it.name == name }
+    memos.removeAll { it.name == memo.name }
+    return memo.name
   }
 }

@@ -37,7 +37,7 @@ internal val configWarningReducer: Reducer<HabitsAction.ConfigWarning, HabitsSta
             pendingConfigMemo = null,
           )
         }
-        command(HabitsEffect.UpdateMemo(existingMemo.name, content))
+        command(HabitsEffect.UpdateMemo(existingMemo, content))
       }
 
       is HabitsAction.ConfigWarning.CreateNewConfigInstead -> {

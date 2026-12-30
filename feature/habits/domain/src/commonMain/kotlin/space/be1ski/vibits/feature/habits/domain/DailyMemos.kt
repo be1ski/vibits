@@ -25,6 +25,7 @@ fun buildDayStatuses(
  *
  * A new mark goes to the main memo. A removed one leaves every memo of the date that has it done, or it would still show.
  * Only the single memo of a date is deleted, when nothing but its header is left.
+ * Once all changes are carried out the same marks change nothing more, so marks can be sent until that is the case.
  */
 fun dailyMemoChanges(
   memos: List<Memo>,
@@ -33,8 +34,9 @@ fun dailyMemoChanges(
 ): List<DailyMemoChange> {
   val dailyMemos = ExtractDailyMemosUseCase.forDate(memos, date)
   val done = doneHabitTags(dailyMemos)
-  val removed = marks.filterValues { selected -> !selected }
-  val added = marks.filter { (tag, selected) -> selected && tag !in done }
+  val readable = marks.filterKeys { isReadBack(it, date) }
+  val removed = readable.filterValues { selected -> !selected }
+  val added = readable.filter { (tag, selected) -> selected && tag !in done }
   if (dailyMemos.isEmpty()) {
     return if (added.isEmpty()) emptyList() else listOf(DailyMemoChange.Create(setHabitMarks(emptyDailyContent(date), added)))
   }
@@ -47,5 +49,11 @@ fun dailyMemoChanges(
     }
   }
 }
+
+/** A tag that the parser reads as another one or not at all, like `#habits/` alone, would be added anew each time. */
+private fun isReadBack(
+  tag: HabitTag,
+  date: LocalDate,
+): Boolean = extractDoneHabitTags(emptyDailyContent(date) + tag) == setOf(tag)
 
 private fun doneHabitTags(dailyMemos: List<Memo>): Set<HabitTag> = dailyMemos.flatMap { extractDoneHabitTags(it.content) }.toSet()

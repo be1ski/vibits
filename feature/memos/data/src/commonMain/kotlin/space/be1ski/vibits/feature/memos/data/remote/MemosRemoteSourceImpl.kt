@@ -45,9 +45,9 @@ internal class MemosRemoteSourceImpl(
     credentials: Credentials,
     name: String,
     content: String,
-  ): Memo {
+  ): Memo? {
     val (baseUrl, token) = credentials.requireFilled()
-    return MemoMapper.toDomain(memosApi.updateMemo(baseUrl, token, name, content))
+    return memosApi.updateMemo(baseUrl, token, name, content)?.let(MemoMapper::toDomain)
   }
 
   override suspend fun deleteMemo(

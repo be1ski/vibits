@@ -21,6 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -66,7 +67,7 @@ class OfflineFirstMemosRepositoryTest {
       val cache = FakeMemoCache(listOf(stored))
       val repository = repository(cache)
 
-      val memo = repository.updateMemoLocally("memos/1", "Updated content")
+      val memo = repository.updateMemoLocally(Memo("memos/1", "Text in the editor"), "Updated content")
 
       assertEquals("memos/1", memo.name)
       assertEquals("Updated content", memo.content)
@@ -75,6 +76,7 @@ class OfflineFirstMemosRepositoryTest {
       assertEquals(SyncOperationType.UPDATE, operation.type)
       assertEquals("memos/1", operation.memoName)
       assertEquals("Updated content", operation.content)
+      assertEquals("Text in the editor", operation.baseContent)
       assertEquals(operation.createdAt, memo.updateTime)
       assertEquals(listOf(stored), cache.readMemos())
       assertEquals(listOf(memo), repository.getCachedMemos())
@@ -86,10 +88,12 @@ class OfflineFirstMemosRepositoryTest {
       val cache = FakeMemoCache(listOf(stored))
       val repository = repository(cache)
 
-      repository.deleteMemoLocally("memos/1")
+      repository.deleteMemoLocally(Memo("memos/1", "Text on the card"))
 
       val operation = queue.operations.single()
       assertEquals(SyncOperationType.DELETE, operation.type)
+      assertEquals("Text on the card", operation.baseContent)
+      assertNull(operation.content)
       assertEquals("memos/1", operation.memoName)
       assertEquals(listOf(stored), cache.readMemos())
       assertEquals(emptyList(), repository.getCachedMemos())
@@ -106,13 +110,13 @@ class OfflineFirstMemosRepositoryTest {
         queue.updateStatus(queue.operations.last().id, status)
         val queuedBefore = queue.operations.toList()
 
-        val updated = repository.updateMemoLocally(memo.name, "Second text")
+        val updated = repository.updateMemoLocally(memo.copy(content = "First text"), "Second text")
 
         assertEquals("Second text", updated.content)
         assertEquals(memo.createTime, updated.createTime)
         assertEquals(listOf("Other edit", "Second text"), repository.getCachedMemos().map { it.content })
 
-        repository.deleteMemoLocally(memo.name)
+        repository.deleteMemoLocally(memo.copy(content = "Second text"))
 
         assertEquals(listOf("Other edit"), repository.getCachedMemos().map { it.content })
         assertEquals(queuedBefore, queue.operations.take(2))
@@ -132,7 +136,7 @@ class OfflineFirstMemosRepositoryTest {
       queue.updateStatus(queue.operations.single().id, SyncOperationStatus.FAILED)
       cache.upsertMemo(memo)
 
-      repository.deleteMemoLocally(memo.name)
+      repository.deleteMemoLocally(memo.copy(content = "Rejected"))
 
       assertEquals(listOf(SyncOperationType.CREATE, SyncOperationType.DELETE), queue.operations.map { it.type })
       assertEquals(listOf(memo), cache.readMemos())
@@ -140,13 +144,42 @@ class OfflineFirstMemosRepositoryTest {
     }
 
   @Test
-  fun `when updateMemoLocally with non-existing memo then uses current time for createTime`() =
+  fun `when the marks of a day went to another memo then an edit of the card they had is cached with its date`() =
     runTest {
-      val memo = repository().updateMemoLocally("memos/new", "Content")
+      val cache = FakeMemoCache()
+      val repository = repository(cache)
+      repository.queueMarks(DAY, mapOf("#habits/a" to true), isDeleteConfirmed = false)
+      val card = repository.getCachedMemos().single()
+      cache.upsertMemo(dailyMemo("b"))
+      assertEquals(listOf("ab"), repository.getCachedMemos().marks())
 
-      assertNotNull(memo.createTime)
-      assertEquals(memo.createTime, memo.updateTime)
-      assertEquals(SyncOperationType.UPDATE, queue.operations.single().type)
+      val edited = repository.updateMemoLocally(card, dailyText("a") + "slept well\n")
+
+      assertEquals(card.name to card.createTime, edited.name to edited.createTime)
+      assertEquals(listOf(dailyMemo("b"), card), cache.readMemos())
+    }
+
+  @Test
+  fun `when a new name was rolled back and only marks have the old one then an update of the open memo has the old name`() =
+    runTest {
+      val localWrites = LocalWrites(FakeLocalTransaction)
+      val repository = OfflineFirstMemosRepository(FakeMemoCache(), queue, localWrites)
+      repository.queueMarks(DAY, mapOf("#habits/a" to true), isDeleteConfirmed = false)
+      val opened = repository.getCachedMemos().single()
+      queue.updateStatus(queue.operations.single().id, SyncOperationStatus.IN_PROGRESS)
+      repository.queueMarks(DAY, mapOf("#habits/a" to false), isDeleteConfirmed = true)
+      assertEquals(emptyList(), repository.getCachedMemos())
+      assertFailsWith<IllegalStateException> {
+        localWrites {
+          localWrites.rememberNewName(opened.name, "memos/new")
+          error("disk I/O error, not committed")
+        }
+      }
+
+      val updated = repository.updateMemoLocally(opened, "Edited")
+
+      assertEquals(opened.name, updated.name)
+      assertEquals(SyncOperationType.UPDATE to opened.name, queue.operations.last().let { it.type to it.memoName })
     }
 
   @Test
@@ -154,7 +187,7 @@ class OfflineFirstMemosRepositoryTest {
     runTest {
       val cache = FakeMemoCache(listOf(Memo("memos/other1", "Other 1"), stored, Memo("memos/other2", "Other 2")))
 
-      val memo = repository(cache).updateMemoLocally("memos/1", "Updated")
+      val memo = repository(cache).updateMemoLocally(stored, "Updated")
 
       assertEquals(june, memo.createTime)
       assertEquals("Updated", memo.content)
@@ -163,7 +196,7 @@ class OfflineFirstMemosRepositoryTest {
   @Test
   fun `when neither the cache nor the queue keeps anything then an update still returns the new text`() =
     runTest {
-      val memo = repository(CacheWithoutStorage, QueueWithoutStorage).updateMemoLocally("memos/1", "Edited")
+      val memo = repository(CacheWithoutStorage, QueueWithoutStorage).updateMemoLocally(stored, "Edited")
 
       assertEquals("memos/1", memo.name)
       assertEquals("Edited", memo.content)
@@ -173,9 +206,9 @@ class OfflineFirstMemosRepositoryTest {
   fun `when a memo with a queued DELETE is updated then it has its old create time as in the view`() =
     runTest {
       val repository = repository(FakeMemoCache(listOf(stored)))
-      repository.deleteMemoLocally("memos/1")
+      repository.deleteMemoLocally(stored)
 
-      val memo = repository.updateMemoLocally("memos/1", "Edited")
+      val memo = repository.updateMemoLocally(stored, "Edited")
 
       assertEquals(june, memo.createTime)
       assertEquals(listOf(memo), repository.getCachedMemos())
@@ -227,7 +260,7 @@ class OfflineFirstMemosRepositoryTest {
       val deleteGate = CompletableDeferred<Unit>()
       val repository = repository(queue = GatedQueue(queue, deleteGate))
 
-      launch { repository.deleteMemoLocally("memos/1") }
+      launch { repository.deleteMemoLocally(stored) }
       runCurrent()
       val check = async { repository.hasUnsentChanges() }
       runCurrent()
@@ -267,6 +300,21 @@ class OfflineFirstMemosRepositoryTest {
         assertEquals(operations, queue.operations.toList(), "$status")
         assertEquals(0, afterwardsCalls, "$status")
       }
+    }
+
+  @Test
+  fun `when marks wait then clearOnlineDataIfSent changes nothing`() =
+    runTest {
+      val cache = FakeMemoCache(listOf(stored))
+      val repository = repository(cache)
+      repository.queueMarks(DAY, mapOf("#habits/a" to true), isDeleteConfirmed = false)
+      val waiting = queue.operations.toList()
+      assertEquals(listOf(SyncOperationType.MARKS), waiting.map { it.type })
+
+      assertFalse(repository.clearOnlineDataIfSent(afterwards = {}))
+
+      assertEquals(listOf(stored), cache.readMemos())
+      assertEquals(waiting, queue.operations.toList())
     }
 
   @Test
@@ -344,8 +392,4 @@ class OfflineFirstMemosRepositoryTest {
     name: String,
     content: String?,
   ) = SyncOperation(id = id, type = type, memoName = name, content = content, createdAt = july)
-
-  private object QueueWithoutStorage : SyncQueueRepository by FakeSyncQueueRepository() {
-    override suspend fun addOperation(operation: SyncOperation) = Unit
-  }
 }

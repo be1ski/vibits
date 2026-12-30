@@ -19,6 +19,7 @@ kotlin {
         implementation(projects.core.platform)
         implementation(projects.core.utils)
         implementation(projects.feature.auth.domain)
+        implementation(projects.feature.habits.domain)
         implementation(projects.feature.memos.domain)
         implementation(projects.feature.sync.domain)
         implementation(libs.kotlinx.atomicfu)
@@ -30,7 +31,6 @@ kotlin {
     commonTest {
       dependencies {
         implementation(projects.feature.auth.domain.testing)
-        implementation(projects.feature.habits.domain)
         implementation(projects.feature.memos.domain.testing)
         implementation(projects.feature.mode.domain.testing)
         implementation(projects.feature.onboarding.domain.testing)

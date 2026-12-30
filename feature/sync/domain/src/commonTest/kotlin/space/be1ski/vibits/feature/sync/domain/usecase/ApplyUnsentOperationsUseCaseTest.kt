@@ -1,11 +1,16 @@
 package space.be1ski.vibits.feature.sync.domain.usecase
 
+import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.feature.habits.domain.model.HabitTag
+import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.sync.domain.model.DayMarks
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 class ApplyUnsentOperationsUseCaseTest {
@@ -34,10 +39,10 @@ class ApplyUnsentOperationsUseCaseTest {
   }
 
   @Test
-  fun `when the updated memo has no create time then it gets the time of the operation`() {
+  fun `when the updated memo has no create time then it still has none`() {
     val view = ApplyUnsentOperationsUseCase(listOf(stored.copy(createTime = null)), listOf(update("Edited", july)))
 
-    assertEquals(listOf(Memo(name = "memos/1", content = "Edited", createTime = july, updateTime = july)), view)
+    assertEquals(listOf(Memo(name = "memos/1", content = "Edited", createTime = null, updateTime = july)), view)
   }
 
   @Test
@@ -134,6 +139,103 @@ class ApplyUnsentOperationsUseCaseTest {
     assertEquals(listOf(stored.copy(content = "Edited", updateTime = july)), view)
   }
 
+  // ========== Marks ==========
+
+  private val day = Memo(name = "memos/day", content = "#habits/daily 2026-12-30\n\n#habits/a\n", createTime = june, updateTime = june)
+
+  @Test
+  fun `when marks are unsent and the day has a memo of another name then that memo has them`() {
+    val view = ApplyUnsentOperationsUseCase(listOf(day, neighbour), listOf(marks(july, "#habits/b" to true, "#habits/a" to false)))
+
+    assertEquals(listOf(day.copy(content = "#habits/daily 2026-12-30\n\n#habits/b\n", updateTime = july), neighbour), view)
+  }
+
+  @Test
+  fun `when marks are unsent and the day has no memo then there is one with the name and the time of the operation`() {
+    val view = ApplyUnsentOperationsUseCase(listOf(neighbour), listOf(marks(july, "#habits/a" to true, name = "memos/marks")))
+
+    val created = Memo(name = "memos/marks", content = "#habits/daily 2026-12-30\n\n#habits/a\n", createTime = july, updateTime = july)
+    assertEquals(listOf(neighbour, created), view)
+  }
+
+  @Test
+  fun `when unsent marks clear the last mark then the memo of the day goes`() {
+    assertEquals(listOf(neighbour), ApplyUnsentOperationsUseCase(listOf(day, neighbour), listOf(marks(july, "#habits/a" to false))))
+  }
+
+  @Test
+  fun `when marks stand before and after an UPDATE of the text then only the later ones are added to its text`() {
+    val operations =
+      listOf(
+        marks(july, "#habits/b" to true),
+        update("#habits/daily 2026-12-30\n\nedited\n", august, name = "memos/day"),
+        marks(september, "#habits/c" to true),
+      )
+
+    val view = ApplyUnsentOperationsUseCase(listOf(day), operations)
+
+    assertEquals(listOf(day.copy(content = "#habits/daily 2026-12-30\n\nedited\n#habits/c\n", updateTime = september)), view)
+  }
+
+  @Test
+  fun `when marks stand before and after a DELETE of the day then a new memo has only the later ones`() {
+    val operations =
+      listOf(
+        marks(july, "#habits/b" to true, name = "memos/first"),
+        delete(august, name = "memos/day"),
+        marks(september, "#habits/c" to true, name = "memos/second"),
+      )
+
+    val view = ApplyUnsentOperationsUseCase(listOf(day), operations)
+
+    val created =
+      Memo(name = "memos/second", content = "#habits/daily 2026-12-30\n\n#habits/c\n", createTime = september, updateTime = september)
+    assertEquals(listOf(created), view)
+  }
+
+  @Test
+  fun `when a DELETE is taken back by an edit of its memo then marks between them stay with that memo`() {
+    val older = day.copy(name = "memos/deleted", createTime = june - 1.hours)
+    val operations =
+      listOf(
+        delete(july, name = older.name),
+        marks(august, "#habits/c" to true),
+        update("Edited", september, name = older.name),
+      )
+
+    val view = ApplyUnsentOperationsUseCase(listOf(older, day), operations)
+
+    assertEquals(setOf(older.copy(content = "Edited", updateTime = september), day), view.toSet())
+  }
+
+  @Test
+  fun `when marks created the day and its text is edited then the memo keeps the time of the marks`() {
+    val operations =
+      listOf(
+        marks(july, "#habits/a" to true, name = "memos/marks"),
+        update("#habits/daily 2026-12-30\n\nedited\n", august, name = "memos/marks"),
+      )
+
+    val view = ApplyUnsentOperationsUseCase(emptyList(), operations)
+
+    val edited = Memo(name = "memos/marks", content = "#habits/daily 2026-12-30\n\nedited\n", createTime = july, updateTime = august)
+    assertEquals(listOf(edited), view)
+  }
+
+  @Test
+  fun `when marks cannot be read, have no name or were sent then they change nothing`() {
+    val operations =
+      listOf(
+        operation(SyncOperationType.MARKS, name = "memos/marks", content = "not marks", createdAt = july),
+        operation(SyncOperationType.MARKS, name = "memos/marks", content = null, createdAt = july),
+        marks(july, "#habits/b" to true, name = null),
+        marks(july, "#habits/b" to true).copy(status = SyncOperationStatus.SYNCED),
+        marks(july, "#habits/b" to true).copy(status = SyncOperationStatus.FAILED),
+      )
+
+    assertEquals(listOf(day), ApplyUnsentOperationsUseCase(listOf(day), operations))
+  }
+
   @Test
   fun `when a name is in the list twice then only the last memo is left`() {
     val view = ApplyUnsentOperationsUseCase(listOf(stored, neighbour, stored.copy(content = "Shifted page")), emptyList())
@@ -158,6 +260,12 @@ class ApplyUnsentOperationsUseCaseTest {
     createdAt: Instant,
     name: String = "memos/1",
   ) = operation(SyncOperationType.DELETE, name, null, createdAt)
+
+  private fun marks(
+    createdAt: Instant,
+    vararg marks: Pair<HabitTag, IsSelected>,
+    name: String? = "memos/marks",
+  ) = operation(SyncOperationType.MARKS, name, DayMarks(LocalDate(2026, 12, 30), marks.toMap()).toContent(), createdAt)
 
   private fun operation(
     type: SyncOperationType,

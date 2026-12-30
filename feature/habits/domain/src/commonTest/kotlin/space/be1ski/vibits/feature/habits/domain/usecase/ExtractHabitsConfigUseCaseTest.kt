@@ -155,6 +155,18 @@ class ExtractHabitsConfigUseCaseTest {
   }
 
   @Test
+  fun `when memoOf called then returns the last config memo of exactly that date`() {
+    val memos =
+      listOf("2024-01-14T10:00:00Z", "2024-01-15T09:00:00Z", "2024-01-15T18:00:00Z", "2024-01-17T10:00:00Z").map { time ->
+        createMemo(content = "#habits/config\n\n$time | #habits/a", createTime = KtInstant.parse(time))
+      }
+    val entries = ExtractHabitsConfigUseCase(memos, TimeZone.UTC)
+
+    assertEquals(memos[2], ExtractHabitsConfigUseCase.memoOf(entries, LocalDate(2024, 1, 15)))
+    assertNull(ExtractHabitsConfigUseCase.memoOf(entries, LocalDate(2024, 1, 16)))
+  }
+
+  @Test
   fun `when config has duplicate habits then deduplicates by tag`() {
     val memo =
       createMemo(

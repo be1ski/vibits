@@ -10,6 +10,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import space.be1ski.vibits.feature.memos.data.room.MIGRATION_2_3
+import space.be1ski.vibits.feature.memos.data.room.MIGRATION_3_4
 import space.be1ski.vibits.feature.memos.data.room.MemoDatabase
 import space.be1ski.vibits.feature.memos.data.room.MemoDatabaseConstructor
 import space.be1ski.vibits.feature.memos.data.room.MemoEntity
@@ -21,7 +22,13 @@ import space.be1ski.vibits.feature.sync.data.LocalWrites
 import space.be1ski.vibits.feature.sync.data.NEW_MEMO_NAME
 import space.be1ski.vibits.feature.sync.data.SyncDevice
 import space.be1ski.vibits.feature.sync.data.SyncQueueRepositoryImpl
-import space.be1ski.vibits.feature.sync.domain.model.ConflictType
+import space.be1ski.vibits.feature.sync.data.keepLocal
+import space.be1ski.vibits.feature.sync.data.questions
+import space.be1ski.vibits.feature.sync.data.settledMemos
+import space.be1ski.vibits.feature.sync.data.syncedMemos
+import space.be1ski.vibits.feature.sync.data.textsByName
+import space.be1ski.vibits.feature.sync.data.updateMemo
+import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -34,7 +41,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 private const val OLD_NAME = "local_1735550000000_123456789"
-private const val SCHEMA_VERSION_2 = "/space.be1ski.vibits.feature.memos.data.room.MemoDatabase/2.json"
+private const val SCHEMAS = "/space.be1ski.vibits.feature.memos.data.room.MemoDatabase"
 
 class MemoNamesMigrationTest {
   private val directory = createTempDirectory("vibits-names-migration").toFile()
@@ -169,7 +176,7 @@ class MemoNamesMigrationTest {
         val storedDate = Instant.parse("2026-11-01T21:30:00Z")
         val notes = server.memos.filter { it.name != "memos/1" }
         assertEquals(listOf("card" to storedDate, "queued" to storedDate), notes.map { it.content to it.createTime }.sortedBy { it.first })
-        assertEquals(server.memos.textsByName(), result.syncedMemos.textsByName())
+        assertEquals(server.memos.textsByName(), result.memos.textsByName())
         assertEquals(emptyList(), database.syncOperationDao().getAll())
       }
     }
@@ -214,7 +221,7 @@ class MemoNamesMigrationTest {
         assertTables(listOf(noteCard.copy(name = name)), operations.map { it.copy(memoName = name) }, "$operations")
 
         val expected = mapOf("memos/1" to "ordinary, edited", name to "note")
-        repeat(2) { assertEquals(expected, assertIs<SyncResult.Success>(device.engine.performSync()).syncedMemos.textsByName()) }
+        repeat(2) { assertEquals(expected, device.syncedMemos().textsByName()) }
         assertEquals(listOf("UPDATE memos/1 ordinary, edited"), server.acceptedWrites)
       }
     }
@@ -247,20 +254,17 @@ class MemoNamesMigrationTest {
     }
 
   @Test
-  fun `when the answer to a migrated CREATE is lost and the second fetch fails then the view has the text of the operation`() =
+  fun `when the answer to a migrated CREATE is lost then the cache and the view have the text of the operation`() =
     runTest {
       val server = serverWithOrdinaryMemo()
       val device = migrate(listOf(noteCard.copy(content = "edited")), listOf(create, update), server)
       val expected = mapOf("memos/1" to "ordinary, edited", newName() to "edited")
       server.beforeCreateReturns = { throw RuntimeException("answer lost") }
-      server.beforeListReturns = { server.listFailure = { RuntimeException("connection lost") } }
 
-      val result = assertIs<SyncResult.Error>(device.engine.performSync())
+      assertEquals(expected, device.syncedMemos().textsByName())
 
-      assertEquals("connection lost", result.exception?.message)
-      assertEquals(listOf("SYNCED", "SYNCED"), database.syncOperationDao().getAll().map { it.status })
+      assertEquals(emptyList(), database.syncOperationDao().getAll())
       assertEquals(expected, database.memoDao().loadAll().associate { it.name to it.content })
-      assertEquals(expected, result.memos?.textsByName())
       assertEquals(expected, server.memos.textsByName())
     }
 
@@ -275,9 +279,7 @@ class MemoNamesMigrationTest {
       val device = migrate(listOf(serverCard), listOf(interrupted), server)
       assertTables(listOf(serverCard), listOf(interrupted.copy(type = "UPDATE")))
 
-      val result = assertIs<SyncResult.Success>(device.engine.performSync())
-
-      assertEquals(mapOf("memos/1" to "ordinary, edited", "memos/server" to "note"), result.syncedMemos.textsByName())
+      assertEquals(mapOf("memos/1" to "ordinary, edited", "memos/server" to "note"), device.syncedMemos().textsByName())
       assertEquals(emptyList(), database.syncOperationDao().getAll())
     }
 
@@ -290,13 +292,12 @@ class MemoNamesMigrationTest {
       val device = migrate(listOf(serverCard), listOf(interrupted), server)
       assertTables(listOf(serverCard), listOf(interrupted.copy(type = "UPDATE")))
 
-      val conflict = assertIs<SyncResult.Conflict>(device.engine.performSync()).conflicts.single()
+      val conflict = device.questions().single()
 
-      assertEquals(ConflictType.SERVER_NEWER, conflict.conflictType)
       assertEquals("newer text" to "sent text", conflict.localMemo?.content to conflict.serverMemo?.content)
       assertEquals(tenOClock, conflict.operation.createdAt.toEpochMilliseconds())
       assertEquals(conflict.serverMemo?.createTime, conflict.localMemo?.createTime)
-      assertEquals(emptyList(), server.acceptedWrites)
+      assertEquals(listOf("UPDATE memos/1 ordinary, edited"), server.triedWrites)
     }
 
   @Test
@@ -327,7 +328,7 @@ class MemoNamesMigrationTest {
       val result = assertIs<SyncResult.Success>(editedCopy.engine.performSync())
 
       assertEquals(listOf("edited", "note", "ordinary, edited"), server.memos.map { it.content }.sorted())
-      assertEquals(server.memos.textsByName(), result.syncedMemos.textsByName())
+      assertEquals(server.memos.textsByName(), result.memos.textsByName())
     }
 
   @Test
@@ -404,11 +405,11 @@ class MemoNamesMigrationTest {
 
       fun nameOf(operationId: String): String = names.getValue(operationId).orEmpty()
 
-      val conflicts = assertIs<SyncResult.Conflict>(device.engine.performSync()).conflicts
+      val conflicts = device.questions()
       assertEquals(setOf<String?>(nameOf("update-6"), "memos/server"), conflicts.map { it.operation.memoName }.toSet())
-      assertEquals(emptyList(), server.acceptedWrites)
+      assertEquals(emptyList(), server.memos.filter { it.content in setOf("without a card and a CREATE", "newer text") })
 
-      val result = assertIs<SyncResult.Success>(device.engine.forceLocalSync())
+      val memos = device.keepLocal(conflicts).settledMemos()
 
       val recreated = server.memos.single { it.content == "without a card and a CREATE" }
       assertTrue(NEW_MEMO_NAME.matches(recreated.name), recreated.name)
@@ -427,7 +428,7 @@ class MemoNamesMigrationTest {
         )
       assertEquals(sent, server.memos.textsByName())
       assertEquals(sent.size, server.memos.size)
-      assertEquals(sent + (nameOf("create-4") to "rejected"), result.syncedMemos.textsByName())
+      assertEquals(sent + (nameOf("create-4") to "rejected"), memos.textsByName())
       assertEquals(
         listOf(
           "CREATE before the edit",
@@ -440,6 +441,7 @@ class MemoNamesMigrationTest {
           "CREATE without an operation",
           "DELETE memos/2",
           "UPDATE memos/1 ordinary, edited",
+          "UPDATE memos/2 overridden by the DELETE",
           "UPDATE memos/server newer text",
           "UPDATE ${nameOf("create-5")} without a card, edited",
         ).sorted(),
@@ -467,6 +469,75 @@ class MemoNamesMigrationTest {
       assertEquals(listOf("CREATE", new.name, "PENDING"), listOf(waiting.type, waiting.memoName, waiting.status))
     }
 
+  @Test
+  fun `when a version 3 file is opened then its rows are unchanged, have no base, and new operations are kept next to them`() =
+    runTest {
+      val cards = listOf(card("memos/2", "no dates", null, null), card("memos/3", "note", dayBefore, tenOClock))
+      val operations =
+        listOf(
+          operation("op-1", "CREATE", "memos/new", "new", tenOClock),
+          operation("op-2", "UPDATE", "memos/3", "edited, the clock was set back", nineOClock).copy(status = "IN_PROGRESS"),
+          operation("op-3", "DELETE", "memos/2", null, tenOClock),
+          operation("op-4", "UPDATE", "memos/4", "rejected", tenOClock).copy(status = "FAILED"),
+          operation("op-5", "CREATE", null, "no name, sent", tenOClock).copy(status = "SYNCED"),
+        )
+
+      migrate(cards, operations, version = 3)
+
+      assertTables(cards, operations)
+      val withBase = operation("op-6", "UPDATE", "memos/3", "edited again", fiveMinutesLater).copy(baseContent = "edited")
+      val marks = operation("op-7", "MARKS", "memos/day", """{"date":"2026-11-02","marks":{"#habits/a":true}}""", tenMinutesLater)
+      database.syncOperationDao().upsert(withBase)
+      database.syncOperationDao().upsert(marks)
+
+      database.close()
+      opened = openDatabase()
+
+      assertTables(cards, operations + withBase + marks)
+    }
+
+  // ========== Changes of version 3 in a sync ==========
+
+  @Test
+  fun `when an edit without a base is of a missing memo then the sync asks and each answer settles it`() =
+    runTest {
+      listOf(ConflictChoice.KEEP_LOCAL to listOf("edited"), ConflictChoice.KEEP_SERVER to emptyList()).forEach { (choice, texts) ->
+        val server = serverWithOrdinaryMemo()
+        val edit = operation("op-edit", "UPDATE", "memos/2", "edited", tenOClock)
+        val device = migrate(listOf(card("memos/2", "note", dayBefore, dayBefore)), listOf(edit), server, version = 3)
+        val questions = device.questions()
+        assertEquals(listOf("edited" to null), questions.map { it.localMemo?.content to it.serverMemo })
+
+        val memos = device.engine.resolveConflicts(questions, choice).settledMemos()
+
+        val storedDate = Instant.parse("2026-11-01T21:30:00Z")
+        assertEquals(texts.map { it to storedDate }, memos.filter { it.name != "memos/1" }.map { it.content to it.createTime })
+        assertEquals(server.memos.textsByName(), memos.textsByName())
+        assertEquals(emptyList(), database.syncOperationDao().getAll())
+      }
+    }
+
+  @Test
+  fun `when an edit without a base is in conflict and the memo is edited again then the question is still about the old edit`() =
+    runTest {
+      listOf("after Cancel" to true, "before the first load" to false).forEach { (description, isAskedBefore) ->
+        val server = serverWithOrdinaryMemo(memo("memos/2", "web", tenMinutesLater))
+        val edit = operation("op-edit", "UPDATE", "memos/2", "edited", tenOClock)
+        val device = migrate(listOf(card("memos/2", "note", dayBefore, dayBefore)), listOf(edit), server, version = 3)
+        if (isAskedBefore) device.questions()
+        device.memos.updateMemo("memos/2", "edited again")
+
+        val question = device.questions().single()
+
+        assertEquals("op-edit", question.operation.id, description)
+        assertEquals(2, question.operationIds.size, description)
+        assertEquals("edited" to "web", question.localMemo?.content to question.serverMemo?.content, description)
+        assertEquals("web", server.memos.textsByName()["memos/2"], description)
+        assertEquals("edited again", device.keepLocal(listOf(question)).settledMemos().textsByName()["memos/2"], description)
+        assertEquals("edited again", server.memos.textsByName()["memos/2"], description)
+      }
+    }
+
   /** @property texts of the CREATEs that replace the card: that of the card, then that of the queue if it is another */
   private class Case(
     val description: String,
@@ -475,15 +546,16 @@ class MemoNamesMigrationTest {
     vararg val texts: String,
   )
 
-  /** Opens a new file of version 2 with these rows and the ordinary ones. */
+  /** Opens a new file of an old version with these rows and the ordinary ones. */
   private suspend fun migrate(
     cards: List<MemoEntity>,
     operations: List<SyncOperationEntity>,
     server: FakeMemosServer = FakeMemosServer(),
+    version: Int = 2,
   ): SyncDevice {
     opened?.close()
     files += 1
-    createVersion2File(listOf(ordinaryCard) + cards, listOf(ordinaryUpdate) + operations)
+    createFile(version, listOf(ordinaryCard) + cards, listOf(ordinaryUpdate) + operations)
     opened = openDatabase()
     // The first query opens the file.
     database.memoDao().loadAll()
@@ -527,15 +599,16 @@ class MemoNamesMigrationTest {
   private fun openDatabase(): MemoDatabase =
     Room
       .databaseBuilder<MemoDatabase>(name = currentFile().path, factory = MemoDatabaseConstructor::initialize)
-      .addMigrations(MIGRATION_2_3)
+      .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
       .setDriver(ReverseUnorderedSelectsDriver())
       .build()
 
-  private fun createVersion2File(
+  private fun createFile(
+    version: Int,
     cards: List<MemoEntity>,
     operations: List<SyncOperationEntity>,
   ) {
-    val schema = Json.parseToJsonElement(checkNotNull(javaClass.getResource(SCHEMA_VERSION_2)).readText()).jsonObject
+    val schema = Json.parseToJsonElement(checkNotNull(javaClass.getResource("$SCHEMAS/$version.json")).readText()).jsonObject
     val database = schema.getValue("database").jsonObject
     val connection = BundledSQLiteDriver().open(currentFile().path)
     database.getValue("entities").jsonArray.map { it.jsonObject }.forEach { entity ->
@@ -548,7 +621,7 @@ class MemoNamesMigrationTest {
       )
     }
     database.getValue("setupQueries").jsonArray.forEach { connection.execSQL(it.jsonPrimitive.content) }
-    connection.execSQL("PRAGMA user_version = 2")
+    connection.execSQL("PRAGMA user_version = $version")
     cards.forEach {
       connection.insert(
         "INSERT INTO memos (name, content, createTimeMillis, updateTimeMillis) VALUES (?, ?, ?, ?)",
@@ -599,7 +672,7 @@ class MemoNamesMigrationTest {
     name: String?,
     content: String?,
     createdAtMillis: Long,
-  ) = SyncOperationEntity(id, type, name, content, createdAtMillis, status = "PENDING")
+  ) = SyncOperationEntity(id, type, name, content, createdAtMillis, status = "PENDING", baseContent = null)
 
   private fun memo(
     name: String,
@@ -608,6 +681,4 @@ class MemoNamesMigrationTest {
   ) = Instant.fromEpochMilliseconds(timeMillis).let { Memo(name, content, createTime = it, updateTime = it) }
 
   private fun millis(time: String): Long = Instant.parse(time).toEpochMilliseconds()
-
-  private fun List<Memo>.textsByName(): Map<String, String> = associate { it.name to it.content }
 }

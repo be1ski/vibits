@@ -38,8 +38,7 @@ class MemosSyncEffectHandler(
       is MemosEffect.LoadRemoteMemos -> handleLoadRemoteMemos()
       is MemosEffect.PerformSync -> handlePerformSync(debounce = true)
       is MemosEffect.PerformSyncNow -> handlePerformSync(debounce = false)
-      is MemosEffect.ForceLocalSync -> handleForceLocalSync()
-      is MemosEffect.ForceServerSync -> handleForceServerSync(effect.operationIds)
+      is MemosEffect.ResolveConflicts -> handleResolveConflicts(effect)
       is MemosEffect.ObserveSyncStatus -> handleObserveSyncStatus()
     }
 
@@ -49,20 +48,24 @@ class MemosSyncEffectHandler(
       Log.d(TAG, "Loading memos")
       when (val result = syncEngine.performSync()) {
         is SyncResult.Success -> {
-          Log.i(TAG, "Load completed: ${result.syncedMemos.size} memos")
-          emit(MemosAction.Loading.RemoteMemosLoaded(result.syncedMemos, conflicts = emptyList()))
-        }
-        is SyncResult.Conflict -> {
-          Log.w(TAG, "Load found conflicts: ${result.conflicts.size}")
+          Log.i(TAG, "Load completed: ${result.memos.size} memos, ${result.conflicts.size} conflicts")
           emit(MemosAction.Loading.RemoteMemosLoaded(result.memos, result.conflicts))
         }
         is SyncResult.Error -> {
           Log.e(TAG, "Load error: ${result.message}", result.exception)
-          emit(MemosAction.Loading.RemoteMemosFailed(result.exception.toServerFailure(ServerFailure.Retry.LOAD), result.memos))
+          emit(
+            MemosAction.Loading.RemoteMemosFailed(
+              result.exception.toServerFailure(ServerFailure.Retry.LOAD),
+              result.memos,
+              result.conflicts,
+            ),
+          )
         }
         is SyncResult.NoCredentials -> {
           Log.w(TAG, "No credentials for a load")
-          emit(MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD), memos = null))
+          emit(
+            MemosAction.Loading.RemoteMemosFailed(ServerFailure(null, ServerFailure.Retry.LOAD), memos = null, conflicts = null),
+          )
         }
       }
     }
@@ -80,67 +83,28 @@ class MemosSyncEffectHandler(
       Log.d(TAG, "Performing sync")
       // Before the engine is called: an outdated command ends at its report.
       emit(MemosAction.Sync.SyncStarted)
-      when (val result = syncEngine.performSync()) {
-        is SyncResult.Success -> {
-          Log.i(TAG, "Sync completed: ${result.syncedMemos.size} memos")
-          emit(MemosAction.Sync.SyncCompleted(result.syncedMemos))
-        }
-        is SyncResult.Conflict -> {
-          Log.w(TAG, "Sync conflicts: ${result.conflicts.size}")
-          emit(MemosAction.Sync.SyncConflictDetected(result.conflicts, result.memos))
-        }
-        is SyncResult.Error -> {
-          Log.e(TAG, "Sync error: ${result.message}", result.exception)
-          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.SYNC), result.memos))
-        }
-        is SyncResult.NoCredentials -> {
-          Log.w(TAG, "No credentials for sync")
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD), null))
-        }
-      }
+      emit(syncEngine.performSync().toAction())
     }
 
-  private fun handleForceLocalSync(): Flow<MemosAction> =
+  private fun handleResolveConflicts(effect: MemosEffect.ResolveConflicts): Flow<MemosAction> =
     actions {
-      Log.d(TAG, "Forcing local sync")
-      when (val result = syncEngine.forceLocalSync()) {
-        is SyncResult.Success -> {
-          Log.i(TAG, "Force local sync completed")
-          emit(MemosAction.Sync.SyncCompleted(result.syncedMemos))
-        }
-        is SyncResult.Error -> {
-          Log.e(TAG, "Force local sync error: ${result.message}")
-          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.FORCE_LOCAL_SYNC), result.memos))
-        }
-        is SyncResult.Conflict -> {
-          // Shouldn't happen with force sync
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.FORCE_LOCAL_SYNC), result.memos))
-        }
-        is SyncResult.NoCredentials -> {
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD), null))
-        }
-      }
+      Log.d(TAG, "Resolving ${effect.conflicts.size} conflicts: ${effect.choice.name}")
+      emit(syncEngine.resolveConflicts(effect.conflicts, effect.choice).toAction())
     }
 
-  private fun handleForceServerSync(operationIds: Set<String>): Flow<MemosAction> =
-    actions {
-      Log.d(TAG, "Forcing server sync")
-      when (val result = syncEngine.forceServerSync(operationIds)) {
-        is SyncResult.Success -> {
-          Log.i(TAG, "Force server sync completed")
-          emit(MemosAction.Sync.SyncCompleted(result.syncedMemos))
-        }
-        is SyncResult.Error -> {
-          Log.e(TAG, "Force server sync error: ${result.message}")
-          emit(MemosAction.Sync.SyncFailed(result.exception.toServerFailure(ServerFailure.Retry.SYNC), result.memos))
-        }
-        is SyncResult.Conflict -> {
-          Log.w(TAG, "Force server sync conflicts: ${result.conflicts.size}")
-          emit(MemosAction.Sync.SyncConflictDetected(result.conflicts, result.memos))
-        }
-        is SyncResult.NoCredentials -> {
-          emit(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD), null))
-        }
+  private fun SyncResult.toAction(): MemosAction.Sync =
+    when (this) {
+      is SyncResult.Success -> {
+        Log.i(TAG, "Sync completed: ${memos.size} memos, ${conflicts.size} conflicts")
+        MemosAction.Sync.SyncCompleted(memos, conflicts)
+      }
+      is SyncResult.Error -> {
+        Log.e(TAG, "Sync error: $message", exception)
+        MemosAction.Sync.SyncFailed(exception.toServerFailure(ServerFailure.Retry.SYNC), memos, conflicts)
+      }
+      is SyncResult.NoCredentials -> {
+        Log.w(TAG, "No credentials for sync")
+        MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD), memos = null, conflicts = null)
       }
     }
 

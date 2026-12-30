@@ -13,7 +13,7 @@ import space.be1ski.vibits.feature.homescreen.di.AppFakes
 import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
 import space.be1ski.vibits.feature.memos.presentation.view.FeedTestTags
-import space.be1ski.vibits.feature.sync.domain.model.ConflictType
+import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
@@ -24,9 +24,11 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class SyncDialogsUiTest {
+  private val conflicts = listOf(conflict("op-1"), conflict("op-2"))
+
   @Test
   fun `when the sync dot is clicked then the sync log opens and Close closes it`() =
-    onlineAppTest(SyncResult.Success(emptyList())) {
+    onlineAppTest(conflicts = emptyList()) {
       onNodeWithTag(FeedTestTags.SYNC_LOG_DIALOG).assertDoesNotExist()
 
       onNodeWithContentDescription("Synced").performClick()
@@ -37,52 +39,52 @@ class SyncDialogsUiTest {
     }
 
   @Test
-  fun `when Keep local is clicked in the conflict dialog then it closes and the local changes are kept`() =
+  fun `when Keep local is clicked in the conflict dialog then it closes and is the answer to every shown conflict`() =
     conflictDialogTest(button = "Keep local") { engine ->
-      assertEquals(1, engine.forceLocalSyncCallCount)
-      assertEquals(0, engine.forceServerSyncCallCount)
+      assertEquals(listOf(conflicts to ConflictChoice.KEEP_LOCAL), engine.answers)
     }
 
   @Test
-  fun `when Keep server is clicked in the conflict dialog then it closes and the server wins in every conflict`() =
+  fun `when Keep server is clicked in the conflict dialog then it closes and is the answer to every shown conflict`() =
     conflictDialogTest(button = "Keep server") { engine ->
-      assertEquals(0, engine.forceLocalSyncCallCount)
-      assertEquals(1, engine.forceServerSyncCallCount)
-      assertEquals(setOf("op-1", "op-2"), engine.forceServerSyncOperationIds)
+      assertEquals(listOf(conflicts to ConflictChoice.KEEP_SERVER), engine.answers)
     }
 
   @Test
-  fun `when Cancel is clicked in the conflict dialog then it closes and nothing is resolved`() =
+  fun `when Cancel is clicked in the conflict dialog then it closes without an answer and the sync dot opens it again`() =
     conflictDialogTest(button = "Cancel") { engine ->
-      assertEquals(0, engine.forceLocalSyncCallCount)
-      assertEquals(0, engine.forceServerSyncCallCount)
+      assertEquals(emptyList(), engine.answers)
+
+      onNodeWithContentDescription("Synced").performClick()
+      onNodeWithTag(FeedTestTags.SYNC_CONFLICT_DIALOG).assertIsDisplayed()
+      onNodeWithTag(FeedTestTags.SYNC_LOG_DIALOG).assertDoesNotExist()
     }
 
   private fun conflictDialogTest(
     button: String,
-    assertChoice: (FakeSyncEngine) -> Unit,
-  ) = onlineAppTest(SyncResult.Conflict(listOf(conflict("op-1"), conflict("op-2")), memos = emptyList())) { engine ->
+    assertAfterClick: ComposeUiTest.(FakeSyncEngine) -> Unit,
+  ) = onlineAppTest(conflicts) { engine ->
     onNodeWithTag(FeedTestTags.SYNC_CONFLICT_DIALOG).assertIsDisplayed()
 
     onNodeWithText(button).performClick()
 
     onNodeWithTag(FeedTestTags.SYNC_CONFLICT_DIALOG).assertDoesNotExist()
-    assertChoice(engine)
+    assertAfterClick(engine)
   }
 
   private fun conflict(operationId: String) =
     SyncConflict(
       operation = SyncOperation(id = operationId, type = SyncOperationType.UPDATE, memoName = "memos/$operationId", content = "local"),
+      operationIds = setOf(operationId),
       localMemo = null,
       serverMemo = null,
-      conflictType = ConflictType.SERVER_NEWER,
     )
 
   private fun onlineAppTest(
-    firstSync: SyncResult,
+    conflicts: List<SyncConflict>,
     block: ComposeUiTest.(FakeSyncEngine) -> Unit,
   ) = inBothLayouts { wideLayout ->
-    val app = TestFeaturesGraph(AppFakes(AppMode.ONLINE).apply { engine.performSyncResult = firstSync })
+    val app = TestFeaturesGraph(AppFakes(AppMode.ONLINE).apply { engine.performSyncResult = SyncResult.Success(emptyList(), conflicts) })
     try {
       setContent { VibitsTheme(wideLayout = wideLayout) { TestAppRoot(app) } }
       waitForIdle()

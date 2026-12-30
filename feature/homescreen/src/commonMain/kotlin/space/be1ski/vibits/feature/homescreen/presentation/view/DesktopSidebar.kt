@@ -249,7 +249,7 @@ private fun SidebarHeader(
         syncStatus = memosState.syncStatus,
         isSyncing = memosState.isSyncing,
         hasError = memosState.hasSyncError,
-        onClick = { dispatchMemos(MemosAction.Sync.ShowSyncLogDialog) },
+        onClick = { dispatchMemos(MemosAction.Sync.SyncStatusClicked) },
       )
     }
     val isRefreshing = memosState.hasRequestInFlight

@@ -20,8 +20,10 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
         if (failure == null || state.hasRequestInFlight) return@reducer
         when (failure.retry) {
           ServerFailure.Retry.LOAD -> startLoad(state)
-          ServerFailure.Retry.SYNC -> startSync(state, MemosEffect.PerformSyncNow)
-          ServerFailure.Retry.FORCE_LOCAL_SYNC -> startSync(state, MemosEffect.ForceLocalSync)
+          ServerFailure.Retry.SYNC -> {
+            state { state.copy(isSyncing = true) }
+            command(MemosEffect.PerformSyncNow)
+          }
         }
       }
 
@@ -76,21 +78,19 @@ internal val loadingReducer: Reducer<MemosAction.Loading, MemosState, MemosEffec
       }
 
       is MemosAction.Loading.RemoteMemosLoaded -> {
-        val loaded = state.withMemos(action.memos)
+        val loaded = state.withMemos(action.memos).withConflicts(action.conflicts, isLoad = true)
         state {
           loaded.copy(
             remoteLoadsInFlight = state.remoteLoadsInFlight - 1,
             lastRemoteRevision = loaded.memosRevision,
             serverFailure = null,
-            syncConflicts = action.conflicts,
-            showConflictDialog = action.conflicts.isNotEmpty(),
           )
         }
       }
 
       is MemosAction.Loading.RemoteMemosFailed -> {
         state {
-          state.withMemos(action.memos).copy(
+          state.withMemos(action.memos).withConflicts(action.conflicts, isLoad = true).copy(
             serverFailure = action.failure,
             remoteLoadsInFlight = state.remoteLoadsInFlight - 1,
           )
@@ -116,14 +116,6 @@ private fun ReducerContext<MemosState, MemosEffect, Nothing>.startLoad(state: Me
     )
   }
   command(if (state.isOfflineMode) MemosEffect.LoadLocalMemos else MemosEffect.LoadRemoteMemos)
-}
-
-private fun ReducerContext<MemosState, MemosEffect, Nothing>.startSync(
-  state: MemosState,
-  effect: MemosEffect.Sync,
-) {
-  state { state.copy(isSyncing = true) }
-  command(effect)
 }
 
 // The results of what was started before are dropped, so nothing may wait for them.

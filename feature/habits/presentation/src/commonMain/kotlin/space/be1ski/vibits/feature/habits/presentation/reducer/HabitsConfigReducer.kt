@@ -19,11 +19,20 @@ internal val configReducer: Reducer<HabitsAction.Config, HabitsState, HabitsEffe
           action.currentConfig.mapIndexed { index, config ->
             EditableHabit.fromHabitConfig(config, "habit_$index")
           }
-        state { state.copy(showConfigDialog = true, editingHabits = editableHabits, editingConfigMemo = action.existingMemo) }
+        state {
+          state.copy(
+            showConfigDialog = true,
+            editingHabits = editableHabits,
+            editingConfigMemo = action.existingMemo,
+            todayConfigMemo = action.todayConfigMemo,
+          )
+        }
       }
 
       is HabitsAction.Config.CloseConfigDialog -> {
-        state { state.copy(showConfigDialog = false, editingHabits = emptyList(), editingConfigMemo = null) }
+        state {
+          state.copy(showConfigDialog = false, editingHabits = emptyList(), editingConfigMemo = null, todayConfigMemo = null)
+        }
       }
 
       is HabitsAction.Config.AddHabit -> {
@@ -53,7 +62,7 @@ internal val configReducer: Reducer<HabitsAction.Config, HabitsState, HabitsEffe
         } else {
           val content = buildHabitsConfigContentFromList(validHabits)
           state { state.copy(isLoading = true) }
-          command(HabitsEffect.SaveConfig(content))
+          command(HabitsEffect.SaveConfig(content, state.todayConfigMemo))
         }
       }
     }

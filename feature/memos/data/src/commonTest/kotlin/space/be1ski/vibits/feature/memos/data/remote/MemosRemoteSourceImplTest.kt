@@ -80,8 +80,7 @@ class MemosRemoteSourceImplTest {
 
       val memo = source.updateMemo(credentials, "memos/1", "Updated")
 
-      assertEquals("memos/1", memo.name)
-      assertEquals("Updated", memo.content)
+      assertEquals("memos/1" to "Updated", memo?.name to memo?.content)
     }
 
   @Test

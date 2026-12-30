@@ -28,7 +28,9 @@ class HabitsConfigSaveTest {
 
       send(HabitsAction.Config.SaveConfigDialog)
 
-      assertCommands(HabitsEffect.SaveConfig("#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_2 | #4CAF50\n"))
+      assertCommands(
+        HabitsEffect.SaveConfig("#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_2 | #4CAF50\n", openedMemo = null),
+      )
     }
 
   @Test
@@ -40,7 +42,7 @@ class HabitsConfigSaveTest {
       send(HabitsAction.ConfigWarning.ConfirmEditExistingConfig)
 
       assertCommands(
-        HabitsEffect.UpdateMemo("memos/config", "#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_2 | #4CAF50\n"),
+        HabitsEffect.UpdateMemo(configMemo, "#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_2 | #4CAF50\n"),
       )
     }
 
@@ -81,6 +83,7 @@ class HabitsConfigSaveTest {
       assertCommands(
         HabitsEffect.SaveConfig(
           "#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_3 | #4CAF50\ngym 2 | #habits/gym_2 | #4CAF50\n",
+          openedMemo = null,
         ),
       )
     }
@@ -97,6 +100,7 @@ class HabitsConfigSaveTest {
       assertCommands(
         HabitsEffect.SaveConfig(
           "#habits/config\n\nЗал | #habits/gym | #2196F3\ngym 2 | #habits/gym_2 | #4CAF50\ngym | #habits/gym_3 | #4CAF50\n",
+          openedMemo = null,
         ),
       )
     }
@@ -115,6 +119,7 @@ class HabitsConfigSaveTest {
         HabitsEffect.SaveConfig(
           "#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_4 | #4CAF50\n" +
             "gym 2 | #habits/gym_2 | #4CAF50\n#habit/#habit/gym 3 | #habits/gym_3 | #4CAF50\n",
+          openedMemo = null,
         ),
       )
     }
@@ -140,25 +145,27 @@ class HabitsConfigSaveTest {
   @Test
   fun `when new habit has the name of a habit deleted in the same dialog then it takes over the tag`() =
     habitsReducer.test(HabitsState()) {
-      send(HabitsAction.Config.OpenConfigDialog(listOf(gym)))
+      send(HabitsAction.Config.OpenConfigDialog(listOf(gym), todayConfigMemo = null))
       send(HabitsAction.Config.DeleteHabit(state.editingHabits.single().id))
       addHabit("gym")
 
       send(HabitsAction.Config.SaveConfigDialog)
 
-      assertCommands(HabitsEffect.SaveConfig("#habits/config\n\ngym | #habits/gym | #4CAF50\n"))
+      assertCommands(HabitsEffect.SaveConfig("#habits/config\n\ngym | #habits/gym | #4CAF50\n", openedMemo = null))
     }
 
   @Test
   fun `when habit with a second habits prefix is deleted and added again in one dialog then it keeps its tag`() =
     habitsReducer.test(HabitsState()) {
-      send(HabitsAction.Config.OpenConfigDialog(listOf(HabitConfig("#habits/#habits/x", "#habits/#habits/x", blue))))
+      send(
+        HabitsAction.Config.OpenConfigDialog(listOf(HabitConfig("#habits/#habits/x", "#habits/#habits/x", blue)), todayConfigMemo = null),
+      )
       send(HabitsAction.Config.DeleteHabit(state.editingHabits.single().id))
       addHabit("#habits/#habits/x")
 
       send(HabitsAction.Config.SaveConfigDialog)
 
-      assertCommands(HabitsEffect.SaveConfig("#habits/config\n\n#habits/#habits/x | #habits/#habits/x | #4CAF50\n"))
+      assertCommands(HabitsEffect.SaveConfig("#habits/config\n\n#habits/#habits/x | #habits/#habits/x | #4CAF50\n", openedMemo = null))
     }
 
   @Test
@@ -184,13 +191,14 @@ class HabitsConfigSaveTest {
     )
 
   private fun HabitsTestScope.renameGymAndAddGym(existingMemo: Memo?) {
-    send(HabitsAction.Config.OpenConfigDialog(listOf(gym), existingMemo))
+    send(HabitsAction.Config.OpenConfigDialog(listOf(gym), todayConfigMemo = null, existingMemo))
     send(HabitsAction.Config.UpdateHabitLabel(state.editingHabits.single().id, "Зал"))
     addHabit("gym")
   }
 
   private fun HabitsTestScope.renameGymAndDelete(vararg others: Pair<String, String>) {
-    send(HabitsAction.Config.OpenConfigDialog(listOf(gym) + others.map { (name, tag) -> HabitConfig(tag, name, blue) }))
+    val otherHabits = others.map { (name, tag) -> HabitConfig(tag, name, blue) }
+    send(HabitsAction.Config.OpenConfigDialog(listOf(gym) + otherHabits, todayConfigMemo = null))
     send(HabitsAction.Config.UpdateHabitLabel(state.editingHabits.first().id, "Зал"))
     state.editingHabits.drop(1).forEach { send(HabitsAction.Config.DeleteHabit(it.id)) }
   }
@@ -213,6 +221,6 @@ class HabitsConfigSaveTest {
   ) = habitsReducer.test(HabitsState(showConfigDialog = true, editingHabits = habits)) {
     send(HabitsAction.Config.SaveConfigDialog)
 
-    assertCommands(HabitsEffect.SaveConfig("#habits/config\n\n$expectedLines"))
+    assertCommands(HabitsEffect.SaveConfig("#habits/config\n\n$expectedLines", openedMemo = null))
   }
 }

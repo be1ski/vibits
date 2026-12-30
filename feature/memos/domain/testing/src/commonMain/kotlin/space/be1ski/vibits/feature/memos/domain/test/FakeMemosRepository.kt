@@ -9,8 +9,17 @@ class FakeMemosRepository : MemosRepository {
   var listMemosResult: Result<List<Memo>> = Result.success(emptyList())
   var updateMemoResult: Result<Memo> = Result.success(Memo())
   var createMemoResult: Result<Memo> = Result.success(Memo())
-  var deleteMemoResult: Result<Unit> = Result.success(Unit)
+
+  /** Null: the name of the memo as the caller saw it. */
+  var deleteMemoResult: Result<String>? = null
   var lastCreatedContent: String = ""
+    private set
+
+  /** The memo as the caller saw it and its new text. */
+  var lastUpdate: Pair<Memo, String>? = null
+    private set
+
+  var lastDelete: Memo? = null
     private set
   var listMemosCalls: Int = 0
     private set
@@ -35,10 +44,11 @@ class FakeMemosRepository : MemosRepository {
   }
 
   override suspend fun updateMemo(
-    name: String,
+    memo: Memo,
     content: String,
   ): Memo {
     updateMemoCalls += 1
+    lastUpdate = memo to content
     return updateMemoResult.getOrThrow()
   }
 
@@ -48,8 +58,9 @@ class FakeMemosRepository : MemosRepository {
     return createMemoResult.getOrThrow()
   }
 
-  override suspend fun deleteMemo(name: String) {
+  override suspend fun deleteMemo(memo: Memo): String {
     deleteMemoCalls += 1
-    deleteMemoResult.getOrThrow()
+    lastDelete = memo
+    return deleteMemoResult?.getOrThrow() ?: memo.name
   }
 }

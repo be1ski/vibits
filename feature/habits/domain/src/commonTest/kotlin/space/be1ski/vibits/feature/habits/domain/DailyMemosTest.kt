@@ -3,10 +3,16 @@ package space.be1ski.vibits.feature.habits.domain
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.habits.domain.model.DailyMemoChange
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
+import space.be1ski.vibits.feature.habits.domain.model.HabitTag
+import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
+
+private const val A = "#habits/a"
+private const val B = "#habits/b"
+private const val C = "#habits/c"
 
 class DailyMemosTest {
   private val date = LocalDate(2026, 12, 30)
@@ -169,6 +175,60 @@ class DailyMemosTest {
   fun `when the day has no memo then unmarking changes nothing`() {
     assertEquals(emptyList(), changes(marks = mapOf("#habits/gym" to false)))
   }
+
+  // Marks are sent until they change nothing more
+
+  @Test
+  fun `when marks are set in a day then a second time they change nothing`() {
+    listOf(
+      Case("on and off", "$A\n$B\n", mapOf(C to true, A to false), "$B\n$C\n"),
+      Case("the last mark, another goes on", "$A\n", mapOf(A to false, B to true), "$B\n"),
+      Case("no marks", "$A\n", emptyMap(), null),
+      Case(
+        "unknown tags, text and checkboxes",
+        "#habits/dropped\nknee hurts\n- [ ] #habit/c\n- [x] $A\n",
+        mapOf(B to true),
+        "#habits/dropped\nknee hurts\n- [ ] #habit/c\n- [x] $A\n$B\n",
+      ),
+      Case("b before the box of a, a on, b off", "$B - [ ] $A\n", mapOf(B to false, A to true), "- [ ] $A\n$A\n"),
+      Case("b before the box of a, b off", "$B - [ ] $A\n", mapOf(B to false), "- [ ] $A\n$A\n"),
+      Case(
+        "b before the box of a, a box of a below, b off",
+        "$B - [ ] $A\n- [ ] #habit/a\n",
+        mapOf(B to false),
+        "- [ ] $A\n- [ ] #habit/a\n$A\n",
+      ),
+      Case("a habit tagged config on", "$A\n", mapOf("#habits/config" to true), "$A\n#habits/config\n"),
+      Case("a habit tagged config off", "$A\n#habits/config\n", mapOf("#habits/config" to false), "$A\n"),
+    ).forEach { it.assertSettles() }
+  }
+
+  @Test
+  fun `when a tag is not read back as it is written then it is left alone`() {
+    listOf(
+      Case("a tag without a name on", "$A\n", mapOf("#habits/" to true), null),
+      Case("a tag without a name off", "$A\n#habits/\n", mapOf("#habits/" to false), null),
+      Case("a tag without a name next to a good one", "$A\n", mapOf("#habits/" to true, B to true), "$A\n$B\n"),
+      Case("a tag that ends at a space", "$A\n", mapOf("#habits/b c" to true), null),
+    ).forEach { it.assertSettles() }
+    assertEquals(emptyList(), changes(marks = mapOf("#habits/" to true)), "a day without a memo")
+    assertEquals(emptyList(), changes(gymInMain, readInExtra, marks = mapOf("#habits/" to true)), "a day with two memos")
+  }
+
+  private class Case(
+    val description: String,
+    val body: String,
+    val marks: Map<HabitTag, IsSelected>,
+    val newBody: String?,
+  )
+
+  private fun Case.assertSettles() {
+    val change = newBody?.let { DailyMemoChange.Update("memos/1", day(it)) }
+    assertEquals(listOfNotNull(change), changes(main(day(body)), marks = marks), description)
+    assertEquals(emptyList(), changes(main(day(newBody ?: body)), marks = marks), "$description, a second time")
+  }
+
+  private fun day(body: String) = "#habits/daily 2026-12-30\n\n$body"
 
   // Other memos
 

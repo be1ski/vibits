@@ -159,6 +159,7 @@ class DesktopSidebarUiTest {
   private val todayHabits =
     TodayHabits(
       config = habits,
+      configMemo = null,
       day =
         buildHabitDay(
           date = LocalDate(2026, 12, 30),

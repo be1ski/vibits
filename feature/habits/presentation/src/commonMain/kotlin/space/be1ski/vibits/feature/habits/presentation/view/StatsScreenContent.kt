@@ -126,7 +126,7 @@ internal fun StatsInfoCard(
     primaryText = stringResource(Res.string.format_habits_progress, todayDone, todayStatuses.size),
     actions = {
       IconButton(
-        onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(derived.currentHabitsConfig)) },
+        onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(derived.currentHabitsConfig, derived.todayConfigMemo)) },
         modifier = Modifier.size(36.dp),
       ) {
         Icon(
@@ -160,7 +160,7 @@ internal fun StatsHabitsEmptyState(
         stringResource(Res.string.hint_add_habits_config),
         style = MaterialTheme.typography.bodySmall,
       )
-      Button(onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(emptyList())) }) {
+      Button(onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(emptyList(), derived.todayConfigMemo)) }) {
         Text(stringResource(Res.string.action_configure_habits))
       }
     }

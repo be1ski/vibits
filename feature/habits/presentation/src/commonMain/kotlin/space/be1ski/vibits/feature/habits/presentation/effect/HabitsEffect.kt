@@ -26,16 +26,18 @@ sealed interface HabitsEffect {
   ) : Memo
 
   data class UpdateMemo(
-    val name: String,
+    val openedMemo: space.be1ski.vibits.feature.memos.domain.model.Memo,
     val content: String,
   ) : Memo
 
   data class DeleteMemo(
-    val name: String,
+    val memo: space.be1ski.vibits.feature.memos.domain.model.Memo,
   ) : Memo
 
+  /** [openedMemo] is the config memo of the day when the user opened the settings, null when there was none. */
   data class SaveConfig(
     val content: String,
+    val openedMemo: space.be1ski.vibits.feature.memos.domain.model.Memo?,
   ) : Memo
 
   data object RefreshMemos : Refresh

@@ -8,7 +8,7 @@ import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
-import space.be1ski.vibits.feature.sync.domain.model.ConflictType
+import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
@@ -39,10 +39,18 @@ class MemosSyncReducerTest {
   private val testConflict =
     SyncConflict(
       operation = testOperation,
+      operationIds = setOf("op1"),
       localMemo = testMemo,
       serverMemo = testMemo.copy(content = "Server content"),
-      conflictType = ConflictType.BOTH_MODIFIED,
     )
+  private val otherConflict =
+    testConflict.copy(
+      operation = testOperation.copy(id = "op2", memoName = "memos/2"),
+      operationIds = setOf("op2"),
+    )
+  private val closedQuestion = MemosState(syncConflicts = listOf(testConflict))
+  private val openQuestion = closedQuestion.copy(showConflictDialog = true)
+  private val offline = ServerFailure(null, ServerFailure.Retry.SYNC)
 
   // ========== Sync Actions in Online Mode ==========
 
@@ -67,7 +75,7 @@ class MemosSyncReducerTest {
   @Test
   fun `when SyncCompleted then updates memos and leaves the write failure`() =
     memosReducer.test(MemosState(isSyncing = true, writeFailure = WriteFailure.DELETE)) {
-      send(MemosAction.Sync.SyncCompleted(listOf(testMemo)))
+      send(MemosAction.Sync.SyncCompleted(listOf(testMemo), emptyList()))
 
       assertState {
         memos.size == 1 &&
@@ -86,15 +94,15 @@ class MemosSyncReducerTest {
       val olderDailyMemo = Memo(name = "memos/daily", content = "#habits/daily 2026-12-01\n\n#habits/a\n")
       val newerNote = Memo(name = "memos/note", content = "note", createTime = Instant.parse("2026-12-20T10:00:00Z"))
 
-      send(MemosAction.Sync.SyncCompleted(listOf(olderDailyMemo, newerNote)))
+      send(MemosAction.Sync.SyncCompleted(listOf(olderDailyMemo, newerNote), emptyList()))
 
       assertEquals(listOf("memos/note", "memos/daily"), state.memos.map { it.name })
     }
 
   @Test
-  fun `when SyncConflictDetected then shows conflict dialog`() =
+  fun `when a sync finds a conflict then shows conflict dialog`() =
     memosReducer.test(MemosState(isSyncing = true)) {
-      send(MemosAction.Sync.SyncConflictDetected(listOf(testConflict), listOf(testMemo)))
+      send(MemosAction.Sync.SyncCompleted(listOf(testMemo), listOf(testConflict)))
 
       assertState {
         !isSyncing &&
@@ -107,7 +115,7 @@ class MemosSyncReducerTest {
   @Test
   fun `when SyncFailed then sets the typed failure`() =
     memosReducer.test(MemosState(isSyncing = true)) {
-      send(MemosAction.Sync.SyncFailed(ServerFailure(503, ServerFailure.Retry.SYNC), null))
+      send(MemosAction.Sync.SyncFailed(ServerFailure(503, ServerFailure.Retry.SYNC), null, null))
 
       assertState { !isSyncing && serverFailure == ServerFailure(503, ServerFailure.Retry.SYNC) }
       assertNoEffects()
@@ -124,22 +132,127 @@ class MemosSyncReducerTest {
     }
   }
 
-  @Test
-  fun `when ResolveKeepLocal then closes the conflict dialog, starts syncing and emits ForceLocalSync`() =
-    memosReducer.test(MemosState(syncConflicts = listOf(testConflict), showConflictDialog = true)) {
-      send(MemosAction.Sync.ResolveKeepLocal)
+  // ========== Questions ==========
 
-      assertState { isSyncing && !showConflictDialog }
-      assertCommands(MemosEffect.ForceLocalSync)
+  @Test
+  fun `when a sync names only the memo of a closed question then the dialog stays closed`() {
+    val changedAgain = testConflict.copy(serverMemo = testMemo.copy(content = "Changed again"))
+    memosReducer.test(closedQuestion) {
+      send(MemosAction.Sync.SyncCompleted(listOf(testMemo), listOf(changedAgain)))
+
+      assertEquals(listOf(changedAgain), state.syncConflicts)
+      assertState { !showConflictDialog }
+    }
+  }
+
+  @Test
+  fun `when a sync names another memo than the closed question then the dialog opens`() =
+    memosReducer.test(closedQuestion) {
+      send(MemosAction.Sync.SyncCompleted(listOf(testMemo), listOf(testConflict, otherConflict)))
+
+      assertEquals(listOf(testConflict, otherConflict), state.syncConflicts)
+      assertState { showConflictDialog }
     }
 
   @Test
-  fun `when ResolveKeepServer then emits ForceServerSync with the operation ids from the action`() {
-    val newerConflict = testConflict.copy(operation = testOperation.copy(id = "op2", memoName = "memos/2"))
-    memosReducer.test(MemosState(syncConflicts = listOf(testConflict, newerConflict))) {
-      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
+  fun `when a load names the memo of a closed question then the dialog opens, also when the load fails after it`() =
+    listOf(
+      MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), listOf(testConflict)),
+      MemosAction.Loading.RemoteMemosFailed(ServerFailure(503, ServerFailure.Retry.LOAD), listOf(testMemo), listOf(testConflict)),
+    ).forEach { loadResult ->
+      memosReducer.test(closedQuestion.copy(remoteLoadsInFlight = 1)) {
+        send(loadResult)
 
-      assertCommands(MemosEffect.ForceServerSync(setOf("op1")))
+        assertEquals(listOf(testConflict), state.syncConflicts)
+        assertState { showConflictDialog }
+      }
+    }
+
+  @Test
+  fun `when a sync leaves one of two open questions then the dialog stays open with this one`() =
+    memosReducer.test(MemosState(syncConflicts = listOf(testConflict, otherConflict), showConflictDialog = true)) {
+      send(MemosAction.Sync.SyncCompleted(listOf(testMemo), listOf(testConflict)))
+
+      assertEquals(listOf(testConflict), state.syncConflicts)
+      assertState { showConflictDialog }
+    }
+
+  @Test
+  fun `when a question is settled and the same sync then fails then the question is gone and the failure is shown`() =
+    memosReducer.test(openQuestion) {
+      send(MemosAction.Sync.SyncFailed(offline, listOf(testMemo), conflicts = emptyList()))
+
+      assertState { !hasSyncConflicts && !showConflictDialog && serverFailure == offline }
+    }
+
+  @Test
+  fun `when a sync fails after it found a conflict then both are shown`() =
+    memosReducer.test(MemosState(isSyncing = true)) {
+      send(MemosAction.Sync.SyncFailed(offline, listOf(testMemo), listOf(testConflict)))
+
+      assertEquals(listOf(testConflict), state.syncConflicts)
+      assertState { showConflictDialog && serverFailure == offline && !isSyncing }
+    }
+
+  @Test
+  fun `when a sync or a load fails before the first judgement then the questions stay as they are`() =
+    listOf(openQuestion, closedQuestion).forEach { before ->
+      listOf(
+        MemosAction.Sync.SyncFailed(offline, memos = null, conflicts = null),
+        MemosAction.Loading.RemoteMemosFailed(offline, memos = null, conflicts = null),
+      ).forEach { failure ->
+        memosReducer.test(before.copy(remoteLoadsInFlight = 1)) {
+          send(failure)
+
+          assertEquals(listOf(testConflict), state.syncConflicts)
+          assertEquals(before.showConflictDialog, state.showConflictDialog)
+        }
+      }
+    }
+
+  @Test
+  fun `when a question is answered then it is gone at once, the dialog closes and the engine gets the answer`() =
+    ConflictChoice.entries.forEach { choice ->
+      memosReducer.test(MemosState(syncConflicts = listOf(testConflict, otherConflict), showConflictDialog = true)) {
+        send(MemosAction.Sync.ResolveConflicts(listOf(testConflict), choice))
+
+        assertEquals(listOf(otherConflict), state.syncConflicts)
+        assertState { isSyncing && !showConflictDialog }
+        assertCommands(MemosEffect.ResolveConflicts(listOf(testConflict), choice))
+      }
+    }
+
+  @Test
+  fun `when a new conflict of the same memo follows an answer then the dialog opens again`() =
+    memosReducer.test(openQuestion) {
+      send(MemosAction.Sync.ResolveConflicts(listOf(testConflict), ConflictChoice.KEEP_LOCAL))
+      send(MemosAction.Sync.SyncCompleted(listOf(testMemo), listOf(testConflict)))
+
+      assertEquals(listOf(testConflict), state.syncConflicts)
+      assertState { showConflictDialog }
+    }
+
+  @Test
+  fun `when the shown question was replaced by a newer one of the same memo then the answer takes that out too`() =
+    memosReducer.test(MemosState(syncConflicts = listOf(testConflict.copy(serverMemo = null)), showConflictDialog = true)) {
+      send(MemosAction.Sync.ResolveConflicts(listOf(testConflict), ConflictChoice.KEEP_LOCAL))
+
+      assertState { !hasSyncConflicts }
+    }
+
+  @Test
+  fun `when the status dot is clicked while there is a question then the dialog opens, otherwise the log`() {
+    memosReducer.test(closedQuestion) {
+      send(MemosAction.Sync.SyncStatusClicked)
+
+      assertState { showConflictDialog && !showSyncLogDialog }
+      assertNoEffects()
+    }
+    memosReducer.test(MemosState()) {
+      send(MemosAction.Sync.SyncStatusClicked)
+
+      assertState { !showConflictDialog && showSyncLogDialog }
+      assertNoEffects()
     }
   }
 
@@ -148,7 +261,7 @@ class MemosSyncReducerTest {
     val olderMemo = testMemo.copy(name = "memos/0", createTime = Instant.fromEpochMilliseconds(500L))
     val oldFailure = ServerFailure(503, ServerFailure.Retry.SYNC)
     memosReducer.test(MemosState(isSyncing = true, serverFailure = oldFailure, memosRevision = 3)) {
-      send(MemosAction.Sync.SyncConflictDetected(listOf(testConflict), listOf(olderMemo, testMemo)))
+      send(MemosAction.Sync.SyncCompleted(listOf(olderMemo, testMemo), listOf(testConflict)))
 
       assertEquals(listOf(testMemo, olderMemo), state.memos)
       assertState { memosRevision == 4 && initialDataLoaded && showConflictDialog && serverFailure == null && !isSyncing }
@@ -156,11 +269,11 @@ class MemosSyncReducerTest {
   }
 
   @Test
-  fun `when a failed sync carries memos then the screen shows them and offers its own retry`() {
+  fun `when a failed sync carries memos then the screen shows them and offers a retry`() {
     val olderMemo = testMemo.copy(name = "memos/0", createTime = Instant.fromEpochMilliseconds(500L))
-    val failure = ServerFailure(503, ServerFailure.Retry.FORCE_LOCAL_SYNC)
+    val failure = ServerFailure(503, ServerFailure.Retry.SYNC)
     memosReducer.test(MemosState(isSyncing = true, memosRevision = 3)) {
-      send(MemosAction.Sync.SyncFailed(failure, listOf(olderMemo, testMemo)))
+      send(MemosAction.Sync.SyncFailed(failure, listOf(olderMemo, testMemo), null))
 
       assertEquals(listOf(testMemo, olderMemo), state.memos)
       assertEquals(failure, state.serverFailure)
@@ -171,17 +284,9 @@ class MemosSyncReducerTest {
   @Test
   fun `when a sync completes before the first load of a mode then the data counts as loaded`() =
     memosReducer.test(MemosState(isSyncing = true)) {
-      send(MemosAction.Sync.SyncCompleted(emptyList()))
+      send(MemosAction.Sync.SyncCompleted(emptyList(), emptyList()))
 
       assertState { initialDataLoaded }
-    }
-
-  @Test
-  fun `when ResolveKeepServer then closes the conflict dialog and keeps syncing`() =
-    memosReducer.test(MemosState(syncConflicts = listOf(testConflict), showConflictDialog = true)) {
-      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
-
-      assertState { isSyncing && !showConflictDialog }
     }
 
   @Test
@@ -207,16 +312,16 @@ class MemosSyncReducerTest {
   @Test
   fun `when SyncCompleted in offline mode then does nothing`() =
     memosReducer.test(MemosState(isOfflineMode = true, memos = emptyList())) {
-      send(MemosAction.Sync.SyncCompleted(listOf(testMemo)))
+      send(MemosAction.Sync.SyncCompleted(listOf(testMemo), emptyList()))
 
       assertState { memos.isEmpty() }
       assertNoEffects()
     }
 
   @Test
-  fun `when SyncConflictDetected in offline mode then does nothing`() =
+  fun `when a sync finds a conflict in offline mode then does nothing`() =
     memosReducer.test(MemosState(isOfflineMode = true)) {
-      send(MemosAction.Sync.SyncConflictDetected(listOf(testConflict), listOf(testMemo)))
+      send(MemosAction.Sync.SyncCompleted(listOf(testMemo), listOf(testConflict)))
 
       assertState { syncConflicts.isEmpty() && !showConflictDialog }
       assertNoEffects()
@@ -225,7 +330,7 @@ class MemosSyncReducerTest {
   @Test
   fun `when SyncFailed in offline mode then does nothing`() =
     memosReducer.test(MemosState(isOfflineMode = true)) {
-      send(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC), null))
+      send(MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.SYNC), null, null))
 
       assertState { serverFailure == null }
       assertNoEffects()
@@ -241,20 +346,20 @@ class MemosSyncReducerTest {
     }
 
   @Test
-  fun `when ResolveKeepLocal in offline mode then does nothing`() =
-    memosReducer.test(MemosState(isOfflineMode = true)) {
-      send(MemosAction.Sync.ResolveKeepLocal)
+  fun `when ResolveConflicts in offline mode then does nothing`() =
+    memosReducer.test(openQuestion.copy(isOfflineMode = true)) {
+      send(MemosAction.Sync.ResolveConflicts(listOf(testConflict), ConflictChoice.KEEP_LOCAL))
 
-      assertState { !isSyncing }
+      assertState(openQuestion.copy(isOfflineMode = true))
       assertNoEffects()
     }
 
   @Test
-  fun `when ResolveKeepServer in offline mode then does nothing`() =
+  fun `when SyncStatusClicked in offline mode then does nothing`() =
     memosReducer.test(MemosState(isOfflineMode = true)) {
-      send(MemosAction.Sync.ResolveKeepServer(setOf("op1")))
+      send(MemosAction.Sync.SyncStatusClicked)
 
-      assertState { !isSyncing }
+      assertState(MemosState(isOfflineMode = true))
       assertNoEffects()
     }
 
@@ -299,7 +404,7 @@ class MemosSyncReducerTest {
   fun `when SyncCompleted then increments memosRevision`() {
     val initialState = MemosState(memosRevision = 5, isSyncing = true)
     memosReducer.test(initialState) {
-      send(MemosAction.Sync.SyncCompleted(listOf(testMemo)))
+      send(MemosAction.Sync.SyncCompleted(listOf(testMemo), emptyList()))
 
       assertState { memosRevision == 6 }
     }

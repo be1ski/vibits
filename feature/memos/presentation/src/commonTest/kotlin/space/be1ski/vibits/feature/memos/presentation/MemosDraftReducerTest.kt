@@ -10,8 +10,11 @@ import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
 import space.be1ski.vibits.feature.memos.presentation.state.EditDraft
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
+import space.be1ski.vibits.feature.memos.presentation.state.restoreDrafts
+import space.be1ski.vibits.feature.memos.presentation.state.saveDrafts
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.time.Instant
 
 private typealias MemosTestScope = ReducerTestScope<MemosAction, MemosState, MemosEffect, Nothing>
@@ -144,6 +147,44 @@ class MemosDraftReducerTest {
     }
 
   @Test
+  fun `when the memo changed since the draft then saving the reopened draft sends the text the edit started from`() =
+    memosReducer.test(bothMemos) {
+      leaveDraft(milk, "Oat milk")
+      send(MemosAction.EditDialog.ShowEditDialog(milk.copy(content = "Buy bread", updateTime = Instant.fromEpochMilliseconds(3000L))))
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+
+      assertCommands(MemosEffect.UpdateMemo(milk, "Oat milk", 1))
+    }
+
+  @Test
+  fun `when the memo changed while the app was dead then saving the restored edit sends the text the edit started from`() {
+    val newer = milk.copy(content = "Buy bread", updateTime = Instant.fromEpochMilliseconds(3000L))
+    val openEdit = bothMemos.copy(showEditDialog = true, editDialogMemo = milk, editDialogContent = "Oat milk")
+    val closedEdit = bothMemos.copy(editDrafts = mapOf("memos/1" to EditDraft(milk, "Oat milk")))
+    listOf(openEdit, closedEdit).forEach { killed ->
+      memosReducer.test(MemosState().restoreDrafts(assertNotNull(killed.saveDrafts(user = null)), user = null)) {
+        send(MemosAction.Loading.MemosLoaded(listOf(newer, mom)))
+        send(MemosAction.EditDialog.ShowEditDialog(newer))
+        send(MemosAction.EditDialog.ConfirmEditDialog)
+
+        assertCommands(MemosEffect.UpdateMemo(milk, "Oat milk", 1))
+      }
+    }
+  }
+
+  @Test
+  fun `when a reopened draft is changed back to the memo and saved then nothing is written and no draft is left`() =
+    memosReducer.test(bothMemos) {
+      leaveDraft(milk, "Oat milk")
+      send(MemosAction.EditDialog.ShowEditDialog(milk))
+      send(MemosAction.EditDialog.UpdateEditContent("Buy milk"))
+      send(MemosAction.EditDialog.ConfirmEditDialog)
+
+      assertState(bothMemos.copy(editDialogOpeningId = 2))
+      assertNoEffects()
+    }
+
+  @Test
   fun `when the edit dialog closes with an unchanged text then no draft is left`() =
     memosReducer.test(bothMemos) {
       leaveDraft(milk, "Buy milk")
@@ -178,9 +219,9 @@ class MemosDraftReducerTest {
       leaveDraft(milk, "Oat milk")
       send(MemosAction.EditDialog.ShowEditDialog(milk))
       send(MemosAction.EditDialog.ConfirmEditDialog)
-      assertCommands(MemosEffect.UpdateMemo("memos/1", "Oat milk", 1))
+      assertCommands(MemosEffect.UpdateMemo(milk, "Oat milk", 1))
       val saved = milk.copy(content = "Oat milk")
-      send(MemosAction.Crud.MemoUpdated(saved, 1))
+      send(MemosAction.Crud.MemoUpdated(saved, "memos/1", 1))
       assertState { !showEditDialog && editDrafts.isEmpty() }
 
       send(MemosAction.EditDialog.ShowEditDialog(saved))
@@ -205,8 +246,8 @@ class MemosDraftReducerTest {
     memosReducer.test(bothMemos) {
       leaveDraft(milk, "Oat milk")
       leaveDraft(mom, "Call dad")
-      send(MemosAction.Crud.DeleteMemo("memos/1"))
-      send(MemosAction.Crud.MemoDeleted("memos/1"))
+      send(MemosAction.Crud.DeleteMemo(milk))
+      send(MemosAction.Crud.MemoDeleted("memos/1", "memos/1"))
 
       assertState { editDrafts == mapOf("memos/2" to EditDraft(mom, "Call dad")) }
     }
@@ -215,7 +256,7 @@ class MemosDraftReducerTest {
   fun `when a delete fails then the draft stays`() =
     memosReducer.test(bothMemos) {
       leaveDraft(milk, "Oat milk")
-      send(MemosAction.Crud.DeleteMemo("memos/1"))
+      send(MemosAction.Crud.DeleteMemo(milk))
       send(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null))
 
       assertState { editDrafts == mapOf("memos/1" to EditDraft(milk, "Oat milk")) }
@@ -226,7 +267,7 @@ class MemosDraftReducerTest {
     memosReducer.test(bothMemos) {
       send(MemosAction.EditDialog.ShowEditDialog(milk))
       send(MemosAction.EditDialog.UpdateEditContent("Oat milk"))
-      send(MemosAction.Crud.MemoDeleted("memos/1"))
+      send(MemosAction.Crud.MemoDeleted("memos/1", "memos/1"))
       assertState { memos == listOf(mom) && !showEditDialog && editDialogMemo == null && editDialogContent == "" }
 
       send(MemosAction.EditDialog.CloseEditDialog)
@@ -238,7 +279,7 @@ class MemosDraftReducerTest {
     memosReducer.test(bothMemos) {
       send(MemosAction.EditDialog.ShowEditDialog(mom))
       send(MemosAction.EditDialog.UpdateEditContent("Call dad"))
-      send(MemosAction.Crud.MemoDeleted("memos/1"))
+      send(MemosAction.Crud.MemoDeleted("memos/1", "memos/1"))
 
       assertState { memos == listOf(mom) && showEditDialog && editDialogMemo == mom && editDialogContent == "Call dad" }
     }

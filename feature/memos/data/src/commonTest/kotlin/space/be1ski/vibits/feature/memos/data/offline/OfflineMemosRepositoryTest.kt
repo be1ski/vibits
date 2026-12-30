@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.memos.data.offline
 
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.feature.memos.data.platform.OfflineMemoStorage
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -140,7 +141,7 @@ class OfflineMemosRepositoryTest {
         )
       val repository = OfflineMemosRepository(storage)
 
-      val result = repository.updateMemo("memos/1", "New content")
+      val result = repository.updateMemo(Memo("memos/1", "Opened text"), "New content")
 
       assertEquals("memos/1", result.name)
       assertEquals("New content", result.content)
@@ -171,7 +172,7 @@ class OfflineMemosRepositoryTest {
         )
       val repository = OfflineMemosRepository(storage)
 
-      repository.updateMemo("memos/2", "Updated second")
+      repository.updateMemo(Memo("memos/2", "Opened text"), "Updated second")
 
       assertEquals(3, storage.saved?.memos?.size)
       assertEquals(
@@ -198,18 +199,18 @@ class OfflineMemosRepositoryTest {
     }
 
   @Test
-  fun `when updateMemo with nonexistent name then returns fallback memo`() =
+  fun `when a deleted memo is saved from its open editor then it is stored with the new text and its old date`() =
     runTest {
-      val storage =
-        FakeOfflineMemoStorage(
-          initial = OfflineMemosFileDto(memos = emptyList()),
-        )
-      val repository = OfflineMemosRepository(storage)
+      val other = OfflineMemoDto(name = "memos/other", content = "Other")
+      val repository = OfflineMemosRepository(FakeOfflineMemoStorage(initial = OfflineMemosFileDto(memos = listOf(other))))
+      val opened = Memo("memos/deleted", "Opened text", createTime = Instant.parse("2026-02-01T00:00:00Z"))
 
-      val result = repository.updateMemo("memos/nonexistent", "Content")
+      val result = repository.updateMemo(opened, "Content")
 
-      assertEquals("memos/nonexistent", result.name)
-      assertEquals("Content", result.content)
+      assertEquals(opened.copy(content = "Content", updateTime = result.updateTime), result)
+      assertNotNull(result.updateTime)
+      assertEquals(listOf("memos/other", "memos/deleted"), repository.listMemos().map { it.name })
+      assertEquals(result, repository.listMemos().last())
     }
 
   @Test
@@ -270,7 +271,7 @@ class OfflineMemosRepositoryTest {
         )
       val repository = OfflineMemosRepository(storage)
 
-      repository.deleteMemo("memos/2")
+      repository.deleteMemo(Memo("memos/2", "Opened text"))
 
       assertEquals(1, storage.saved?.memos?.size)
       assertEquals(
@@ -294,7 +295,7 @@ class OfflineMemosRepositoryTest {
         )
       val repository = OfflineMemosRepository(storage)
 
-      repository.deleteMemo("memos/nonexistent")
+      repository.deleteMemo(Memo("memos/nonexistent", "Opened text"))
 
       assertEquals(1, storage.saved?.memos?.size)
     }
@@ -319,7 +320,7 @@ class OfflineMemosRepositoryTest {
         )
       val repository = OfflineMemosRepository(storage)
 
-      val error = assertFailsWith<IllegalStateException> { repository.updateMemo("memos/1", "New content") }
+      val error = assertFailsWith<IllegalStateException> { repository.updateMemo(Memo("memos/1", "Opened text"), "New content") }
 
       assertEquals("disk full", error.message)
     }
@@ -334,7 +335,7 @@ class OfflineMemosRepositoryTest {
         )
       val repository = OfflineMemosRepository(storage)
 
-      val error = assertFailsWith<IllegalStateException> { repository.deleteMemo("memos/1") }
+      val error = assertFailsWith<IllegalStateException> { repository.deleteMemo(Memo("memos/1", "Opened text")) }
 
       assertEquals("disk full", error.message)
     }
@@ -356,7 +357,7 @@ class OfflineMemosRepositoryTest {
       val storage = FakeOfflineMemoStorage(loadFailure = IllegalStateException("corrupt file"))
       val repository = OfflineMemosRepository(storage)
 
-      assertFailsWith<IllegalStateException> { repository.updateMemo("memos/1", "New content") }
+      assertFailsWith<IllegalStateException> { repository.updateMemo(Memo("memos/1", "Opened text"), "New content") }
 
       assertEquals(0, storage.saveCalls)
     }
@@ -367,7 +368,7 @@ class OfflineMemosRepositoryTest {
       val storage = FakeOfflineMemoStorage(loadFailure = IllegalStateException("corrupt file"))
       val repository = OfflineMemosRepository(storage)
 
-      assertFailsWith<IllegalStateException> { repository.deleteMemo("memos/1") }
+      assertFailsWith<IllegalStateException> { repository.deleteMemo(Memo("memos/1", "Opened text")) }
 
       assertEquals(0, storage.saveCalls)
     }
