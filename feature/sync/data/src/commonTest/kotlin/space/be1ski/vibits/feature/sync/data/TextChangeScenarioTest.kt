@@ -417,7 +417,7 @@ class TextChangeScenarioTest {
   // ========== Deleted before the first sync ==========
 
   @Test
-  fun `when a note is written, edited and deleted before the first sync then nothing is sent`() =
+  fun `when a note is written and edited and deleted before the first sync then nothing is sent`() =
     assertNothingIsSent(FakeMemosServer()) {
       val note = memos.createMemo("note")
       memos.updateMemo(note.name, "edited")
@@ -432,7 +432,7 @@ class TextChangeScenarioTest {
     }
 
   @Test
-  fun `when a new day is marked, edited, marked again, moved to tomorrow and deleted before the first sync then no memo is left`() =
+  fun `when a new day is marked and edited and marked and moved to tomorrow and deleted before the first sync then no memo is left`() =
     assertNoMemoIsLeft(FakeMemosServer()) {
       mark("a")
       val day = memos.cachedMemos().single()
@@ -443,7 +443,7 @@ class TextChangeScenarioTest {
     }
 
   @Test
-  fun `when a new day is written as text, marked and deleted before the first sync then no memo is left`() =
+  fun `when a new day is written as text and marked and deleted before the first sync then no memo is left`() =
     assertNoMemoIsLeft(FakeMemosServer()) {
       val day = memos.createMemo(dailyText("a"))
       mark("b")
@@ -451,7 +451,7 @@ class TextChangeScenarioTest {
     }
 
   @Test
-  fun `when a day that the other device deleted is edited, marked and deleted here then nothing is asked and one memo has the mark`() =
+  fun `when a day that the other device deleted is edited and marked and deleted here then nothing is asked and one memo has the mark`() =
     runTest {
       val server = FakeMemosServer(dailyMemo("a"))
       val device = SyncDevice(server)
@@ -512,7 +512,7 @@ class TextChangeScenarioTest {
   // ========== A delete that the user takes back ==========
 
   @Test
-  fun `when a new day is marked, deleted and then saved from an open editor then there is one memo with the text`() =
+  fun `when a new day is marked and deleted and then saved from an open editor then there is one memo with the text`() =
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)
@@ -528,7 +528,7 @@ class TextChangeScenarioTest {
     }
 
   @Test
-  fun `when a memo is deleted, saved from an open editor and gone on the server then Keep local after a restart keeps its date`() =
+  fun `when a memo is deleted and saved from an open editor and gone on the server then Keep local after a restart keeps its date`() =
     runTest {
       val longAgo = Instant.parse("2026-02-01T00:00:00Z")
       val server = FakeMemosServer(memo("memos/1", "note").copy(createTime = longAgo))
@@ -548,7 +548,7 @@ class TextChangeScenarioTest {
     }
 
   @Test
-  fun `when a day is deleted, marked anew, saved from an open editor and deleted again then the server has what the view showed`() =
+  fun `when a day is deleted and marked anew and saved from an open editor and deleted again then the server has what the view showed`() =
     runTest {
       val server = FakeMemosServer(dailyMemo("a"))
       val device = SyncDevice(server)

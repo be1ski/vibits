@@ -147,7 +147,7 @@ class MemosApiTest {
     }
 
   @Test
-  fun `when createMemo then sends the ID of the memo, its text and the time it was written`() =
+  fun `when createMemo then sends the ID of the memo and its text and the time it was written`() =
     runTest {
       val client =
         clientWithHandler { request ->

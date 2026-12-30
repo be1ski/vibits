@@ -41,6 +41,8 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
+import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
@@ -171,6 +173,26 @@ class PrewarmTriggerUiTest {
         listOf(HabitsAction.Cache.RequestPrewarmAllRanges(listOf(saved), inputsA.copy(memosRevision = 4))),
         features.prewarmRequests(),
       )
+    }
+
+  @Test
+  fun `when the sync of a saved mark brings the same memos then one prewarm is requested`() =
+    runCompactUiTest {
+      val features = startShell(finished) { sunday }
+      val memos = features.memos as RecordingFeature
+      val habits = features.habits as RecordingFeature
+      val saved = listOf(Memo(name = "memos/1", content = "#habits/daily 2026-11-29\n\n#habits/exercise\n#habits/water"))
+
+      memos.setState(memosReducer(MemosAction.Loading.MemosLoaded(saved), memosState).state)
+      waitForIdle()
+      val request = features.prewarmRequests().single()
+      val started = habitsReducer(request, finished).state
+      habits.setState(habitsReducer(HabitsAction.Cache.PrewarmSucceeded(request.inputs, emptyList()), started).state)
+      waitForIdle()
+      memos.setState(memosReducer(MemosAction.Sync.SyncCompleted(saved, emptyList()), memos.state.value).state)
+      waitForIdle()
+
+      assertEquals(listOf(request), features.prewarmRequests())
     }
 
   @Test

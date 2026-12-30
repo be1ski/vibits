@@ -162,7 +162,7 @@ class MemosSyncReducerTest {
     }
 
   @Test
-  fun `when a load names the memo of a closed question then the dialog opens, also when the load fails after it`() =
+  fun `when a load names the memo of a closed question then the dialog opens also when the load fails after it`() =
     listOf(
       MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), listOf(testConflict)),
       MemosAction.Loading.RemoteMemosFailed(ServerFailure(503, ServerFailure.Retry.LOAD), listOf(testMemo), listOf(testConflict)),
@@ -218,7 +218,7 @@ class MemosSyncReducerTest {
     }
 
   @Test
-  fun `when a question is answered then it is gone at once, the dialog closes and the engine gets the answer`() =
+  fun `when a question is answered then it is gone at once and the dialog closes and the engine gets the answer`() =
     ConflictChoice.entries.forEach { choice ->
       memosReducer.test(MemosState(syncConflicts = listOf(testConflict, otherConflict), showConflictDialog = true)) {
         send(MemosAction.Sync.ResolveConflicts(listOf(testConflict), choice))
@@ -364,7 +364,7 @@ class MemosSyncReducerTest {
   }
 
   @Test
-  fun `when a sync ends in a conflict then its memos, the dialog and nothing of the old failure are shown`() {
+  fun `when a sync ends in a conflict then its memos and the dialog and nothing of the old failure are shown`() {
     val olderMemo = testMemo.copy(name = "memos/0", createTime = Instant.fromEpochMilliseconds(500L))
     val oldFailure = ServerFailure(503, ServerFailure.Retry.SYNC)
     memosReducer.test(MemosState(isSyncing = true, serverFailure = oldFailure, memosRevision = 3)) {
@@ -482,18 +482,6 @@ class MemosSyncReducerTest {
     }
 
   // ========== Computed Properties ==========
-
-  @Test
-  fun `hasPendingSync returns true when there are pending operations`() {
-    val state = MemosState(syncStatus = SyncStatus(pendingCount = 3))
-    assertTrue(state.hasPendingSync)
-  }
-
-  @Test
-  fun `hasPendingSync returns false when no pending operations`() {
-    val state = MemosState(syncStatus = SyncStatus(pendingCount = 0))
-    assertFalse(state.hasPendingSync)
-  }
 
   @Test
   fun `hasSyncConflicts returns true when there are conflicts`() {

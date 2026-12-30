@@ -22,7 +22,6 @@ import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
@@ -63,7 +62,7 @@ class SyncEngineImplTest {
     }
 
   @Test
-  fun `when operations are queued then they are sent and leave the queue, and the list is fetched once`() =
+  fun `when operations are queued then they are sent and leave the queue and the list is fetched once`() =
     runTest {
       server.memos += memo("memos/2", "server too")
       queue.operations +=
@@ -88,9 +87,6 @@ class SyncEngineImplTest {
 
       assertEquals(listOf(serverMemo), webEngine.performSync().settledMemos())
     }
-
-  @Test
-  fun `when not syncing then isSyncing is false`() = assertFalse(engine().isSyncing)
 
   // ========== The choices ==========
 
@@ -191,7 +187,7 @@ class SyncEngineImplTest {
     }
 
   @Test
-  fun `when the first change cannot be judged then Error has the memos, no conflicts and a message of its own`() =
+  fun `when the first change cannot be judged then Error has the memos and no conflicts and a message of its own`() =
     runTest {
       queue.operations += conflictingUpdate
       var reads = 0
@@ -275,7 +271,7 @@ class SyncEngineImplTest {
   // ========== Pages ==========
 
   @Test
-  fun `when the list has several pages then all are fetched, an empty one with a new token too`() =
+  fun `when the list has several pages then all are fetched and an empty one with a new token too`() =
     runTest {
       val emptyPage = MemosPage(memos = emptyList(), nextPageToken = "B")
       val source = PagedSource(page("memos/1", next = "A"), emptyPage, page("memos/2", next = null))

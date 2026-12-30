@@ -318,7 +318,7 @@ class SyncAccountChangeTest {
   }
 
   @Test
-  fun `when the new credentials cannot be saved then the data stays cleared, the caller gets the failure and the next sync runs`() =
+  fun `when the new credentials cannot be saved then the data stays cleared and the caller gets the failure and the next sync runs`() =
     runTest {
       val server = FakeMemosServer(memoOfA)
       val device = deviceOfA(server)

@@ -67,14 +67,14 @@ sealed interface MemosAction : Action {
 
     data class MemoCreated(
       val memo: Memo,
-      val attemptId: Int?,
+      val attemptId: Int,
     ) : Crud
 
     /** [shownName] is the one the screen has: a sync can have given the memo another name meanwhile. */
     data class MemoUpdated(
       val memo: Memo,
       val shownName: String,
-      val attemptId: Int?,
+      val attemptId: Int,
     ) : Crud
 
     /** [name] and [shownName] differ as in [MemoUpdated]. */
@@ -83,6 +83,7 @@ sealed interface MemosAction : Action {
       val shownName: String,
     ) : Crud
 
+    /** Without [attemptId] it was a deletion: no dialog waits for its end. */
     data class OperationFailed(
       val failure: WriteFailure,
       val attemptId: Int?,

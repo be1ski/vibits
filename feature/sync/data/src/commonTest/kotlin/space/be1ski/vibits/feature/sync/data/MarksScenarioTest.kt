@@ -42,6 +42,17 @@ class MarksScenarioTest {
     }
 
   @Test
+  fun `when a mark in an existing day is synced then the list is the one that was shown before`() =
+    runTest {
+      val device = SyncDevice(FakeMemosServer(dailyMemo("a"))).also { it.syncedMemos() }
+      device.mark("b")
+      val shown = device.memos.cachedMemos()
+
+      assertEquals(listOf("ab"), shown.marks())
+      assertEquals(shown, device.syncedMemos())
+    }
+
+  @Test
   fun `when another device cleared the only mark then a mark on the old copy stays alone`() =
     runTest {
       val server = FakeMemosServer(dailyMemo("a"))
@@ -73,7 +84,7 @@ class MarksScenarioTest {
     }
 
   @Test
-  fun `when another device changed the text of the day then a mark leaves its text, unknown tags and boxes as they are`() =
+  fun `when another device changed the text of the day then a mark leaves its text and unknown tags and boxes as they are`() =
     runTest {
       val server = FakeMemosServer(dailyMemo("a"))
       val (desktop, phone) = server.twoDevices()
@@ -382,7 +393,7 @@ class MarksScenarioTest {
   }
 
   @Test
-  fun `when a mark is set, cleared and set again in a deleted day and the other device has a day with it then that day has it`() =
+  fun `when a mark is set and cleared and set again in a deleted day and the other device has a day with it then that day has it`() =
     runTest {
       val server = FakeMemosServer()
       val (desktop, phone) = server.twoDevices()
@@ -402,7 +413,7 @@ class MarksScenarioTest {
     }
 
   @Test
-  fun `when a new day is marked, edited, marked again and deleted then a second memo with these marks is the only one`() =
+  fun `when a new day is marked and edited and marked again and deleted then a second memo with these marks is the only one`() =
     runTest {
       val server = FakeMemosServer()
       val device = SyncDevice(server)

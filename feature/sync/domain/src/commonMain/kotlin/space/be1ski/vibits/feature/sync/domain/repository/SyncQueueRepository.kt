@@ -5,14 +5,10 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 
-interface SyncStatusProvider {
+interface SyncQueueRepository {
   fun observeSyncStatus(): Flow<SyncStatus>
-}
 
-interface SyncQueueRepository : SyncStatusProvider {
   suspend fun addOperation(operation: SyncOperation)
-
-  suspend fun getPendingOperations(): List<SyncOperation>
 
   suspend fun getAllOperations(): List<SyncOperation>
 

@@ -3,7 +3,6 @@ package space.be1ski.vibits.feature.sync.data
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import space.be1ski.vibits.core.platform.di.AppScope
@@ -48,8 +47,6 @@ internal class SyncEngineImpl(
   private val offlineFirstRepository: OfflineFirstMemoOperations,
 ) : SyncEngine {
   private val syncMutex = Mutex()
-  private val _isSyncing = atomic(false)
-  override val isSyncing: Boolean get() = _isSyncing.value
 
   override suspend fun performSync(): SyncResult = sync(storeAnswer = null)
 
@@ -67,43 +64,38 @@ internal class SyncEngineImpl(
     // Before the wait: the online data can be cleared while another sync runs, and this one was not asked for the new data.
     val generation = localWrites.currentGeneration()
     return syncMutex.withLock {
-      _isSyncing.value = true
       var changedStore: SyncLocalStore? = null
       var conflicts: List<SyncConflict>? = null
-      try {
-        runSuspendCatching {
-          val attempt =
-            localWrites.withGeneration(generation) {
-              SyncAttempt(credentialsRepository.load(), SyncLocalStore(memoCache, syncQueue, localWrites, generation))
-            }
-          if (!attempt.credentials.isFilled) {
-            Log.w(TAG, "No credentials configured")
-            return@runSuspendCatching SyncResult.NoCredentials
+      runSuspendCatching {
+        val attempt =
+          localWrites.withGeneration(generation) {
+            SyncAttempt(credentialsRepository.load(), SyncLocalStore(memoCache, syncQueue, localWrites, generation))
           }
-          Log.i(TAG, "Starting sync")
-          syncQueue.resetInProgressToPending()
-          if (storeAnswer != null) {
-            storeAnswer(attempt.localStore)
-            changedStore = attempt.localStore
-          }
-          val serverMemos = fetchServerMemos(attempt)
-          val local = attempt.localStore.storeServerMemos(serverMemos)
-          changedStore = attempt.localStore
-          logUnsentOperations(local.unsentOperations)
-          if (local.unsentOperations.isEmpty()) return@runSuspendCatching SyncResult.Success(local.memos, emptyList())
-
-          val pass = applierFor(attempt).applyOperations(local.unsentOperations, serverMemos)
-          conflicts = pass.conflicts?.also { logConflicts(it) }
-          pass.failure?.let { throw it }
-          syncQueue.clearOperations(syncedOnly = true)
-          Log.i(TAG, "Sync completed successfully")
-          SyncResult.Success(readMemos(attempt.localStore), conflicts.orEmpty())
-        }.getOrElse { e ->
-          Log.e(TAG, "Sync failed", e)
-          SyncResult.Error(e.message ?: "Sync failed", e, changedStore?.let { readMemosAfterFailure(it) }, conflicts)
+        if (!attempt.credentials.isFilled) {
+          Log.w(TAG, "No credentials configured")
+          return@runSuspendCatching SyncResult.NoCredentials
         }
-      } finally {
-        _isSyncing.value = false
+        Log.i(TAG, "Starting sync")
+        syncQueue.resetInProgressToPending()
+        if (storeAnswer != null) {
+          storeAnswer(attempt.localStore)
+          changedStore = attempt.localStore
+        }
+        val serverMemos = fetchServerMemos(attempt)
+        val local = attempt.localStore.storeServerMemos(serverMemos)
+        changedStore = attempt.localStore
+        logUnsentOperations(local.unsentOperations)
+        if (local.unsentOperations.isEmpty()) return@runSuspendCatching SyncResult.Success(local.memos, emptyList())
+
+        val pass = applierFor(attempt).applyOperations(local.unsentOperations, serverMemos)
+        conflicts = pass.conflicts?.also { logConflicts(it) }
+        pass.failure?.let { throw it }
+        syncQueue.clearOperations(syncedOnly = true)
+        Log.i(TAG, "Sync completed successfully")
+        SyncResult.Success(readMemos(attempt.localStore), conflicts.orEmpty())
+      }.getOrElse { e ->
+        Log.e(TAG, "Sync failed", e)
+        SyncResult.Error(e.message ?: "Sync failed", e, changedStore?.let { readMemosAfterFailure(it) }, conflicts)
       }
     }
   }
