@@ -5,6 +5,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PostTagsExtensionsTest {
+  private fun String.isDailyMemo(): Boolean = MemoHeader.parse(this) is MemoHeader.Daily
+
   @Test
   fun `isConfigMemo when header is HABITS_CONFIG then returns true`() {
     val content = "#habits/config\nExercise | #habits/exercise"
@@ -109,13 +111,21 @@ class PostTagsExtensionsTest {
   }
 
   @Test
-  fun `isDailyMemo when daily marker is followed by whitespace or end then returns true`() {
+  fun `isDailyMemo when daily marker is followed by whitespace and date then returns true`() {
     assertTrue("#habits/daily 2026-11-29\n\n#habits/daily_walk\n".isDailyMemo())
     assertTrue("#habits/daily 2026-11-29\r\n#habits/exercise".isDailyMemo())
     assertTrue("#habits/daily\t2026-11-29".isDailyMemo())
-    assertTrue("#daily\n- task".isDailyMemo())
-    assertTrue("#daily".isDailyMemo())
     assertTrue("\n\n  #habits/daily 2026-11-29".isDailyMemo())
+  }
+
+  @Test
+  fun `isDailyMemo when daily marker has no valid date after it then returns false`() {
+    assertFalse("#daily Met Ann, long talk".isDailyMemo())
+    assertFalse("#daily".isDailyMemo())
+    assertFalse("#habits/daily".isDailyMemo())
+    assertFalse("#habits/daily not-a-date\n#habits/exercise".isDailyMemo())
+    assertFalse("#habits/daily 2026-13-45".isDailyMemo())
+    assertFalse("#daily\n2026-11-29".isDailyMemo())
   }
 
   @Test

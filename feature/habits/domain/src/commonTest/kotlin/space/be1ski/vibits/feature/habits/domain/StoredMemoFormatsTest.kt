@@ -17,10 +17,10 @@ class StoredMemoFormatsTest {
   private val habits = setOf("#habits/gym", "#habits/reading")
 
   @Test
-  fun `when legacy daily memo has checkboxes with singular habit tags then tags stay unmatched and card shows text`() {
+  fun `when legacy daily memo has checkboxes with singular habit tags then checked habit is done and card shows text`() {
     val content = "#daily 2026-01-12\n\n- [x] #habit/gym\n- [ ] #habit/reading\n"
 
-    assertDaily(content, LocalDate(2026, 1, 12), emptySet(), TrackingCard.TEXT)
+    assertDaily(content, LocalDate(2026, 1, 12), setOf("#habits/gym"), TrackingCard.TEXT)
   }
 
   @Test

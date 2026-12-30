@@ -7,6 +7,7 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class HabitContentBuilderTest {
@@ -62,6 +63,264 @@ class HabitContentBuilderTest {
 
     assertTrue(result.contains("#habits/exercise"))
     assertTrue(result.contains("#habits/reading"))
+  }
+
+  // setHabitMarks tests
+
+  @Test
+  fun `when bare header gets marks then tags follow a blank line in the order of marks`() {
+    val result = setHabitMarks("#habits/daily 2026-12-30", mapOf("#habits/gym" to true, "#habits/water" to false, "#habits/art" to true))
+
+    assertEquals("#habits/daily 2026-12-30\n\n#habits/gym\n#habits/art\n", result)
+  }
+
+  @Test
+  fun `when marks already have the wanted state then content stays the same`() {
+    val content = "#habits/daily 2026-12-30  \n\n\n- [x]   #habit/gym\n- [ ] #habits/read\nknee hurts"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to true, "#habits/read" to false, "#habits/water" to false))
+
+    assertEquals(content, result)
+  }
+
+  @Test
+  fun `when one habit is marked then marks of other habits survive`() {
+    val content = "#habits/daily 2026-12-30\n\n#habits/dropped\n#habits/gym\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/read" to true))
+
+    assertEquals("#habits/daily 2026-12-30\n\n#habits/dropped\n#habits/gym\n#habits/read\n", result)
+  }
+
+  @Test
+  fun `when one habit is unmarked then marks of other habits survive`() {
+    val content = "#habits/daily 2026-12-30\n\n#habits/dropped\n#habits/gym\n#habits/read\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to false))
+
+    assertEquals("#habits/daily 2026-12-30\n\n#habits/dropped\n#habits/read\n", result)
+  }
+
+  @Test
+  fun `when another habit is marked then legacy checkbox lines survive`() {
+    val content = "#daily 2026-01-12\n\n- [x] #habit/gym\n- [ ] #habit/reading\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/water" to true))
+
+    assertEquals("#daily 2026-01-12\n\n- [x] #habit/gym\n- [ ] #habit/reading\n#habits/water\n", result)
+  }
+
+  @Test
+  fun `when legacy habit is unmarked then its checkbox line goes away`() {
+    val content = "#daily 2026-01-12\n\n- [x] #habit/gym\n- [ ] #habit/reading\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to false))
+
+    assertEquals("#daily 2026-01-12\n\n- [ ] #habit/reading\n", result)
+  }
+
+  @Test
+  fun `when habit is written with both prefixes then unmarking removes every tag of it`() {
+    val content = "#habits/daily 2026-12-30\n\n#habits/gym\n* #habit/gym\n- [ ] #habits/gym\n#habits/read\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to false))
+
+    assertEquals("#habits/daily 2026-12-30\n\n#habits/read\n", result)
+  }
+
+  @Test
+  fun `when tag has two prefixes then unmarking the inner habit keeps it`() {
+    val content = "#habits/daily 2026-12-30\n\n#habits/gym\n#habits/#habit/gym\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to false))
+
+    assertEquals("#habits/daily 2026-12-30\n\n#habits/#habit/gym\n", result)
+  }
+
+  @Test
+  fun `when plain tags are next to a checkbox then marking keeps both`() {
+    val content = "#habits/daily 2026-12-30\n\n#habits/gym\n- [x] #habits/read\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/water" to true))
+
+    assertEquals("#habits/daily 2026-12-30\n\n#habits/gym\n- [x] #habits/read\n#habits/water\n", result)
+  }
+
+  @Test
+  fun `when memo has free text then marking and unmarking keep it`() {
+    val content = "#habits/daily 2026-12-30\n\nran 5k, knee hurts\n\n#habits/gym\n\n- \nbought shoes"
+
+    val marked = setHabitMarks(content, mapOf("#habits/read" to true))
+    val unmarked = setHabitMarks(marked, mapOf("#habits/gym" to false, "#habits/read" to false))
+
+    assertEquals("#habits/daily 2026-12-30\n\nran 5k, knee hurts\n\n#habits/gym\n\n- \nbought shoes\n#habits/read\n", marked)
+    assertEquals("#habits/daily 2026-12-30\n\nran 5k, knee hurts\n\n\n- \nbought shoes\n", unmarked)
+  }
+
+  @Test
+  fun `when unmarked tag shares a line with text then only the tag goes away`() {
+    val content = "#habits/daily 2026-12-30\n\n- [x] #habits/gym leg day\nran #habits/run in the park\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to false, "#habits/run" to false))
+
+    assertEquals("#habits/daily 2026-12-30\n\n- [x] leg day\nran in the park\n", result)
+  }
+
+  @Test
+  fun `when unmarked tag is a prefix of another tag then the longer tag survives`() {
+    val content = "#habits/daily 2026-12-30\n\n#habits/reading\n#habits/read\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/read" to false))
+
+    assertEquals("#habits/daily 2026-12-30\n\n#habits/reading\n", result)
+  }
+
+  @Test
+  fun `when several tags are on one line then only the unmarked one goes away`() {
+    val content = "#habits/daily 2026-12-30\n\n#habits/gym #habits/read #habits/water\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/read" to false))
+
+    assertEquals("#habits/daily 2026-12-30\n\n#habits/gym #habits/water\n", result)
+  }
+
+  @Test
+  fun `when tags are on the header line then unmarking keeps the header and other tags`() {
+    val content = "#habits/daily 2026-12-30 #habits/gym #habits/read\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to false))
+
+    assertEquals("#habits/daily 2026-12-30 #habits/read\n", result)
+  }
+
+  @Test
+  fun `when habit is tagged daily then unmarking it keeps the header marker`() {
+    val content = "#habits/daily 2026-12-30\n\n#habits/daily\n#habits/gym\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/daily" to false))
+
+    assertEquals("#habits/daily 2026-12-30\n\n#habits/gym\n", result)
+  }
+
+  @Test
+  fun `when unchecked habit is marked then its box is replaced by a plain tag`() {
+    val content = "#habits/daily 2026-12-30\n\n- [ ] #habits/gym\n- [ ] #habits/read\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to true))
+
+    assertEquals("#habits/daily 2026-12-30\n\n- [ ] #habits/read\n#habits/gym\n", result)
+  }
+
+  @Test
+  fun `when content has CRLF line endings then edited content has LF`() {
+    val content = "#habits/daily 2026-12-30\r\n\r\n#habits/gym\r\nknee hurts\r\n#habits/read\r\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to false, "#habits/water" to true))
+
+    assertEquals("#habits/daily 2026-12-30\n\nknee hurts\n#habits/read\n#habits/water\n", result)
+  }
+
+  @Test
+  fun `when CRLF content has no final line break then unmarking and marking keep tags apart`() {
+    val content = "#habits/daily 2026-12-30\r\n\r\nknee hurts\r\n#habits/gym"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to false, "#habits/water" to true))
+
+    assertEquals("#habits/daily 2026-12-30\n\nknee hurts\n#habits/water\n", result)
+  }
+
+  @Test
+  fun `when CRLF content needs no change then it stays the same`() {
+    val content = "#habits/daily 2026-12-30\r\n\r\n#habits/gym\r\n"
+
+    assertEquals(content, setHabitMarks(content, mapOf("#habits/gym" to true)))
+  }
+
+  @Test
+  fun `when markup follows the unmarked tag then it stays`() {
+    val content = "#habits/daily 2026-12-30\n\n#habits/gym *\n#habits/gym -\n* #habits/gym\n- [x] #habits/gym\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to false))
+
+    assertEquals("#habits/daily 2026-12-30\n\n*\n-\n", result)
+  }
+
+  @Test
+  fun `when header text ends with blanks then marking keeps them`() {
+    val result = setHabitMarks("#habits/daily 2026-12-30 evening  \n\n\n", mapOf("#habits/gym" to true))
+
+    assertEquals("#habits/daily 2026-12-30 evening  \n\n#habits/gym\n", result)
+  }
+
+  @Test
+  fun `when tag is also inside a link then unmarking keeps the link`() {
+    val content = "#habits/daily 2026-12-30\n\nsee https://example.org/log#habits/gym for notes\n#habits/gym\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to false))
+
+    assertEquals("#habits/daily 2026-12-30\n\nsee https://example.org/log#habits/gym for notes\n", result)
+  }
+
+  @Test
+  fun `when tag follows a bracket without a space then unmarking keeps it`() {
+    val content = "#habits/daily 2026-12-30\n\nsee https://[::1]#habits/gym for notes\n- [x]#habits/gym\n#habits/gym\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to false))
+
+    assertEquals("#habits/daily 2026-12-30\n\nsee https://[::1]#habits/gym for notes\n- [x]#habits/gym\n", result)
+  }
+
+  @Test
+  fun `when tag is only inside a link then marking adds a tag and keeps the link`() {
+    val content = "#habits/daily 2026-12-30\n\nsee https://example.org/log#habits/gym for notes\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to true))
+
+    assertEquals("#habits/daily 2026-12-30\n\nsee https://example.org/log#habits/gym for notes\n#habits/gym\n", result)
+  }
+
+  @Test
+  fun `when unchecked box has a no-break space then marking replaces its line`() {
+    val content = "#habits/daily 2026-12-30\n\n- [ ]\u00A0#habit/gym\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/gym" to true))
+
+    assertEquals("#habits/daily 2026-12-30\n\n#habits/gym\n", result)
+  }
+
+  @Test
+  fun `when tags are separated by a no-break space then unmarking one keeps the other`() {
+    val content = "#habits/daily 2026-12-30\n\n#habit/gym\u00A0#habits/read\n"
+
+    val result = setHabitMarks(content, mapOf("#habits/read" to false))
+
+    assertEquals(setOf("#habits/gym"), extractDoneHabitTags(result))
+  }
+
+  @Test
+  fun `when habit name has a no-break space then its mark is read back`() {
+    val tag = normalizeHabitTag("morning\u00A0run")
+
+    val result = setHabitMarks("#habits/daily 2026-12-30", mapOf(tag to true))
+
+    assertEquals(setOf(tag), extractDoneHabitTags(result))
+  }
+
+  // hasOnlyDailyHeader tests
+
+  @Test
+  fun `when nothing follows the date then only the daily header is left`() {
+    assertTrue(hasOnlyDailyHeader("#habits/daily 2026-12-30"))
+    assertTrue(hasOnlyDailyHeader("\n#daily  2026-12-30 \r\n\r\n"))
+  }
+
+  @Test
+  fun `when anything follows the date then more than the daily header is left`() {
+    assertFalse(hasOnlyDailyHeader("#habits/daily 2026-12-30 evening"))
+    assertFalse(hasOnlyDailyHeader("#habits/daily 2026-12-30\n\nknee hurts"))
+    assertFalse(hasOnlyDailyHeader("#habits/daily 2026-12-30\n\n- [ ] #habits/gym\n"))
+    assertFalse(hasOnlyDailyHeader("#daily"))
+    assertFalse(hasOnlyDailyHeader(""))
   }
 
   // buildHabitsEditorSelections tests

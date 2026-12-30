@@ -10,13 +10,13 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 internal val responseReducer: Reducer<HabitsAction.Response, HabitsState, HabitsEffect, Nothing> =
   reducer { action, state ->
     when (action) {
-      is HabitsAction.Response.MemoCreated, is HabitsAction.Response.MemoUpdated -> {
+      is HabitsAction.Response.MemoCreated, is HabitsAction.Response.MemoUpdated, is HabitsAction.Response.MemoUnchanged -> {
         state { state.resetAfterOperation().copy(showConfigDialog = false, editingHabits = emptyList(), needsCacheRefresh = true) }
         command(HabitsEffect.RefreshMemos)
       }
 
       is HabitsAction.Response.MemoDeleted -> {
-        state { state.resetAfterOperation().copy(showDeleteConfirm = false, needsCacheRefresh = true) }
+        state { state.resetAfterOperation().copy(needsCacheRefresh = true) }
         command(HabitsEffect.RefreshMemos)
       }
 
@@ -26,19 +26,7 @@ internal val responseReducer: Reducer<HabitsAction.Response, HabitsState, Habits
     }
   }
 
-private fun HabitsState.resetAfterOperation() =
-  copy(
-    isLoading = false,
-    editorDay = null,
-    editorConfig = emptyList(),
-    editorSelections = emptyMap(),
-    editorExisting = null,
-    editorError = null,
-    singleToggleDay = null,
-    singleToggleHabitTag = null,
-    singleToggleHabitLabel = null,
-    singleToggleConfig = emptyList(),
-  )
+private fun HabitsState.resetAfterOperation() = clearEditor().resetToggle().copy(isLoading = false)
 
 private fun HabitsState.resetToggle() =
   copy(
