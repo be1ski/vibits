@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZoneContext
@@ -391,6 +392,8 @@ class FeatureLifetimeUiTest {
 
       recreate(screen)
 
+      // The statistics are calculated on another thread, and `waitForIdle` does not wait for it.
+      waitUntilAtLeastOneExists(hasText("Exercise"), timeoutMillis = 5_000)
       onNodeWithText("No habits configured yet.").assertDoesNotExist()
       onNodeWithText("Exercise").assertExists()
       assertEquals(listOf(habits), screen.features.memos.state.value.memos)
