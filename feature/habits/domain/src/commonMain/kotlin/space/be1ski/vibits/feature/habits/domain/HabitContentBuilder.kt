@@ -5,6 +5,7 @@ import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
+import space.be1ski.vibits.feature.habits.domain.usecase.contentAfterHeader
 import space.be1ski.vibits.feature.memos.domain.model.MemoHeader
 import space.be1ski.vibits.feature.memos.domain.model.PostTags
 
@@ -40,7 +41,7 @@ private fun removeTags(
   content: String,
   tags: Set<HabitTag>,
 ): String {
-  val body = MemoHeader.parse(content)?.body ?: content
+  val body = contentAfterHeader(content)
   val lines =
     body.split('\n').mapNotNull { line ->
       val edited = HABIT_TAG_REGEX.replace(line) { if (canonicalMarkTag(it.value) in tags) "" else it.value }
@@ -98,7 +99,7 @@ fun buildHabitsConfigContentFromList(entries: List<HabitConfig>): String =
  */
 fun habitsFromMemo(content: String): List<HabitConfig> =
   HABIT_TAG_REGEX
-    .findAll(MemoHeader.parse(content)?.body ?: content)
+    .findAll(contentAfterHeader(content))
     .map { canonicalMarkTag(it.value) }
     .distinct()
     .map { tag -> HabitConfig(tag = tag, label = labelFromTag(tag)) }
