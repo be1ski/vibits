@@ -178,7 +178,7 @@ class MemosSyncReducerTest {
       assertNoEffects()
     }
 
-  // ========== Sync Actions in Offline Mode (Should Be No-ops) ==========
+  // ========== Sync Actions in Offline Mode (No-ops Except the State of the Queue) ==========
 
   @Test
   fun `when StartSync in offline mode then does nothing`() =
@@ -217,15 +217,13 @@ class MemosSyncReducerTest {
     }
 
   @Test
-  fun `when SyncStatusUpdated in offline mode then does nothing`() {
-    val status = SyncStatus(pendingCount = 5)
+  fun `when SyncStatusUpdated in offline mode then updates sync status`() =
     memosReducer.test(MemosState(isOfflineMode = true)) {
-      send(MemosAction.Sync.SyncStatusUpdated(status))
+      send(MemosAction.Sync.SyncStatusUpdated(SyncStatus(pendingCount = 5)))
 
-      assertState { syncStatus.pendingCount == 0 }
+      assertState(MemosState(isOfflineMode = true, syncStatus = SyncStatus(pendingCount = 5)))
       assertNoEffects()
     }
-  }
 
   @Test
   fun `when ResolveKeepLocal in offline mode then does nothing`() =

@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.sync.data
 import kotlinx.coroutines.delay
 import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
@@ -47,6 +48,7 @@ data class RetryConfig(
  */
 internal class SyncOperationApplier(
   private val memosRemoteSource: MemosRemoteSource,
+  private val credentials: Credentials,
   private val syncQueue: SyncQueueRepository,
   private val localStore: SyncLocalStore,
   private val retryConfig: RetryConfig = RetryConfig(),
@@ -118,17 +120,17 @@ internal class SyncOperationApplier(
     val name = operation.memoName
     val content = operation.content
     return when (operation.type) {
-      SyncOperationType.CREATE -> content?.let { suspend { memosRemoteSource.createMemo(it) } }
+      SyncOperationType.CREATE -> content?.let { suspend { memosRemoteSource.createMemo(credentials, it) } }
       SyncOperationType.UPDATE ->
         if (name == null || content == null || TempMemoName.isTemporary(name)) {
           null
         } else {
-          suspend { memosRemoteSource.updateMemo(name, content) }
+          suspend { memosRemoteSource.updateMemo(credentials, name, content) }
         }
       SyncOperationType.DELETE ->
         name?.let {
           suspend {
-            memosRemoteSource.deleteMemo(it)
+            memosRemoteSource.deleteMemo(credentials, it)
             null
           }
         }

@@ -1,0 +1,247 @@
+package space.be1ski.vibits.feature.sync.data
+
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
+import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
+import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
+import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
+import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
+import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
+import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
+import space.be1ski.vibits.feature.sync.domain.model.SyncResult
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.milliseconds
+
+class SyncAccountChangeTest {
+  private val accountA = Credentials("https://a.example.com", "token-a")
+  private val accountB = Credentials("https://b.example.com", "token-b")
+  private val memoOfA = memo("memos/a", "note of A")
+  private val memoOfB = memo("memos/b", "note of B")
+
+  @Test
+  fun `when the credentials change during the first list then this sync keeps the old ones and the next sync has the new ones`() =
+    runTest {
+      val server = FakeMemosServer(memoOfA)
+      val device = deviceOfA(server)
+      device.memos.createMemo("first")
+      device.memos.createMemo("second")
+      server.beforeListReturns = { device.credentials.save(accountB) }
+      server.writeFailure = { RuntimeException("connection lost").takeIf { server.requests.size == 2 } }
+
+      assertIs<SyncResult.Success>(device.engine.performSync())
+      assertEquals(listOf("CREATE first", "CREATE second"), server.acceptedWrites)
+      assertEquals(List(5) { accountA }, server.requests.toList())
+
+      server.requests.clear()
+      assertIs<SyncResult.Success>(device.engine.performSync())
+      assertEquals(listOf(accountB), server.requests.toList())
+    }
+
+  @Test
+  fun `when the online data is cleared during the first list then nothing of the old account is stored or sent`() =
+    assertNothingIsLeftOfTheOldAccount(requestsOfA = 1) { server, clear ->
+      server.beforeListReturns = clear
+    }
+
+  @Test
+  fun `when the online data is cleared during the second list then nothing of the old account is stored or sent`() =
+    assertNothingIsLeftOfTheOldAccount(requestsOfA = 4) { server, clear ->
+      server.beforeCreateReturns = { server.beforeListReturns = clear }
+    }
+
+  @Test
+  fun `when the online data is cleared during a CREATE then nothing of the old account is stored or sent`() =
+    assertNothingIsLeftOfTheOldAccount(requestsOfA = 2) { server, clear ->
+      server.beforeCreateReturns = clear
+    }
+
+  @Test
+  fun `when the online data is cleared while a CREATE waits for a retry then nothing of the old account is stored or sent`() =
+    assertNothingIsLeftOfTheOldAccount(requestsOfA = 2) { server, clear ->
+      server.writeFailure = { RuntimeException("connection lost") }
+      launch {
+        delay(100.milliseconds)
+        clear()
+      }
+    }
+
+  private fun assertNothingIsLeftOfTheOldAccount(
+    requestsOfA: Int,
+    clearDuring: TestScope.(FakeMemosServer, clear: suspend () -> Unit) -> Unit,
+  ) = runTest {
+    val server = FakeMemosServer(memoOfA)
+    val device = deviceOfA(server)
+    device.memos.createMemo("first")
+    device.memos.createMemo("second")
+    clearDuring(server) { device.offlineFirst.clearOnlineData(afterwards = { device.credentials.save(accountB) }) }
+
+    assertIs<SyncResult.Error>(device.engine.performSync())
+
+    assertEquals(emptyList(), device.cache.readMemos())
+    assertEquals(emptyList(), device.queue.getAllOperations())
+    assertEquals(List(requestsOfA) { accountA }, server.requests.toList())
+
+    server.memos.clear()
+    server.memos += memoOfB
+    server.requests.clear()
+    assertEquals(SyncResult.Success(listOf(memoOfB)), device.engine.performSync())
+    assertEquals(listOf(accountB), server.requests.toList())
+    assertEquals(listOf(memoOfB), device.cache.readMemos())
+  }
+
+  @Test
+  fun `when the new account has a note of its own after the clearing then the failed sync of the old one does not report it`() =
+    runTest {
+      val server = FakeMemosServer(memoOfA)
+      val device = deviceOfA(server)
+      device.memos.createMemo("unsent note of A")
+      server.beforeCreateReturns = {
+        device.offlineFirst.clearOnlineData(afterwards = { device.credentials.save(accountB) })
+        device.memos.createMemo("note of B")
+      }
+
+      val result = assertIs<SyncResult.Error>(device.engine.performSync())
+
+      assertNull(result.memos)
+      assertEquals("The online data was cleared during the sync", result.exception?.message)
+      assertEquals(listOf("note of B"), device.memos.cachedMemos().map { it.content })
+    }
+
+  @Test
+  fun `when nothing can be written after an accepted CREATE and nothing was cleared then the failed sync reports the memos`() =
+    runTest {
+      var isDiskFull = false
+      val transaction =
+        object : LocalTransaction {
+          override suspend fun <R> invoke(block: suspend () -> R): R = if (isDiskFull) error("disk full") else block()
+        }
+      val server = FakeMemosServer(memoOfA)
+      val device = SyncDevice(server, localWrites = LocalWrites(transaction), credentials = FakeCredentialsRepository(accountA))
+      device.memos.createMemo("unsent note of A")
+      server.beforeCreateReturns = { isDiskFull = true }
+
+      val result = assertIs<SyncResult.Error>(device.engine.performSync())
+
+      assertEquals("disk full", result.exception?.message)
+      assertEquals(listOf("CREATE unsent note of A"), server.acceptedWrites)
+      assertEquals(setOf("note of A", "unsent note of A"), result.memos?.map { it.content }?.toSet())
+    }
+
+  @Test
+  fun `when the online data is cleared during a page of the list then the next page is not requested`() =
+    runTest {
+      val server = FakeMemosServer(memoOfA)
+      val twoPages =
+        object : MemosRemoteSource by server {
+          override suspend fun listMemos(
+            credentials: Credentials,
+            pageSize: Int,
+            pageToken: String?,
+          ): MemosPage = server.listMemos(credentials, pageSize, pageToken).copy(nextPageToken = if (pageToken == null) "2" else null)
+        }
+      val device = deviceOfA(twoPages)
+      server.beforeListReturns = { device.offlineFirst.clearOnlineData(afterwards = { device.credentials.save(accountB) }) }
+
+      assertIs<SyncResult.Error>(device.engine.performSync())
+
+      assertEquals(listOf(accountA), server.requests.toList())
+    }
+
+  @Test
+  fun `when the token changes during a CREATE and nothing is cleared then the note is stored and not sent again`() =
+    runTest {
+      val server = FakeMemosServer()
+      val device = deviceOfA(server)
+      device.memos.createMemo("note")
+      server.beforeCreateReturns = { device.credentials.save(accountA.copy(token = "renewed-token")) }
+
+      assertIs<SyncResult.Success>(device.engine.performSync())
+
+      assertEquals(listOf("memos/new-1" to "note"), device.cache.readMemos().map { it.name to it.content })
+      assertEquals(emptyList(), device.queue.getAllOperations())
+      assertIs<SyncResult.Success>(device.engine.performSync())
+      assertEquals(listOf("CREATE note"), server.acceptedWrites)
+    }
+
+  @Test
+  fun `when a sync starts after the clearing but before the new credentials are saved then it works with the new ones`() =
+    runTest {
+      val server = FakeMemosServer(memoOfB)
+      val device = deviceOfA(server)
+      lateinit var sync: Deferred<SyncResult>
+
+      device.offlineFirst.clearOnlineData(
+        afterwards = {
+          sync = async(start = CoroutineStart.UNDISPATCHED) { device.engine.performSync() }
+          device.credentials.save(accountB)
+        },
+      )
+
+      assertEquals(SyncResult.Success(listOf(memoOfB)), sync.await())
+      assertEquals(listOf(accountB), server.requests.toList())
+    }
+
+  @Test
+  fun `when the new credentials cannot be saved then the data stays cleared, the caller gets the failure and the next sync runs`() =
+    runTest {
+      val server = FakeMemosServer(memoOfA)
+      val device = deviceOfA(server)
+      device.memos.createMemo("unsent")
+      lateinit var failure: IllegalStateException
+      server.beforeListReturns = {
+        failure = assertFailsWith { device.offlineFirst.clearOnlineData(afterwards = { error("keychain locked") }) }
+      }
+
+      assertIs<SyncResult.Error>(device.engine.performSync())
+
+      assertEquals("keychain locked", failure.message)
+      assertEquals(emptyList(), device.cache.readMemos())
+      assertEquals(emptyList(), device.queue.getAllOperations())
+      assertEquals(SyncResult.Success(listOf(memoOfA)), device.engine.performSync())
+    }
+
+  @Test
+  fun `when the app is reset during a sync then the cache and the queue stay empty and the next sync has no credentials`() =
+    runTest {
+      val server = FakeMemosServer(memoOfA)
+      val device = deviceOfA(server)
+      device.memos.createMemo("unsent")
+      val resetApp =
+        ResetAppUseCase(
+          appModeRepository = FakeAppModeRepository(initial = AppMode.ONLINE),
+          credentialsRepository = device.credentials,
+          preferencesRepository = FakePreferencesRepository(),
+          onboardingStore = FakeOnboardingStore(),
+          offlineFirstMemoOperations = device.offlineFirst,
+        )
+      server.beforeListReturns = { resetApp() }
+
+      assertIs<SyncResult.Error>(device.engine.performSync())
+
+      assertEquals(emptyList(), device.cache.readMemos())
+      assertEquals(emptyList(), device.queue.getAllOperations())
+      assertEquals(listOf(accountA), server.requests.toList())
+      assertIs<SyncResult.NoCredentials>(device.engine.performSync())
+    }
+
+  private fun deviceOfA(server: MemosRemoteSource) = SyncDevice(server, credentials = FakeCredentialsRepository(accountA))
+
+  private fun memo(
+    name: String,
+    content: String,
+  ) = Memo(name, content, createTime = SERVER_TIME, updateTime = SERVER_TIME)
+}

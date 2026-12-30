@@ -39,7 +39,9 @@ interface OfflineFirstMemoOperations {
   suspend fun hasUnsentChanges(): Boolean
 
   /**
-   * Clears all online mode data (cache and pending operations).
+   * Clears all online mode data (cache and pending operations). A running sync ends with an error and stores nothing.
+   * @param afterwards stores the credentials the empty data belongs to. No sync starts between the clearing and its end.
+   * It does not run when the clearing fails; when it fails itself, the data is cleared and the caller gets its exception.
    */
-  suspend fun clearOnlineData()
+  suspend fun clearOnlineData(afterwards: () -> Unit)
 }

@@ -91,12 +91,15 @@ class OfflineFirstMemosRepository(
       syncQueue.getAllOperations().any { it.status != SyncOperationStatus.SYNCED }
     }
 
-  override suspend fun clearOnlineData() =
-    write {
-      memoCache.clear()
-      syncQueue.clearOperations(syncedOnly = false)
-      Log.i(TAG, "Cleared online data (cache and pending operations)")
-    }
+  override suspend fun clearOnlineData(afterwards: () -> Unit) =
+    write.clear(
+      block = {
+        memoCache.clear()
+        syncQueue.clearOperations(syncedOnly = false)
+        Log.i(TAG, "Cleared online data (cache and pending operations)")
+      },
+      afterwards = afterwards,
+    )
 }
 
 internal fun newOperation(

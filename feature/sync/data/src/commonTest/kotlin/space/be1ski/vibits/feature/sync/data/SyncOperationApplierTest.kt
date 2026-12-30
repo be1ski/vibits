@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.sync.data
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
@@ -21,6 +22,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 class SyncOperationApplierTest {
+  private val credentials = Credentials(baseUrl = "https://memos.example.com", token = "test-token")
+
   private fun createApplier(
     remoteSource: FakeMemosRemoteSource = FakeMemosRemoteSource(),
     cache: MemoCache = FakeMemoCache(),
@@ -33,8 +36,8 @@ class SyncOperationApplierTest {
     cache: MemoCache = FakeMemoCache(),
   ): Triple<SyncOperationApplier, FakeSyncQueueRepository, FakeMemosRemoteSource> {
     val fakeQueue = FakeSyncQueueRepository()
-    val localStore = SyncLocalStore(cache, fakeQueue, LocalWrites(FakeLocalTransaction))
-    val applier = SyncOperationApplier(remoteSource, fakeQueue, localStore, retryConfig)
+    val localStore = SyncLocalStore(cache, fakeQueue, LocalWrites(FakeLocalTransaction), generation = 0)
+    val applier = SyncOperationApplier(remoteSource, credentials, fakeQueue, localStore, retryConfig)
     return Triple(applier, fakeQueue, remoteSource)
   }
 
@@ -582,8 +585,9 @@ class SyncOperationApplierTest {
     queue.addOperation(operation)
     SyncOperationApplier(
       memosRemoteSource = FakeMemosRemoteSource(exceptionToThrow = MemosHttpException(statusCode)),
+      credentials = credentials,
       syncQueue = queue,
-      localStore = SyncLocalStore(cache, queue, LocalWrites(FakeLocalTransaction)),
+      localStore = SyncLocalStore(cache, queue, LocalWrites(FakeLocalTransaction), generation = 0),
       retryConfig = RetryConfig(maxRetries = 0),
     ).applyOperations(listOf(operation))
   }
@@ -654,17 +658,22 @@ class SyncOperationApplierTest {
     }
 
     override suspend fun listMemos(
+      credentials: Credentials,
       pageSize: Int,
       pageToken: String?,
     ): MemosPage = MemosPage(memos = emptyList(), nextPageToken = null)
 
-    override suspend fun createMemo(content: String): Memo {
+    override suspend fun createMemo(
+      credentials: Credentials,
+      content: String,
+    ): Memo {
       createCalls++
       checkFail()
       return Memo(name = "memos/created-1", content = content)
     }
 
     override suspend fun updateMemo(
+      credentials: Credentials,
       name: String,
       content: String,
     ): Memo {
@@ -673,7 +682,10 @@ class SyncOperationApplierTest {
       return Memo(name = name, content = content)
     }
 
-    override suspend fun deleteMemo(name: String) {
+    override suspend fun deleteMemo(
+      credentials: Credentials,
+      name: String,
+    ) {
       deleteCalls++
       checkFail()
     }

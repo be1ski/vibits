@@ -10,6 +10,7 @@ data class MemosState(
   val memosRevision: Int = 0,
   val isLoading: Boolean = false,
   val remoteLoadsInFlight: Int = 0,
+  // Grows with a change of the mode, the address or the token: what was started before it no longer counts
   val loadGeneration: Int = 0,
   val lastRemoteRevision: Int = 0,
   val errorMessage: String? = null,

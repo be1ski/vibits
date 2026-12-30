@@ -1,6 +1,5 @@
 package space.be1ski.vibits.feature.sync.data
 
-import dev.zacsweers.metro.Inject
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
@@ -24,14 +23,20 @@ internal data class LocalMemos(
 )
 
 /**
- * What the sync does with the cache and the queue. The app's side of them is [OfflineFirstMemosRepository].
+ * What one sync does with the cache and the queue. The app's side of them is [OfflineFirstMemosRepository].
+ * Every function throws when the online data has been cleared since the sync read [generation].
  */
-@Inject
 internal class SyncLocalStore(
   private val memoCache: MemoCache,
   private val syncQueue: SyncQueueRepository,
-  private val write: LocalWrites,
+  private val localWrites: LocalWrites,
+  private val generation: Int,
 ) {
+  /**
+   * For a list request and a read of the memos after a failure, which no other function of this class guards.
+   */
+  suspend fun ensureNotCleared() = localWrites.ensureGeneration(generation)
+
   /**
    * The "Keep server" choice. Called before the server is asked: the conflict has already stored the server list,
    * so a change made during the request builds on the version the user chose, not on the text they dropped.
@@ -136,6 +141,8 @@ internal class SyncLocalStore(
       }
       syncQueue.updateStatus(operation.id, SyncOperationStatus.FAILED)
     }
+
+  private suspend fun <R> write(block: suspend () -> R): R = localWrites.inGeneration(generation, block)
 }
 
 private fun List<SyncOperation>.memoNames(): Set<String> = mapNotNull { it.memoName }.toSet()

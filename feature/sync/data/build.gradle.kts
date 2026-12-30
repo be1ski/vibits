@@ -32,6 +32,9 @@ kotlin {
         implementation(projects.feature.auth.domain.testing)
         implementation(projects.feature.habits.domain)
         implementation(projects.feature.memos.domain.testing)
+        implementation(projects.feature.mode.domain.testing)
+        implementation(projects.feature.onboarding.domain.testing)
+        implementation(projects.feature.settings.domain.testing)
         implementation(projects.feature.sync.domain.testing)
       }
     }
