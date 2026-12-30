@@ -90,6 +90,31 @@ class SyncScenarioTest {
     }
 
   @Test
+  fun `when a day has two daily memos then every mark goes to the older one and the other stays as it was`() =
+    runTest {
+      val older = memo("memos/1", "#habits/daily $day\n\n#habits/a\n")
+      val server =
+        FakeMemosServer(
+          older.copy(updateTime = SERVER_TIME + 2.minutes),
+          older.copy(name = "memos/2", createTime = SERVER_TIME + 1.minutes, updateTime = SERVER_TIME + 1.minutes),
+        )
+      val device = SyncDevice(server)
+      device.engine.performSync()
+
+      device.mark("b")
+      device.mark("c")
+      val expected =
+        mapOf(
+          "memos/1" to "#habits/daily $day\n\n#habits/a\n#habits/b\n#habits/c\n",
+          "memos/2" to "#habits/daily $day\n\n#habits/a\n",
+        )
+      assertEquals(expected, device.memos.cachedMemos().textsByName())
+      assertIs<SyncResult.Success>(device.engine.performSync())
+
+      assertEquals(expected, server.memos.textsByName())
+    }
+
+  @Test
   fun `when a mark is made while an update is sent then it is in the result and in the view and the next sync sends it`() =
     runTest {
       val server = FakeMemosServer(dailyMemo("a"))
@@ -1143,10 +1168,9 @@ class SyncScenarioTest {
     return conflictingOperations()
   }
 
-  /** Without a memo name the use case finds the memo of the day in the view, as for a mark on a day that showed none. */
-  private suspend fun SyncDevice.mark(habit: String) = habits(day, mapOf("#habits/$habit" to true), memoName = null)
+  private suspend fun SyncDevice.mark(habit: String) = habits(day, mapOf("#habits/$habit" to true), isDeleteConfirmed = false)
 
-  private suspend fun SyncDevice.unmark(habit: String) = habits(day, mapOf("#habits/$habit" to false), memoName = null)
+  private suspend fun SyncDevice.unmark(habit: String) = habits(day, mapOf("#habits/$habit" to false), isDeleteConfirmed = true)
 
   private fun dailyMemo(marks: String) =
     memo("memos/daily", "#habits/daily $day\n\n" + marks.toList().joinToString("\n") { "#habits/$it" } + "\n")

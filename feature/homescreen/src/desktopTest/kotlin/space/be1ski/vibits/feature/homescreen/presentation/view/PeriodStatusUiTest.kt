@@ -390,7 +390,7 @@ class PeriodStatusUiTest {
           HabitStatus(tag = "#habits/exercise", label = "Exercise", done = true),
           HabitStatus(tag = "#habits/water", label = "Water", done = false),
         ),
-      dailyMemo = null,
+      dailyMemos = emptyList(),
       inRange = true,
     )
 

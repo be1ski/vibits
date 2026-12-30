@@ -234,7 +234,7 @@ class ContributionGridTimelineTest {
     totalHabits = 0,
     completionRatio = 0f,
     habitStatuses = emptyList(),
-    dailyMemo = null,
+    dailyMemos = emptyList(),
     inRange = inRange,
   )
 }

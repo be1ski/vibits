@@ -538,7 +538,7 @@ private fun TooltipActionButtons(
   onOpenDay: (() -> Unit)?,
 ) {
   if (isFuture || onOpenDay == null) return
-  if (day.dailyMemo != null) {
+  if (day.dailyMemos.isNotEmpty()) {
     TextButton(onClick = onOpenDay) {
       Text(stringResource(Res.string.title_edit_day))
     }

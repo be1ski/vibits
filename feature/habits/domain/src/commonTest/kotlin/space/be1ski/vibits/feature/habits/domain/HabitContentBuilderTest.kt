@@ -353,7 +353,7 @@ class HabitContentBuilderTest {
             HabitStatus("#habits/exercise", "Exercise", done = true),
             HabitStatus("#habits/reading", "Reading", done = false),
           ),
-        dailyMemo = null,
+        dailyMemos = emptyList(),
         inRange = true,
       )
     val config =
@@ -377,7 +377,7 @@ class HabitContentBuilderTest {
         totalHabits = 0,
         completionRatio = 0f,
         habitStatuses = emptyList(),
-        dailyMemo = null,
+        dailyMemos = emptyList(),
         inRange = true,
       )
     val config = listOf(HabitConfig("#habits/new_habit", "New Habit"))

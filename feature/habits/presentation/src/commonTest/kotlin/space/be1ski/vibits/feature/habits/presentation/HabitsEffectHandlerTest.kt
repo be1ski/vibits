@@ -142,7 +142,8 @@ class HabitsEffectHandlerTest {
       val repository = FakeMemosRepository().apply { createMemoResult = Result.success(expectedMemo) }
       val handler = createHandler(repository)
 
-      val actions = handler(HabitsEffect.SaveDailyMarks(LocalDate(2026, 1, 30), mapOf("#habits/exercise" to true), null)).toList()
+      val effect = HabitsEffect.SaveDailyMarks(LocalDate(2026, 1, 30), mapOf("#habits/exercise" to true), isDeleteConfirmed = false)
+      val actions = handler(effect).toList()
 
       assertEquals(listOf(HabitsAction.Response.MemoCreated(expectedMemo)), actions)
       assertEquals("#habits/daily 2026-01-30\n\n#habits/exercise\n", repository.lastCreatedContent)
@@ -160,7 +161,8 @@ class HabitsEffectHandlerTest {
         }
       val handler = createHandler(repository)
 
-      val actions = handler(HabitsEffect.SaveDailyMarks(LocalDate(2026, 1, 30), mapOf("#habits/exercise" to true), null)).toList()
+      val effect = HabitsEffect.SaveDailyMarks(LocalDate(2026, 1, 30), mapOf("#habits/exercise" to true), isDeleteConfirmed = false)
+      val actions = handler(effect).toList()
 
       assertEquals(listOf(HabitsAction.Response.MemoUpdated(updatedMemo)), actions)
       assertEquals(0, repository.createMemoCalls, "Should not create when memo exists")

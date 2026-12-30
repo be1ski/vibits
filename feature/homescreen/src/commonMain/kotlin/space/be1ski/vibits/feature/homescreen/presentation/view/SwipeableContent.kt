@@ -21,7 +21,6 @@ import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.theme.LocalWideLayout
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
-import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
 import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityRangeDeltaUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
@@ -264,7 +263,7 @@ private fun MemosTabContent(
   }
 }
 
-private fun handleMemoClick(
+internal fun handleMemoClick(
   memo: Memo,
   memos: List<Memo>,
   onMemosAction: (MemosAction) -> Unit,
@@ -279,7 +278,7 @@ private fun handleMemoClick(
     PostFilter.HABIT_TRACKING -> {
       val date = parseDailyDateFromContent(memo.content) ?: return
       val configTimeline = ExtractHabitsConfigUseCase(memos, TimeZoneContext.System.currentTimeZone())
-      openDayAction(configTimeline, date, DailyMemo(memo.name, memo.content))?.let(onHabitsAction)
+      openDayAction(configTimeline, date, memos, clickedMemo = memo)?.let(onHabitsAction)
     }
     else -> {
       onMemosAction(MemosAction.EditDialog.ShowEditDialog(memo))
