@@ -89,7 +89,8 @@ class GitHubReleasesApiTest {
   @Test
   fun `when release has no assets field then assets is empty`() =
     runTest {
-      val json = """
+      val json =
+        """
         [
           {
             "tag_name": "v1.0.0",
@@ -98,13 +99,14 @@ class GitHubReleasesApiTest {
             "published_at": "2026-01-01T00:00:00Z"
           }
         ]
-      """.trimIndent()
-      val client = clientWithHandler {
-        respond(
-          content = json,
-          headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
-        )
-      }
+        """.trimIndent()
+      val client =
+        clientWithHandler {
+          respond(
+            content = json,
+            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+          )
+        }
       val api = GitHubReleasesApi(client, TEST_RELEASES_URL)
       val result = api.getReleases()
       assertTrue(result[0].assets.isEmpty())

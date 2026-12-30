@@ -1,16 +1,17 @@
 tasks.register("checkJvm") {
   group = "verification"
-  description = "Runs JVM checks: detekt, compile, and tests (Linux-safe)"
+  description = "Runs JVM checks: ktlint, detekt, compile, and tests (Linux-safe)"
   dependsOn("checkConventions")
   subprojects {
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
+      tasks.findByName("ktlintCheck")?.let { dependsOn(it) }
       tasks.findByName("detekt")?.let { dependsOn(it) }
       tasks.findByName("desktopTest")?.let { dependsOn(it) }
     }
   }
   dependsOn(":app:android:ktlintCheck", ":app:android:detekt", ":app:android:compileDebugKotlin")
-  dependsOn(":app:desktop:ktlintCheck", ":app:desktop:detekt", ":app:desktop:compileKotlinDesktop")
-  dependsOn(":app:web:ktlintCheck", ":app:web:detekt", ":app:web:compileKotlinWasmJs")
+  dependsOn(":app:desktop:detekt", ":app:desktop:compileKotlinDesktop")
+  dependsOn(":app:web:detekt", ":app:web:compileKotlinWasmJs")
 }
 
 tasks.register("checkIos") {
