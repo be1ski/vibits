@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
@@ -524,6 +525,209 @@ class SyncEngineImplTest {
       assertIs<SyncResult.Error>(result)
     }
 
+  @Test
+  fun `when forceLocalSync and the server has no such memo then creates it again with the local text`() =
+    runTest {
+      val (engine, cache, syncQueue) =
+        createEngine(
+          initialCachedMemos = listOf(localMemo4),
+          pendingOperations = listOf(serverDeletedUpdate),
+        )
+
+      val result = engine.forceLocalSync()
+
+      assertIs<SyncResult.Success>(result)
+      assertEquals(listOf("local content 4"), result.syncedMemos.map { it.content })
+      assertEquals(listOf("local content 4"), cache.readMemos().map { it.content })
+      assertEquals(emptyList(), syncQueue.operations.toList())
+    }
+
+  @Test
+  fun `when forceLocalSync with several updates of a memo missing on the server then creates one memo with the last text`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource()
+      val lastUpdate = serverDeletedUpdate.copy(id = "op-last", content = "last text")
+      val (engine, _, _) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localMemo4.copy(content = "last text")),
+          pendingOperations = listOf(serverDeletedUpdate, lastUpdate),
+        )
+
+      val result = engine.forceLocalSync()
+
+      assertIs<SyncResult.Success>(result)
+      assertEquals(listOf("last text"), result.syncedMemos.map { it.content })
+      assertEquals(1, remoteSource.createCalls)
+    }
+
+  @Test
+  fun `when forceLocalSync with an unsent memo and its later update then creates one memo with the last text`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource()
+      val laterUpdate =
+        SyncOperation(id = "op-later", type = SyncOperationType.UPDATE, memoName = "local_123_456", content = "last text")
+      val (engine, cache, _) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localNewMemo.copy(content = "last text")),
+          pendingOperations = listOf(unrelatedCreate, laterUpdate),
+        )
+
+      val result = engine.forceLocalSync()
+
+      assertIs<SyncResult.Success>(result)
+      assertEquals(listOf("last text"), result.syncedMemos.map { it.content })
+      assertEquals(listOf("last text"), cache.readMemos().map { it.content })
+      assertEquals(1, remoteSource.createCalls)
+    }
+
+  @Test
+  fun `when forceLocalSync with a memo missing on the server and deleted locally then does not create it again`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource()
+      val localDelete = SyncOperation(id = "op-delete", type = SyncOperationType.DELETE, memoName = "memos/4")
+      val (engine, cache, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          pendingOperations = listOf(serverDeletedUpdate, localDelete),
+        )
+
+      val result = engine.forceLocalSync()
+
+      assertIs<SyncResult.Success>(result)
+      assertEquals(0, remoteSource.createCalls)
+      assertEquals(emptyList(), cache.readMemos())
+      assertEquals(emptyList(), syncQueue.operations.toList())
+    }
+
+  @Test
+  fun `when the queue returns the local delete before the update then forceLocalSync does not create the memo again`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource()
+      val localDelete = SyncOperation(id = "op-delete", type = SyncOperationType.DELETE, memoName = "memos/4")
+      val (engine, _, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          pendingOperations = listOf(localDelete, serverDeletedUpdate),
+        )
+
+      val result = engine.forceLocalSync()
+
+      assertIs<SyncResult.Success>(result)
+      assertEquals(0, remoteSource.createCalls)
+      assertEquals(emptyList(), syncQueue.operations.toList())
+    }
+
+  @Test
+  fun `when a new memo with an update queued after its CREATE was sent is deleted then forceLocalSync creates nothing`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource()
+      val updateAfterCreate =
+        SyncOperation(id = "op-update", type = SyncOperationType.UPDATE, memoName = "local_123_456", content = "edited memo")
+      val (engine, memoCache, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localNewMemo.copy(content = "edited memo")),
+          pendingOperations = listOf(updateAfterCreate),
+        )
+
+      OfflineFirstMemosRepository(memoCache, syncQueue).deleteMemoLocally("local_123_456")
+      val result = engine.forceLocalSync()
+
+      assertIs<SyncResult.Success>(result)
+      assertEquals(0, remoteSource.createCalls)
+      assertEquals(emptyList(), syncQueue.operations.toList())
+    }
+
+  @Test
+  fun `when an unsent memo is edited again after its queued update then forceLocalSync creates it with the last text`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource()
+      val olderUpdate =
+        SyncOperation(id = "op-older", type = SyncOperationType.UPDATE, memoName = "local_123_456", content = "second text")
+      val (engine, memoCache, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localNewMemo.copy(content = "second text")),
+          pendingOperations = listOf(unrelatedCreate, olderUpdate),
+        )
+
+      OfflineFirstMemosRepository(memoCache, syncQueue).updateMemoLocally("local_123_456", "third text")
+      val result = engine.forceLocalSync()
+
+      assertIs<SyncResult.Success>(result)
+      assertEquals(listOf("third text"), result.syncedMemos.map { it.content })
+      assertEquals(listOf("third text"), memoCache.readMemos().map { it.content })
+      assertEquals(1, remoteSource.createCalls)
+    }
+
+  @Test
+  fun `when a memo missing on the server cannot be created then its text waits for the next performSync`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource(failWrites = true)
+      val (engine, cache, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localMemo4),
+          pendingOperations = listOf(serverDeletedUpdate),
+        )
+
+      assertIs<SyncResult.Error>(engine.forceLocalSync())
+
+      val cachedMemo = cache.readMemos().single()
+      val operation = syncQueue.operations.single()
+      assertEquals("local content 4", cachedMemo.content)
+      assertEquals(SyncOperationType.CREATE, operation.type)
+      assertEquals(SyncOperationStatus.PENDING, operation.status)
+      assertEquals("local content 4", operation.content)
+      assertEquals(cachedMemo.name, operation.memoName)
+
+      remoteSource.failWrites = false
+      val result = engine.performSync()
+
+      assertIs<SyncResult.Success>(result)
+      assertEquals(listOf("local content 4"), result.syncedMemos.map { it.content })
+      assertEquals(listOf("local content 4"), cache.readMemos().map { it.content })
+    }
+
+  @Test
+  fun `when forceLocalSync cannot fetch server memos then keeps the queue and the cache`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource(exceptionToThrow = RuntimeException("list unavailable"))
+      val (engine, cache, syncQueue) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localMemo4),
+          pendingOperations = listOf(serverDeletedUpdate),
+        )
+
+      val result = engine.forceLocalSync()
+
+      assertIs<SyncResult.Error>(result)
+      assertEquals(listOf(serverDeletedUpdate), syncQueue.operations.toList())
+      assertEquals(listOf(localMemo4), cache.readMemos())
+    }
+
+  @Test
+  fun `when forceLocalSync and the server has the memo then sends an UPDATE`() =
+    runTest {
+      val remoteSource = FakeMemosRemoteSource(memos = listOf(newerServerMemo))
+      val (engine, _, _) =
+        createEngine(
+          remoteSource = remoteSource,
+          initialCachedMemos = listOf(localEditedMemo),
+          pendingOperations = listOf(conflictingUpdate),
+        )
+
+      val result = engine.forceLocalSync()
+
+      assertIs<SyncResult.Success>(result)
+      assertEquals(mapOf("memos/1" to "local content"), result.syncedMemos.associate { it.name to it.content })
+      assertEquals(1, remoteSource.updateCalls)
+      assertEquals(0, remoteSource.createCalls)
+    }
+
   // ========== isSyncing Tests ==========
 
   @Test
@@ -730,6 +934,7 @@ class SyncEngineImplTest {
     ): Memo {
       updateCalls++
       if (shouldFail || failWrites) throw RuntimeException("Remote source error")
+      if (serverMemos.none { it.name == name }) throw MemosHttpException(404)
       return Memo(name = name, content = content).also { updated ->
         serverMemos.replaceAll { if (it.name == name) updated else it }
       }
