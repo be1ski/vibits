@@ -72,7 +72,7 @@ class SaveDailyHabitMemoUseCaseTest {
 
       val result = useCase(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
 
-      assertEquals("disk full", assertIs<SaveDailyMemoResult.Error>(result).message)
+      assertEquals("disk full", assertIs<SaveDailyMemoResult.Error>(result).exception.message)
       assertEquals(emptyList(), repository.memos.toList())
     }
 
@@ -420,7 +420,7 @@ class SaveDailyHabitMemoUseCaseTest {
       val result = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
 
       assertIs<SaveDailyMemoResult.Error>(result)
-      assertEquals("Network error", result.message)
+      assertEquals("Network error", result.exception.message)
     }
 
   @Test
@@ -435,17 +435,7 @@ class SaveDailyHabitMemoUseCaseTest {
       val result = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
 
       assertIs<SaveDailyMemoResult.Error>(result)
-      assertEquals("Update failed", result.message)
-    }
-
-  @Test
-  fun `when a write fails without a message then the error still has a text`() =
-    runTest {
-      val repository = FakeMemosRepository().apply { createMemoResult = Result.failure(Exception()) }
-
-      val result = SaveDailyHabitMemoUseCase(repository, NO_QUEUE)(date, mapOf("#habits/gym" to true), isDeleteConfirmed = false).single()
-
-      assertEquals("Failed to save memo", assertIs<SaveDailyMemoResult.Error>(result).message)
+      assertEquals("Update failed", result.exception.message)
     }
 
   @Test
@@ -458,7 +448,7 @@ class SaveDailyHabitMemoUseCaseTest {
 
       assertEquals(2, results.size)
       assertEquals(SaveDailyMemoResult.Updated(repository.memos.first()), results[0])
-      assertEquals("Disk full", assertIs<SaveDailyMemoResult.Error>(results[1]).message)
+      assertEquals("Disk full", assertIs<SaveDailyMemoResult.Error>(results[1]).exception.message)
       assertEquals("#habits/daily 2026-12-30\n\n", repository.memos.first().content)
       assertEquals(gymInExtra, repository.memos.last())
     }

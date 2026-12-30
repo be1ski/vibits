@@ -5,7 +5,10 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
+import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
+import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
+import space.be1ski.vibits.feature.habits.presentation.state.DeleteConfirmation
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
@@ -139,5 +142,44 @@ class HabitsStateExtensionsTest {
     val result = state.getActivityData(range, ActivityMode.HABITS, AppMode.DEMO)
 
     assertNull(result)
+  }
+
+  private val day =
+    ContributionDay(
+      date = LocalDate(2026, 12, 28),
+      count = 1,
+      totalHabits = 2,
+      completionRatio = 0.5f,
+      habitStatuses = listOf(HabitStatus("#habits/gym", "Gym", done = true), HabitStatus("#habits/read", "Read", done = false)),
+      dailyMemos = emptyList(),
+      inRange = true,
+    )
+
+  @Test
+  fun `when the editor is closed or asks or saves then it is not active`() {
+    val open = HabitsState(editorDay = day)
+
+    assertTrue(open.isEditorActive)
+    assertFalse(HabitsState().isEditorActive)
+    DeleteConfirmation.entries.forEach { assertFalse(open.copy(deleteConfirmation = it).isEditorActive, "$it") }
+    assertFalse(open.copy(runningSaveId = 1).isEditorActive)
+  }
+
+  @Test
+  fun `when the config dialog is closed or asks or saves then it is not active`() {
+    val open = HabitsState(showConfigDialog = true)
+
+    assertTrue(open.isConfigDialogActive)
+    assertFalse(HabitsState().isConfigDialogActive)
+    assertFalse(open.copy(showDeleteConfigConfirm = true).isConfigDialogActive)
+    assertFalse(open.copy(showEditConfigWarning = true).isConfigDialogActive)
+    assertFalse(open.copy(runningSaveId = 1).isConfigDialogActive)
+  }
+
+  @Test
+  fun `when the habit of the matrix dialog is done on its day then it is done and another habit does not count`() {
+    assertTrue(HabitsState(singleToggleDay = day, singleToggleHabitTag = "#habits/gym").isSingleToggleDone)
+    assertFalse(HabitsState(singleToggleDay = day, singleToggleHabitTag = "#habits/read").isSingleToggleDone)
+    assertFalse(HabitsState().isSingleToggleDone)
   }
 }

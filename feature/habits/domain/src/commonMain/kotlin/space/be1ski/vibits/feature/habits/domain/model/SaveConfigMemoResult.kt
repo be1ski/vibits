@@ -12,7 +12,6 @@ sealed interface SaveConfigMemoResult {
   ) : SaveConfigMemoResult
 
   data class Error(
-    val message: String,
-    val exception: Throwable? = null,
+    val exception: Throwable,
   ) : SaveConfigMemoResult
 }

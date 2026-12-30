@@ -43,7 +43,7 @@ class HabitsPrewarmFeatureTest {
       assertEquals(PrewarmOutcome(inputs, failed = true), feature.state.value.lastFinishedPrewarm)
       assertFalse(feature.state.value.isInitialLoading)
 
-      feature.send(HabitsAction.Response.MemoCreated(memo))
+      feature.send(HabitsAction.Response.MemoSaved(saveId = 1))
       runCurrent()
 
       assertEquals(1, refreshes)

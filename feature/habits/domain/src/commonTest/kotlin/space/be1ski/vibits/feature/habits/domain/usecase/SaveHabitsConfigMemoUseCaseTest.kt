@@ -151,7 +151,7 @@ class SaveHabitsConfigMemoUseCaseTest {
       val result = useCase("#habits/config\nExercise | #habits/exercise", openedMemo = null)
 
       assertTrue(result is SaveConfigMemoResult.Error)
-      assertEquals("Network error", result.message)
+      assertEquals("Network error", result.exception.message)
     }
 
   @Test

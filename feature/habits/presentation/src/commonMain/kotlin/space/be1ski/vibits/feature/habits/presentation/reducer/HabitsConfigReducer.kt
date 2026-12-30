@@ -20,9 +20,10 @@ internal val configReducer: Reducer<HabitsAction.Config, HabitsState, HabitsEffe
             EditableHabit.fromHabitConfig(config, "habit_$index")
           }
         state {
-          state.copy(
+          state.closeDialogs().copy(
             showConfigDialog = true,
             editingHabits = editableHabits,
+            openedHabits = editableHabits.toHabitsToSave(),
             editingConfigMemo = action.existingMemo,
             todayConfigMemo = action.todayConfigMemo,
           )
@@ -30,43 +31,51 @@ internal val configReducer: Reducer<HabitsAction.Config, HabitsState, HabitsEffe
       }
 
       is HabitsAction.Config.CloseConfigDialog -> {
-        state {
-          state.copy(showConfigDialog = false, editingHabits = emptyList(), editingConfigMemo = null, todayConfigMemo = null)
-        }
+        state { state.closeDialogs() }
       }
 
       is HabitsAction.Config.AddHabit -> {
         val newHabit = EditableHabit(id = "habit_${Random.nextLong()}", tag = "", label = "", color = DefaultHabitColor)
-        state { state.copy(editingHabits = state.editingHabits + newHabit) }
+        state { state.withEditedHabits { it + newHabit } }
       }
 
       is HabitsAction.Config.UpdateHabitLabel -> {
-        state { state.copy(editingHabits = state.editingHabits.withUpdated(action.id) { it.copy(label = action.label) }) }
+        state { state.withEditedHabits { habits -> habits.withUpdated(action.id) { it.copy(label = action.label) } } }
       }
 
       is HabitsAction.Config.UpdateHabitColor -> {
-        state { state.copy(editingHabits = state.editingHabits.withUpdated(action.id) { it.copy(color = action.color) }) }
+        state { state.withEditedHabits { habits -> habits.withUpdated(action.id) { it.copy(color = action.color) } } }
       }
 
       is HabitsAction.Config.DeleteHabit -> {
-        state { state.copy(editingHabits = state.editingHabits.filter { it.id != action.id }) }
+        state { state.withEditedHabits { habits -> habits.filter { it.id != action.id } } }
       }
 
       is HabitsAction.Config.SaveConfigDialog -> {
-        val validHabits = state.editingHabits.toHabitsToSave()
-        val existingMemo = state.editingConfigMemo
-        if (existingMemo != null) {
-          state {
-            state.copy(showEditConfigWarning = true, pendingConfigEdit = validHabits, showConfigDialog = false)
+        if (!state.isConfigDialogActive) return@reducer
+        when {
+          // Also for an unchanged list: "Create new config" makes a list of the past valid again.
+          state.editingConfigMemo != null -> {
+            state { state.copy(showEditConfigWarning = true) }
           }
-        } else {
-          val content = buildHabitsConfigContentFromList(validHabits)
-          state { state.copy(isLoading = true) }
-          command(HabitsEffect.SaveConfig(content, state.todayConfigMemo))
+          // Nothing to save, and a write would replace a newer list that was stored after the opening.
+          state.editingHabits.toHabitsToSave() == state.openedHabits -> {
+            state { state.closeDialogs() }
+          }
+          else -> {
+            val saveId = state.lastSaveId + 1
+            state { state.withRunningSave(saveId).copy(openedHabits = null) }
+            command(HabitsEffect.SaveConfig(state.configContent(), state.todayConfigMemo, saveId))
+          }
         }
       }
     }
   }
+
+internal fun HabitsState.configContent(): String = buildHabitsConfigContentFromList(editingHabits.toHabitsToSave())
+
+private inline fun HabitsState.withEditedHabits(edit: (List<EditableHabit>) -> List<EditableHabit>): HabitsState =
+  if (isConfigDialogActive) copy(editingHabits = edit(editingHabits)) else this
 
 /**
  * Existing habits keep their tags, and a new habit (blank tag) gets the tag of its name when no habit has it yet.

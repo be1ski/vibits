@@ -29,7 +29,11 @@ class HabitsConfigSaveTest {
       send(HabitsAction.Config.SaveConfigDialog)
 
       assertCommands(
-        HabitsEffect.SaveConfig("#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_2 | #4CAF50\n", openedMemo = null),
+        HabitsEffect.SaveConfig(
+          "#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_2 | #4CAF50\n",
+          openedMemo = null,
+          saveId = 1,
+        ),
       )
     }
 
@@ -42,7 +46,7 @@ class HabitsConfigSaveTest {
       send(HabitsAction.ConfigWarning.ConfirmEditExistingConfig)
 
       assertCommands(
-        HabitsEffect.UpdateMemo(configMemo, "#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_2 | #4CAF50\n"),
+        HabitsEffect.UpdateMemo(configMemo, "#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_2 | #4CAF50\n", saveId = 1),
       )
     }
 
@@ -54,7 +58,9 @@ class HabitsConfigSaveTest {
       send(HabitsAction.Config.SaveConfigDialog)
       send(HabitsAction.ConfigWarning.CreateNewConfigInstead)
 
-      assertCommands(HabitsEffect.CreateMemo("#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_2 | #4CAF50\n"))
+      assertCommands(
+        HabitsEffect.CreateMemo("#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_2 | #4CAF50\n", saveId = 1),
+      )
     }
 
   @Test
@@ -84,6 +90,7 @@ class HabitsConfigSaveTest {
         HabitsEffect.SaveConfig(
           "#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_3 | #4CAF50\ngym 2 | #habits/gym_2 | #4CAF50\n",
           openedMemo = null,
+          saveId = 1,
         ),
       )
     }
@@ -101,6 +108,7 @@ class HabitsConfigSaveTest {
         HabitsEffect.SaveConfig(
           "#habits/config\n\nЗал | #habits/gym | #2196F3\ngym 2 | #habits/gym_2 | #4CAF50\ngym | #habits/gym_3 | #4CAF50\n",
           openedMemo = null,
+          saveId = 1,
         ),
       )
     }
@@ -120,13 +128,16 @@ class HabitsConfigSaveTest {
           "#habits/config\n\nЗал | #habits/gym | #2196F3\ngym | #habits/gym_4 | #4CAF50\n" +
             "gym 2 | #habits/gym_2 | #4CAF50\n#habit/#habit/gym 3 | #habits/gym_3 | #4CAF50\n",
           openedMemo = null,
+          saveId = 1,
         ),
       )
     }
 
   @Test
   fun `when new habit has the tag of an existing one as its name with two prefixes then both are read back`() =
-    habitsReducer.test(HabitsState(editingHabits = listOf(existing("#habits/gym", "Gym"), new("#habit/#habit/gym")))) {
+    habitsReducer.test(
+      HabitsState(showConfigDialog = true, editingHabits = listOf(existing("#habits/gym", "Gym"), new("#habit/#habit/gym"))),
+    ) {
       send(HabitsAction.Config.SaveConfigDialog)
 
       assertEquals(
@@ -151,7 +162,7 @@ class HabitsConfigSaveTest {
 
       send(HabitsAction.Config.SaveConfigDialog)
 
-      assertCommands(HabitsEffect.SaveConfig("#habits/config\n\ngym | #habits/gym | #4CAF50\n", openedMemo = null))
+      assertCommands(HabitsEffect.SaveConfig("#habits/config\n\ngym | #habits/gym | #4CAF50\n", openedMemo = null, saveId = 1))
     }
 
   @Test
@@ -165,7 +176,9 @@ class HabitsConfigSaveTest {
 
       send(HabitsAction.Config.SaveConfigDialog)
 
-      assertCommands(HabitsEffect.SaveConfig("#habits/config\n\n#habits/#habits/x | #habits/#habits/x | #4CAF50\n", openedMemo = null))
+      assertCommands(
+        HabitsEffect.SaveConfig("#habits/config\n\n#habits/#habits/x | #habits/#habits/x | #4CAF50\n", openedMemo = null, saveId = 1),
+      )
     }
 
   @Test
@@ -221,6 +234,6 @@ class HabitsConfigSaveTest {
   ) = habitsReducer.test(HabitsState(showConfigDialog = true, editingHabits = habits)) {
     send(HabitsAction.Config.SaveConfigDialog)
 
-    assertCommands(HabitsEffect.SaveConfig("#habits/config\n\n$expectedLines", openedMemo = null))
+    assertCommands(HabitsEffect.SaveConfig("#habits/config\n\n$expectedLines", openedMemo = null, saveId = 1))
   }
 }
