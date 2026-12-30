@@ -17,6 +17,8 @@ import space.be1ski.vibits.core.strings.generated.title_new_memo
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import java.awt.Toolkit
+import java.awt.event.InputEvent
 
 @Composable
 fun FrameWindowScope.VibitsMenuBar(features: AppFeatures) {
@@ -27,36 +29,48 @@ fun FrameWindowScope.VibitsMenuBar(features: AppFeatures) {
   val habitsLabel = stringResource(Res.string.nav_habits)
   val memosLabel = stringResource(Res.string.nav_memos)
   val feedLabel = stringResource(Res.string.nav_feed)
+  val shortcut = { key: Key -> menuShortcut(key, Toolkit.getDefaultToolkit().menuShortcutKeyMaskEx) }
 
   MenuBar {
     Menu(menuFileLabel) {
       Item(
         newMemoLabel,
-        shortcut = KeyShortcut(Key.N, meta = true),
+        shortcut = shortcut(Key.N),
         onClick = { features.memos.send(MemosAction.CreateDialog.ShowCreateDialog) },
       )
       Item(
         settingsLabel,
-        shortcut = KeyShortcut(Key.Comma, meta = true),
+        shortcut = shortcut(Key.Comma),
         onClick = { features.openSettings() },
       )
     }
     Menu(menuViewLabel) {
       Item(
         habitsLabel,
-        shortcut = KeyShortcut(Key.One, meta = true),
+        shortcut = shortcut(Key.One),
         onClick = { features.selectScreen(Screen.HABITS) },
       )
       Item(
         memosLabel,
-        shortcut = KeyShortcut(Key.Two, meta = true),
+        shortcut = shortcut(Key.Two),
         onClick = { features.selectScreen(Screen.STATS) },
       )
       Item(
         feedLabel,
-        shortcut = KeyShortcut(Key.Three, meta = true),
+        shortcut = shortcut(Key.Three),
         onClick = { features.selectScreen(Screen.FEED) },
       )
     }
   }
 }
+
+/** [systemModifier] is the key the system itself uses for menu shortcuts: Command on macOS, Ctrl elsewhere. */
+internal fun menuShortcut(
+  key: Key,
+  systemModifier: Int,
+): KeyShortcut =
+  KeyShortcut(
+    key = key,
+    ctrl = systemModifier == InputEvent.CTRL_DOWN_MASK,
+    meta = systemModifier == InputEvent.META_DOWN_MASK,
+  )
