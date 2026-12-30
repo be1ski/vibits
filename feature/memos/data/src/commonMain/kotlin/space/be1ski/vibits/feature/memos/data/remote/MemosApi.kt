@@ -20,10 +20,10 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import space.be1ski.vibits.core.platform.di.AppScope
 import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
@@ -49,7 +49,7 @@ private fun HttpResponse.requireSuccess(): HttpResponse = apply { if (!status.is
 // The body is read only for these two fields and never logged; any other shape counts as a plain 404.
 private suspend fun HttpResponse.isMemoNotFound(): Boolean =
   status == HttpStatusCode.NotFound &&
-    hasError { it.grpcCode() == GRPC_NOT_FOUND && it["message"]?.jsonPrimitive?.contentOrNull == MEMO_NOT_FOUND_MESSAGE }
+    hasError { it.grpcCode() == GRPC_NOT_FOUND && (it["message"] as? JsonPrimitive)?.contentOrNull == MEMO_NOT_FOUND_MESSAGE }
 
 // CreateMemo answers a known memoId with 409 and gRPC ALREADY_EXISTS (Memos 26.10.0, 26.11.3).
 // The message holds the ID, so only the code tells it from the 409 of a proxy.
@@ -59,7 +59,7 @@ private suspend fun HttpResponse.isMemoAlreadyStored(): Boolean =
 private suspend fun HttpResponse.hasError(matches: (JsonObject) -> Boolean): Boolean =
   runSuspendCatching { matches(Json.parseToJsonElement(bodyAsText()).jsonObject) }.getOrDefault(false)
 
-private fun JsonObject.grpcCode(): Int? = get("code")?.jsonPrimitive?.intOrNull
+private fun JsonObject.grpcCode(): Int? = (get("code") as? JsonPrimitive)?.intOrNull
 
 @Inject
 @SingleIn(AppScope::class)

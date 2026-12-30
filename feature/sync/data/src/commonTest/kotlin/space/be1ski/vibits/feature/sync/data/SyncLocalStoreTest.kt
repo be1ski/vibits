@@ -252,13 +252,15 @@ class SyncLocalStoreTest {
   // ========== The "Keep server" choice ==========
 
   @Test
-  fun `when an operation is discarded then the earlier unsent and all rejected operations of its memo go too`() =
+  fun `when an operation is discarded then the earlier unsent and all rejected operations of its memo go too and the sent ones stay`() =
     runTest {
       val other = operation("op-other", SyncOperationType.UPDATE, "memos/2", "Other")
       val otherRejected = other.copy(id = "op-other-rejected", status = SyncOperationStatus.FAILED)
       val rejected = operation("op-rejected", SyncOperationType.UPDATE, "memos/1", "Rejected").copy(status = SyncOperationStatus.FAILED)
+      val sent = operation("op-sent", SyncOperationType.UPDATE, "memos/1", "Sent").copy(status = SyncOperationStatus.SYNCED)
       queue.operations +=
         listOf(
+          sent,
           rejected,
           operation("op-0", SyncOperationType.CREATE, "memos/1", "New"),
           operation("op-1", SyncOperationType.UPDATE, "memos/1", "First"),
@@ -275,7 +277,7 @@ class SyncLocalStoreTest {
 
       localStore.discardOperations(setOf("op-3"))
 
-      assertEquals(listOf(otherRejected, other), queue.operations.toList())
+      assertEquals(listOf(sent, otherRejected, other), queue.operations.toList())
       assertEquals(cachedMemos, cache.readMemos())
       assertEquals(mapOf("memos/1" to "Stored", "memos/2" to "Other"), repository.getCachedMemos().associate { it.name to it.content })
     }
@@ -415,13 +417,17 @@ class SyncLocalStoreTest {
     }
 
   @Test
-  fun `when a missing memo is not cached then it is re-created with the queued text and time`() =
+  fun `when a missing memo is not cached or has no create time then it is re-created with the queued text and time`() =
     runTest {
-      queue.operations += operation("op-1", SyncOperationType.UPDATE, "memos/1", "Local edit", createdAt = july)
+      listOf(emptyList(), listOf(stored.copy(createTime = null))).forEach { cachedMemos ->
+        queue.operations.clear()
+        queue.operations += operation("op-1", SyncOperationType.UPDATE, "memos/1", "Local edit", createdAt = july)
 
-      val result = localStore().storeServerMemos(emptyList(), recreateMissing = true)
+        val result = localStore(FakeMemoCache(cachedMemos)).storeServerMemos(emptyList(), recreateMissing = true)
 
-      assertEquals(listOf("Local edit" to july), result.memos.map { it.content to it.createTime })
+        assertEquals(listOf("Local edit" to july), result.memos.map { it.content to it.createTime }, "$cachedMemos")
+        assertEquals(listOf(july), result.pendingOperations.map { it.createdAt }, "$cachedMemos")
+      }
     }
 
   @Test

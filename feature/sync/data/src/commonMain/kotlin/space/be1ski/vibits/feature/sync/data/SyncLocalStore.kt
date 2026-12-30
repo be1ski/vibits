@@ -131,7 +131,7 @@ internal class SyncLocalStore(
       serverMemo != null -> memoCache.upsertMemo(serverMemo)
       name == null -> Unit
       operation.type == SyncOperationType.DELETE -> removeDeletedMemo(name)
-      operation.type == SyncOperationType.CREATE -> storeMemoTheServerHad(name, operation)
+      else -> storeMemoTheServerHad(name, operation)
     }
     syncQueue.updateStatus(operation.id, SyncOperationStatus.SYNCED)
   }

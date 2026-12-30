@@ -377,6 +377,21 @@ class MemosApiTest {
     }
 
   @Test
+  fun `when deleteMemo gets 404 with only one of the not found code and its message then throws with the status`() =
+    runTest {
+      listOf(
+        """{"code":5}""",
+        """{"code":10,"message":"memo not found"}""",
+      ).forEach { body ->
+        val api = MemosApi(clientWithHandler { respondNotFoundJson(body) })
+
+        val error = assertFailsWith<MemosHttpException>(body) { api.deleteMemo("https://example.com", "token", "memos/1") }
+
+        assertEquals(404, error.statusCode, body)
+      }
+    }
+
+  @Test
   fun `when deleteMemo gets 404 with an object message then throws with the status`() =
     runTest {
       val api = MemosApi(clientWithHandler { respondNotFoundJson("""{"code":5,"message":{"detail":"not found"}}""") })
