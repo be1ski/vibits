@@ -43,6 +43,7 @@ import space.be1ski.vibits.feature.habits.domain.usecase.CalculateSuccessRateUse
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
+import space.be1ski.vibits.feature.habits.presentation.state.DeleteConfirmation
 import space.be1ski.vibits.feature.habits.presentation.state.EditableHabit
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
@@ -178,7 +179,7 @@ class AppScreenshotTest {
     appMode: AppMode = AppMode.DEMO,
   ): Pair<ActivityCacheKey, CachedActivity> {
     val configTimeline = ExtractHabitsConfigUseCase(memos, timeZone)
-    val dailyMemos = ExtractDailyMemosUseCase(memos, timeZone)
+    val dailyMemos = ExtractDailyMemosUseCase(memos)
     val weekData =
       buildActivityData.buildWeekData(
         configTimeline = if (mode == ActivityMode.HABITS) configTimeline else emptyList(),
@@ -752,7 +753,7 @@ class AppScreenshotTest {
       appState = habitsAppState(),
       habitsState =
         habitsStateWithCache(range).copy(
-          showDeleteConfirm = true,
+          deleteConfirmation = DeleteConfirmation.DELETE_REQUESTED,
           editorDay = testDay,
         ),
     )

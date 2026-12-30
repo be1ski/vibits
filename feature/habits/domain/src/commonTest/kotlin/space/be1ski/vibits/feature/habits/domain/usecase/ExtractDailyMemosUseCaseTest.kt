@@ -20,7 +20,7 @@ class ExtractDailyMemosUseCaseTest {
         createTime = KtInstant.parse("2024-01-15T10:00:00Z"),
       )
 
-    val result = ExtractDailyMemosUseCase(listOf(memo), timeZone)
+    val result = ExtractDailyMemosUseCase(listOf(memo))
 
     assertEquals(1, result.size)
     assertNotNull(result[LocalDate(2024, 1, 15)])
@@ -34,7 +34,7 @@ class ExtractDailyMemosUseCaseTest {
         createTime = KtInstant.parse("2024-01-15T10:00:00Z"),
       )
 
-    val result = ExtractDailyMemosUseCase(listOf(memo), timeZone)
+    val result = ExtractDailyMemosUseCase(listOf(memo))
 
     assertEquals(1, result.size)
     assertNotNull(result[LocalDate(2024, 1, 15)])
@@ -48,7 +48,7 @@ class ExtractDailyMemosUseCaseTest {
         createTime = KtInstant.parse("2024-01-15T10:00:00Z"),
       )
 
-    val result = ExtractDailyMemosUseCase(listOf(memo), timeZone)
+    val result = ExtractDailyMemosUseCase(listOf(memo))
 
     assertEquals(0, result.size)
   }
@@ -61,7 +61,7 @@ class ExtractDailyMemosUseCaseTest {
         createTime = KtInstant.parse("2024-01-15T10:00:00Z"),
       )
 
-    val result = ExtractDailyMemosUseCase(listOf(memo), timeZone)
+    val result = ExtractDailyMemosUseCase(listOf(memo))
 
     assertNotNull(result[LocalDate(2024, 2, 20)])
     assertNull(result[LocalDate(2024, 1, 15)])
@@ -75,7 +75,7 @@ class ExtractDailyMemosUseCaseTest {
         createTime = KtInstant.parse("2024-01-15T10:00:00Z"),
       )
 
-    val result = ExtractDailyMemosUseCase.forDate(listOf(memo), timeZone, LocalDate(2024, 1, 15))
+    val result = ExtractDailyMemosUseCase.forDate(listOf(memo), LocalDate(2024, 1, 15))
 
     assertNotNull(result)
     assertEquals("#daily 2024-01-15\n- task", result.content)
@@ -89,7 +89,7 @@ class ExtractDailyMemosUseCaseTest {
         createTime = KtInstant.parse("2024-01-15T10:00:00Z"),
       )
 
-    val result = ExtractDailyMemosUseCase.forDate(listOf(memo), timeZone, LocalDate(2024, 1, 20))
+    val result = ExtractDailyMemosUseCase.forDate(listOf(memo), LocalDate(2024, 1, 20))
 
     assertNull(result)
   }
@@ -102,7 +102,7 @@ class ExtractDailyMemosUseCaseTest {
         createTime = KtInstant.parse("2026-11-29T10:00:00Z"),
       )
 
-    val result = ExtractDailyMemosUseCase(listOf(memo), timeZone)
+    val result = ExtractDailyMemosUseCase(listOf(memo))
 
     assertEquals(0, result.size)
   }
@@ -120,7 +120,7 @@ class ExtractDailyMemosUseCaseTest {
         createTime = KtInstant.parse("2026-11-29T10:00:00Z"),
       ).copy(name = "memos/config")
 
-    val result = ExtractDailyMemosUseCase.forDate(listOf(dailyMemo, configMemo), timeZone, LocalDate(2026, 11, 29))
+    val result = ExtractDailyMemosUseCase.forDate(listOf(dailyMemo, configMemo), LocalDate(2026, 11, 29))
 
     assertEquals("memos/daily", result?.name)
   }
@@ -178,7 +178,7 @@ class ExtractDailyMemosUseCaseTest {
         createTime = KtInstant.parse("2026-11-29T10:00:00Z"),
       )
 
-    val result = ExtractDailyMemosUseCase(listOf(memo), timeZone)
+    val result = ExtractDailyMemosUseCase(listOf(memo))
 
     assertEquals(0, result.size)
   }
@@ -191,7 +191,7 @@ class ExtractDailyMemosUseCaseTest {
         createTime = KtInstant.parse("2026-11-29T10:00:00Z"),
       )
 
-    val result = ExtractDailyMemosUseCase.forDate(listOf(memo), timeZone, LocalDate(2026, 11, 29))
+    val result = ExtractDailyMemosUseCase.forDate(listOf(memo), LocalDate(2026, 11, 29))
 
     assertNull(result)
   }
@@ -204,7 +204,7 @@ class ExtractDailyMemosUseCaseTest {
         createTime = KtInstant.parse("2026-11-29T10:00:00Z"),
       )
 
-    val result = ExtractDailyMemosUseCase(listOf(memo), timeZone)
+    val result = ExtractDailyMemosUseCase(listOf(memo))
 
     assertEquals(setOf(LocalDate(2026, 11, 28)), result.keys)
   }
@@ -277,16 +277,14 @@ class ExtractDailyMemosUseCaseTest {
   }
 
   @Test
-  fun `when daily memo has no date in content and no timestamp then skips it`() {
+  fun `when daily marker has no date then memo is not a daily memo of its timestamp day`() {
     val memo =
-      Memo(
-        name = "memos/test",
-        content = "#daily\n- task",
-        createTime = null,
-        updateTime = null,
+      createMemo(
+        content = "#daily Met Ann, long talk",
+        createTime = KtInstant.parse("2026-12-30T10:00:00Z"),
       )
 
-    val result = ExtractDailyMemosUseCase(listOf(memo), timeZone)
+    val result = ExtractDailyMemosUseCase(listOf(memo))
 
     assertEquals(0, result.size)
   }

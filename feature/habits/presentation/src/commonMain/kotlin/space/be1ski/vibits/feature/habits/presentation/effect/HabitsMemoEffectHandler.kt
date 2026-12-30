@@ -10,7 +10,6 @@ import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
-import space.be1ski.vibits.feature.memos.domain.model.isConfigMemo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 
 private const val TAG = "HabitsMemoEffect"
@@ -22,17 +21,17 @@ class HabitsMemoEffectHandler(
 ) : EffectHandler<HabitsEffect.Memo, HabitsAction> {
   override fun invoke(effect: HabitsEffect.Memo): Flow<HabitsAction> =
     when (effect) {
-      is HabitsEffect.ToggleDailyHabit -> handleToggleDailyHabit(effect)
+      is HabitsEffect.SaveDailyMarks -> handleSaveDailyMarks(effect)
       is HabitsEffect.CreateMemo -> handleCreateMemo(effect)
       is HabitsEffect.UpdateMemo -> handleUpdateMemo(effect)
       is HabitsEffect.DeleteMemo -> handleDeleteMemo(effect)
       is HabitsEffect.SaveConfig -> handleSaveConfig(effect)
     }
 
-  private fun handleToggleDailyHabit(effect: HabitsEffect.ToggleDailyHabit): Flow<HabitsAction> =
+  private fun handleSaveDailyMarks(effect: HabitsEffect.SaveDailyMarks): Flow<HabitsAction> =
     actions {
-      Log.d(TAG, "Toggling habit ${effect.habitTag} for ${effect.date}")
-      when (val result = saveDailyHabitMemo.toggleHabit(effect.date, effect.habitTag, effect.habitsConfig)) {
+      Log.d(TAG, "Saving marks for ${effect.date}: ${effect.marks}")
+      when (val result = saveDailyHabitMemo(effect.date, effect.marks, effect.memoName)) {
         is SaveDailyMemoResult.Created -> {
           Log.d(TAG, "Daily memo created: ${result.memo.name}")
           emit(HabitsAction.Response.MemoCreated(result.memo))
@@ -45,8 +44,12 @@ class HabitsMemoEffectHandler(
           Log.d(TAG, "Daily memo deleted: ${result.memoName}")
           emit(HabitsAction.Response.MemoDeleted(result.memoName))
         }
+        is SaveDailyMemoResult.Unchanged -> {
+          Log.d(TAG, "Daily memo already has these marks")
+          emit(HabitsAction.Response.MemoUnchanged)
+        }
         is SaveDailyMemoResult.Error -> {
-          Log.e(TAG, "Failed to toggle habit: ${result.message}", result.exception)
+          Log.e(TAG, "Failed to save marks: ${result.message}", result.exception)
           emit(HabitsAction.Response.MemoOperationFailed(result.message))
         }
       }
@@ -54,38 +57,15 @@ class HabitsMemoEffectHandler(
 
   private fun handleCreateMemo(effect: HabitsEffect.CreateMemo): Flow<HabitsAction> =
     actions {
-      if (effect.content.isConfigMemo()) {
-        Log.d(TAG, "Creating config memo")
-        runSuspendCatching { memosRepository.createMemo(effect.content) }
-          .onSuccess { memo ->
-            Log.d(TAG, "Config memo created: ${memo.name}")
-            emit(HabitsAction.Response.MemoCreated(memo))
-          }.onFailure { error ->
-            Log.e(TAG, "Failed to create config memo", error)
-            emit(HabitsAction.Response.MemoOperationFailed(error.message ?: "Failed to create memo"))
-          }
-      } else {
-        Log.d(TAG, "Saving daily habit memo (atomic create-or-update)")
-        when (val result = saveDailyHabitMemo(effect.content)) {
-          is SaveDailyMemoResult.Created -> {
-            Log.d(TAG, "Daily memo created: ${result.memo.name}")
-            emit(HabitsAction.Response.MemoCreated(result.memo))
-          }
-          is SaveDailyMemoResult.Updated -> {
-            Log.d(TAG, "Daily memo updated (race condition prevented): ${result.memo.name}")
-            emit(HabitsAction.Response.MemoUpdated(result.memo))
-          }
-          is SaveDailyMemoResult.Deleted -> {
-            // Shouldn't happen for CreateMemo, but handle for exhaustiveness
-            Log.w(TAG, "Unexpected deletion result for CreateMemo")
-            emit(HabitsAction.Response.MemoDeleted(result.memoName))
-          }
-          is SaveDailyMemoResult.Error -> {
-            Log.e(TAG, "Failed to save daily habit memo: ${result.message}", result.exception)
-            emit(HabitsAction.Response.MemoOperationFailed(result.message))
-          }
+      Log.d(TAG, "Creating config memo")
+      runSuspendCatching { memosRepository.createMemo(effect.content) }
+        .onSuccess { memo ->
+          Log.d(TAG, "Config memo created: ${memo.name}")
+          emit(HabitsAction.Response.MemoCreated(memo))
+        }.onFailure { error ->
+          Log.e(TAG, "Failed to create config memo", error)
+          emit(HabitsAction.Response.MemoOperationFailed(error.message ?: "Failed to create memo"))
         }
-      }
     }
 
   private fun handleUpdateMemo(effect: HabitsEffect.UpdateMemo): Flow<HabitsAction> =

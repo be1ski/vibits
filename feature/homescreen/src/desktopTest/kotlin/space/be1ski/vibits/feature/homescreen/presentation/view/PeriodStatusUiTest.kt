@@ -400,7 +400,7 @@ class PeriodStatusUiTest {
     val weekData =
       BuildActivityDataUseCase(BuildDayDataUseCase()).buildWeekData(
         configTimeline = if (mode == ActivityMode.HABITS) configTimeline else emptyList(),
-        dailyMemos = ExtractDailyMemosUseCase(memos, TimeZone.UTC),
+        dailyMemos = ExtractDailyMemosUseCase(memos),
         timeZone = TimeZone.UTC,
         memos = memos,
         range = week,

@@ -10,15 +10,16 @@ private val HEADER_DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}\\b")
 /**
  * Service header of a habits memo: a marker that starts the first non-blank line and ends at whitespace.
  * Only the header decides the memo type; tags below it are habit tags, even `#habits/daily` or `#habits/config`.
+ * A daily marker without a valid date after it is not a header: such a memo is a regular note.
  */
 sealed interface MemoHeader {
   /** Content after the header: the habit tags of a daily memo, the habit lines of a config memo. */
   val body: String
 
-  /** [marker] is the matched `#habits/daily` or `#daily` as spelled in [PostTags]; [date] is set if one follows it. */
+  /** [marker] is the matched `#habits/daily` or `#daily` as spelled in [PostTags]; [date] follows it on the same line. */
   data class Daily(
     val marker: String,
-    val date: LocalDate?,
+    val date: LocalDate,
     override val body: String,
   ) : MemoHeader
 
@@ -37,11 +38,8 @@ sealed interface MemoHeader {
       return when {
         dailyMarker != null -> {
           val afterMarker = content.substring(end)
-          Daily(
-            marker = dailyMarker,
-            date = parseHeaderDate(afterMarker.substring(0, afterMarker.lineEnd())),
-            body = afterMarker,
-          )
+          parseHeaderDate(afterMarker.substring(0, afterMarker.lineEnd()))
+            ?.let { date -> Daily(marker = dailyMarker, date = date, body = afterMarker) }
         }
         CONFIG_MARKERS.any { it.equals(marker, ignoreCase = true) } ->
           Config(body = content.substring(end).let { it.substring(it.lineEnd()) })
