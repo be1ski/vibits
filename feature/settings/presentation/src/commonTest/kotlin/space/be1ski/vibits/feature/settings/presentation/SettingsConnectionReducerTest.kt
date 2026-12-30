@@ -54,7 +54,7 @@ class SettingsConnectionReducerTest {
     }
 
   @Test
-  fun `when the app is connected then settings close, the preferences are saved and the checked pair is announced`() =
+  fun `when the app is connected then settings close and the preferences are saved and the checked pair is announced`() =
     listOf(true, false).forEach { accountChanged ->
       listOf(connecting, discarding).forEach { running ->
         settingsReducer.test(running.copy(appMode = AppMode.DEMO)) {

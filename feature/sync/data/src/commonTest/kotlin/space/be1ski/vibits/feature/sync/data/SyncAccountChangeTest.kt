@@ -317,7 +317,7 @@ class SyncAccountChangeTest {
 
   private fun assertClearedDuringTheSync(result: SyncResult) {
     val error = assertIs<SyncResult.Error>(result)
-    assertEquals("The online data was cleared during the sync", error.message)
+    assertEquals("The online data was cleared during the sync", error.exception?.message)
     assertNull(error.memos)
   }
 

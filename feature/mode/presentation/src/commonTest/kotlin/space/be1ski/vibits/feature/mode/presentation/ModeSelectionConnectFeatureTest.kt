@@ -45,7 +45,7 @@ class ModeSelectionConnectFeatureTest {
   private val timeout: Result<ServerUser?> = Result.failure(IllegalStateException("timeout"))
 
   @Test
-  fun `when a pair is configured then it is offered, checked trimmed and stored only after the connect step`() =
+  fun `when a pair is configured then it is offered and checked trimmed and stored only after the connect step`() =
     runTest {
       val device = Device(this, configured = pairWithSpaces)
       assertTrue(device.state.showQuickOnlineDialog)

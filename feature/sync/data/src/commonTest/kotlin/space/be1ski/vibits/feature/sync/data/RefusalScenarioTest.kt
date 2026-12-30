@@ -523,7 +523,7 @@ class RefusalScenarioTest {
 
       val result = assertIs<SyncResult.Error>(device.engine.performSync())
 
-      assertEquals("connection lost", result.message)
+      assertEquals("connection lost", result.exception?.message)
       assertEquals(setOf("one, edited", "two, edited"), result.memos?.texts())
       assertEquals(listOf(SyncOperationStatus.FAILED, SyncOperationStatus.PENDING), device.statuses())
       assertEquals(listOf("UPDATE memos/1 one, edited", "UPDATE memos/1 one, edited"), server.triedWrites)

@@ -23,10 +23,11 @@ tasks.register("checkJvm") {
 
 tasks.register("checkIos") {
   group = "verification"
-  description = "Runs iOS checks: compile"
+  description = "Runs iOS checks: compile, tests included"
   subprojects {
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
       tasks.findByName("compileKotlinIosArm64")?.let { dependsOn(it) }
+      tasks.findByName("compileTestKotlinIosArm64")?.let { dependsOn(it) }
     }
   }
 }

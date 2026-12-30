@@ -22,7 +22,6 @@ sealed interface SyncResult {
    * @param conflicts those found before the failure, or null when it came before the first change was looked at
    */
   data class Error(
-    val message: String,
     val exception: Throwable?,
     val memos: List<Memo>?,
     val conflicts: List<SyncConflict>?,
