@@ -67,20 +67,35 @@ class OfflineFirstMemosRepository(
       ApplyUnsentOperationsUseCase(memoCache.readMemos(), syncQueue.getAllOperations())
     }
 
-  override suspend fun hasUnsentChanges(): Boolean =
-    write.whileIdle {
-      syncQueue.getAllOperations().any { it.status != SyncOperationStatus.SYNCED }
-    }
+  override suspend fun hasUnsentChanges(): Boolean = write.whileIdle { hasUnsentOperations() }
 
-  override suspend fun clearOnlineData(afterwards: () -> Unit) =
+  override suspend fun clearOnlineData(afterwards: () -> Unit) {
+    clearIf(isAllowed = { true }, afterwards)
+  }
+
+  override suspend fun clearOnlineDataIfSent(afterwards: () -> Unit): Boolean = clearIf(isAllowed = { !hasUnsentOperations() }, afterwards)
+
+  private suspend fun clearIf(
+    isAllowed: suspend () -> Boolean,
+    afterwards: () -> Unit,
+  ): Boolean =
     write.clear(
       block = {
-        memoCache.clear()
-        syncQueue.clearOperations(syncedOnly = false)
-        Log.i(TAG, "Cleared online data (cache and pending operations)")
+        isAllowed().also { if (it) clearCacheAndQueue() }
       },
-      afterwards = afterwards,
+      afterwards = {
+        // Not inside the transaction: until the commit the clearing can still be rolled back.
+        Log.i(TAG, "Cleared online data (cache and pending operations)")
+        afterwards()
+      },
     )
+
+  private suspend fun hasUnsentOperations(): Boolean = syncQueue.getAllOperations().any { it.status != SyncOperationStatus.SYNCED }
+
+  private suspend fun clearCacheAndQueue() {
+    memoCache.clear()
+    syncQueue.clearOperations(syncedOnly = false)
+  }
 }
 
 /** The server takes the part after "memos/" as the ID of the memo, so the name never changes. */

@@ -121,6 +121,7 @@ import space.be1ski.vibits.core.ui.LogViewer
 import space.be1ski.vibits.core.ui.SegmentedSelector
 import space.be1ski.vibits.core.ui.form.CredentialFields
 import space.be1ski.vibits.core.ui.form.CredentialFormFields
+import space.be1ski.vibits.core.ui.form.DiscardUnsentChangesDialog
 import space.be1ski.vibits.core.ui.form.credentialValidationErrorMessage
 import space.be1ski.vibits.core.ui.form.rememberCredentialFormFields
 import space.be1ski.vibits.core.ui.icons.Icons
@@ -225,7 +226,7 @@ internal fun SettingsFormContent(
       )
     }
     if (state.appMode == AppMode.ONLINE) {
-      CredentialFields(credentials)
+      CredentialFields(credentials, enabled = !state.isBusy)
       SyncDebounceSlider(
         seconds = state.selectedSyncDebounceSeconds,
         onSecondsChange = { dispatch(SettingsAction.Input.SelectSyncDebounce(it)) },
@@ -610,9 +611,25 @@ private fun ActionsRow(
   }
 }
 
+/** The questions Settings ask before something is lost. Compose them after [SettingsDialog], or it covers them. */
+@Composable
+fun SettingsConfirmations(
+  state: SettingsState,
+  dispatch: (SettingsAction) -> Unit,
+) {
+  ResetConfirmationDialog(state, dispatch)
+  if (state.showDiscardQuestion) {
+    DiscardUnsentChangesDialog(
+      enabled = !state.isConnecting,
+      onConfirm = { dispatch(SettingsAction.Connection.ConfirmDiscard) },
+      onCancel = { dispatch(SettingsAction.Connection.CancelDiscard) },
+    )
+  }
+}
+
 @Suppress("LongMethod")
 @Composable
-fun ResetConfirmationDialog(
+private fun ResetConfirmationDialog(
   state: SettingsState,
   dispatch: (SettingsAction) -> Unit,
 ) {

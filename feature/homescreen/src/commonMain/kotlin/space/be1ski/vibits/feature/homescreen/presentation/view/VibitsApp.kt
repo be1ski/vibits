@@ -29,7 +29,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
-import space.be1ski.vibits.feature.settings.presentation.view.ResetConfirmationDialog
+import space.be1ski.vibits.feature.settings.presentation.view.SettingsConfirmations
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsDialog
 
 @Composable
@@ -229,9 +229,9 @@ private fun VibitsAppDialogs(
   if (!wideLayout) {
     SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService, testLogs = testLogs)
   }
-  // The dialog opened last lies on top, and SettingsDialog opens when the window narrows: open this one again after it.
+  // The dialog opened last lies on top, and SettingsDialog opens when the window narrows: open these again after it.
   key(wideLayout) {
-    ResetConfirmationDialog(state = settingsState, dispatch = features.settings::send)
+    SettingsConfirmations(state = settingsState, dispatch = features.settings::send)
   }
   MemoCreateDialog(state = memosState, dispatch = features.memos::send)
   MemoEditDialog(state = memosState, dispatch = features.memos::send)

@@ -55,16 +55,21 @@ class LocalWrites(
   private fun checkGeneration(expected: Int) = check(generation == expected) { "The online data was cleared during the sync" }
 
   /**
+   * @param block returns whether it has cleared the data. If not, the data and a running sync stay valid.
    * @param afterwards changes the credentials that belong to the data. It runs after the commit, a process that dies
    * inside the transaction would leave the new credentials with the old data, and under the lock, so no sync sees one
    * change without the other.
    */
   suspend fun clear(
-    block: suspend () -> Unit,
+    block: suspend () -> Boolean,
     afterwards: () -> Unit,
-  ) = mutex.withLock {
-    transaction(block)
-    generation += 1
-    afterwards()
-  }
+  ): Boolean =
+    mutex.withLock {
+      val isCleared = transaction(block)
+      if (isCleared) {
+        generation += 1
+        afterwards()
+      }
+      isCleared
+    }
 }

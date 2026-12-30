@@ -21,6 +21,7 @@ import space.be1ski.vibits.core.platform.logging.LogLevel
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.celebration.CelebrationAnimation
 import space.be1ski.vibits.core.ui.celebration.CelebrationOverlay
+import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.core.ui.test.captureAllVariants
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
@@ -670,6 +671,28 @@ class AppScreenshotTest {
     captureSettingsVariants(
       name = "app_settings_reset_failed",
       settingsState = SettingsState(isOpen = true, appMode = AppMode.OFFLINE, resetFailed = true),
+    )
+
+  @Test
+  fun `when connecting would lose unsent changes then captures the question`() =
+    captureSettingsVariants(
+      name = "app_settings_discard_question",
+      settingsState = editedConnection.copy(showDiscardQuestion = true),
+    )
+
+  @Test
+  fun `when connecting failed then captures the save error`() =
+    captureSettingsVariants(
+      name = "app_settings_save_failed",
+      settingsState = editedConnection.copy(validationError = CredentialValidationError.SAVE_FAILED),
+    )
+
+  private val editedConnection =
+    SettingsState(
+      isOpen = true,
+      appMode = AppMode.ONLINE,
+      editBaseUrl = "https://memos.example.com",
+      editToken = "test-token-123",
     )
 
   // endregion

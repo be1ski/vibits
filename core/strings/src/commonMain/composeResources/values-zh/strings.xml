@@ -15,6 +15,7 @@
     <string name="action_continue">继续</string>
     <string name="action_delete">删除</string>
     <string name="action_details">详情</string>
+    <string name="action_discard_and_switch">放弃并切换</string>
     <string name="action_add_first_habit">添加第一个习惯</string>
     <string name="action_go_to_dashboard">前往仪表板</string>
     <string name="action_hide_details">隐藏详情</string>
@@ -154,6 +155,7 @@
     <string name="msg_reset_choose_option">选择重置选项：</string>
     <string name="msg_reset_unsent_changes">尚未发送到服务器的更改将会丢失。</string>
     <string name="msg_reset_failed">无法重置。请重试。</string>
+    <string name="msg_discard_unsent_changes">此设备上的部分更改尚未发送到之前的账户。如果切换，这些更改将会丢失。</string>
     <string name="msg_select_habit">请至少选择一个习惯。</string>
     <string name="msg_mark_done_confirm">将"%1$s"标记为 %2$s 完成？</string>
     <string name="msg_mark_not_done_confirm">取消"%1$s"在 %2$s 的完成标记？</string>
@@ -238,6 +240,7 @@
     <string name="title_delete_config">删除配置？</string>
     <string name="title_delete_day">删除日记录？</string>
     <string name="title_delete_memo">删除备忘？</string>
+    <string name="title_discard_unsent_changes">放弃未发送的更改？</string>
     <string name="title_edit_config_warning">编辑现有配置？</string>
     <string name="title_edit_day">编辑日记录</string>
     <string name="title_edit_memo">编辑备忘</string>

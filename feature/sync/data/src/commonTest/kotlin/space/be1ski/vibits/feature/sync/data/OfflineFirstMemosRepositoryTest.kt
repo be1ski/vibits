@@ -6,9 +6,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
+import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
@@ -16,6 +18,7 @@ import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -32,7 +35,8 @@ class OfflineFirstMemosRepositoryTest {
   private fun repository(
     cache: MemoCache = FakeMemoCache(),
     queue: SyncQueueRepository = this.queue,
-  ) = OfflineFirstMemosRepository(cache, queue, LocalWrites(FakeLocalTransaction))
+    transaction: LocalTransaction = FakeLocalTransaction,
+  ) = OfflineFirstMemosRepository(cache, queue, LocalWrites(transaction))
 
   // ========== Local changes ==========
 
@@ -245,6 +249,93 @@ class OfflineFirstMemosRepositoryTest {
 
       assertEquals(emptyList(), cache.readMemos())
       assertEquals(emptyList(), queue.operations.toList())
+    }
+
+  @Test
+  fun `when an operation is unsent then clearOnlineDataIfSent changes nothing`() =
+    runTest {
+      listOf(SyncOperationStatus.PENDING, SyncOperationStatus.IN_PROGRESS, SyncOperationStatus.FAILED).forEach { status ->
+        val cache = FakeMemoCache(listOf(stored))
+        val queue = queueWith(SyncOperationStatus.SYNCED, status)
+        val operations = queue.operations.toList()
+        var afterwardsCalls = 0
+
+        val isCleared = repository(cache, queue).clearOnlineDataIfSent(afterwards = { afterwardsCalls += 1 })
+
+        assertFalse(isCleared, "$status")
+        assertEquals(listOf(stored), cache.readMemos(), "$status")
+        assertEquals(operations, queue.operations.toList(), "$status")
+        assertEquals(0, afterwardsCalls, "$status")
+      }
+    }
+
+  @Test
+  fun `when nothing is unsent then clearOnlineDataIfSent empties the cache and the queue`() =
+    runTest {
+      listOf(queueWith(), queueWith(SyncOperationStatus.SYNCED, SyncOperationStatus.SYNCED)).forEach { queue ->
+        val cache = FakeMemoCache(listOf(stored))
+        var afterwardsCalls = 0
+
+        val isCleared = repository(cache, queue).clearOnlineDataIfSent(afterwards = { afterwardsCalls += 1 })
+
+        assertTrue(isCleared)
+        assertEquals(emptyList(), cache.readMemos())
+        assertEquals(emptyList(), queue.operations.toList())
+        assertEquals(1, afterwardsCalls)
+      }
+    }
+
+  @Test
+  fun `when the online data is cleared then the log tells it after the commit and before afterwards`() =
+    runTest {
+      val failingCommit =
+        object : LocalTransaction {
+          override suspend fun <R> invoke(block: suspend () -> R): R = block().also { error("disk full") }
+        }
+      val clearings =
+        listOf<suspend (OfflineFirstMemosRepository, () -> Unit) -> Unit>(
+          { repository, afterwards -> repository.clearOnlineData(afterwards) },
+          { repository, afterwards -> assertTrue(repository.clearOnlineDataIfSent(afterwards)) },
+        )
+      clearings.forEach { clear ->
+        Log.clear()
+
+        assertFailsWith<IllegalStateException> { clear(repository(transaction = failingCommit)) {} }
+        assertFalse("Cleared online data" in Log.export())
+
+        var isToldBeforeAfterwards = false
+        clear(repository()) { isToldBeforeAfterwards = "Cleared online data" in Log.export() }
+        assertTrue(isToldBeforeAfterwards)
+      }
+    }
+
+  @Test
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun `when a memo is created between the look at the queue and the clearing then it waits and stays queued`() =
+    runTest {
+      val readGate = CompletableDeferred<Unit>()
+      val slowQueue =
+        object : SyncQueueRepository by queue {
+          override suspend fun getAllOperations(): List<SyncOperation> = queue.getAllOperations().also { readGate.await() }
+        }
+      val repository = repository(queue = slowQueue)
+
+      val clearing = async { repository.clearOnlineDataIfSent(afterwards = {}) }
+      runCurrent()
+      val creation = async { repository.createMemoLocally("New note") }
+      runCurrent()
+      readGate.complete(Unit)
+
+      assertTrue(clearing.await())
+      creation.await()
+      assertEquals(listOf("New note"), queue.operations.map { it.content })
+    }
+
+  private fun queueWith(vararg statuses: SyncOperationStatus) =
+    FakeSyncQueueRepository().apply {
+      statuses.forEachIndexed { index, status ->
+        operations += operation("op-$index", SyncOperationType.UPDATE, "memos/1", "Edited").copy(status = status)
+      }
     }
 
   private fun operation(

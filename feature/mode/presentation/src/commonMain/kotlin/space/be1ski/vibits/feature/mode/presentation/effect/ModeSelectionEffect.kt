@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.mode.presentation.effect
 
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 
 sealed interface ModeSelectionEffect {
   /**
@@ -22,9 +23,9 @@ sealed interface ModeSelectionEffect {
       val token: String,
     ) : Credentials
 
-    data class SaveCredentials(
-      val baseUrl: String,
-      val token: String,
+    data class Connect(
+      val checked: CheckedCredentials,
+      val discardUnsent: Boolean,
     ) : Credentials
 
     data object LoadFromKeychain : Credentials
