@@ -405,6 +405,20 @@ class OpenDayUiTest {
     }
 
   @Test
+  fun `when another day is tapped then no tooltip shows until its selection arrives`() =
+    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), memos) {
+      selectDay("17")
+      calendarDay("19").performClick()
+      waitForIdle()
+      onNode(hasText("Nov 17, 2026", substring = true)).assertDoesNotExist()
+      onNode(hasText("Nov 19, 2026", substring = true)).assertDoesNotExist()
+
+      applyHabitsActions()
+
+      onNodeWithText("Nov 19, 2026: 0/2 habits").assertExists()
+    }
+
+  @Test
   fun `when empty space is tapped after a day then the selection is cleared by the first tap`() =
     runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), memos) {
       selectDay("17")
@@ -452,6 +466,25 @@ class OpenDayUiTest {
       selectDay("21")
 
       onNodeWithText("Oct 21, 2026: 0 memos").assertExists()
+      onNodeWithText("Edit day").assertDoesNotExist()
+      onNodeWithText("Create day").assertDoesNotExist()
+    }
+
+  @Test
+  fun `when an empty day is tapped in the demo mode then the tooltip offers nothing`() =
+    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS).copy(appMode = AppMode.DEMO), memos) {
+      selectDay("19")
+
+      onNodeWithText("Nov 19, 2026: 0/2 habits").assertExists()
+      onNodeWithText("Create day").assertDoesNotExist()
+    }
+
+  @Test
+  fun `when a day without a daily memo is tapped in the memos calendar then the tooltip offers nothing`() =
+    runApp(app(Screen.STATS, TimeRangeTab.MONTHS), memos) {
+      selectDay("19")
+
+      onNodeWithText("Nov 19, 2026: 0 memos").assertExists()
       onNodeWithText("Edit day").assertDoesNotExist()
       onNodeWithText("Create day").assertDoesNotExist()
     }
@@ -688,7 +721,7 @@ class OpenDayUiTest {
     fun statistics(memos: List<Memo>): Pair<ActivityCacheKey, CachedActivity> {
       val range = activityRangeForAppState(appState, friday)
       val mode = if (appState.selectedScreen == Screen.STATS) ActivityMode.POSTS else ActivityMode.HABITS
-      return ActivityCacheKey(range, mode, AppMode.OFFLINE) to
+      return ActivityCacheKey(range, mode, appState.appMode) to
         CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, friday)(range, mode)
     }
 

@@ -9,7 +9,6 @@ import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
-import space.be1ski.vibits.feature.habits.domain.model.SuccessRate
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
@@ -22,8 +21,6 @@ data class StatsScreenState(
   val activityMode: ActivityMode,
   val today: LocalDate,
   val useVerticalScroll: Boolean = true,
-  val isRefreshing: Boolean = false,
-  val enablePullRefresh: Boolean = true,
   val demoMode: Boolean = false,
   val postsListExpanded: Boolean = false,
   val wideLayout: Boolean = false,
@@ -34,7 +31,6 @@ internal data class HabitActivitySectionState(
   val habit: HabitConfig,
   val baseWeekData: ActivitySummary,
   val selectedDate: LocalDate?,
-  val isActiveSelection: Boolean,
   val showWeekdayLegend: Boolean,
   val compactHeight: Boolean,
   val range: ActivityRange,
@@ -57,10 +53,8 @@ internal data class StatsScreenDerivedState(
   val showHabitSections: Boolean,
   val useHabitPicker: Boolean,
   val selectedDay: ContributionDay?,
-  val todayDay: ContributionDay?,
   val today: LocalDate,
   val timeZone: TimeZone,
-  val successRate: SuccessRate?,
   val periodPosts: List<Memo>,
   val dateFormatter: DateFormatter,
 )

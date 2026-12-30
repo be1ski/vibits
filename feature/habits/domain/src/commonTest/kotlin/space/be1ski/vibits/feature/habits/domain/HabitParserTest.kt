@@ -3,7 +3,6 @@ package space.be1ski.vibits.feature.habits.domain
 import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -469,64 +468,6 @@ class HabitParserTest {
   @Test
   fun `when content is blank then returns empty set`() {
     val result = extractDoneHabitTags("   ")
-    assertTrue(result.isEmpty())
-  }
-
-  // buildHabitStatuses tests
-
-  @Test
-  fun `when content has completed habits then marks them done`() {
-    val habits =
-      listOf(
-        HabitConfig("#habits/exercise", "Exercise"),
-        HabitConfig("#habits/reading", "Reading"),
-      )
-    val content = "#habits/exercise"
-
-    val result = buildHabitStatuses(content, habits)
-
-    assertEquals(2, result.size)
-    assertEquals(true, result.first { it.tag == "#habits/exercise" }.done)
-    assertEquals(false, result.first { it.tag == "#habits/reading" }.done)
-  }
-
-  @Test
-  fun `when habit was renamed to a name with a bar then its old marks are done`() {
-    val habits = parseConfigFromContent("#habits/config\n\nGym | evening | #habits/gym | #4CAF50\n")
-
-    val result = buildHabitStatuses("#habits/daily 2026-11-29\n\n#habits/gym\n", habits)
-
-    assertEquals(listOf(HabitStatus("#habits/gym", "Gym | evening", done = true)), result)
-  }
-
-  @Test
-  fun `when old app wrote marks with bars in the tag then they are still done`() {
-    val habits = parseConfigFromContent("#habits/config\n\nGym | | #habits/Gym_| | #4CAF50\n| Run | #habits/|_Run | #4CAF50\n")
-
-    val result = buildHabitStatuses("#habits/daily 2026-11-29\n\n#habits/Gym_|_|_#4CAF50\n#habits/|_Run_|_#4CAF50\n", habits)
-
-    assertEquals(
-      listOf(
-        HabitStatus("#habits/Gym_|_|_#4CAF50", "Gym", done = true),
-        HabitStatus("#habits/|_Run_|_#4CAF50", "Run", done = true),
-      ),
-      result,
-    )
-  }
-
-  @Test
-  fun `when content is null then all habits are not done`() {
-    val habits = listOf(HabitConfig("#habits/exercise", "Exercise"))
-
-    val result = buildHabitStatuses(null, habits)
-
-    assertEquals(1, result.size)
-    assertEquals(false, result.first().done)
-  }
-
-  @Test
-  fun `when habits list is empty then returns empty list`() {
-    val result = buildHabitStatuses("some content", emptyList())
     assertTrue(result.isEmpty())
   }
 

@@ -19,9 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.plus
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_next
@@ -37,8 +35,8 @@ import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.icons.Icons
 import space.be1ski.vibits.core.ui.theme.AppColors
 import space.be1ski.vibits.core.ui.theme.resolve
-import space.be1ski.vibits.core.utils.date.DAYS_IN_WEEK
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
+import space.be1ski.vibits.feature.habits.domain.usecase.GetRangeBoundsUseCase
 import space.be1ski.vibits.feature.homescreen.domain.model.SuccessRateLevel
 import space.be1ski.vibits.feature.homescreen.domain.usecase.GetSuccessRateLevelUseCase
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
@@ -140,8 +138,8 @@ internal fun formatRangeLabel(
 ): String =
   when (range) {
     is ActivityRange.Week -> {
-      val endDate = range.startDate.plus(DatePeriod(days = DAYS_IN_WEEK - 1))
-      formatter.weekRange(range.startDate, endDate, today.year)
+      val (start, end) = GetRangeBoundsUseCase(range)
+      formatter.weekRange(start, end, today.year)
     }
     is ActivityRange.Month -> stringResource(Res.string.format_month_year, formatter.monthShort(range.month), range.year)
     is ActivityRange.Quarter -> stringResource(Res.string.format_quarter_label, range.index, range.year)

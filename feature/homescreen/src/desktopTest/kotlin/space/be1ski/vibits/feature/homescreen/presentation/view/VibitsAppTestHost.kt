@@ -1,13 +1,16 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -20,14 +23,23 @@ import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.feature.changelog.domain.test.FakeChangelogRepository
 import space.be1ski.vibits.feature.changelog.domain.test.FakeLastSeenVersionStore
 import space.be1ski.vibits.feature.changelog.domain.usecase.GetChangelogUseCase
+import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
+import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityDataUseCase
+import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
+import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
 import space.be1ski.vibits.feature.memos.domain.model.ExportResult
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
+import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
@@ -85,6 +97,37 @@ fun ComposeUiTest.setVibitsAppForTest(
   wideLayout: Boolean,
 ) {
   setContent { VibitsAppForTest(features, today(), clock, wideLayout) }
+}
+
+/** Opens the period of [tab] around [periodStartDate] with its statistics already calculated from [memos]. */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.startStatistics(
+  memos: List<Memo>,
+  today: LocalDate,
+  tab: TimeRangeTab,
+  periodStartDate: LocalDate,
+  screen: Screen,
+  wideLayout: Boolean,
+  density: Density,
+) {
+  val appState =
+    AppState(
+      appMode = AppMode.DEMO,
+      selectedScreen = screen,
+      habitsTimeRangeTab = tab,
+      postsTimeRangeTab = tab,
+      periodStartDate = periodStartDate,
+    )
+  val range = activityRangeForAppState(appState, today)
+  val calculate = CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, today)
+  val cache = ActivityMode.entries.associate { mode -> ActivityCacheKey(range, mode, AppMode.DEMO) to calculate(range, mode) }
+  val features = testFeatures(appState, MemosState(memos = memos, initialDataLoaded = true), HabitsState(activityDataCache = cache))
+  setContent {
+    CompositionLocalProvider(LocalDensity provides density) {
+      VibitsAppForTest(features, today = today, clock = { today }, wideLayout = wideLayout)
+    }
+  }
+  waitForIdle()
 }
 
 @Composable
