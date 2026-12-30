@@ -107,7 +107,7 @@ actual class AppUpdater {
         logCommandResult("brew upgrade --cask vibits", upgrade, ::emit)
         upgrade.exitCode == 0
       } catch (e: IOException) {
-        emit(LogLevel.ERROR, "Upgrade failed with exception: ${e::class.simpleName}: ${e.message}")
+        emit(LogLevel.ERROR, "Upgrade failed with exception: $e")
         false
       } finally {
         lastLogs = collectedLogs.toList()
