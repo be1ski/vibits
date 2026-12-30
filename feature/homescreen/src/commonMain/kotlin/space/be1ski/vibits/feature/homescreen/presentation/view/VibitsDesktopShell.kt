@@ -36,10 +36,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.currentRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.view.SyncConflictDialog
-import space.be1ski.vibits.feature.memos.presentation.view.SyncLogDialog
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsPage
 
@@ -141,26 +138,6 @@ private fun rememberDesktopSidebarCallbacks(
     onUpgrade = onUpgrade,
     onRestart = onRestart,
   )
-
-@Composable
-private fun SyncDialogs(
-  memosState: MemosState,
-  dispatchMemos: (MemosAction) -> Unit,
-) {
-  if (memosState.showSyncLogDialog) {
-    SyncLogDialog(onDismiss = { dispatchMemos(MemosAction.Sync.DismissSyncLogDialog) })
-  }
-  if (memosState.showConflictDialog) {
-    SyncConflictDialog(
-      conflictCount = memosState.syncConflicts.size,
-      onKeepLocal = { dispatchMemos(MemosAction.Sync.ResolveKeepLocal) },
-      onKeepServer = {
-        dispatchMemos(MemosAction.Sync.ResolveKeepServer(memosState.syncConflicts.map { it.operation.id }.toSet()))
-      },
-      onDismiss = { dispatchMemos(MemosAction.Sync.DismissConflictDialog) },
-    )
-  }
-}
 
 @Suppress("LongParameterList")
 @Composable
