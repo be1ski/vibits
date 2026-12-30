@@ -12,6 +12,7 @@ data class SettingsState(
   val isOpen: Boolean = false,
   val editBaseUrl: String = "",
   val editToken: String = "",
+  val credentialsFillId: Int = 0,
   val appMode: AppMode = AppMode.NOT_SELECTED,
   val selectedLanguage: AppLanguage = AppLanguage.SYSTEM,
   val languageChanged: Boolean = false,

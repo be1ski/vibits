@@ -18,6 +18,7 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
             isOpen = true,
             editBaseUrl = action.baseUrl,
             editToken = action.token,
+            credentialsFillId = state.credentialsFillId + 1,
             appMode = action.appMode,
             selectedLanguage = action.language,
             languageChanged = false,
