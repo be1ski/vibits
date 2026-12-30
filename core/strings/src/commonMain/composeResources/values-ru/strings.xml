@@ -267,7 +267,7 @@
 
     <!-- State panels -->
     <string name="msg_connection_failed_hint">Проверьте адрес сервера и токен доступа, затем попробуйте ещё раз.</string>
-    <string name="msg_credentials_stored_locally">Учётные данные надёжно хранятся на этом устройстве.</string>
+    <string name="msg_credentials_stored_locally">Учётные данные хранятся на этом устройстве.</string>
     <string name="msg_feed_empty_all">Воспоминания появятся здесь после создания.</string>
     <string name="msg_feed_empty_filtered">По этому фильтру воспоминаний нет.</string>
     <string name="msg_logs_empty_hint">Логи появляются по мере синхронизации и обработки данных.</string>
