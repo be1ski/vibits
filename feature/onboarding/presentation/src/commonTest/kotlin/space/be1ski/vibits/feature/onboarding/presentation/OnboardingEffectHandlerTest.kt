@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -59,6 +60,27 @@ class OnboardingEffectHandlerTest {
         ).toList()
 
       assertEquals(listOf(OnboardingAction.Habit.HabitCreated), actions)
+    }
+
+  @Test
+  fun `when CreateFirstHabit succeeds or fails then the log has no name of the habit`() =
+    runTest {
+      Log.clear()
+      val command = OnboardingEffect.Command.CreateFirstHabit(name = "Morning Exercise", presetId = "custom", color = DefaultHabitColor)
+      val failure = IllegalStateException("quoted Morning Exercise")
+
+      createHandler()(command).toList()
+      createHandler(FakeMemosRepository().apply { createMemoResult = Result.failure(failure) })(command).toList()
+
+      assertEquals(
+        listOf(
+          "Creating first habit",
+          "Habit created successfully",
+          "Creating first habit",
+          "Failed to create habit: IllegalStateException",
+        ),
+        Log.logs.map { it.message }.reversed(),
+      )
     }
 
   @Test

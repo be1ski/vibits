@@ -144,7 +144,8 @@ class MemosApi(
     content: String,
   ): MemoDto? {
     val fullUrl = "${baseUrl.normalizeBaseUrl()}/api/$name"
-    Log.i(TAG, "PATCH $fullUrl")
+    val request = "PATCH ${baseUrl.normalizeBaseUrl().maskUrl()}/api/$name"
+    Log.i(TAG, request)
     return runSuspendCatching {
       val response =
         httpClient.patch(fullUrl) {
@@ -154,15 +155,15 @@ class MemosApi(
           setBody(UpdateMemoRequestDto(content = content))
         }
       if (response.isMemoNotFound()) {
-        Log.i(TAG, "PATCH $fullUrl -> no such memo")
+        Log.i(TAG, "$request -> no such memo")
         null
       } else {
         val memo: MemoDto = response.requireSuccess().body()
-        Log.i(TAG, "PATCH $fullUrl -> OK")
+        Log.i(TAG, "$request -> OK")
         memo
       }
     }.onFailure { e ->
-      Log.e(TAG, "PATCH $fullUrl -> FAILED", e)
+      Log.e(TAG, "$request -> FAILED", e)
     }.getOrThrow()
   }
 
@@ -175,7 +176,8 @@ class MemosApi(
     createdAt: Instant,
   ): MemoDto? {
     val fullUrl = "${baseUrl.normalizeBaseUrl()}/api/memos"
-    Log.i(TAG, "POST $fullUrl")
+    val request = "POST ${baseUrl.normalizeBaseUrl().maskUrl()}/api/memos $name"
+    Log.i(TAG, request)
     return runSuspendCatching {
       val response =
         httpClient.post(fullUrl) {
@@ -185,15 +187,15 @@ class MemosApi(
           setBody(CreateMemoRequestDto(content = content, createTime = createdAt.toString(), updateTime = createdAt.toString()))
         }
       if (response.isMemoAlreadyStored()) {
-        Log.i(TAG, "POST $fullUrl -> already stored")
+        Log.i(TAG, "$request -> already stored")
         null
       } else {
         val memo: MemoDto = response.requireSuccess().body()
-        Log.i(TAG, "POST $fullUrl -> OK")
+        Log.i(TAG, "$request -> OK")
         memo
       }
     }.onFailure { e ->
-      Log.e(TAG, "POST $fullUrl -> FAILED", e)
+      Log.e(TAG, "$request -> FAILED", e)
     }.getOrThrow()
   }
 
@@ -203,20 +205,21 @@ class MemosApi(
     name: String,
   ) {
     val fullUrl = "${baseUrl.normalizeBaseUrl()}/api/$name"
-    Log.i(TAG, "DELETE $fullUrl")
+    val request = "DELETE ${baseUrl.normalizeBaseUrl().maskUrl()}/api/$name"
+    Log.i(TAG, request)
     runSuspendCatching {
       val response =
         httpClient.delete(fullUrl) {
           header(HttpHeaders.Authorization, "Bearer $token")
         }
       if (response.isMemoNotFound()) {
-        Log.i(TAG, "DELETE $fullUrl -> already deleted")
+        Log.i(TAG, "$request -> already deleted")
       } else {
         response.requireSuccess()
-        Log.i(TAG, "DELETE $fullUrl -> OK")
+        Log.i(TAG, "$request -> OK")
       }
     }.onFailure { e ->
-      Log.e(TAG, "DELETE $fullUrl -> FAILED", e)
+      Log.e(TAG, "$request -> FAILED", e)
     }.getOrThrow()
   }
 }
