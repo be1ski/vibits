@@ -2,35 +2,28 @@ package space.be1ski.vibits.feature.habits.presentation.reducer
 
 import space.be1ski.vibits.core.elm.Reducer
 import space.be1ski.vibits.core.elm.reducer
-import space.be1ski.vibits.feature.habits.domain.buildHabitStatuses
 import space.be1ski.vibits.feature.habits.domain.buildHabitsEditorSelections
 import space.be1ski.vibits.feature.habits.domain.hasOnlyDailyHeader
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
-import space.be1ski.vibits.feature.habits.domain.model.DailyMemo
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.habits.domain.setHabitMarks
-import space.be1ski.vibits.feature.habits.domain.usecase.parseDailyDateFromContent
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.state.DeleteConfirmation
 import space.be1ski.vibits.feature.habits.presentation.state.EditorError
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 internal val editorReducer: Reducer<HabitsAction.Editor, HabitsState, HabitsEffect, Nothing> =
   reducer { action, state ->
     when (action) {
       is HabitsAction.Editor.OpenEditor -> {
-        val day = action.day ?: action.memo?.toDayWithConfig(action.config) ?: return@reducer
-        val selections = buildHabitsEditorSelections(day, action.config)
         state {
           state.copy(
-            editorDay = day,
+            editorDay = action.day,
             editorConfig = action.config,
-            editorSelections = selections,
-            editorExisting = day.dailyMemo,
+            editorSelections = buildHabitsEditorSelections(action.day, action.config),
+            editorExisting = action.day.dailyMemo,
             editorError = null,
             deleteConfirmation = null,
           )
@@ -89,22 +82,6 @@ internal val editorReducer: Reducer<HabitsAction.Editor, HabitsState, HabitsEffe
       }
     }
   }
-
-private fun Memo.toDayWithConfig(config: List<HabitConfig>): ContributionDay? {
-  val date = parseDailyDateFromContent(content) ?: return null
-  val habitStatuses = buildHabitStatuses(content, config)
-  val completedCount = habitStatuses.count { it.done }
-  return ContributionDay(
-    date = date,
-    count = completedCount,
-    totalHabits = config.size,
-    completionRatio = if (config.isNotEmpty()) completedCount.toFloat() / config.size else 0f,
-    habitStatuses = habitStatuses,
-    dailyMemo = DailyMemo(name = name, content = content),
-    inRange = true,
-    isClickable = true,
-  )
-}
 
 private fun HabitsState.changedMarks(day: ContributionDay): Map<HabitTag, IsSelected> {
   val openedSelections = buildHabitsEditorSelections(day, editorConfig)

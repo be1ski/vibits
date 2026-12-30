@@ -13,13 +13,21 @@ class BuildHabitDayUseCaseTest {
   private val useCase = BuildHabitDayUseCase
 
   @Test
-  fun `when habitsConfig is empty then returns null`() {
-    val date = LocalDate(2024, 1, 15)
-    val dailyMemo = DailyMemo(name = "test", content = "content")
+  fun `when there are neither habits nor a memo then returns null`() {
+    assertNull(useCase(LocalDate(2024, 1, 15), emptyList(), dailyMemo = null))
+  }
 
-    val result = useCase(date, emptyList(), dailyMemo)
+  @Test
+  fun `when there is a memo without habits then returns a day with the memo and nothing to count`() {
+    val dailyMemo = DailyMemo(name = "test", content = "#daily 2024-01-15\nknee hurts")
 
-    assertNull(result)
+    val result = useCase(LocalDate(2024, 1, 15), emptyList(), dailyMemo)
+
+    assertNotNull(result)
+    assertEquals(dailyMemo, result.dailyMemo)
+    assertEquals(0, result.count)
+    assertEquals(0, result.totalHabits)
+    assertEquals(0f, result.completionRatio)
   }
 
   @Test
