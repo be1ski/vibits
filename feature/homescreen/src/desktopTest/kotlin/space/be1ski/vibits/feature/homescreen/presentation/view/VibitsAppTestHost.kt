@@ -3,8 +3,11 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -29,6 +32,7 @@ import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepositor
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import java.util.Locale
+import kotlin.test.assertEquals
 
 inline fun <T> withEnglishLocale(block: () -> T): T = withLocale("en", block)
 
@@ -51,6 +55,12 @@ fun inBothLayouts(block: ComposeUiTest.(wideLayout: Boolean) -> Unit) {
     runWideUiTest { block(true) }
     runCompactUiTest { block(false) }
   }
+}
+
+fun SemanticsNodeInteraction.textLayout(): TextLayoutResult {
+  val results = mutableListOf<TextLayoutResult>()
+  assertEquals(true, fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results))
+  return results.single()
 }
 
 fun testFeatures(

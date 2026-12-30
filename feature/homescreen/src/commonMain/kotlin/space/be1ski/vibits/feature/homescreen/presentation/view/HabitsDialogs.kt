@@ -25,6 +25,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -129,11 +132,10 @@ private fun HabitEditorPage(
     ) {
       items(habitsState.editorConfig, key = { it.tag }) { habit ->
         val tag = habit.tag
-        val done = habitsState.editorSelections[tag] == true
         HabitEditorRow(
           label = habit.localizedLabel(demoMode),
-          checked = done,
-          onToggle = { dispatch(HabitsAction.Editor.ToggleHabit(tag, !done)) },
+          checked = habitsState.editorSelections[tag] == true,
+          onCheckedChange = { checked -> dispatch(HabitsAction.Editor.ToggleHabit(tag, checked)) },
         )
       }
     }
@@ -157,11 +159,12 @@ private fun HabitEditorPage(
 private fun HabitEditorRow(
   label: String,
   checked: Boolean,
-  onToggle: () -> Unit,
+  onCheckedChange: (Boolean) -> Unit,
 ) {
   Surface(
-    onClick = onToggle,
-    modifier = Modifier.fillMaxWidth(),
+    checked = checked,
+    onCheckedChange = onCheckedChange,
+    modifier = Modifier.fillMaxWidth().semantics { role = Role.Checkbox },
     color =
       if (checked) {
         MaterialTheme.colorScheme.primaryContainer
