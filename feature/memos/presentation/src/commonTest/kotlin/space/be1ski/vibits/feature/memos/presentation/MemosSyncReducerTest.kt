@@ -112,11 +112,11 @@ class MemosSyncReducerTest {
   }
 
   @Test
-  fun `when ResolveKeepLocal then starts syncing and emits ForceLocalSync`() =
-    memosReducer.test(MemosState(syncConflicts = listOf(testConflict))) {
+  fun `when ResolveKeepLocal then closes the conflict dialog, starts syncing and emits ForceLocalSync`() =
+    memosReducer.test(MemosState(syncConflicts = listOf(testConflict), showConflictDialog = true)) {
       send(MemosAction.Sync.ResolveKeepLocal)
 
-      assertState { isSyncing }
+      assertState { isSyncing && !showConflictDialog }
       assertCommands(MemosEffect.ForceLocalSync)
     }
 

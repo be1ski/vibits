@@ -496,7 +496,7 @@ class SyncOperationApplierTest {
   @Test
   fun `when server cannot take the operation now then status becomes PENDING`() =
     runTest {
-      listOf(401, 408, 429, 500, 503).forEach { statusCode ->
+      listOf(302, 401, 408, 429, 500, 503).forEach { statusCode ->
         assertEquals(SyncOperationStatus.PENDING, statusAfterHttpError(statusCode), "HTTP $statusCode")
       }
     }
