@@ -9,6 +9,7 @@
   "automerge": true,
   "automergeType": "pr",
   "platformAutomerge": true,
+  "minimumReleaseAge": "7 days",
   "packageRules": [
     {
       "matchManagers": [
@@ -84,6 +85,21 @@
         "major"
       ],
       "enabled": false
+    },
+    {
+      "description": "Major updates are merged by hand",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Adoptium publishes no release date: propose JDK updates at once, merge them by hand",
+      "matchDatasources": [
+        "java-version"
+      ],
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "automerge": false
     }
   ]
 }
