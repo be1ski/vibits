@@ -23,7 +23,7 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
       }
 
       is MemosAction.Sync.SyncStarted -> {
-        state { state.copy(isSyncing = true, errorMessage = null) }
+        state { state.copy(isSyncing = true) }
       }
 
       is MemosAction.Sync.SyncCompleted -> {
@@ -32,7 +32,6 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
             isSyncing = false,
             syncConflicts = emptyList(),
             showConflictDialog = false,
-            errorMessage = null,
             serverFailure = null,
           )
         }

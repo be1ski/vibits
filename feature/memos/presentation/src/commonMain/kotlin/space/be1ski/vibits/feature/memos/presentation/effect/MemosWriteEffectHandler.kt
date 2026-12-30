@@ -9,6 +9,7 @@ import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.DeleteMemoUseCase
 import space.be1ski.vibits.feature.memos.domain.usecase.UpdateMemoUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
+import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
 
 private const val TAG = "MemosWriteEffect"
 
@@ -31,7 +32,7 @@ class MemosWriteEffectHandler(
         .onSuccess { memo -> emit(MemosAction.Crud.MemoCreated(memo, effect.attemptId)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to create memo", error)
-          emit(MemosAction.Crud.OperationFailed(error.message ?: "Failed to create memo", effect.attemptId))
+          emit(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, effect.attemptId))
         }
     }
 
@@ -42,7 +43,7 @@ class MemosWriteEffectHandler(
         .onSuccess { memo -> emit(MemosAction.Crud.MemoUpdated(memo, effect.attemptId)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to update memo", error)
-          emit(MemosAction.Crud.OperationFailed(error.message ?: "Failed to update memo", effect.attemptId))
+          emit(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, effect.attemptId))
         }
     }
 
@@ -53,7 +54,7 @@ class MemosWriteEffectHandler(
         .onSuccess { emit(MemosAction.Crud.MemoDeleted(effect.name)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to delete memo", error)
-          emit(MemosAction.Crud.OperationFailed(error.message ?: "Failed to delete memo", null))
+          emit(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null))
         }
     }
 }

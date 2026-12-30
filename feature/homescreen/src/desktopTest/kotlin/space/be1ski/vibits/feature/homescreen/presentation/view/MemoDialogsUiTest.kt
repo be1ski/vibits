@@ -40,6 +40,7 @@ import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -61,7 +62,7 @@ class MemoDialogsUiTest {
         setThemedContent { MemoCreateDialog(host.state, host::dispatch) }
 
         onNodeWithText("Create").performClick()
-        host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+        host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
 
         onNodeWithText("Buy milk").assertIsDisplayed()
         onNodeWithText(SAVE_FAILED).assertIsDisplayed()
@@ -81,7 +82,7 @@ class MemoDialogsUiTest {
         setThemedContent { MemoEditDialog(host.state, host::dispatch) }
 
         onNodeWithText("Save").performClick()
-        host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+        host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
 
         onNodeWithText("Buy oat milk").assertIsDisplayed()
         onNodeWithText(SAVE_FAILED).assertIsDisplayed()
@@ -107,7 +108,7 @@ class MemoDialogsUiTest {
         onNodeWithText("Buy milk").assertIsEnabled().assert(isReadOnly)
         onNodeWithText("Create").assertIsNotEnabled()
 
-        host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+        host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
         onNodeWithText("Buy milk").performTextReplacement("Call mom")
         assertEquals("Call mom", host.state.createDialogContent)
       }
@@ -127,7 +128,7 @@ class MemoDialogsUiTest {
         onNodeWithText("Buy oat milk").assertIsEnabled().assert(isReadOnly)
         onNodeWithText("Save").assertIsNotEnabled()
 
-        host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+        host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
         onNodeWithText("Buy oat milk").performTextReplacement("Buy eggs")
         assertEquals("Buy eggs", host.state.editDialogContent)
       }
@@ -234,7 +235,7 @@ class MemoDialogsUiTest {
       onNode(hasEditableText("abc")).assert(isReadOnly)
 
       host.releaseActions()
-      host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       onNode(hasSetTextAction()).performTextInput("d")
       onNodeWithText("Create").performClick()
 
@@ -253,7 +254,7 @@ class MemoDialogsUiTest {
       onNode(hasEditableText("abc")).assert(isReadOnly)
 
       host.releaseActions()
-      host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       onNode(hasSetTextAction()).performTextInput("d")
       onNodeWithText("Save").performClick()
 
@@ -268,7 +269,7 @@ class MemoDialogsUiTest {
     createDialogTest { host ->
       confirmAndTypeAtOnce(host, "Create")
       host.releaseActions()
-      host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       showNextFrame()
       onNode(hasSetTextAction()).assert(hasEditableText("abc")).performTextInput("d")
 
@@ -282,7 +283,7 @@ class MemoDialogsUiTest {
       onNode(hasSetTextAction()).performTextClearance()
       confirmAndTypeAtOnce(host, "Save")
       host.releaseActions()
-      host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       showNextFrame()
       onNode(hasSetTextAction()).assert(hasEditableText("abc")).performTextInput("d")
 
@@ -469,11 +470,11 @@ class MemoDialogsUiTest {
       }
       onNode(isReadOnly).assert(hasEditableText("ab"))
 
-      host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       onNodeWithText("Create").performClick()
       assertEquals(listOf<MemosEffect.Write>(MemosEffect.CreateMemo("ab", 1), MemosEffect.CreateMemo("ab", 2)), host.writes)
 
-      host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 2))
+      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 2))
       onNode(hasSetTextAction()).performTextInput("c")
       assertEquals("abc", host.state.createDialogContent)
     }
@@ -507,7 +508,7 @@ class MemoDialogsUiTest {
       onNode(isReadOnly).assert(hasEditableText("a"))
       assertEquals("a", host.state.createDialogContent)
 
-      host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       tapOutsideDialog()
       onNodeWithText("Create").assertDoesNotExist()
       assertEquals("a", host.state.createDialogContent)
@@ -543,7 +544,7 @@ class MemoDialogsUiTest {
   fun `when typing is redone right after Create and the write fails then undo does not bring the refused text back`() =
     createDialogTest { host ->
       confirmAndRedoAtOnce("Create")
-      host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       onNode(hasSetTextAction()).assert(hasEditableText("a"))
       inOneFrame { pressUndo() }
 
@@ -555,7 +556,7 @@ class MemoDialogsUiTest {
   fun `when typing is redone right after Save and the write fails then undo does not bring the refused text back`() =
     editDialogTest { host ->
       confirmAndRedoAtOnce("Save")
-      host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       onNode(hasSetTextAction()).assert(hasEditableText("a"))
       inOneFrame { pressUndo() }
 
@@ -568,7 +569,7 @@ class MemoDialogsUiTest {
     createDialogTest { host ->
       onNode(hasSetTextAction()).performTextInput("ab")
       onNodeWithText("Create").performClick()
-      host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       onNode(hasSetTextAction()).performTextInput("c")
       waitForIdle()
       inOneFrame { pressUndo() }
@@ -729,7 +730,7 @@ class MemoDialogsUiTest {
     inOneFrame {
       press()
       pressUndo()
-      host.dispatch(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
     }
   }
 

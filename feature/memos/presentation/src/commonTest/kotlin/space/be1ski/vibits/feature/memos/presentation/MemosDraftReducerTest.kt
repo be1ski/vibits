@@ -9,6 +9,7 @@ import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
 import space.be1ski.vibits.feature.memos.presentation.state.EditDraft
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -192,7 +193,7 @@ class MemosDraftReducerTest {
       send(MemosAction.EditDialog.ShowEditDialog(milk))
       send(MemosAction.EditDialog.UpdateEditContent("Oat milk"))
       send(MemosAction.EditDialog.ConfirmEditDialog)
-      send(MemosAction.Crud.OperationFailed("disk I/O error", 1))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
       assertState { showEditDialog && editDialogContent == "Oat milk" && editDialogFailed }
 
       send(MemosAction.EditDialog.CloseEditDialog)
@@ -215,7 +216,7 @@ class MemosDraftReducerTest {
     memosReducer.test(bothMemos) {
       leaveDraft(milk, "Oat milk")
       send(MemosAction.Crud.DeleteMemo("memos/1"))
-      send(MemosAction.Crud.OperationFailed("disk I/O error", null))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null))
 
       assertState { editDrafts == mapOf("memos/1" to EditDraft(milk, "Oat milk")) }
     }
@@ -247,7 +248,7 @@ class MemosDraftReducerTest {
     memosReducer.test(bothMemos) {
       send(MemosAction.EditDialog.ShowEditDialog(milk))
       send(MemosAction.EditDialog.UpdateEditContent("Oat milk"))
-      send(MemosAction.Crud.OperationFailed("disk I/O error", null))
+      send(MemosAction.Crud.OperationFailed(WriteFailure.DELETE, null))
 
       assertState { showEditDialog && editDialogMemo == milk && editDialogContent == "Oat milk" }
     }
