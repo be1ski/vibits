@@ -37,7 +37,7 @@ class AppFeaturesTest {
     )
 
   @Test
-  fun `when Settings are opened then they get the saved preferences, the account and the mode`() {
+  fun `when Settings are opened then they get the saved preferences and the account and the mode`() {
     val settings = recordingSettings(SettingsState())
 
     features(settings).openSettings()
@@ -55,7 +55,7 @@ class AppFeaturesTest {
   }
 
   @Test
-  fun `when a theme, a language and a sync delay were cancelled then Settings offer the saved ones again`() =
+  fun `when a theme and a language and a sync delay were cancelled then Settings offer the saved ones again`() =
     runTest {
       val settings =
         FeatureImpl<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>(

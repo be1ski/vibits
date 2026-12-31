@@ -328,7 +328,7 @@ class HabitDialogSavesTest {
     }
 
   @Test
-  fun `when the settings get their old names back after a failed save then they are written, as that save can have been stored`() =
+  fun `when the settings get their old names back after a failed save then they are written because that save can have been stored`() =
     dialogTest {
       send(newListSave)
       repository.fail()

@@ -97,7 +97,7 @@ internal class SyncEngineImpl(
         SyncResult.Success(readMemos(attempt.localStore), conflicts.orEmpty())
       }.getOrElse { e ->
         Log.e(TAG, "Sync failed", e)
-        SyncResult.Error(e.message ?: "Sync failed", e, changedStore?.let { readMemosAfterFailure(it) }, conflicts)
+        SyncResult.Error(e, changedStore?.let { readMemosAfterFailure(it) }, conflicts)
       }
     }
   }
