@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
@@ -51,18 +53,12 @@ class SettingsOnAPhoneUiTest {
       "...i.vibits/databases/memos.db" to "/data/user/0/space.be1ski.vibits/databases/memos.db",
       ".../files/Documents/memos.json" to "/storage/emulated/0/Android/data/space.be1ski.vibits/files/Documents/memos.json",
     )
+  private val contentWidth = 272f
   private val clipboard = FakeClipboardManager()
 
   @Test
   fun `when Settings open on a phone then the text of every action is in one line and whole in every language`() =
-    onAPhone { mode, language ->
-      listOf(Res.string.action_view_logs, Res.string.action_reset, Res.string.action_export).forEach { action ->
-        val text = button(action)
-        val name = "${getString(action)} in $language $mode"
-        assertEquals(1, text.textLayout().lineCount, "lines of $name")
-        text.assertNothingCut(name)
-      }
-    }
+    onAPhone { mode, language -> assertActionsAreWhole("$language $mode") }
 
   @Test
   fun `when Settings open on a phone then the arrow of the export button has its room in every language`() =
@@ -97,6 +93,13 @@ class SettingsOnAPhoneUiTest {
   fun `when Settings open on a phone then every value is there to its last character in every language`() =
     onAPhone { mode, language ->
       valuesByMode.getValue(mode).forEach { value -> assertValueIsWhole(value, "$value in $language $mode") }
+    }
+
+  @Test
+  fun `when the font is 1_3 times as large then every value is there to its last character and every action is whole`() =
+    onAPhone(listOf("ru", "ar"), fontScale = 1.3f) { mode, language ->
+      valuesByMode.getValue(mode).forEach { value -> assertValueIsWhole(value, "$value in $language $mode") }
+      assertActionsAreWhole("$language $mode")
     }
 
   @Test
@@ -141,22 +144,30 @@ class SettingsOnAPhoneUiTest {
       }
     }
 
-  private fun onAPhone(block: suspend ComposeUiTest.(AppMode, language: String) -> Unit) =
-    LANGUAGES.forEach { language ->
-      valuesByMode.keys.forEach { mode ->
-        withLocale(language) { runOnAPhone(mode) { block(mode, language) } }
-      }
+  private fun onAPhone(
+    languages: List<String> = LANGUAGES,
+    fontScale: Float = 1f,
+    block: suspend ComposeUiTest.(AppMode, language: String) -> Unit,
+  ) = languages.forEach { language ->
+    valuesByMode.keys.forEach { mode ->
+      withLocale(language) { runOnAPhone(mode, fontScale) { block(mode, language) } }
     }
+  }
 
   @Suppress("DEPRECATION")
   private fun runOnAPhone(
     mode: AppMode,
+    fontScale: Float = 1f,
     block: suspend ComposeUiTest.() -> Unit,
   ) = runDesktopComposeUiTest(width = 448, height = 997) {
     val state = SettingsState(isOpen = true, appMode = mode, appDetails = androidAppDetails)
     val direction = if (Locale.getDefault().language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
     setThemedContent(wideLayout = false) {
-      CompositionLocalProvider(LocalClipboardManager provides clipboard, LocalLayoutDirection provides direction) {
+      CompositionLocalProvider(
+        LocalClipboardManager provides clipboard,
+        LocalLayoutDirection provides direction,
+        LocalDensity provides Density(1f, fontScale),
+      ) {
         SettingsDialog(state, dispatch = {}, testConfig().exportService)
       }
     }
@@ -171,6 +182,15 @@ class SettingsOnAPhoneUiTest {
   private fun ComposeUiTest.value(value: String): SemanticsNodeInteraction =
     onNode(hasText(value, substring = true), useUnmergedTree = true)
 
+  private suspend fun ComposeUiTest.assertActionsAreWhole(where: String) =
+    listOf(Res.string.action_view_logs, Res.string.action_reset, Res.string.action_export).forEach { action ->
+      val text = button(action)
+      val name = "${getString(action)} in $where"
+      assertEquals(1, text.textLayout().lineCount, "lines of $name")
+      text.assertNothingCut(name)
+    }
+
+  /** A line may break behind a space and behind "/". What stands between them breaks only if it is wider than the dialog. */
   private fun ComposeUiTest.assertValueIsWhole(
     value: String,
     name: String,
@@ -178,9 +198,10 @@ class SettingsOnAPhoneUiTest {
     val text = value(value)
     val layout = text.textLayout()
     text.assertNothingCut(name)
-    Regex("\\w+").findAll(layout.layoutInput.text).forEach { word ->
-      val lines = layout.getLineForOffset(word.range.first)..layout.getLineForOffset(word.range.last)
-      assertEquals(lines.first, lines.last, "${word.value} is broken, $name")
+    Regex("[^ /]+/?").findAll(layout.layoutInput.text).forEach { part ->
+      val isInOneLine = layout.getLineForOffset(part.range.first) == layout.getLineForOffset(part.range.last)
+      val width = part.range.map { layout.getBoundingBox(it).width }.sum()
+      assertTrue(isInOneLine || width > contentWidth, "${part.value} is $width of $contentWidth dp wide and broken, $name")
     }
   }
 
