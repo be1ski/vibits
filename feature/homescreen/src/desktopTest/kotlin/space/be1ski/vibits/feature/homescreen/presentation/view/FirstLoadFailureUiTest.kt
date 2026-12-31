@@ -29,6 +29,7 @@ import space.be1ski.vibits.core.elm.Feature
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
@@ -404,5 +405,6 @@ private fun offlineMemosDependencies(repository: MemosRepository): MemosDependen
     loadSyncDebounceDuration = LoadSyncDebounceDurationUseCase(FakePreferencesRepository()),
     syncEngine = FakeSyncEngine(),
     syncQueueRepository = FakeSyncQueueRepository(),
+    clock = FakeClock(),
   )
 }

@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -153,6 +154,14 @@ private fun FeedContent(
   pullRefreshState: androidx.compose.material.pullrefresh.PullRefreshState,
   onDeleteRequest: (Memo) -> Unit,
 ) {
+  StayAtStart(listState, filteredMemos)
+  // A key that comes twice crashes the list, and in an Offline file edited by hand names can be the same or missing.
+  // Without keys every memo is shown, only the place of the reader is not kept.
+  val memoKey: ((Memo) -> Any)? =
+    remember(filteredMemos) {
+      val hasUniqueNames = filteredMemos.distinctBy { it.name }.size == filteredMemos.size
+      if (hasUniqueNames) Memo::name else null
+    }
   val containerModifier = if (enablePullRefresh) Modifier.pullRefresh(pullRefreshState) else Modifier
   Box(modifier = Modifier.fillMaxSize().then(containerModifier)) {
     if (filteredMemos.isEmpty()) {
@@ -166,7 +175,7 @@ private fun FeedContent(
       }
     } else {
       LazyColumn(modifier = Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(Indent.s)) {
-        items(filteredMemos) { memo ->
+        items(filteredMemos, key = memoKey) { memo ->
           FeedMemoCard(
             memo = memo,
             habitsTimeline = habitsTimeline,
@@ -187,6 +196,19 @@ private fun FeedContent(
         modifier = Modifier.align(Alignment.TopCenter),
       )
     }
+  }
+}
+
+/** The keys hold on to the first visible memo, so at the start of the feed a new one would come in out of sight above it. */
+@Composable
+private fun StayAtStart(
+  listState: LazyListState,
+  memos: List<Memo>,
+) {
+  // An effect, because a read of the position in the composition would recompose the feed at every scroll.
+  DisposableEffect(listState, memos) {
+    if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
+    onDispose {}
   }
 }
 

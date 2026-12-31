@@ -8,6 +8,7 @@ import kotlinx.browser.window
 import org.w3c.dom.PageTransitionEvent
 import org.w3c.dom.StorageEvent
 import org.w3c.dom.events.Event
+import org.w3c.dom.pointerevents.PointerEvent
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.homescreen.di.AppGraph
 import space.be1ski.vibits.feature.mode.data.platform.KEY_APP_MODE
@@ -111,7 +112,12 @@ private fun giveWayToOtherTabs(
   // A window that has the focus already gets no focus event, and a screen reader can click without a press.
   // The capture phase comes before Compose
   listOf("pointerdown", "pointerup", "keydown", "keyup", "click").forEach { window.addEventListener(it, ::onPress, true) }
+  // Compose resumes the app also for a pen that only hovers, and that starts a sync. It is not yet the user, so no reload
+  onPenOrTouchMove(::stopUnlessLive)
 }
+
+private fun onPenOrTouchMove(act: () -> Unit) =
+  window.addEventListener("pointermove", { if ((it as PointerEvent).pointerType != "mouse") act() }, true)
 
 /** Not read from the storage: the event can be late, and a mode can be stored again by then. */
 private fun StorageEvent.isAppReset(): Boolean = key == KEY_APP_MODE && newValue == AppMode.NOT_SELECTED.name

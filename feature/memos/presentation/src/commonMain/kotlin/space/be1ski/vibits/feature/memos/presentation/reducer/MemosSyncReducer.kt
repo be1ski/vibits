@@ -23,6 +23,12 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
         command(MemosEffect.PerformSync)
       }
 
+      is MemosAction.Sync.AppResumed -> {
+        if (state.initialDataLoaded && !state.needsCredentials && !state.hasRequestInFlight) {
+          command(MemosEffect.SyncAfterResume)
+        }
+      }
+
       is MemosAction.Sync.SyncStarted -> {
         state { state.copy(isSyncing = true) }
       }
@@ -41,7 +47,7 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
           state
             .withMemos(action.memos)
             .withConflicts(action.conflicts, isLoad = false)
-            .copy(isSyncing = false, serverFailure = action.failure)
+            .copy(isSyncing = false, serverFailure = action.failure ?: state.serverFailure)
         }
       }
 
@@ -50,15 +56,14 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
       }
 
       is MemosAction.Sync.ResolveConflicts -> {
-        val answeredNames = action.conflicts.memoNames()
-        state {
-          state.copy(
-            isSyncing = true,
-            syncConflicts = state.syncConflicts.filterNot { it.operation.memoName in answeredNames },
-            showConflictDialog = false,
-          )
-        }
+        // The result of a running request can replace the question while the user answers it.
+        if (state.hasRequestInFlight) return@reducer
+        state { state.withoutAnswered(action.conflicts).copy(isSyncing = true, showConflictDialog = false) }
         command(MemosEffect.ResolveConflicts(action.conflicts, action.choice))
+      }
+
+      is MemosAction.Sync.ConflictsAnswered -> {
+        state { state.withoutAnswered(action.conflicts) }
       }
 
       is MemosAction.Sync.DismissConflictDialog -> {
@@ -98,6 +103,7 @@ internal val syncReducer: Reducer<MemosAction.Sync, MemosState, MemosEffect, Not
 
 /**
  * A question the user has closed opens again only with a load; another memo opens the dialog at once.
+ * An open dialog closes when only the memos behind its number change: the user could not see that it asks about others.
  * Null, from a sync that ended before it judged a change, leaves the questions as they are.
  */
 internal fun MemosState.withConflicts(
@@ -106,10 +112,17 @@ internal fun MemosState.withConflicts(
 ): MemosState {
   if (conflicts == null) return this
   val hasNewMemo = (conflicts.memoNames() - syncConflicts.memoNames()).isNotEmpty()
+  val changesUnseen = showConflictDialog && hasNewMemo && conflicts.size == syncConflicts.size
   return copy(
     syncConflicts = conflicts,
-    showConflictDialog = conflicts.isNotEmpty() && (isLoad || showConflictDialog || hasNewMemo),
+    showConflictDialog = conflicts.isNotEmpty() && !changesUnseen && (isLoad || showConflictDialog || hasNewMemo),
   )
+}
+
+private fun MemosState.withoutAnswered(answered: List<SyncConflict>): MemosState {
+  val answeredNames = answered.memoNames()
+  val others = syncConflicts.filterNot { it.operation.memoName in answeredNames }
+  return copy(syncConflicts = others, showConflictDialog = showConflictDialog && others.isNotEmpty())
 }
 
 private fun MemosState.withOpenRefusals(): MemosState = copy(openRefusals = syncStatus.refused.ifEmpty { null })

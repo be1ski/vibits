@@ -6,12 +6,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.elm.Feature
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
@@ -30,6 +33,7 @@ import space.be1ski.vibits.feature.memos.domain.usecase.UpdateMemoUseCase
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_MEMOS_AUTO_SYNC_DEBOUNCE_DURATION
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadSyncDebounceDurationUseCase
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
@@ -58,6 +62,7 @@ class MemosFeatureTest {
   private val credentialsRepository =
     FakeCredentialsRepository(Credentials(baseUrl = "https://memos.example.com", token = "test-token"))
   private val queueStatus = MutableStateFlow(SyncStatus())
+  private val clock = FakeClock()
   private val memo = Memo(name = "memos/1", content = "note", createTime = Instant.parse("2026-12-01T10:00:00Z"))
   private val privateMemo = memo.copy(content = "private note")
   private val memoOfB = memo.copy(name = "memos/b", content = "note of B")
@@ -417,6 +422,96 @@ class MemosFeatureTest {
 
   // endregion
 
+  // region One sync at a time
+
+  @Test
+  fun `when a change waits for the sync of a resume then the app counts as syncing until both have ended`() =
+    runTest {
+      val feature = launchFeature()
+      clock.move(60.seconds)
+      val answerToResume = closeGate()
+      feature.send(MemosAction.Sync.AppResumed)
+      feature.send(MemosAction.Sync.StartSync)
+      waitForDebounce()
+      assertTrue(feature.state.value.isSyncing)
+      assertEquals(2, syncEngine.performSyncCallCount, "the start and the resume")
+
+      val answerToChange = closeGate()
+      answerToResume.complete(Unit)
+      runCurrent()
+      assertTrue(feature.state.value.isSyncing)
+      assertEquals(3, syncEngine.performSyncCallCount, "the change too")
+
+      clock.move(60.seconds)
+      feature.send(MemosAction.Sync.AppResumed)
+      runCurrent()
+      answerToChange.complete(Unit)
+      runCurrent()
+      assertFalse(feature.state.value.isSyncing)
+      assertEquals(3, syncEngine.performSyncCallCount, "no further one")
+    }
+
+  @Test
+  fun `when a change is synced just before an answer that then fails then the answered question does not come back`() =
+    runTest {
+      syncEngine.performSyncResult = SyncResult.Success(emptyList(), listOf(conflict))
+      syncEngine.resolveConflictsResult = SyncResult.Error(exception = null, memos = null, conflicts = null)
+      val feature = launchFeature()
+      assertTrue(feature.state.value.showConflictDialog)
+
+      feature.send(MemosAction.Sync.StartSync)
+      runCurrent()
+      advanceTimeBy(DEFAULT_MEMOS_AUTO_SYNC_DEBOUNCE_DURATION)
+      feature.send(MemosAction.Sync.ResolveConflicts(listOf(conflict), ConflictChoice.KEEP_LOCAL))
+      runCurrent()
+
+      assertEquals(2, syncEngine.performSyncCallCount, "the start and the change")
+      assertEquals(listOf(listOf(conflict) to ConflictChoice.KEEP_LOCAL), syncEngine.answers.toList())
+      assertEquals(emptyList(), feature.state.value.syncConflicts)
+      assertFalse(feature.state.value.showConflictDialog)
+      assertFalse(feature.state.value.isSyncing)
+    }
+
+  @Test
+  fun `when a load is ahead of an answer that then fails then the answered question does not come back`() =
+    runTest {
+      syncEngine.performSyncResult = SyncResult.Success(emptyList(), listOf(conflict))
+      syncEngine.resolveConflictsResult = SyncResult.Error(exception = null, memos = null, conflicts = null)
+      val feature = launchFeature(engine = OrderedSyncEngine(GatedSyncEngine()))
+      feature.send(MemosAction.Sync.StartSync)
+      runCurrent()
+
+      val endOfChange = closeGate()
+      advanceTimeBy(DEFAULT_MEMOS_AUTO_SYNC_DEBOUNCE_DURATION)
+      feature.send(MemosAction.Sync.ResolveConflicts(listOf(conflict), ConflictChoice.KEEP_LOCAL))
+      runCurrent()
+      feature.send(MemosAction.Loading.LoadMemos)
+      runCurrent()
+      assertEquals(2, syncEngine.performSyncCallCount, "the start and the change")
+
+      val endOfLoad = closeGate()
+      endOfChange.complete(Unit)
+      runCurrent()
+      assertEquals(3, syncEngine.performSyncCallCount, "the load too")
+      assertEquals(0, syncEngine.answers.size, "the answer waits for the load")
+
+      val endOfAnswer = closeGate()
+      endOfLoad.complete(Unit)
+      runCurrent()
+      assertFalse(feature.state.value.isLoading)
+      assertEquals(listOf(conflict), feature.state.value.syncConflicts, "named by the load")
+      assertTrue(feature.state.value.isSyncing)
+
+      endOfAnswer.complete(Unit)
+      runCurrent()
+      assertEquals(emptyList(), feature.state.value.syncConflicts)
+      assertFalse(feature.state.value.showConflictDialog)
+      assertFalse(feature.state.value.isSyncing)
+      assertEquals(listOf(listOf(conflict) to ConflictChoice.KEEP_LOCAL), syncEngine.answers.toList())
+    }
+
+  // endregion
+
   @Test
   fun `when the app starts in Offline then it knows the state of the queue and follows it after the change to Online`() =
     runTest {
@@ -465,9 +560,10 @@ class MemosFeatureTest {
 
   private fun TestScope.launchFeature(
     appMode: AppMode = AppMode.ONLINE,
+    engine: SyncEngine = GatedSyncEngine(),
     observeQueue: () -> Flow<SyncStatus> = { queueStatus },
   ): Feature<MemosAction, MemosState, MemosEffect, Nothing> {
-    val feature = createMemosFeature(createDependencies(observeQueue), appMode)
+    val feature = createMemosFeature(createDependencies(engine, observeQueue), appMode)
     feature.launchIn(backgroundScope)
     runCurrent()
     return feature
@@ -522,13 +618,30 @@ class MemosFeatureTest {
     ): SyncResult = behindGate { syncEngine.resolveConflicts(conflicts, choice) }
   }
 
+  /** Takes one call after the other, as the real engine does. */
+  private class OrderedSyncEngine(
+    private val engine: SyncEngine,
+  ) : SyncEngine by engine {
+    private val mutex = Mutex()
+
+    override suspend fun performSync(): SyncResult = mutex.withLock { engine.performSync() }
+
+    override suspend fun resolveConflicts(
+      conflicts: List<SyncConflict>,
+      choice: ConflictChoice,
+    ): SyncResult = mutex.withLock { engine.resolveConflicts(conflicts, choice) }
+  }
+
   private class ObservedSyncQueue(
     private val observe: () -> Flow<SyncStatus>,
   ) : SyncQueueRepository by FakeSyncQueueRepository() {
     override fun observeSyncStatus(): Flow<SyncStatus> = observe()
   }
 
-  private fun createDependencies(observeQueue: () -> Flow<SyncStatus>): MemosDependencies {
+  private fun createDependencies(
+    engine: SyncEngine,
+    observeQueue: () -> Flow<SyncStatus>,
+  ): MemosDependencies {
     val repository = GatedMemosRepository()
     return MemosDependencies(
       loadMemos = LoadMemosUseCase(repository),
@@ -539,8 +652,9 @@ class MemosFeatureTest {
       updateMemo = UpdateMemoUseCase(repository),
       deleteMemo = DeleteMemoUseCase(repository),
       loadSyncDebounceDuration = LoadSyncDebounceDurationUseCase(FakePreferencesRepository()),
-      syncEngine = GatedSyncEngine(),
+      syncEngine = engine,
       syncQueueRepository = ObservedSyncQueue(observeQueue),
+      clock = clock,
     )
   }
 }

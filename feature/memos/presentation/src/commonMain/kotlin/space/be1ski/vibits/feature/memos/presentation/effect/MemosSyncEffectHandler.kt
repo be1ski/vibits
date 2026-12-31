@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.memos.presentation.effect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -20,24 +21,34 @@ import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.SyncLogTags
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 private const val TAG = SyncLogTags.MEMOS_SYNC_EFFECT
 private val STATUS_RETRY_DELAY = 10.seconds
+private val RESUME_SYNC_INTERVAL = 60.seconds
 
 class MemosSyncEffectHandler(
   private val syncEngine: SyncEngine,
   private val syncQueueRepository: SyncQueueRepository,
   private val loadSyncDebounceDuration: LoadSyncDebounceDurationUseCase,
+  clock: Clock,
 ) : EffectHandler<MemosEffect.Sync, MemosAction> {
   private val debounceMutex = Mutex()
   private var latestPerformSyncRequestId = 0L
+
+  /** Held from the report of the start to the report of the result, so the reports of two syncs never mix. */
+  private val turn = Mutex()
+  private val lastSync = LastSync(clock)
 
   override fun invoke(effect: MemosEffect.Sync): Flow<MemosAction> =
     when (effect) {
       is MemosEffect.LoadRemoteMemos -> handleLoadRemoteMemos()
       is MemosEffect.PerformSync -> handlePerformSync(debounce = true)
       is MemosEffect.PerformSyncNow -> handlePerformSync(debounce = false)
+      is MemosEffect.SyncAfterResume -> handleSyncAfterResume()
       is MemosEffect.ResolveConflicts -> handleResolveConflicts(effect)
       is MemosEffect.AnswerRefused -> handleAnswerRefused(effect)
       is MemosEffect.ObserveSyncStatus -> handleObserveSyncStatus()
@@ -47,7 +58,7 @@ class MemosSyncEffectHandler(
     actions {
       registerPerformSyncRequest()
       Log.d(TAG, "Loading memos")
-      when (val result = syncEngine.performSync()) {
+      when (val result = lastSync.track { syncEngine.performSync() }) {
         is SyncResult.Success -> {
           Log.i(TAG, "Load completed: ${result.memos.size} memos, ${result.conflicts.size} conflicts")
           emit(MemosAction.Loading.RemoteMemosLoaded(result.memos, result.conflicts))
@@ -82,38 +93,48 @@ class MemosSyncEffectHandler(
       }
 
       Log.d(TAG, "Performing sync")
-      // Before the engine is called: an outdated command ends at its report.
-      emit(MemosAction.Sync.SyncStarted)
-      emit(syncEngine.performSync().toAction())
+      syncInTurn { syncEngine.performSync() }
+    }
+
+  // Registers no id: the waiting sync of a change has to run and to report its failure, whatever happens here.
+  private fun handleSyncAfterResume(): Flow<MemosAction> =
+    actions {
+      if (!turn.tryLock()) return@actions
+      try {
+        if (!lastSync.isLongAgo()) return@actions
+        Log.d(TAG, "Syncing after a return to the app")
+        emit(MemosAction.Sync.SyncStarted)
+        val result = lastSync.track { syncEngine.performSync() }.toAction()
+        emit(if (result is MemosAction.Sync.SyncFailed) result.copy(failure = null) else result)
+      } finally {
+        turn.unlock()
+      }
     }
 
   private fun handleResolveConflicts(effect: MemosEffect.ResolveConflicts): Flow<MemosAction> =
     actions {
       Log.d(TAG, "Resolving ${effect.conflicts.size} conflicts: ${effect.choice.name}")
-      emit(syncEngine.resolveConflicts(effect.conflicts, effect.choice).toAction())
+      syncInTurn(beforeResult = MemosAction.Sync.ConflictsAnswered(effect.conflicts)) {
+        syncEngine.resolveConflicts(effect.conflicts, effect.choice)
+      }
     }
 
   private fun handleAnswerRefused(effect: MemosEffect.AnswerRefused): Flow<MemosAction> =
     actions {
       Log.d(TAG, "Answering ${effect.shown.size} refused changes: ${effect.choice.name}")
-      emit(syncEngine.answerRefused(effect.shown, effect.choice).toAction())
+      syncInTurn { syncEngine.answerRefused(effect.shown, effect.choice) }
     }
 
-  private fun SyncResult.toAction(): MemosAction.Sync =
-    when (this) {
-      is SyncResult.Success -> {
-        Log.i(TAG, "Sync completed: ${memos.size} memos, ${conflicts.size} conflicts")
-        MemosAction.Sync.SyncCompleted(memos, conflicts)
-      }
-      is SyncResult.Error -> {
-        Log.e(TAG, "Sync error", exception)
-        MemosAction.Sync.SyncFailed(exception.toServerFailure(ServerFailure.Retry.SYNC), memos, conflicts)
-      }
-      is SyncResult.NoCredentials -> {
-        Log.w(TAG, "No credentials for sync")
-        MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD), memos = null, conflicts = null)
-      }
-    }
+  private suspend fun FlowCollector<MemosAction>.syncInTurn(
+    beforeResult: MemosAction.Sync? = null,
+    call: suspend () -> SyncResult,
+  ) = turn.withLock {
+    // Before the engine is called: an outdated command ends at its report.
+    emit(MemosAction.Sync.SyncStarted)
+    val result = lastSync.track(call)
+    beforeResult?.let { emit(it) }
+    emit(result.toAction())
+  }
 
   // The store opens the database already while the flow is created, so that failure has to be retried too.
   private fun handleObserveSyncStatus(): Flow<MemosAction> =
@@ -136,3 +157,34 @@ class MemosSyncEffectHandler(
       requestId == latestPerformSyncRequestId
     }
 }
+
+private class LastSync(
+  private val clock: Clock,
+) {
+  private var endedAt: Instant? = null
+
+  /** A failure counts as well: a server that cannot be reached is not asked again at every return to the app. */
+  suspend fun track(call: suspend () -> SyncResult): SyncResult = call().also { endedAt = clock.now() }
+
+  fun isLongAgo(): Boolean {
+    val age = clock.now() - (endedAt ?: return true)
+    // Negative after the clock was set back: without a sync now it could take hours until the next one.
+    return age !in Duration.ZERO..<RESUME_SYNC_INTERVAL
+  }
+}
+
+private fun SyncResult.toAction(): MemosAction.Sync =
+  when (this) {
+    is SyncResult.Success -> {
+      Log.i(TAG, "Sync completed: ${memos.size} memos, ${conflicts.size} conflicts")
+      MemosAction.Sync.SyncCompleted(memos, conflicts)
+    }
+    is SyncResult.Error -> {
+      Log.e(TAG, "Sync error", exception)
+      MemosAction.Sync.SyncFailed(exception.toServerFailure(ServerFailure.Retry.SYNC), memos, conflicts)
+    }
+    is SyncResult.NoCredentials -> {
+      Log.w(TAG, "No credentials for sync")
+      MemosAction.Sync.SyncFailed(ServerFailure(null, ServerFailure.Retry.LOAD), memos = null, conflicts = null)
+    }
+  }
