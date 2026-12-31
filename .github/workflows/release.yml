@@ -1,3 +1,4 @@
+# Builds a draft release and changes nothing public: publishing the draft starts publish.yml, which does the rest.
 name: Release
 
 on:
@@ -12,23 +13,23 @@ on:
           - patch
           - minor
           - major
-  release:
-    types: [created]
 
 env:
   CHANGELOG_RELEASES_URL: https://api.github.com/repos/be1ski/vibits/releases
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
+  actions: read
 
 jobs:
-  create-release:
+  prepare:
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
+    timeout-minutes: 60
     outputs:
-      tag: ${{ steps.version.outputs.new_tag }}
+      version: ${{ steps.version.outputs.new_tag }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
 
     steps:
       - name: Checkout
@@ -39,6 +40,12 @@ jobs:
       - name: Get latest tag and calculate next version
         id: version
         run: |
+          # The version belongs to the run: after a release in between, a second attempt would choose another one.
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ]; then
+            echo "::error::A re-run cannot choose the version again. Start a new run."
+            exit 1
+          fi
+
           LATEST_TAG=$(git tag --sort=-v:refname | head -1)
           LATEST_TAG=${LATEST_TAG:-v1.0.0}
           echo "Latest tag: $LATEST_TAG"
@@ -55,95 +62,45 @@ jobs:
           NEW_TAG="v${MAJOR}.${MINOR}.${PATCH}"
 
           echo "New tag: $NEW_TAG"
-          echo "new_tag=$NEW_TAG" >> $GITHUB_OUTPUT
+          echo "new_tag=$NEW_TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Create Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Wait for CI of this commit to pass
         run: |
-          gh release create "${{ steps.version.outputs.new_tag }}" \
-            --title "${{ steps.version.outputs.new_tag }}" \
-            --generate-notes
-
-  resolve-version:
-    runs-on: ubuntu-latest
-    needs: [create-release]
-    if: always()
-    outputs:
-      version: ${{ steps.resolve.outputs.version }}
-
-    steps:
-      - name: Resolve version
-        id: resolve
-        run: |
-          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
-            echo "version=${{ needs.create-release.outputs.tag }}" >> $GITHUB_OUTPUT
-          else
-            echo "version=${{ github.ref_name }}" >> $GITHUB_OUTPUT
+          RUN_ID=$(gh run list --workflow CI --branch main --event push --commit "$GITHUB_SHA" \
+            --limit 1 --json databaseId --jq '.[].databaseId')
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::No CI run on main for commit $GITHUB_SHA"
+            exit 1
           fi
 
-  await-main-checks:
-    runs-on: ubuntu-latest
-    needs: [resolve-version]
-
-    steps:
-      - name: Wait for CI on main to pass
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "Waiting for CI workflow on main to succeed..."
-          for i in $(seq 1 60); do
-            RUN_JSON=$(gh run list \
-              --repo "${{ github.repository }}" \
-              --workflow CI \
-              --branch main \
-              --limit 1 \
-              --json status,conclusion,databaseId)
-
-            STATUS=$(echo "$RUN_JSON" | jq -r '.[0].status')
-            CONCLUSION=$(echo "$RUN_JSON" | jq -r '.[0].conclusion')
-            RUN_ID=$(echo "$RUN_JSON" | jq -r '.[0].databaseId')
-
-            echo "CI run $RUN_ID: status=$STATUS conclusion=$CONCLUSION (attempt $i/60)"
-
-            if [ "$STATUS" = "completed" ]; then
-              if [ "$CONCLUSION" = "success" ]; then
-                echo "CI_RUN_ID=$RUN_ID" >> $GITHUB_ENV
-                echo "CI passed!"
-                exit 0
-              else
-                echo "::error::CI on main failed with conclusion: $CONCLUSION"
-                exit 1
-              fi
-            fi
-
-            sleep 30
-          done
-          echo "::error::Timed out waiting for CI on main (30 minutes)"
-          exit 1
+          RUN_URL="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$RUN_ID"
+          echo "Waiting for $RUN_URL"
+          if ! gh run watch "$RUN_ID" --exit-status --interval 30 > /dev/null; then
+            echo "::error::CI has not passed: $RUN_URL"
+            exit 1
+          fi
+          echo "CI_RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
 
       - name: Download screenshots from CI
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+          APP_VERSION: ${{ steps.version.outputs.new_tag }}
         run: |
-          gh run download "$CI_RUN_ID" \
-            --repo "${{ github.repository }}" \
-            --name ui-screenshots \
-            --dir ci-artifacts
+          gh run download "$CI_RUN_ID" --name ui-screenshots --dir ci-artifacts
           mkdir -p ui-screenshots
           find ci-artifacts -name "*.png" -not -path "*/__reg__/*" -not -path "*/1_diff/*" -not -path "*/1_expected/*" -exec cp {} ui-screenshots/ \;
           zip -r "Vibits-${APP_VERSION#v}-screenshots.zip" ui-screenshots/
 
-      - name: Upload screenshots to Release
-        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v7
         with:
-          tag_name: ${{ needs.resolve-version.outputs.version }}
-          files: Vibits-*-screenshots.zip
+          name: release-screenshots
+          path: Vibits-*-screenshots.zip
+          if-no-files-found: error
+          retention-days: 7
 
   build-apk:
     runs-on: ubuntu-latest
-    needs: [await-main-checks, resolve-version]
+    needs: prepare
 
     steps:
       - name: Checkout
@@ -170,45 +127,35 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
         run: ./gradlew :app:android:assembleRelease -PappVersion=${APP_VERSION#v}
 
       - name: Upload R8 mapping
         uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
-          name: Vibits-${{ needs.resolve-version.outputs.version }}-mapping
+          name: Vibits-${{ needs.prepare.outputs.version }}-mapping
           path: app/android/build/outputs/mapping/release/mapping.txt
           retention-days: 90
 
       - name: Rename APK
         env:
-          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           mv app/android/build/outputs/apk/release/android-release.apk \
              app/android/build/outputs/apk/release/Vibits-${APP_VERSION#v}.apk
 
-      - name: Upload APK to Release
-        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
         with:
-          tag_name: ${{ needs.resolve-version.outputs.version }}
-          files: app/android/build/outputs/apk/release/Vibits-*.apk
-
-      - name: Upload to Firebase App Distribution
-        env:
-          KEYSTORE_PATH: ${{ github.workspace }}/release.keystore
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
-          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
-        run: |
-          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > ${{ runner.temp }}/firebase-sa.json
-          ./gradlew :app:android:appDistributionUploadRelease -PappVersion=${APP_VERSION#v}
+          name: release-apk
+          path: app/android/build/outputs/apk/release/Vibits-*.apk
+          if-no-files-found: error
+          retention-days: 7
 
   build-dmg:
     runs-on: macos-latest
-    needs: [await-main-checks, resolve-version]
+    needs: prepare
 
     steps:
       - name: Checkout
@@ -225,74 +172,20 @@ jobs:
 
       - name: Build DMG
         env:
-          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
         run: ./gradlew :app:desktop:packageDmg -PappVersion=${APP_VERSION#v}
 
-      - name: Upload DMG to Release
-        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+      - name: Upload DMG
+        uses: actions/upload-artifact@v7
         with:
-          tag_name: ${{ needs.resolve-version.outputs.version }}
-          files: app/desktop/build/compose/binaries/main/dmg/*.dmg
-
-  update-homebrew:
-    runs-on: ubuntu-latest
-    needs: [build-dmg, resolve-version]
-
-    steps:
-      - name: Update Homebrew Cask
-        env:
-          COMMITTER_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          VERSION: ${{ needs.resolve-version.outputs.version }}
-        run: |
-          APP_VERSION="${VERSION#v}"
-          DMG_URL="https://github.com/be1ski/vibits/releases/download/${VERSION}/Vibits-${APP_VERSION}.dmg"
-
-          curl -sL "$DMG_URL" -o vibits.dmg
-          SHA256=$(shasum -a 256 vibits.dmg | awk '{print $1}')
-          rm vibits.dmg
-
-          git clone "https://x-access-token:${COMMITTER_TOKEN}@github.com/be1ski/homebrew-tap.git" tap
-          cd tap
-          mkdir -p Casks
-
-          cat > Casks/vibits.rb << CASK
-          cask "vibits" do
-            version "$APP_VERSION"
-            sha256 "$SHA256"
-
-            url "https://github.com/be1ski/vibits/releases/download/v#{version}/Vibits-#{version}.dmg"
-            name "Vibits"
-            desc "Habit tracker powered by Memos"
-            homepage "https://be1ski.github.io/vibits/"
-
-            depends_on macos: :ventura
-
-            app "Vibits.app"
-
-            postflight_steps do
-              run "/usr/bin/xattr", args: ["-cr", "{{appdir}}/Vibits.app"],
-                                    writable_paths: ["Vibits.app"], writable_base: :appdir
-            end
-
-            zap trash: [
-              "~/Library/Application Support/Memos-prod",
-              "~/Library/Application Support/Vibits",
-              "~/Library/Preferences/space.be1ski.vibits.plist",
-            ]
-          end
-          CASK
-
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Casks/vibits.rb
-          if ! git diff --staged --quiet; then
-            git commit -m "vibits $APP_VERSION"
-            git push
-          fi
+          name: release-dmg
+          path: app/desktop/build/compose/binaries/main/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 7
 
   build-msi:
     runs-on: windows-latest
-    needs: [await-main-checks, resolve-version]
+    needs: prepare
 
     steps:
       - name: Checkout
@@ -310,21 +203,20 @@ jobs:
       - name: Build MSI
         shell: bash
         env:
-          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
         run: ./gradlew :app:desktop:packageMsi -PappVersion=${APP_VERSION#v}
 
-      - name: Upload MSI to Release
-        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+      - name: Upload MSI
+        uses: actions/upload-artifact@v7
         with:
-          tag_name: ${{ needs.resolve-version.outputs.version }}
-          files: app/desktop/build/compose/binaries/main/msi/*.msi
+          name: release-msi
+          path: app/desktop/build/compose/binaries/main/msi/*.msi
+          if-no-files-found: error
+          retention-days: 7
 
   build-web:
     runs-on: ubuntu-latest
-    needs: [await-main-checks, resolve-version]
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    needs: prepare
 
     steps:
       - name: Checkout
@@ -341,30 +233,74 @@ jobs:
 
       - name: Build Web Distribution
         env:
-          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
         run: ./gradlew :app:web:wasmJsBrowserDistribution -PappVersion=${APP_VERSION#v}
 
       - name: Create tarball
         env:
-          APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           cd app/web/build/dist/wasmJs
           tar -czf Vibits-${APP_VERSION#v}-web.tar.gz productionExecutable
 
-      - name: Upload Web to Release
-        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+      - name: Upload Web
+        uses: actions/upload-artifact@v7
         with:
-          tag_name: ${{ needs.resolve-version.outputs.version }}
-          files: app/web/build/dist/wasmJs/Vibits-*-web.tar.gz
+          name: release-web
+          path: app/web/build/dist/wasmJs/Vibits-*-web.tar.gz
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v6
+  draft:
+    runs-on: ubuntu-latest
+    needs: [prepare, build-apk, build-dmg, build-msi, build-web]
+    permissions:
+      contents: write
+    concurrency: release-draft
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
+    steps:
+      - name: Download release files
+        uses: actions/download-artifact@v8
         with:
-          path: app/web/build/dist/wasmJs/productionExecutable
+          pattern: release-*
+          merge-multiple: true
+          path: release-files
 
-      - name: Deploy to GitHub Pages
-        id: deploy
-        uses: actions/deploy-pages@v5
+      - name: Create draft release
+        working-directory: release-files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          NAME="Vibits-${VERSION#v}"
+          FILES=("$NAME.apk" "$NAME.dmg" "$NAME.msi" "$NAME-web.tar.gz" "$NAME-screenshots.zip")
+          ls -l "${FILES[@]}"
+
+          TAGS=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$VERSION" --jq '.[].ref')
+          if grep -qxF "refs/tags/$VERSION" <<< "$TAGS"; then
+            echo "::error::Tag $VERSION already exists"
+            exit 1
+          fi
+
+          NOTES=$(gh api "repos/$GH_REPO/releases/generate-notes" \
+            -f tag_name="$VERSION" -f target_commitish="$GITHUB_SHA" --jq .body)
+
+          OLD_DRAFTS=$(gh api --paginate "repos/$GH_REPO/releases" \
+            --jq '.[] | select(.draft and .tag_name == env.VERSION) | .id')
+
+          # Before the deletion, to keep the old draft when GitHub refuses: this token may not create a release
+          # on a commit whose workflow files differ from main.
+          if ! gh release create "$VERSION" --draft --target "$GITHUB_SHA" --title "$VERSION" \
+            --notes "$NOTES"$'\n\n'"Built from ${GITHUB_SHA::7}"; then
+            echo "::error::GitHub refused the draft, see the error above. If a workflow file changed on main since this run started, start a new run."
+            exit 1
+          fi
+
+          for ID in $OLD_DRAFTS; do
+            gh api --method DELETE "repos/$GH_REPO/releases/$ID"
+          done
+          gh release upload "$VERSION" "${FILES[@]}"
+
+          UPLOADED=$(gh release view "$VERSION" --json assets --jq '.assets[] | select(.state == "uploaded") | .name')
+          diff <(printf '%s\n' "${FILES[@]}" | sort) <(sort <<< "$UPLOADED")

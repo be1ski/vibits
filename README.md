@@ -50,7 +50,7 @@ app/          — Platform entry points (android, desktop, ios, web)
 ```
 
 ## CI/CD
-CI runs `checkJvm` and `checkIos`; iOS code is only compiled. [Release workflow](https://github.com/be1ski/vibits/actions/workflows/release.yml) builds and publishes in parallel:
+CI runs `checkJvm` and `checkIos`; iOS code is only compiled. [Release workflow](https://github.com/be1ski/vibits/actions/workflows/release.yml) builds a draft release. Once the draft is published:
 - **Android APK** → GitHub Releases + Firebase App Distribution
 - **macOS DMG** → GitHub Releases + Homebrew
 - **Windows MSI** → GitHub Releases
