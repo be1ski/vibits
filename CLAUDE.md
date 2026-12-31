@@ -100,5 +100,5 @@ Actions split into sealed subtypes (one per sub-reducer). Sub-reducers are `inte
 - PR updates: push new commits to the same branch (don't recreate PRs). Amend + force-push only when explicitly asked.
 - Commit messages: imperative, concise, English. No claude.ai session links.
 - PR titles: English only. Descriptions: brief summary + changes bullets, no bloat.
-- Release: `gh workflow run Release` (auto-increments version, builds all platforms)
+- Release: `gh workflow run Release -f bump=minor` builds a draft; publishing the draft updates the site, Homebrew and Firebase
 - Do not commit tokens or secrets. Logs must not include auth tokens.
