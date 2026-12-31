@@ -2,7 +2,6 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
@@ -45,6 +44,7 @@ import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.view.FeedCallbacks
 import space.be1ski.vibits.feature.memos.presentation.view.FeedScreen
+import space.be1ski.vibits.feature.memos.presentation.view.FeedScreenState
 
 @Composable
 internal fun SwipeableTabContent(
@@ -58,7 +58,7 @@ internal fun SwipeableTabContent(
   onAppAction: (AppAction) -> Unit,
   dateFormatter: DateFormatter,
   dispatchMemos: (MemosAction) -> Unit = {},
-  feedListState: LazyListState,
+  feedState: FeedScreenState,
   today: LocalDate,
   prewarmInputs: PrewarmInputs,
   onTrackToday: () -> Unit,
@@ -86,7 +86,7 @@ internal fun SwipeableTabContent(
           },
           onDeleteMemo = { memo -> dispatchMemos(MemosAction.Crud.DeleteMemo(memo)) },
         ),
-      listState = feedListState,
+      state = feedState,
     )
     return
   }

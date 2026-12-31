@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -37,6 +36,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.view.FeedScreenState
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsPage
 
@@ -64,9 +64,9 @@ internal fun VibitsDesktopShell(
   onRestart: () -> Unit = {},
   today: LocalDate,
   clock: () -> LocalDate,
-  feedListState: LazyListState,
+  feedState: FeedScreenState,
 ) {
-  val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock, feedListState)
+  val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock, feedState)
 
   Surface(modifier = Modifier.fillMaxSize()) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -202,7 +202,7 @@ private fun DesktopContent(
       onAppAction = features.app::send,
       dateFormatter = shell.dateFormatter,
       dispatchMemos = features.memos::send,
-      feedListState = shell.feedListState,
+      feedState = shell.feedState,
       today = shell.today,
       prewarmInputs = shell.prewarmInputs,
       onTrackToday = shell.callbacks.onOpenTodayEditor,
