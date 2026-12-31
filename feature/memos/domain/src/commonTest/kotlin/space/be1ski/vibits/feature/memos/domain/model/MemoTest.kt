@@ -48,16 +48,14 @@ class MemoTest {
     val memo = Memo(content = "#habits/config\nExercise | #habits/exercise")
 
     assertTrue(memo.isConfigPost)
-    assertFalse(memo.isTrackingPost)
     assertFalse(memo.isRegularPost)
   }
 
   @Test
-  fun `when memo is tracking post then isTrackingPost is true`() {
+  fun `when memo is tracking post then it is neither a config nor a regular post`() {
     val memo = Memo(content = "#habits/daily 2024-01-15\n#habits/exercise")
 
     assertFalse(memo.isConfigPost)
-    assertTrue(memo.isTrackingPost)
     assertFalse(memo.isRegularPost)
   }
 
@@ -66,7 +64,6 @@ class MemoTest {
     val memo = Memo(content = "Regular memo content")
 
     assertFalse(memo.isConfigPost)
-    assertFalse(memo.isTrackingPost)
     assertTrue(memo.isRegularPost)
   }
 

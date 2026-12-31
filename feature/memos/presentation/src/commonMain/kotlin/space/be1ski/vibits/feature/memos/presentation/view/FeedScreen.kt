@@ -54,13 +54,13 @@ import space.be1ski.vibits.core.ui.SegmentedSelector
 import space.be1ski.vibits.core.ui.StatePanel
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.icons.Icons
+import space.be1ski.vibits.feature.habits.domain.extractDateFromTrackingContent
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.memos.domain.model.canDeleteFromFeed
 import space.be1ski.vibits.feature.memos.domain.model.isConfigPost
-import space.be1ski.vibits.feature.memos.domain.model.isTrackingPost
 import space.be1ski.vibits.feature.memos.domain.model.writtenAt
 import space.be1ski.vibits.feature.memos.domain.usecase.FilterMemosByTypeUseCase
 
@@ -267,12 +267,19 @@ private fun MemoCardContent(
   timeZone: TimeZone,
   demoMode: Boolean,
 ) {
+  val trackedDate = extractDateFromTrackingContent(memo.content)
   when {
     memo.isConfigPost -> {
       HabitsConfigCard(memo = memo, dateFormatter = dateFormatter, demoMode = demoMode)
     }
-    memo.isTrackingPost -> {
-      HabitsTrackingCard(memo = memo, habitsTimeline = habitsTimeline, dateFormatter = dateFormatter, demoMode = demoMode)
+    trackedDate != null -> {
+      HabitsTrackingCard(
+        memo = memo,
+        trackedDate = trackedDate,
+        habitsTimeline = habitsTimeline,
+        dateFormatter = dateFormatter,
+        demoMode = demoMode,
+      )
     }
     else -> {
       val dateLabel = memoDateLabel(memo, timeZone, dateFormatter)

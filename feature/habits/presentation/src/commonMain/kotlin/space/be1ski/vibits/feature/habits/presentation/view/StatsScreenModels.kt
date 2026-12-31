@@ -6,7 +6,6 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
-import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
@@ -20,7 +19,6 @@ data class StatsScreenState(
   val range: ActivityRange,
   val activityMode: ActivityMode,
   val today: LocalDate,
-  val useVerticalScroll: Boolean = true,
   val demoMode: Boolean = false,
   val postsListExpanded: Boolean = false,
   val wideLayout: Boolean = false,
@@ -35,8 +33,7 @@ internal data class HabitActivitySectionState(
   val compactHeight: Boolean,
   val range: ActivityRange,
   val demoMode: Boolean,
-  val today: LocalDate? = null,
-  val habitColor: HabitColor? = null,
+  val today: LocalDate,
 )
 
 @Suppress("LongParameterList")
@@ -53,7 +50,6 @@ internal data class StatsScreenDerivedState(
   val showHabitSections: Boolean,
   val useHabitPicker: Boolean,
   val selectedDay: ContributionDay?,
-  val today: LocalDate,
   val timeZone: TimeZone,
   val periodPosts: List<Memo>,
   val dateFormatter: DateFormatter,

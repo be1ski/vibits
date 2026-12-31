@@ -4,9 +4,9 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
+import space.be1ski.vibits.feature.habits.domain.usecase.BuildHabitDayUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
-import space.be1ski.vibits.feature.habits.presentation.view.buildHabitDay
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 internal class TodayHabits(
@@ -25,6 +25,6 @@ internal fun buildTodayHabits(
   return TodayHabits(
     config = config,
     configMemo = ExtractHabitsConfigUseCase.memoOf(habitsTimeline, date),
-    day = buildHabitDay(date = date, habitsConfig = config, dailyMemos = dailyMemos),
+    day = BuildHabitDayUseCase(date = date, habitsConfig = config, dailyMemos = dailyMemos),
   )
 }

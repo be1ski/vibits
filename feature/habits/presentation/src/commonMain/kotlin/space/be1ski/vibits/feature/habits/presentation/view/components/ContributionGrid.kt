@@ -128,7 +128,6 @@ private class ContributionGridInteractionState {
 private data class ContributionGridLayoutState(
   val layout: ChartLayout,
   val cellHeight: Dp,
-  val spacing: Dp,
   val legendWidth: Dp,
   val timelineLabels: List<String>,
 )
@@ -184,7 +183,6 @@ private fun ContributionGridContent(
     ContributionGridLayoutState(
       layout = layout,
       cellHeight = cellHeight,
-      spacing = layout.spacing,
       legendWidth = legendWidth,
       timelineLabels = timelineLabels,
     )
@@ -214,13 +212,13 @@ private fun CalendarGridLayout(
     verticalArrangement = Arrangement.spacedBy(spacing),
   ) {
     // Weekday header row
-    CalendarWeekdayHeader(cellSize, cellHeight, spacing, state.weekendDays)
+    CalendarWeekdayHeader(cellSize, cellHeight, spacing)
 
     // Week rows
     state.weekData.weeks.forEach { week ->
       Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
         week.days.forEach { day ->
-          val isWeekend = day.date.dayOfWeek in state.weekendDays
+          val isWeekend = day.date.dayOfWeek in WEEKEND_DAYS
           ContributionCell(
             state =
               ContributionCellState(
@@ -263,7 +261,6 @@ private fun CalendarWeekdayHeader(
   cellWidth: Dp,
   cellHeight: Dp,
   spacing: Dp,
-  weekendDays: Set<DayOfWeek>,
 ) {
   val weekdayLabels =
     listOf(
@@ -288,7 +285,7 @@ private fun CalendarWeekdayHeader(
 
   Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
     weekdays.forEachIndexed { index, dayOfWeek ->
-      val isWeekend = dayOfWeek in weekendDays
+      val isWeekend = dayOfWeek in WEEKEND_DAYS
       Box(
         modifier = Modifier.size(width = cellWidth, height = cellHeight),
         contentAlignment = Alignment.Center,
@@ -308,6 +305,7 @@ private fun CalendarWeekdayHeader(
   }
 }
 
+private val WEEKEND_DAYS = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 private const val WEEKEND_LABEL_ALPHA = 0.6f
 private const val WEEKEND_CELL_ALPHA = 0.15f
 
@@ -319,17 +317,17 @@ private fun ContributionGridWeeks(
   interaction: ContributionGridInteractionState,
   layoutState: ContributionGridLayoutState,
 ) {
-  val spacing = layoutState.spacing
   val layout = layoutState.layout
+  val spacing = layout.spacing
   Row(
     modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(spacing),
   ) {
     if (state.showWeekdayLegend) {
       DayOfWeekLegend(
+        dateFormatter = dateFormatter,
         cellSize = layoutState.cellHeight,
         spacing = spacing,
-        showAllLabels = state.showAllWeekdayLabels,
       )
     }
     Row(
@@ -358,7 +356,7 @@ private fun WeekColumn(
 ) {
   val isWeekSelected = state.selectedWeekStart == week.startDate
   // No semantics on the column: the touch areas of the next weeks cover it, and Android would drop it with all its days.
-  Column(verticalArrangement = Arrangement.spacedBy(layoutState.spacing)) {
+  Column(verticalArrangement = Arrangement.spacedBy(layoutState.layout.spacing)) {
     week.days.forEach { day ->
       ContributionCell(
         state =
@@ -493,9 +491,9 @@ private fun TooltipActionButtons(
 
 @Composable
 private fun DayOfWeekLegend(
+  dateFormatter: DateFormatter,
   cellSize: Dp,
   spacing: Dp,
-  showAllLabels: Boolean,
 ) {
   val order =
     listOf(
@@ -516,23 +514,11 @@ private fun DayOfWeekLegend(
         modifier = Modifier.height(cellSize),
         contentAlignment = Alignment.CenterStart,
       ) {
-        val label =
-          when (day) {
-            DayOfWeek.MONDAY -> stringResource(Res.string.day_mon)
-            DayOfWeek.TUESDAY -> if (showAllLabels) stringResource(Res.string.day_tue) else null
-            DayOfWeek.WEDNESDAY -> stringResource(Res.string.day_wed)
-            DayOfWeek.THURSDAY -> if (showAllLabels) stringResource(Res.string.day_thu) else null
-            DayOfWeek.FRIDAY -> stringResource(Res.string.day_fri)
-            DayOfWeek.SATURDAY -> if (showAllLabels) stringResource(Res.string.day_sat) else null
-            DayOfWeek.SUNDAY -> if (showAllLabels) stringResource(Res.string.day_sun) else null
-          }
-        if (label != null) {
-          Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
+        Text(
+          dateFormatter.dayOfWeekShort(day),
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
       }
     }
   }
@@ -546,8 +532,8 @@ private fun ContributionGridTimelineRow(
   if (!state.showTimeline) {
     return
   }
-  val spacing = layoutState.spacing
   val layout = layoutState.layout
+  val spacing = layout.spacing
   Row(
     modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(spacing),
@@ -605,7 +591,7 @@ private fun TimelineSpans(layoutState: ContributionGridLayoutState) {
   }
   starts.forEachIndexed { position, start ->
     val columns = (starts.getOrNull(position + 1) ?: labels.size) - start
-    val spanWidth = cellSize * columns + layoutState.spacing * (columns - 1)
+    val spanWidth = cellSize * columns + layoutState.layout.spacing * (columns - 1)
     Box(modifier = minHeight.width(spanWidth), contentAlignment = Alignment.CenterStart) {
       Text(
         labels[start],
