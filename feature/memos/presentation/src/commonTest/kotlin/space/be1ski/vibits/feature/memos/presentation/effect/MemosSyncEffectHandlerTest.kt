@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import space.be1ski.vibits.core.platform.logging.LogLevel
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
@@ -53,6 +54,7 @@ class MemosSyncEffectHandlerTest {
       syncEngine = fakeSyncEngine,
       syncQueueRepository = fakeSyncQueue,
       loadSyncDebounceDuration = LoadSyncDebounceDurationUseCase(FakePreferencesRepository()),
+      clock = FakeClock(),
     )
 
   private val testMemo =
@@ -131,7 +133,11 @@ class MemosSyncEffectHandlerTest {
 
           val actions = handler(MemosEffect.ResolveConflicts(listOf(testConflict), choice)).toList()
 
-          assertEquals(listOf<MemosAction>(expected), actions, "$result")
+          assertEquals(
+            listOf(MemosAction.Sync.SyncStarted, MemosAction.Sync.ConflictsAnswered(listOf(testConflict)), expected),
+            actions,
+            "$result",
+          )
           assertEquals(listOf(listOf(testConflict) to choice), fakeSyncEngine.answers.toList())
         }
       }
@@ -147,7 +153,7 @@ class MemosSyncEffectHandlerTest {
 
           val actions = handler(MemosEffect.AnswerRefused(listOf(refusedCreate), choice)).toList()
 
-          assertEquals(listOf<MemosAction>(expected), actions, "$result")
+          assertEquals(listOf(MemosAction.Sync.SyncStarted, expected), actions, "$result")
           assertEquals(listOf(listOf(refusedCreate) to choice), fakeSyncEngine.refusalAnswers.toList())
         }
       }
@@ -192,7 +198,8 @@ class MemosSyncEffectHandlerTest {
               if (subscriptions == 1) withTimeout(1.seconds) { awaitCancellation() }
             }
         }
-      val handler = MemosSyncEffectHandler(fakeSyncEngine, queue, LoadSyncDebounceDurationUseCase(FakePreferencesRepository()))
+      val handler =
+        MemosSyncEffectHandler(fakeSyncEngine, queue, LoadSyncDebounceDurationUseCase(FakePreferencesRepository()), FakeClock())
       val logged = Log.logs
 
       assertFailsWith<TimeoutCancellationException> { handler(MemosEffect.ObserveSyncStatus).toList() }
@@ -214,6 +221,7 @@ class MemosSyncEffectHandlerTest {
           syncEngine = fakeSyncEngine,
           syncQueueRepository = fakeSyncQueue,
           loadSyncDebounceDuration = LoadSyncDebounceDurationUseCase(debouncePrefs),
+          clock = FakeClock(),
         )
       fakeSyncEngine.performSyncResult = SyncResult.Success(listOf(testMemo), emptyList())
 
@@ -297,5 +305,6 @@ class MemosSyncEffectHandlerTest {
       LoadSyncDebounceDurationUseCase(
         FakePreferencesRepository(UserPreferences(TimeRangeTab.WEEKS, memosAutoSyncDebounceDuration = debounce)),
       ),
+    clock = FakeClock(),
   )
 }

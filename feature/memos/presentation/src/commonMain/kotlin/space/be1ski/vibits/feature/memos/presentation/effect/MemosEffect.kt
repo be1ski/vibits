@@ -42,6 +42,9 @@ sealed interface MemosEffect {
   /** Sync without the debounce delay, for an explicit Retry. */
   data object PerformSyncNow : Sync
 
+  /** Sync because the app came back to the front: only if the last one is long enough ago, and its failure stays silent. */
+  data object SyncAfterResume : Sync
+
   /** Store the answer to the conflicts the user saw, then sync. */
   data class ResolveConflicts(
     val conflicts: List<SyncConflict>,

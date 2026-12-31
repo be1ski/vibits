@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import space.be1ski.vibits.core.platform.app.AppDetailsProvider
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
 import space.be1ski.vibits.feature.auth.domain.model.ServerUser
@@ -98,6 +99,7 @@ internal class AppFakes(
   val engine = FakeSyncEngine()
   val offlineFirst = FakeOfflineFirstMemoOperations()
   val syncStatus = MutableStateFlow(SyncStatus())
+  val clock = FakeClock()
 
   /** Whom the server names for every token. */
   var user = ServerUser("users/alice", createTime = null)
@@ -122,6 +124,9 @@ internal class AppFakes(
   /** The reads of the stored memos and the syncs in their order, without the reads of the onboarding check. */
   val calls = mutableListOf<String>()
 
+  /** The changed memos as the caller saw them, with their new texts. */
+  val updates = mutableListOf<Pair<Memo, String>>()
+
   /** Every running memos feature observes the queue. */
   val runningMemosFeatures: Int get() = syncStatus.subscriptionCount.value
 
@@ -143,6 +148,7 @@ internal class AppFakes(
         memo: Memo,
         content: String,
       ): Memo {
+        updates += memo to content
         val updated = Memo(name = memo.name, content = content, createTime = Clock.System.now())
         repository.cachedMemosResult = repository.cachedMemosResult.filterNot { it.name == memo.name } + updated
         return updated
@@ -254,6 +260,7 @@ internal class TestFeaturesGraph(
       loadSyncDebounceDuration = LoadSyncDebounceDurationUseCase(fakes.preferences),
       syncEngine = fakes.recordingEngine,
       syncQueueRepository = fakes.observedQueue,
+      clock = fakes.clock,
     )
 
   private fun habitsDependencies() =

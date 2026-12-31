@@ -19,6 +19,7 @@ kotlin {
     }
     commonTest {
       dependencies {
+        implementation(projects.core.platform.testing)
         implementation(projects.feature.auth.domain.testing)
         implementation(projects.feature.memos.domain.testing)
         implementation(projects.feature.settings.domain.testing)

@@ -36,6 +36,7 @@ import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
 import space.be1ski.vibits.feature.sync.data.platform.SyncOperationStore
 import space.be1ski.vibits.feature.sync.data.platform.createLocalTransaction
 import space.be1ski.vibits.feature.sync.data.platform.createSyncOperationStore
+import kotlin.time.Clock
 
 @Suppress("TooManyFunctions")
 @SingleIn(AppScope::class)
@@ -105,6 +106,10 @@ abstract class AppGraph {
   @Provides
   @SingleIn(AppScope::class)
   fun appCoroutineScope(): CoroutineScope = createAppCoroutineScope()
+
+  @Provides
+  @SingleIn(AppScope::class)
+  fun clock(): Clock = Clock.System
 
   @Provides
   @SingleIn(AppScope::class)

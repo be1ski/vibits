@@ -50,6 +50,7 @@ fun createMemosFeature(
             syncEngine = dependencies.syncEngine,
             syncQueueRepository = dependencies.syncQueueRepository,
             loadSyncDebounceDuration = dependencies.loadSyncDebounceDuration,
+            clock = dependencies.clock,
           ),
       ),
     initialCommands =

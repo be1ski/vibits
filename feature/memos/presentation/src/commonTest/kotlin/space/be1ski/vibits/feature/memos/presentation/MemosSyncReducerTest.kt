@@ -54,10 +54,17 @@ class MemosSyncReducerTest {
       operation = testOperation.copy(id = "op2", memoName = "memos/2"),
       operationIds = setOf("op2"),
     )
+  private val thirdConflict =
+    testConflict.copy(
+      operation = testOperation.copy(id = "op3", memoName = "memos/3"),
+      operationIds = setOf("op3"),
+    )
   private val closedQuestion = MemosState(syncConflicts = listOf(testConflict))
   private val openQuestion = closedQuestion.copy(showConflictDialog = true)
   private val offline = ServerFailure(null, ServerFailure.Retry.SYNC)
   private val withRefusal = SyncStatus(refused = listOf(refusedCreate))
+  private val loadedList =
+    MemosState(memos = listOf(testMemo), initialDataLoaded = true, baseUrl = "https://memos.example.com", token = "test-token")
 
   // ========== Sync Actions in Online Mode ==========
 
@@ -139,6 +146,49 @@ class MemosSyncReducerTest {
     }
   }
 
+  // ========== The App Comes Back to the Front ==========
+
+  @Test
+  fun `when the app comes back with a loaded list and no request then a sync is asked for and nothing else changes`() =
+    memosReducer.test(loadedList) {
+      send(MemosAction.Sync.AppResumed)
+
+      assertState(loadedList)
+      assertCommands(MemosEffect.SyncAfterResume)
+    }
+
+  @Test
+  fun `when the app comes back but cannot or need not sync then nothing happens`() =
+    mapOf(
+      "Offline or Demo" to loadedList.copy(isOfflineMode = true),
+      "no address" to loadedList.copy(baseUrl = ""),
+      "no token" to loadedList.copy(token = ""),
+      "no first list" to loadedList.copy(initialDataLoaded = false),
+      "a load runs" to loadedList.copy(remoteLoadsInFlight = 1),
+      "a sync runs" to loadedList.copy(isSyncing = true),
+    ).forEach { (reason, before) ->
+      memosReducer.test(before) {
+        send(MemosAction.Sync.AppResumed)
+
+        assertEquals(before, state, reason)
+        assertEquals(emptyList(), commands, reason)
+      }
+    }
+
+  @Test
+  fun `when a sync nobody asked for fails then its memos and conflicts are taken and the failure line stays as it was`() =
+    listOf(null, offline).forEach { shownFailure ->
+      memosReducer.test(MemosState(isSyncing = true, serverFailure = shownFailure)) {
+        send(MemosAction.Sync.SyncFailed(failure = null, listOf(testMemo), listOf(testConflict)))
+
+        assertEquals(shownFailure, state.serverFailure)
+        assertEquals(listOf(testMemo), state.memos)
+        assertEquals(listOf(testConflict), state.syncConflicts)
+        assertState { !isSyncing && showConflictDialog }
+        assertNoEffects()
+      }
+    }
+
   // ========== Questions ==========
 
   @Test
@@ -185,6 +235,47 @@ class MemosSyncReducerTest {
     }
 
   @Test
+  fun `when a result brings the same number of questions about other memos then the dialog closes and the dot opens it`() =
+    listOf(
+      listOf(testConflict) to listOf(otherConflict),
+      listOf(testConflict, otherConflict) to listOf(otherConflict, thirdConflict),
+    ).forEach { (shown, brought) ->
+      val duringSync = MemosState(syncConflicts = shown, showConflictDialog = true, isSyncing = true)
+      val duringLoad = MemosState(syncConflicts = shown, showConflictDialog = true, remoteLoadsInFlight = 1)
+      listOf(
+        duringSync to MemosAction.Sync.SyncCompleted(listOf(testMemo), brought),
+        duringSync to MemosAction.Sync.SyncFailed(offline, listOf(testMemo), brought),
+        duringLoad to MemosAction.Loading.RemoteMemosLoaded(listOf(testMemo), brought),
+        duringLoad to MemosAction.Loading.RemoteMemosFailed(offline, listOf(testMemo), brought),
+      ).forEach { (before, result) ->
+        memosReducer.test(before) {
+          send(result)
+
+          assertEquals(brought, state.syncConflicts)
+          assertState("open after $result") { !showConflictDialog }
+
+          send(MemosAction.Sync.SyncStatusClicked)
+
+          assertState { showConflictDialog }
+        }
+      }
+    }
+
+  @Test
+  fun `when a result brings another number of questions then the open dialog stays open with them`() =
+    listOf(
+      listOf(testConflict) to listOf(otherConflict, thirdConflict),
+      listOf(testConflict, otherConflict) to listOf(thirdConflict),
+    ).forEach { (shown, brought) ->
+      memosReducer.test(MemosState(syncConflicts = shown, showConflictDialog = true)) {
+        send(MemosAction.Sync.SyncCompleted(listOf(testMemo), brought))
+
+        assertEquals(brought, state.syncConflicts)
+        assertState { showConflictDialog }
+      }
+    }
+
+  @Test
   fun `when a question is settled and the same sync then fails then the question is gone and the failure is shown`() =
     memosReducer.test(openQuestion) {
       send(MemosAction.Sync.SyncFailed(offline, listOf(testMemo), conflicts = emptyList()))
@@ -203,16 +294,16 @@ class MemosSyncReducerTest {
 
   @Test
   fun `when a sync or a load fails before the first judgement then the questions stay as they are`() =
-    listOf(openQuestion, closedQuestion).forEach { before ->
+    listOf(openQuestion, closedQuestion).forEach { question ->
       listOf(
-        MemosAction.Sync.SyncFailed(offline, memos = null, conflicts = null),
-        MemosAction.Loading.RemoteMemosFailed(offline, memos = null, conflicts = null),
-      ).forEach { failure ->
-        memosReducer.test(before.copy(remoteLoadsInFlight = 1)) {
+        question.copy(isSyncing = true) to MemosAction.Sync.SyncFailed(offline, memos = null, conflicts = null),
+        question.copy(remoteLoadsInFlight = 1) to MemosAction.Loading.RemoteMemosFailed(offline, memos = null, conflicts = null),
+      ).forEach { (before, failure) ->
+        memosReducer.test(before) {
           send(failure)
 
           assertEquals(listOf(testConflict), state.syncConflicts)
-          assertEquals(before.showConflictDialog, state.showConflictDialog)
+          assertEquals(question.showConflictDialog, state.showConflictDialog)
         }
       }
     }
@@ -226,6 +317,33 @@ class MemosSyncReducerTest {
         assertEquals(listOf(otherConflict), state.syncConflicts)
         assertState { isSyncing && !showConflictDialog }
         assertCommands(MemosEffect.ResolveConflicts(listOf(testConflict), choice))
+      }
+    }
+
+  @Test
+  fun `when a question is answered while a request runs then the answer is not taken`() =
+    listOf(openQuestion.copy(isSyncing = true), openQuestion.copy(remoteLoadsInFlight = 1)).forEach { before ->
+      memosReducer.test(before) {
+        send(MemosAction.Sync.ResolveConflicts(listOf(testConflict), ConflictChoice.KEEP_LOCAL))
+
+        assertState(before)
+        assertNoEffects()
+      }
+    }
+
+  @Test
+  fun `when an answer has ended then its conflicts are out again and the dialog stays open only for others`() =
+    listOf(
+      openQuestion.copy(isSyncing = true) to MemosState(isSyncing = true),
+      openQuestion.copy(syncConflicts = listOf(testConflict, otherConflict)) to
+        MemosState(syncConflicts = listOf(otherConflict), showConflictDialog = true),
+      MemosState(syncConflicts = listOf(otherConflict)) to MemosState(syncConflicts = listOf(otherConflict)),
+    ).forEach { (before, after) ->
+      memosReducer.test(before) {
+        send(MemosAction.Sync.ConflictsAnswered(listOf(testConflict)))
+
+        assertState(after)
+        assertNoEffects()
       }
     }
 

@@ -63,6 +63,7 @@ kotlin {
     }
     desktopTest {
       dependencies {
+        implementation(projects.core.platform.testing)
         implementation(projects.core.ui.testing)
         implementation(projects.feature.auth.domain.testing)
         implementation(projects.feature.memos.domain.testing)

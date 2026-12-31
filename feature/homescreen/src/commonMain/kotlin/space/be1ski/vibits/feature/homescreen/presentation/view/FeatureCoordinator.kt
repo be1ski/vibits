@@ -2,6 +2,8 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.flow.first
 import space.be1ski.vibits.core.elm.Feature
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -31,6 +33,8 @@ internal fun FeatureCoordinator(
       features.openSettings()
     }
   }
+  // Also when the screen is composed anew: Android can recreate it over features that have been alive for hours
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { features.memos.send(MemosAction.Sync.AppResumed) }
 }
 
 @Composable

@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.memos.presentation
 
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
@@ -182,6 +183,7 @@ class MemosEffectHandlerTest {
           syncEngine = syncEngine,
           syncQueueRepository = FakeSyncQueueRepository(),
           loadSyncDebounceDuration = LoadSyncDebounceDurationUseCase(FakePreferencesRepository()),
+          clock = FakeClock(),
         ),
     )
   }

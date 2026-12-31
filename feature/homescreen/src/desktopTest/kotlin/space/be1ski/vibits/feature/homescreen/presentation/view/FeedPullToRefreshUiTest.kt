@@ -50,11 +50,13 @@ class FeedPullToRefreshUiTest {
         testFeatures(AppState(appMode = AppMode.ONLINE, periodStartDate = today, selectedScreen = Screen.FEED), memosState, HabitsState())
       setVibitsAppForTest(features, { today }, { today }, wideLayout = false)
       assertBefore()
+      val memosFeature = features.memos as RecordingFeature
+      val actionsBefore = memosFeature.actions.size
 
       onNodeWithTag(FeedTestTags.FEED_SCREEN).performTouchInput { swipe(Offset(centerX, height * 0.5f), Offset(centerX, height * 0.95f)) }
       waitForIdle()
 
-      assertEquals(listOf<MemosAction>(MemosAction.Loading.LoadMemos), (features.memos as RecordingFeature).actions)
+      assertEquals(listOf<MemosAction>(MemosAction.Loading.LoadMemos), memosFeature.actions.drop(actionsBefore))
     }
   }
 }
