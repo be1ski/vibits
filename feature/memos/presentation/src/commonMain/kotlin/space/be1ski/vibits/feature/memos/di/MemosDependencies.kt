@@ -11,6 +11,7 @@ import space.be1ski.vibits.feature.memos.domain.usecase.UpdateMemoUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadSyncDebounceDurationUseCase
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
+import kotlin.time.Clock
 
 @Suppress("LongParameterList")
 @Inject
@@ -25,4 +26,5 @@ class MemosDependencies(
   val loadSyncDebounceDuration: LoadSyncDebounceDurationUseCase,
   val syncEngine: SyncEngine,
   val syncQueueRepository: SyncQueueRepository,
+  val clock: Clock,
 )

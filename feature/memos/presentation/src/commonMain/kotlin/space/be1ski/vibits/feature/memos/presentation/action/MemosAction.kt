@@ -127,6 +127,9 @@ sealed interface MemosAction : Action {
   sealed interface Sync : MemosAction {
     data object StartSync : Sync
 
+    /** The app came back to the front: another device can have changed the list meanwhile. */
+    data object AppResumed : Sync
+
     data object SyncStarted : Sync
 
     data class SyncCompleted(
@@ -134,8 +137,9 @@ sealed interface MemosAction : Action {
       val conflicts: List<SyncConflict>,
     ) : Sync
 
+    /** Without [failure] nobody asked for this sync, so nobody is told that it failed. */
     data class SyncFailed(
-      val failure: ServerFailure,
+      val failure: ServerFailure?,
       val memos: List<Memo>?,
       val conflicts: List<SyncConflict>?,
     ) : Sync
@@ -148,6 +152,11 @@ sealed interface MemosAction : Action {
     data class ResolveConflicts(
       val conflicts: List<SyncConflict>,
       val choice: ConflictChoice,
+    ) : Sync
+
+    /** The result of the answer comes next. A sync or a load that was ahead of it can have named its [conflicts] once more. */
+    data class ConflictsAnswered(
+      val conflicts: List<SyncConflict>,
     ) : Sync
 
     data object DismissConflictDialog : Sync

@@ -31,6 +31,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import space.be1ski.vibits.core.platform.di.AppScope
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.auth.data.LocalCredentials
 import space.be1ski.vibits.feature.auth.data.platform.CredentialsStore
@@ -245,7 +246,7 @@ private class Phone(
       transaction = NoTransaction,
     )
   private val handler =
-    MemosSyncEffectHandler(graph.syncEngine, graph.syncQueue, LoadSyncDebounceDurationUseCase(FakePreferencesRepository()))
+    MemosSyncEffectHandler(graph.syncEngine, graph.syncQueue, LoadSyncDebounceDurationUseCase(FakePreferencesRepository()), FakeClock())
   val offlineFirst: OfflineFirstMemoOperations = graph.offlineFirst
   val queue: SyncQueueRepository = graph.syncQueue
 

@@ -84,6 +84,7 @@ internal fun SyncDialogs(
   if (memosState.showConflictDialog) {
     SyncConflictDialog(
       conflictCount = memosState.syncConflicts.size,
+      canAnswer = !memosState.hasRequestInFlight,
       onKeepLocal = { dispatchMemos(MemosAction.Sync.ResolveConflicts(memosState.syncConflicts, ConflictChoice.KEEP_LOCAL)) },
       onKeepServer = { dispatchMemos(MemosAction.Sync.ResolveConflicts(memosState.syncConflicts, ConflictChoice.KEEP_SERVER)) },
       onDismiss = { dispatchMemos(MemosAction.Sync.DismissConflictDialog) },

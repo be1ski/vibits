@@ -28,6 +28,7 @@ import space.be1ski.vibits.core.ui.Indent
 @Composable
 fun SyncConflictDialog(
   conflictCount: Int,
+  canAnswer: Boolean,
   onKeepLocal: () -> Unit,
   onKeepServer: () -> Unit,
   onDismiss: () -> Unit,
@@ -57,10 +58,10 @@ fun SyncConflictDialog(
     },
     confirmButton = {
       Row(horizontalArrangement = Arrangement.spacedBy(Indent.s)) {
-        OutlinedButton(onClick = onKeepServer) {
+        OutlinedButton(onClick = onKeepServer, enabled = canAnswer) {
           Text(stringResource(Res.string.action_keep_server))
         }
-        Button(onClick = onKeepLocal) {
+        Button(onClick = onKeepLocal, enabled = canAnswer) {
           Text(stringResource(Res.string.action_keep_local))
         }
       }
