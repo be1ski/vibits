@@ -43,7 +43,7 @@ class SaveHabitsConfigMemoUseCaseTest {
     }
 
   @Test
-  fun `when today config memo exists then updates it`() =
+  fun `when a config memo of today arrived after the opening then it is updated on an empty base`() =
     runTest {
       val existingConfig =
         Memo(
@@ -67,12 +67,13 @@ class SaveHabitsConfigMemoUseCaseTest {
 
       assertTrue(result is SaveConfigMemoResult.Updated)
       assertEquals(updatedMemo, result.memo)
+      assertEquals(existingConfig.copy(content = ""), repository.lastUpdate?.first)
       assertEquals(0, repository.createMemoCalls)
       assertEquals(1, repository.updateMemoCalls)
     }
 
   @Test
-  fun `when the settings changed on another device while the dialog was open then the update starts from their present text`() =
+  fun `when the settings changed on another device while the dialog was open then the update starts from the opened text`() =
     runTest {
       val opened = Memo("memos/config", "#habits/config\n\nGym | #habits/gym", createTime = todayInstant)
       val present = opened.copy(content = "#habits/config\n\nRead | #habits/read")
@@ -80,21 +81,23 @@ class SaveHabitsConfigMemoUseCaseTest {
 
       SaveHabitsConfigMemoUseCase(repository)("#habits/config\n\nWater | #habits/water", opened)
 
-      assertEquals(present to "#habits/config\n\nWater | #habits/water", repository.lastUpdate)
+      assertEquals(opened to "#habits/config\n\nWater | #habits/water", repository.lastUpdate)
       assertEquals(0, repository.createMemoCalls)
     }
 
   @Test
-  fun `when the settings were deleted while the dialog was open and others of today arrived then the opened ones are updated`() =
+  fun `when others of today arrived while the dialog was open then the opened ones are updated also when they are gone`() =
     runTest {
       val opened = Memo("memos/config", "#habits/config\n\nGym | #habits/gym", createTime = todayInstant)
       val arrived = Memo("memos/other", "#habits/config\n\nRead | #habits/read", createTime = todayInstant + 1.hours)
-      val repository = FakeMemosRepository().apply { cachedMemosResult = listOf(arrived) }
+      listOf(listOf(arrived), listOf(opened, arrived)).forEach { cachedMemos ->
+        val repository = FakeMemosRepository().apply { cachedMemosResult = cachedMemos }
 
-      SaveHabitsConfigMemoUseCase(repository)("#habits/config\n\nWater | #habits/water", opened)
+        SaveHabitsConfigMemoUseCase(repository)("#habits/config\n\nWater | #habits/water", opened)
 
-      assertEquals(opened to "#habits/config\n\nWater | #habits/water", repository.lastUpdate)
-      assertEquals(0, repository.createMemoCalls)
+        assertEquals(opened to "#habits/config\n\nWater | #habits/water", repository.lastUpdate)
+        assertEquals(0, repository.createMemoCalls)
+      }
     }
 
   @Test
