@@ -195,7 +195,7 @@
 
     <!-- Theme selection -->
     <string name="label_theme">Тема</string>
-    <string name="theme_system">Как в системе</string>
+    <string name="theme_system">Системная</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
 

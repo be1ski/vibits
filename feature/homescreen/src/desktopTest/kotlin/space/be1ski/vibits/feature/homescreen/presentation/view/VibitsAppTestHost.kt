@@ -16,6 +16,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.test.RecordingFeature
+import space.be1ski.vibits.core.platform.app.AppDetails
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
@@ -45,6 +46,43 @@ import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCas
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import java.util.Locale
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+private const val ROUNDING_PX = 0.1f
+
+internal val LANGUAGES =
+  listOf(
+    "ar",
+    "az",
+    "be",
+    "de",
+    "en",
+    "es",
+    "fr",
+    "hi",
+    "ja",
+    "ka",
+    "kk",
+    "ky",
+    "pt",
+    "ro",
+    "ru",
+    "tg",
+    "tk",
+    "uk",
+    "uz",
+    "zh",
+  )
+
+internal val androidAppDetails =
+  AppDetails(
+    version = "1.8.2",
+    environment = "android",
+    credentialsStore = "SharedPreferences(memos_credentials)",
+    memosDatabase = "/data/user/0/space.be1ski.vibits/databases/memos.db",
+    offlineStorage = "/storage/emulated/0/Android/data/space.be1ski.vibits/files/Documents/memos.json",
+  )
 
 inline fun <T> withEnglishLocale(block: () -> T): T = withLocale("en", block)
 
@@ -73,6 +111,15 @@ fun SemanticsNodeInteraction.textLayout(): TextLayoutResult {
   val results = mutableListOf<TextLayoutResult>()
   assertEquals(true, fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results))
   return results.single()
+}
+
+fun SemanticsNodeInteraction.assertNothingCut(name: String) {
+  val layout = textLayout()
+  val lines = layout.multiParagraph
+  assertFalse(lines.didExceedMaxLines, "$name has no room for its last letters")
+  val width = (0 until lines.lineCount).maxOf { lines.getLineWidth(it) }
+  assertTrue(width <= layout.size.width + ROUNDING_PX, "$name is $width px wide and cut to ${layout.size}")
+  assertTrue(lines.height <= layout.size.height + ROUNDING_PX, "$name is ${lines.height} px high and cut to ${layout.size}")
 }
 
 fun testFeatures(
