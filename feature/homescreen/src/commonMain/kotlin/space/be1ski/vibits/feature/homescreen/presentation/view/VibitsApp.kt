@@ -28,6 +28,7 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.view.FeedScreenState
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsConfirmations
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsDialog
@@ -106,6 +107,8 @@ private fun VibitsAppShell(
   clock: () -> LocalDate,
 ) {
   val feedListState = rememberLazyListState()
+  // New for every screen and for Settings: an open question about a delete must not wait for the next visit to the feed
+  val feedState = remember(feedListState, appState.selectedScreen, settingsState.isOpen) { FeedScreenState(feedListState) }
   if (wideLayout) {
     VibitsDesktopShell(
       features = features,
@@ -121,7 +124,7 @@ private fun VibitsAppShell(
       onRestart = updateState.onRestart,
       today = today,
       clock = clock,
-      feedListState = feedListState,
+      feedState = feedState,
     )
   } else {
     VibitsAppScaffold(
@@ -131,7 +134,7 @@ private fun VibitsAppShell(
       habitsState = habitsState,
       today = today,
       clock = clock,
-      feedListState = feedListState,
+      feedState = feedState,
     )
   }
 }

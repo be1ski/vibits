@@ -1,6 +1,5 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -26,6 +25,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
 import space.be1ski.vibits.feature.homescreen.presentation.resolvePeriodContent
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.view.FeedScreenState
 
 @Suppress("LongParameterList")
 internal class AppShellState(
@@ -35,7 +35,7 @@ internal class AppShellState(
   val todayHabits: TodayHabits,
   val activityRange: ActivityRange,
   val prewarmInputs: PrewarmInputs,
-  val feedListState: LazyListState,
+  val feedState: FeedScreenState,
   val callbacks: ScaffoldCallbacks,
 )
 
@@ -47,7 +47,7 @@ internal fun rememberAppShellState(
   habitsState: HabitsState,
   today: LocalDate,
   clock: () -> LocalDate,
-  feedListState: LazyListState,
+  feedState: FeedScreenState,
 ): AppShellState {
   val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
   val dateFormatter = rememberDateFormatter()
@@ -64,7 +64,7 @@ internal fun rememberAppShellState(
       onAppAction = features.app::send,
       onHabitsAction = features.habits::send,
       onMemosAction = features.memos::send,
-      feedListState = feedListState,
+      feedListState = feedState.listState,
       scope = scope,
       habitsTimeline = habitsTimeline,
       memos = memosState.memos,
@@ -80,7 +80,7 @@ internal fun rememberAppShellState(
     todayHabits = todayHabits,
     activityRange = activityRange,
     prewarmInputs = prewarmInputs,
-    feedListState = feedListState,
+    feedState = feedState,
     callbacks = callbacks,
   )
 }

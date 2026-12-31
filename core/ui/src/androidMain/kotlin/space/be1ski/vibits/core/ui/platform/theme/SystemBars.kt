@@ -8,11 +8,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
 actual fun ConfigureSystemBars(darkTheme: Boolean) {
   val context = LocalContext.current
+  // Read for the effect to run again: at every change the handler of the first enableEdgeToEdge() takes the theme of the system
+  LocalConfiguration.current
   SideEffect {
     val activity = context as? ComponentActivity ?: return@SideEffect
     configureEdgeToEdge(activity, darkTheme)

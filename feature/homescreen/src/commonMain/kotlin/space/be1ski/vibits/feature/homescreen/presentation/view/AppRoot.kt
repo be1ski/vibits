@@ -1,6 +1,6 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,6 +11,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -57,8 +60,7 @@ fun AppRoot(
 
   SyncAppMode(featuresState, rootState.appMode) { rootState.appMode = it }
 
-  BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-    val wideLayout = maxWidth >= DESKTOP_BREAKPOINT
+  AppLayout { wideLayout ->
     key(rootState.appLanguage) {
       VibitsTheme(darkTheme = darkTheme, wideLayout = wideLayout) {
         AppContent(
@@ -71,6 +73,17 @@ fun AppRoot(
         )
       }
     }
+  }
+}
+
+// Not BoxWithConstraints: a layout replaced during the measuring keeps the insets from before a rotation. And not the window
+// alone: on an iPhone in landscape it is wider than the safe area, the room of the app.
+@Composable
+internal fun AppLayout(content: @Composable (wideLayout: Boolean) -> Unit) {
+  val windowWidth = LocalWindowInfo.current.containerSize.width
+  var width by remember { mutableIntStateOf(windowWidth) }
+  Box(Modifier.fillMaxSize().onSizeChanged { width = it.width }) {
+    content(with(LocalDensity.current) { width.toDp() } >= DESKTOP_BREAKPOINT)
   }
 }
 

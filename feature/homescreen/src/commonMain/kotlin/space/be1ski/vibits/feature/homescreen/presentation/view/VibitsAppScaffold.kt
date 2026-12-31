@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -34,6 +33,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.currentRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.memos.presentation.view.FeedScreenState
 
 @Composable
 internal fun VibitsAppScaffold(
@@ -43,9 +43,9 @@ internal fun VibitsAppScaffold(
   habitsState: HabitsState,
   today: LocalDate,
   clock: () -> LocalDate,
-  feedListState: LazyListState,
+  feedState: FeedScreenState,
 ) {
-  val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock, feedListState)
+  val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock, feedState)
 
   Scaffold(
     floatingActionButton = { AppFab(appState, shell.todayHabits, shell.callbacks) },
@@ -64,7 +64,7 @@ internal fun VibitsAppScaffold(
       today = shell.today,
       prewarmInputs = shell.prewarmInputs,
       callbacks = shell.callbacks,
-      feedListState = shell.feedListState,
+      feedState = shell.feedState,
       dateFormatter = shell.dateFormatter,
     )
   }
@@ -104,7 +104,7 @@ private fun ScaffoldContent(
   today: LocalDate,
   prewarmInputs: PrewarmInputs,
   callbacks: ScaffoldCallbacks,
-  feedListState: LazyListState,
+  feedState: FeedScreenState,
   dateFormatter: DateFormatter,
 ) {
   val selectedTab = appState.currentTimeRangeTab
@@ -146,7 +146,7 @@ private fun ScaffoldContent(
       onAppAction = features.app::send,
       dateFormatter = dateFormatter,
       dispatchMemos = features.memos::send,
-      feedListState = feedListState,
+      feedState = feedState,
       today = today,
       prewarmInputs = prewarmInputs,
       onTrackToday = callbacks.onOpenTodayEditor,
