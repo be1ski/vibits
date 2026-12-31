@@ -86,6 +86,75 @@ class TextChangeScenarioTest {
     }
 
   @Test
+  fun `when a load brings a newer list under the open settings then saving asks and leaves that list on the server`() =
+    runTest {
+      val settings = memo("memos/settings", "#habits/config\n\nRun | #habits/run\n").copy(createTime = Clock.System.now())
+      val server = FakeMemosServer(settings)
+      val (desktop, phone) = server.twoDevices()
+      val withSwim = settings.content + "Swim | #habits/swim\n"
+      val withRead = settings.content + "Read | #habits/read\n"
+      phone.memos.updateMemo(settings.name, withSwim)
+      phone.syncedMemos()
+      desktop.syncedMemos()
+      assertIs<SaveConfigMemoResult.Updated>(SaveHabitsConfigMemoUseCase(desktop.memos)(withRead, settings))
+
+      val question = desktop.questions().single()
+
+      assertEquals(withRead to withSwim, question.localMemo?.content to question.serverMemo?.content)
+      assertEquals(setOf(withSwim), server.memos.texts())
+    }
+
+  @Test
+  fun `when a load brings the first settings of today under the open settings then saving asks and leaves them on the server`() =
+    runTest {
+      val server = FakeMemosServer()
+      val (desktop, phone) = server.twoDevices()
+      val ofThePhone = phone.memos.createMemo("#habits/config\n\nSwim | #habits/swim\n")
+      phone.syncedMemos()
+      desktop.syncedMemos()
+      val withRead = "#habits/config\n\nRead | #habits/read\n"
+      assertIs<SaveConfigMemoResult.Updated>(SaveHabitsConfigMemoUseCase(desktop.memos)(withRead, openedMemo = null))
+
+      val question = desktop.questions().single()
+
+      assertEquals(withRead to ofThePhone.content, question.localMemo?.content to question.serverMemo?.content)
+      assertEquals(setOf(ofThePhone.content), server.memos.texts())
+    }
+
+  @Test
+  fun `when a load brings no change under the open settings then saving does not ask`() =
+    runTest {
+      val settings = memo("memos/settings", "#habits/config\n\nRun | #habits/run\n").copy(createTime = Clock.System.now())
+      val server = FakeMemosServer(settings)
+      val (desktop, _) = server.twoDevices()
+      desktop.syncedMemos()
+      val withRead = settings.content + "Read | #habits/read\n"
+      SaveHabitsConfigMemoUseCase(desktop.memos)(withRead, settings)
+
+      assertEquals(setOf(withRead), desktop.syncedMemos().texts())
+      assertEquals(setOf(withRead), server.memos.texts())
+    }
+
+  @Test
+  fun `when the settings are saved and opened anew and saved again before a sync then nothing is asked and the last list wins`() =
+    runTest {
+      val settings = memo("memos/settings", "#habits/config\n\nRun | #habits/run\n").copy(createTime = Clock.System.now())
+      val server = FakeMemosServer(settings)
+      val device = SyncDevice(server)
+      device.syncedMemos()
+      val saveSettings = SaveHabitsConfigMemoUseCase(device.memos)
+      val withSwim = settings.content + "Swim | #habits/swim\n"
+      val withRead = settings.content + "Read | #habits/read\n"
+      assertIs<SaveConfigMemoResult.Updated>(saveSettings(withSwim, device.memos.cachedMemos().single()))
+      val openedAnew = device.memos.cachedMemos().single()
+      assertEquals(withSwim, openedAnew.content)
+      saveSettings(withRead, openedAnew)
+
+      assertEquals(setOf(withRead), device.syncedMemos().texts())
+      assertEquals(setOf(withRead), server.memos.texts())
+    }
+
+  @Test
   fun `when the opened settings of yesterday are gone and the other device made some today then saving makes a new memo`() =
     runTest {
       val yesterday = Clock.System.now() - 1.days

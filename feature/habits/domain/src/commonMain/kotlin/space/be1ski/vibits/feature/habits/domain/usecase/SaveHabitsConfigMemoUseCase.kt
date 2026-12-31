@@ -26,15 +26,13 @@ class SaveHabitsConfigMemoUseCase(
     openedMemo: Memo?,
   ): SaveConfigMemoResult =
     runSuspendCatching {
-      val cachedMemos = memosRepository.cachedMemos()
       val memo =
         when {
-          openedMemo == null -> memoOfToday(cachedMemos)
+          // Not there at the opening, so the change was not made on its text: an empty base makes the sync ask.
+          openedMemo == null -> memoOfToday(memosRepository.cachedMemos())?.copy(content = "")
           // Midnight has passed since the opening: settings of today from another device are not what the user has changed.
           memoOfToday(listOf(openedMemo)) == null -> null
-          // Deleted on another device meanwhile: another memo would hide that from the user, a change of the opened one makes the sync ask.
-          cachedMemos.none { it.name == openedMemo.name } -> openedMemo
-          else -> memoOfToday(cachedMemos)
+          else -> openedMemo
         }
 
       if (memo != null) {

@@ -84,10 +84,8 @@ class HabitsMemoEffectHandler(
   private fun handleUpdateMemo(effect: HabitsEffect.UpdateMemo): Flow<HabitsAction> =
     actions {
       Log.d(TAG, "Updating habit memo: ${effect.openedMemo.name}")
-      runSuspendCatching {
-        val presentMemo = memosRepository.cachedMemos().find { it.name == effect.openedMemo.name }
-        memosRepository.updateMemo(presentMemo ?: effect.openedMemo, effect.content)
-      }.onSuccess { emit(HabitsAction.Response.MemoSaved(effect.saveId)) }
+      runSuspendCatching { memosRepository.updateMemo(effect.openedMemo, effect.content) }
+        .onSuccess { emit(HabitsAction.Response.MemoSaved(effect.saveId)) }
         .onFailure { error ->
           Log.e(TAG, "Failed to update habit memo", error)
           emit(HabitsAction.Response.MemoOperationFailed(effect.saveId, HabitsDialogError.NOT_SAVED))
