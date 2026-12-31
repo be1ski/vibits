@@ -344,7 +344,7 @@ class SavedDraftsUiTest {
     draftsTest(AppMode.ONLINE) { screen ->
       typeNewMemo(screen, "a half written memo")
       screen.fakes.repository.cachedMemosResult = emptyList()
-      screen.fakes.engine.performSyncResult = SyncResult.Error("no answer", exception = null, memos = null, conflicts = null)
+      screen.fakes.engine.performSyncResult = SyncResult.Error(exception = null, memos = null, conflicts = null)
 
       startNewProcess(screen, save(screen))
 

@@ -58,7 +58,7 @@ class MemosEffectHandlerTest {
       val syncEngine =
         FakeSyncEngine().apply {
           performSyncResult =
-            SyncResult.Error("boom", IllegalStateException("boom"), memos = null, conflicts = null)
+            SyncResult.Error(IllegalStateException("boom"), memos = null, conflicts = null)
         }
 
       val actions = createHandler(syncEngine = syncEngine)(MemosEffect.LoadRemoteMemos).toList()

@@ -284,7 +284,7 @@ class SettingsReducerTest {
     }
 
   @Test
-  fun `when ConfirmReset then keeps the confirmation, stops a connection check and emits ResetApp`() =
+  fun `when ConfirmReset then keeps the confirmation and stops a connection check and emits ResetApp`() =
     settingsReducer.test(resetConfirmation.copy(resetFailed = true, isValidating = true)) {
       send(SettingsAction.Reset.ConfirmReset)
 
@@ -293,7 +293,7 @@ class SettingsReducerTest {
     }
 
   @Test
-  fun `when ConfirmResetWithMemos then keeps the confirmation, stops a connection check and emits ResetAppWithMemos`() =
+  fun `when ConfirmResetWithMemos then keeps the confirmation and stops a connection check and emits ResetAppWithMemos`() =
     settingsReducer.test(resetConfirmation.copy(resetFailed = true, isValidating = true)) {
       send(SettingsAction.Reset.ConfirmResetWithMemos)
 
