@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.memos.presentation.view
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -147,7 +148,7 @@ class FeedScreenUiTest {
         dateFormatter = rememberDateFormatter(),
         activeFilter = filter,
         callbacks = FeedCallbacks(onRefresh = {}),
-        listState = listState,
+        state = remember { FeedScreenState(listState) },
       )
     }
     waitForIdle()
