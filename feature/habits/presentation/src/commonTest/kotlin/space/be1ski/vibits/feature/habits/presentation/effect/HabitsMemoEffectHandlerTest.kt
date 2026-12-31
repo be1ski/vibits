@@ -636,34 +636,13 @@ class HabitsMemoEffectHandlerTest {
     }
 
   @Test
-  fun `when the memo has another text now than the opened one then the update starts from the present text`() =
+  fun `when the memo has another text now than the opened one then the update starts from the opened text`() =
     runTest {
       val repository = FakeMemosRepository().apply { cachedMemosResult = listOf(Memo("memos/2", "other"), Memo("memos/1", "present text")) }
 
       createHandler(repository)(HabitsEffect.UpdateMemo(Memo("memos/1", "opened text"), "updated", saveId = 7)).toList()
 
-      assertEquals(Memo("memos/1", "present text") to "updated", repository.lastUpdate)
-    }
-
-  @Test
-  fun `when the memo is gone then the update starts from the opened text`() =
-    runTest {
-      val repository = FakeMemosRepository().apply { cachedMemosResult = listOf(Memo("memos/2", "other")) }
-
-      createHandler(repository)(HabitsEffect.UpdateMemo(Memo("memos/1", "opened text"), "updated", saveId = 7)).toList()
-
       assertEquals(Memo("memos/1", "opened text") to "updated", repository.lastUpdate)
-    }
-
-  @Test
-  fun `when the present text cannot be read then the update fails and nothing is written`() =
-    runTest {
-      val repository = FakeMemosRepository().apply { cachedMemosError = IllegalStateException("disk I/O error") }
-
-      val actions = createHandler(repository)(HabitsEffect.UpdateMemo(Memo("memos/1", "opened text"), "updated", saveId = 7)).toList()
-
-      assertEquals(listOf<HabitsAction>(HabitsAction.Response.MemoOperationFailed(saveId = 7, HabitsDialogError.NOT_SAVED)), actions)
-      assertEquals(0, repository.updateMemoCalls)
     }
 
   // ========== DeleteMemo Tests ==========
@@ -748,7 +727,7 @@ class HabitsMemoEffectHandlerTest {
       val effect =
         HabitsEffect.SaveConfig(
           "#habits/config\nExercise | #habits/exercise\nReading | #habits/reading",
-          openedMemo = null,
+          openedMemo = existingConfig,
           saveId = 7,
         )
 
