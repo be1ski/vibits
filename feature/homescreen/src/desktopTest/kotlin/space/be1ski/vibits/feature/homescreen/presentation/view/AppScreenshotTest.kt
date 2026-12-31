@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.Month
@@ -658,6 +659,19 @@ class AppScreenshotTest {
           editToken = "test-token-123",
         ),
     )
+
+  @Test
+  fun `when settings open on a phone in Russian then captures online settings`() =
+    withLocale("ru") {
+      runDesktopComposeUiTest(width = 448, height = 997) {
+        captureApp(
+          name = "app_settings_phone",
+          appState = habitsAppState(),
+          settingsState = SettingsState(isOpen = true, appMode = AppMode.ONLINE, appDetails = androidAppDetails),
+          wideLayout = false,
+        )
+      }
+    }
 
   @Test
   fun `when settings open in demo mode then captures demo settings`() =
