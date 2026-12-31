@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.atStartOfDayIn
 import space.be1ski.vibits.core.platform.logging.LogLevel
@@ -25,6 +24,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
+import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -48,7 +48,7 @@ class HabitsMemoEffectHandlerTest {
   @Test
   fun `when SaveDailyMarks creates new memo then emits MemoSaved`() =
     runTest {
-      val repository = StatefulRepository()
+      val repository = FakeStatefulMemosRepository()
 
       val actions = createHandler(repository)(confirmedSave("#habits/exercise" to true)).toList()
 
@@ -75,8 +75,8 @@ class HabitsMemoEffectHandlerTest {
       val actions = createHandler(repository)(confirmedSave("#habits/gym" to false)).toList()
 
       assertEquals(listOf<HabitsAction>(HabitsAction.Response.MemoSaved(saveId = 7)), actions)
-      assertEquals("#habits/daily 2026-01-30\n\n", repository.memos[0].content)
-      assertEquals("#habits/daily 2026-01-30\n\n#habits/read\n", repository.memos[1].content)
+      assertEquals("#habits/daily 2026-01-30\n\n", repository.memo("memos/1").content)
+      assertEquals("#habits/daily 2026-01-30\n\n#habits/read\n", repository.memo("memos/2").content)
     }
 
   @Test
@@ -94,22 +94,22 @@ class HabitsMemoEffectHandlerTest {
         listOf(HabitsAction.Response.DayPartlySaved, HabitsAction.Response.MemoOperationFailed(saveId = 1, HabitsDialogError.NOT_SAVED)),
         actions,
       )
-      assertEquals("#habits/daily 2026-01-30\n\n", repository.memos[0].content)
+      assertEquals("#habits/daily 2026-01-30\n\n", repository.memo("memos/1").content)
       assertEquals(HabitsDialogError.NOT_SAVED, failed.dialogError)
       assertTrue(failed.isEditorOpen)
 
       repository.failingUpdate = null
       handler.play(failed, HabitsAction.Editor.ConfirmEditor)
 
-      assertEquals("#habits/daily 2026-01-30\n\n", repository.memos[0].content)
-      assertEquals("#habits/daily 2026-01-30\n\n#habits/read\n", repository.memos[1].content)
+      assertEquals("#habits/daily 2026-01-30\n\n", repository.memo("memos/1").content)
+      assertEquals("#habits/daily 2026-01-30\n\n#habits/read\n", repository.memo("memos/2").content)
     }
 
   @Test
   fun `when a day is opened from its second memo and deleted then the first memo stays`() =
     runTest {
       val repository = repositoryWithGymInTwoMemos()
-      val opened = assertNotNull(openDayAction(emptyList(), date, repository.memos.toList(), clickedMemo = repository.memos[1]))
+      val opened = assertNotNull(openDayAction(emptyList(), date, repository.memos, clickedMemo = repository.memo("memos/2")))
 
       createHandler(repository).play(HabitsState(), opened, HabitsAction.Editor.RequestDelete, HabitsAction.Editor.ConfirmDelete)
 
@@ -121,9 +121,7 @@ class HabitsMemoEffectHandlerTest {
   fun `when SaveDailyMarks removes the last mark then emits MemoSaved`() =
     runTest {
       val repository =
-        StatefulRepository().apply {
-          memos.add(Memo(name = "memos/1", content = "#habits/daily 2026-01-30\n\n#habits/exercise\n"))
-        }
+        FakeStatefulMemosRepository(Memo(name = "memos/1", content = "#habits/daily 2026-01-30\n\n#habits/exercise\n"))
 
       val actions = createHandler(repository)(confirmedSave("#habits/exercise" to false)).toList()
 
@@ -156,7 +154,7 @@ class HabitsMemoEffectHandlerTest {
       Log.clear()
       val marks = mapOf("#habits/exercise" to true, "#habits/reading" to true)
 
-      createHandler(StatefulRepository())(HabitsEffect.SaveDailyMarks(date, marks, isDeleteConfirmed = true, saveId = 7)).toList()
+      createHandler(FakeStatefulMemosRepository())(HabitsEffect.SaveDailyMarks(date, marks, isDeleteConfirmed = true, saveId = 7)).toList()
 
       val log = Log.export()
       assertTrue("Saving marks for 2026-01-30: 2" in log, log)
@@ -183,7 +181,7 @@ class HabitsMemoEffectHandlerTest {
   @Test
   fun `when single toggle is confirmed twice then the mark stays set`() =
     runTest {
-      val repository = StatefulRepository()
+      val repository = FakeStatefulMemosRepository()
       val handler = createHandler(repository)
       val day =
         ContributionDay(
@@ -216,7 +214,7 @@ class HabitsMemoEffectHandlerTest {
       val repository = repositoryWithGymAndRead()
       val handler = createHandler(repository)
       val unchecked = handler.play(HabitsState(), openDay(repository), HabitsAction.Editor.ToggleHabit("#habits/gym", false))
-      repository.memos.removeAt(1)
+      repository.deleteMemo(repository.memo("memos/2"))
 
       val asked = handler.play(unchecked, HabitsAction.Editor.ConfirmEditor)
 
@@ -226,7 +224,7 @@ class HabitsMemoEffectHandlerTest {
 
       val confirmed = handler.play(asked, HabitsAction.Editor.ConfirmDelete)
 
-      assertEquals(emptyList(), repository.memos.toList())
+      assertEquals(emptyList(), repository.memos)
       assertFalse(confirmed.isEditorOpen)
     }
 
@@ -269,7 +267,7 @@ class HabitsMemoEffectHandlerTest {
 
       handler.play(asked, HabitsAction.Editor.ConfirmDelete)
 
-      assertEquals(emptyList(), repository.memos.toList())
+      assertEquals(emptyList(), repository.memos)
     }
 
   @Test
@@ -314,8 +312,8 @@ class HabitsMemoEffectHandlerTest {
       repository.failingUpdate = null
       val saved = handler.play(failed, HabitsAction.Editor.ToggleHabit("#habits/gym", true), HabitsAction.Editor.ConfirmEditor)
 
-      assertEquals("#habits/daily 2026-01-30\n\n#habits/gym\n", repository.memos[0].content)
-      assertEquals("#habits/daily 2026-01-30\n\n", repository.memos[1].content)
+      assertEquals("#habits/daily 2026-01-30\n\n#habits/gym\n", repository.memo("memos/1").content)
+      assertEquals("#habits/daily 2026-01-30\n\n", repository.memo("memos/2").content)
       assertFalse(saved.isEditorOpen)
     }
 
@@ -324,7 +322,7 @@ class HabitsMemoEffectHandlerTest {
     runTest {
       val repository = repositoryWithGymAndRead().apply { failingUpdate = "memos/2" }
       val handler = createHandler(repository)
-      val opened = assertNotNull(openDayAction(gymReadAndWater, date, repository.memos.toList(), clickedMemo = null))
+      val opened = assertNotNull(openDayAction(gymReadAndWater, date, repository.memos, clickedMemo = null))
       val unchecked =
         handler.play(
           HabitsState(),
@@ -332,15 +330,15 @@ class HabitsMemoEffectHandlerTest {
           HabitsAction.Editor.ToggleHabit("#habits/gym", false),
           HabitsAction.Editor.ToggleHabit("#habits/read", false),
         )
-      repository.updateMemo(repository.memos[0], "#habits/daily 2026-01-30\n\n#habits/gym\n#habits/water\n")
+      repository.updateMemo(repository.memo("memos/1"), "#habits/daily 2026-01-30\n\n#habits/gym\n#habits/water\n")
       val failed = handler.play(unchecked, HabitsAction.Editor.ConfirmEditor)
       assertEquals(HabitsDialogError.NOT_SAVED, failed.dialogError)
 
       repository.failingUpdate = null
       val saved = handler.play(failed, HabitsAction.Editor.ConfirmEditor)
 
-      assertEquals("#habits/daily 2026-01-30\n\n#habits/water\n", repository.memos[0].content)
-      assertEquals("#habits/daily 2026-01-30\n\n", repository.memos[1].content)
+      assertEquals("#habits/daily 2026-01-30\n\n#habits/water\n", repository.memo("memos/1").content)
+      assertEquals("#habits/daily 2026-01-30\n\n", repository.memo("memos/2").content)
       assertFalse(saved.isEditorOpen)
     }
 
@@ -350,7 +348,7 @@ class HabitsMemoEffectHandlerTest {
       val repository = repositoryWithGymAndRead()
       val handler = createHandler(repository)
       val unchecked = handler.play(HabitsState(), openDay(repository), HabitsAction.Editor.ToggleHabit("#habits/gym", false))
-      repository.updateMemo(repository.memos[1], "#habits/daily 2026-01-30\n\n#habits/gym\n#habits/read\n")
+      repository.updateMemo(repository.memo("memos/2"), "#habits/daily 2026-01-30\n\n#habits/gym\n#habits/read\n")
       repository.failingUpdate = "memos/2"
       val failed = handler.play(unchecked, HabitsAction.Editor.ConfirmEditor)
       assertEquals(HabitsDialogError.NOT_SAVED, failed.dialogError)
@@ -358,8 +356,8 @@ class HabitsMemoEffectHandlerTest {
       repository.failingUpdate = null
       val saved = handler.play(failed, HabitsAction.Editor.ConfirmEditor)
 
-      assertEquals("#habits/daily 2026-01-30\n\n", repository.memos[0].content)
-      assertEquals("#habits/daily 2026-01-30\n\n#habits/read\n", repository.memos[1].content)
+      assertEquals("#habits/daily 2026-01-30\n\n", repository.memo("memos/1").content)
+      assertEquals("#habits/daily 2026-01-30\n\n#habits/read\n", repository.memo("memos/2").content)
       assertFalse(saved.isEditorOpen)
     }
 
@@ -389,9 +387,9 @@ class HabitsMemoEffectHandlerTest {
   fun `when the answer for a closed day arrives after Delete of another day then that memo is deleted`() =
     runTest {
       val repository =
-        repositoryWithGym().apply { memos.add(Memo(name = "memos/2", content = "#habits/daily 2026-01-31\n\n#habits/read\n")) }
+        repositoryWithGym().apply { createMemo("#habits/daily 2026-01-31\n\n#habits/read\n") }
       val handler = createHandler(repository)
-      val nextDay = assertNotNull(openDayAction(emptyList(), LocalDate(2026, 1, 31), repository.memos.toList(), clickedMemo = null))
+      val nextDay = assertNotNull(openDayAction(emptyList(), LocalDate(2026, 1, 31), repository.memos, clickedMemo = null))
       val unchecked = handler.play(HabitsState(), openDay(repository), HabitsAction.Editor.ToggleHabit("#habits/gym", false))
       val saving = habitsReducer.invoke(HabitsAction.Editor.ConfirmEditor, unchecked)
       val asked = handler.play(saving.state, HabitsAction.Editor.CloseEditor, nextDay, HabitsAction.Editor.RequestDelete)
@@ -407,10 +405,10 @@ class HabitsMemoEffectHandlerTest {
   fun `when a memo with a habit clicked on and off arrives under the editor then the habit stays marked in it`() =
     runTest {
       listOf("#habits/daily 2026-01-30\n\n#habits/gym\n#habits/read\n", "#habits/daily 2026-01-30\n\n#habits/gym\n").forEach { arrived ->
-        val repository = StatefulRepository()
+        val repository = FakeStatefulMemosRepository()
         val handler = createHandler(repository)
         val clicked = handler.play(HabitsState(), openDayWithoutMemo(), toggleGym(true), toggleGym(false))
-        repository.memos.add(Memo(name = "memos/1", content = arrived))
+        repository.createMemo(arrived)
 
         val saved = handler.play(clicked, HabitsAction.Editor.ConfirmEditor)
 
@@ -425,7 +423,7 @@ class HabitsMemoEffectHandlerTest {
     runTest {
       val repository = repositoryWithGym()
       val handler = createHandler(repository)
-      val opened = assertNotNull(openDayAction(gymReadAndWater, date, repository.memos.toList(), clickedMemo = null))
+      val opened = assertNotNull(openDayAction(gymReadAndWater, date, repository.memos, clickedMemo = null))
       val clicks = listOf(true, false).map { HabitsAction.Editor.ToggleHabit("#habits/read", it) }
       val clicked = handler.play(HabitsState(), opened, *clicks.toTypedArray())
       repository.updateMemo(repository.memos.single(), "#habits/daily 2026-01-30\n\n#habits/gym\n#habits/read\n")
@@ -439,27 +437,27 @@ class HabitsMemoEffectHandlerTest {
   @Test
   fun `when a mark set by a partly failed save is cleared again then the next save removes it`() =
     runTest {
-      val repository = StatefulRepository().apply { failingUpdate = "memos/2" }
+      val repository = FakeStatefulMemosRepository().apply { failingUpdate = "memos/2" }
       listOf("water", "read").forEach { repository.createMemo("#habits/daily 2026-01-30\n\n#habits/$it\n") }
       val handler = createHandler(repository)
-      val opened = assertNotNull(openDayAction(gymReadAndWater, date, repository.memos.toList(), clickedMemo = null))
+      val opened = assertNotNull(openDayAction(gymReadAndWater, date, repository.memos, clickedMemo = null))
       val clearedRead = HabitsAction.Editor.ToggleHabit("#habits/read", false)
       val failed = handler.play(HabitsState(), opened, toggleGym(true), clearedRead, HabitsAction.Editor.ConfirmEditor)
       assertEquals(HabitsDialogError.NOT_SAVED, failed.dialogError)
-      assertEquals("#habits/daily 2026-01-30\n\n#habits/water\n#habits/gym\n", repository.memos[0].content)
+      assertEquals("#habits/daily 2026-01-30\n\n#habits/water\n#habits/gym\n", repository.memo("memos/1").content)
 
       repository.failingUpdate = null
       val saved = handler.play(failed, toggleGym(false), HabitsAction.Editor.ConfirmEditor)
 
-      assertEquals("#habits/daily 2026-01-30\n\n#habits/water\n", repository.memos[0].content)
-      assertEquals("#habits/daily 2026-01-30\n\n", repository.memos[1].content)
+      assertEquals("#habits/daily 2026-01-30\n\n#habits/water\n", repository.memo("memos/1").content)
+      assertEquals("#habits/daily 2026-01-30\n\n", repository.memo("memos/2").content)
       assertFalse(saved.isEditorOpen || saved.isSaving)
     }
 
   @Test
   fun `when a habit is clicked on and off on a day that is still empty then Save shows the message and the editor stays open`() =
     runTest {
-      val repository = StatefulRepository()
+      val repository = FakeStatefulMemosRepository()
 
       val saved =
         createHandler(repository).play(
@@ -472,16 +470,16 @@ class HabitsMemoEffectHandlerTest {
 
       assertEquals(HabitsDialogError.NOTHING_SELECTED, saved.dialogError)
       assertTrue(saved.isEditorOpen && !saved.isSaving)
-      assertEquals(emptyList(), repository.memos.toList())
+      assertEquals(emptyList(), repository.memos)
     }
 
   @Test
   fun `when the clicked habit has arrived with a sync on a day opened without a memo then Save closes the editor`() =
     runTest {
-      val repository = StatefulRepository()
+      val repository = FakeStatefulMemosRepository()
       val handler = createHandler(repository)
       val clicked = handler.play(HabitsState(), openDayWithoutMemo(), toggleGym(true))
-      repository.memos.add(Memo(name = "memos/1", content = "#habits/daily 2026-01-30\n\n#habits/gym\n"))
+      repository.createMemo("#habits/daily 2026-01-30\n\n#habits/gym\n")
 
       val saved = handler.play(clicked, HabitsAction.Editor.ConfirmEditor)
 
@@ -500,23 +498,20 @@ class HabitsMemoEffectHandlerTest {
     action: HabitsAction,
   ): HabitsState = habitsReducer.invoke(action, state).state
 
+  private val gymMemo = Memo(name = "memos/1", content = "#habits/daily 2026-01-30\n\n#habits/gym\n")
+
   private fun repositoryWithGymAndRead() =
-    repositoryWithGym().apply {
-      memos.add(Memo(name = "memos/2", content = "#habits/daily 2026-01-30\n\n#habits/read\n"))
-    }
+    FakeStatefulMemosRepository(gymMemo, Memo(name = "memos/2", content = "#habits/daily 2026-01-30\n\n#habits/read\n"))
 
   private fun repositoryWithGymInTwoMemos() =
-    repositoryWithGym().apply {
-      memos.add(Memo(name = "memos/2", content = "#habits/daily 2026-01-30\n\n#habits/gym\n#habits/read\n"))
-    }
+    FakeStatefulMemosRepository(gymMemo, Memo(name = "memos/2", content = "#habits/daily 2026-01-30\n\n#habits/gym\n#habits/read\n"))
 
-  private fun repositoryWithGym() =
-    StatefulRepository().apply {
-      memos.add(Memo(name = "memos/1", content = "#habits/daily 2026-01-30\n\n#habits/gym\n"))
-    }
+  private fun repositoryWithGym() = FakeStatefulMemosRepository(gymMemo)
 
-  private fun openDay(repository: StatefulRepository): HabitsAction.Editor.OpenEditor =
-    assertNotNull(openDayAction(emptyList(), date, repository.memos.toList(), clickedMemo = null))
+  private fun FakeStatefulMemosRepository.memo(name: String): Memo = memos.single { it.name == name }
+
+  private fun openDay(repository: FakeStatefulMemosRepository): HabitsAction.Editor.OpenEditor =
+    assertNotNull(openDayAction(emptyList(), date, repository.memos, clickedMemo = null))
 
   private val gymReadAndWater =
     listOf(HabitsConfigEntry(date, listOf("gym", "read", "water").map { HabitConfig("#habits/$it", it) }, Memo(name = "memos/config")))
@@ -524,7 +519,7 @@ class HabitsMemoEffectHandlerTest {
   private fun openDayWithoutMemo(): HabitsAction.Editor.OpenEditor =
     assertNotNull(openDayAction(gymReadAndWater, date, emptyList(), clickedMemo = null))
 
-  private fun uncheckGymAndSave(repository: StatefulRepository): Array<HabitsAction> =
+  private fun uncheckGymAndSave(repository: FakeStatefulMemosRepository): Array<HabitsAction> =
     arrayOf(openDay(repository), HabitsAction.Editor.ToggleHabit("#habits/gym", false), HabitsAction.Editor.ConfirmEditor)
 
   /** Sends [actions] one after another; the writes each of them asks for run and answer before the next one. */
@@ -768,7 +763,7 @@ class HabitsMemoEffectHandlerTest {
   @Test
   fun `when two configs are saved at the same time then they make one memo with the later list`() =
     runTest {
-      val repository = StatefulRepository()
+      val repository = FakeStatefulMemosRepository()
       val handler = createHandler(repository)
 
       listOf("Gym | #habits/gym", "Read | #habits/read").forEachIndexed { index, habit ->
@@ -849,41 +844,4 @@ class HabitsMemoEffectHandlerTest {
         handler(HabitsEffect.DeleteMemo(Memo("memos/1", "opened text"), saveId = 7)).toList()
       }
     }
-
-  // ========== Helper Classes ==========
-
-  private class StatefulRepository : MemosRepository {
-    val memos = mutableListOf<Memo>()
-    var failingUpdate: String? = null
-    var failingDelete: String? = null
-    private var nextId = 1
-
-    /** Suspends after the snapshot, so that writes without a lock overlap. */
-    override suspend fun cachedMemos(): List<Memo> = memos.toList().also { yield() }
-
-    override suspend fun listMemos(): List<Memo> = memos.toList()
-
-    override suspend fun createMemo(content: String): Memo {
-      val memo = Memo(name = "memos/${nextId++}", content = content, createTime = Clock.System.now())
-      memos.add(memo)
-      return memo
-    }
-
-    override suspend fun updateMemo(
-      memo: Memo,
-      content: String,
-    ): Memo {
-      if (memo.name == failingUpdate) error("Disk full")
-      val index = memos.indexOfFirst { it.name == memo.name }
-      val updated = memos[index].copy(content = content)
-      memos[index] = updated
-      return updated
-    }
-
-    override suspend fun deleteMemo(memo: Memo): String {
-      if (memo.name == failingDelete) error("Disk full")
-      memos.removeAll { it.name == memo.name }
-      return memo.name
-    }
-  }
 }

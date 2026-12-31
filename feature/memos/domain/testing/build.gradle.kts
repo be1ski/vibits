@@ -7,6 +7,7 @@ kotlin {
     commonMain {
       dependencies {
         api(projects.feature.memos.domain)
+        implementation(libs.kotlinx.coroutines.core)
       }
     }
   }

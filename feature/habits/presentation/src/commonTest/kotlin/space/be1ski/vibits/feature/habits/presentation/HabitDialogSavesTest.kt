@@ -23,6 +23,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsDialogError
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
+import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -194,7 +195,7 @@ class HabitDialogSavesTest {
       second = listOf(openTodaysFromFeed, HabitsAction.ConfigDelete.RequestDeleteConfig, HabitsAction.ConfigDelete.ConfirmDeleteConfig),
       writes = listOf("update memos/today: $weights", "delete memos/today"),
     ) {
-      assertEquals(stored, repository.memos.toList())
+      assertEquals(stored, repository.memos)
     }
 
   @Test
@@ -212,7 +213,7 @@ class HabitDialogSavesTest {
         ),
       writes = listOf("update memos/today: $weights", "update memos/today: $lifting"),
     ) {
-      assertEquals("#habits/config\n\n${lifting.replace(", ", "\n")}\n", repository.memos.last().content)
+      assertEquals("#habits/config\n\n${lifting.replace(", ", "\n")}\n", repository.memos.first { it.name == "memos/today" }.content)
     }
 
   @Test
@@ -237,7 +238,7 @@ class HabitDialogSavesTest {
       second = dayDelete,
       writes = listOf("update memos/monday: #habits/gym, #habits/read", "delete memos/monday"),
     ) {
-      assertEquals(listOf(configMemo, gymOnTuesday), repository.memos.toList())
+      assertEquals(listOf(configMemo, gymOnTuesday), repository.memos)
     }
 
   /** The first save is still reading when the dialog of the second one sends its write. */
@@ -457,7 +458,7 @@ class HabitDialogSavesTest {
       repository.answer()
 
       assertTrue(!state.showConfigDialog && state.editingHabits.isEmpty(), "$state")
-      assertTrue(configMemo !in repository.memos)
+      assertTrue(repository.memos.none { it.name == configMemo.name })
     }
 
   @Test
@@ -520,7 +521,7 @@ class HabitDialogSavesTest {
     private val memos: List<Memo>,
   ) {
     var refreshes = 0
-    val repository = GatedRepository(memos, ::runCurrent)
+    val repository = GatedRepository(FakeStatefulMemosRepository(*memos.toTypedArray()), ::runCurrent)
     private val feature =
       createHabitsFeature(
         HabitsDependencies(
@@ -540,15 +541,15 @@ class HabitDialogSavesTest {
 
     fun runCurrent() = scope.runCurrent()
 
-    fun newConfigs(): List<String> = repository.memos.filter { it !in memos }.map { it.content }
+    fun newConfigs(): List<String> = repository.memos.filter { memo -> memos.none { it.name == memo.name } }.map { it.content }
   }
 
   /** Each write waits for [answer] or [fail], the oldest one first. */
   private class GatedRepository(
-    stored: List<Memo>,
+    private val store: FakeStatefulMemosRepository,
     private val runCurrent: () -> Unit,
-  ) : MemosRepository {
-    val memos = stored.toMutableList()
+  ) : MemosRepository by store {
+    val memos: List<Memo> get() = store.memos
 
     /** What was written, in the order in which the writes began. */
     val log = mutableListOf<String>()
@@ -578,14 +579,12 @@ class HabitDialogSavesTest {
       val gate = readGate
       readGate = null
       gate?.await()
-      return memos.toList()
+      return store.cachedMemos()
     }
-
-    override suspend fun listMemos(): List<Memo> = memos.toList()
 
     override suspend fun createMemo(content: String): Memo {
       awaitAnswer("create: ${linesOf(content)}")
-      return Memo("memos/new${memos.size}", content, createTime = Clock.System.now()).also { memos += it }
+      return store.createMemo(content)
     }
 
     override suspend fun updateMemo(
@@ -593,17 +592,12 @@ class HabitDialogSavesTest {
       content: String,
     ): Memo {
       awaitAnswer("update ${memo.name}: ${linesOf(content)}")
-      val updated = memo.copy(content = content)
-      // A memo that is gone comes back, as in the local store.
-      if (memos.none { it.name == memo.name }) memos += updated
-      memos[memos.indexOfFirst { it.name == memo.name }] = updated
-      return updated
+      return store.updateMemo(memo, content)
     }
 
     override suspend fun deleteMemo(memo: Memo): String {
       awaitAnswer("delete ${memo.name}")
-      memos.removeAll { it.name == memo.name }
-      return memo.name
+      return store.deleteMemo(memo)
     }
 
     private fun linesOf(content: String) =

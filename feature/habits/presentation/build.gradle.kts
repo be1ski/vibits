@@ -8,7 +8,6 @@ kotlin {
       dependencies {
         implementation(projects.feature.habits.domain)
         implementation(projects.feature.memos.domain)
-        implementation(libs.compose.material)
         implementation(libs.kotlinx.datetime)
       }
     }
