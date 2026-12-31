@@ -236,7 +236,7 @@ class ReloadOnReturnUiTest {
     }
   }
 
-  private class ReturnScreen(
+  internal class ReturnScreen(
     mode: AppMode,
   ) {
     val fakes = AppFakes(mode)
