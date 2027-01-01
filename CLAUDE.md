@@ -23,6 +23,8 @@ feature/{auth, changelog, habits, homescreen,  — where needed: domain/ → dat
          memos, mode, onboarding, settings, sync}
 app/{android, desktop, ios, web}               — entry points
 build-logic/                                   — convention plugins (vibits.kmp.*, vibits.checks.*)
+contract/                                      — types and rules shared by app and server
+server/                                        — HTTP server between clients and Memos
 ```
 
 Feature layout: `domain/model/`, `domain/usecase/`, `domain/repository/` → `data/` (repos, DTOs) → `presentation/{action,state,effect,reducer,view}/` → `di/`. Reference: `feature/habits/`.
@@ -34,6 +36,8 @@ Feature layout: `domain/model/`, `domain/usecase/`, `domain/repository/` → `da
 - `feature/data` → core + own domain + other features' domain
 - `feature/presentation` → core + own domain + other features' domain
 - Cross-feature data/presentation deps **forbidden** in `commonMain`. `homescreen` exempt (DI coordinator).
+- `:contract` → external libs only; `:server` → `:contract` + external libs only
+- App and server share only `:contract` (types and the rules on them); the server's Memos formats live in `:server` only
 
 ## Package Placement
 
@@ -101,4 +105,5 @@ Actions split into sealed subtypes (one per sub-reducer). Sub-reducers are `inte
 - Commit messages: imperative, concise, English. No claude.ai session links.
 - PR titles: English only. Descriptions: brief summary + changes bullets, no bloat.
 - Release: `gh workflow run Release -f bump=minor` builds a draft; publishing the draft updates the site, Homebrew and Firebase
+- Server release: the tag `server-vX.Y.Z` builds the server image, no GitHub Release
 - Do not commit tokens or secrets. Logs must not include auth tokens.

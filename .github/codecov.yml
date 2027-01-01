@@ -8,6 +8,20 @@ coverage:
       default:
         target: 93%
 
+# Each upload of ci.yml keeps only its own paths. A check that did not run counts with its last coverage.
+flags:
+  app:
+    paths:
+      - app/
+      - core/
+      - feature/
+    carryforward: true
+  server:
+    paths:
+      - contract/
+      - server/
+    carryforward: true
+
 # Single source of truth for coverage exclusions
 # These match the patterns previously in kover config
 ignore:
