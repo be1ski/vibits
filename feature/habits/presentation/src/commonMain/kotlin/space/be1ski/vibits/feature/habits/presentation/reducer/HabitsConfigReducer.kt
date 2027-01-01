@@ -75,17 +75,12 @@ internal fun configReducer(
 private fun HabitsState.withOpenedConfig(action: HabitsAction.Config.OpenConfigDialog): HabitsState {
   val newest = action.journal.lists.lastOrNull()
   val shown = (action.list ?: newest)?.habits.orEmpty()
+  val rows = shown.toHabitConfigs().mapIndexed { index, habit -> EditableHabit("habit_$index", habit.tag, habit.label, habit.color) }
   val opened =
     copy(
       dialogOwner = action.owner,
       showConfigDialog = true,
-      editingHabits =
-        shown.toHabitConfigs().mapIndexed {
-          index,
-          habit,
-          ->
-          EditableHabit("habit_$index", habit.tag, habit.label, habit.color)
-        },
+      editingHabits = rows,
       openedList = action.list,
       newestList = newest,
       // A list without a time, or one that a read has just taken away, is not in the journal.
@@ -117,7 +112,8 @@ internal fun HabitsState.saveNow(
 /** A habit keeps its id, also when it is renamed. */
 internal fun HabitsState.habitsToSave(): List<Habit> {
   val taken = takenHabitIds.toMutableSet()
-  return editingHabits.map { it.copy(label = singleLineLabel(it.label)) }.filter { it.label.isNotEmpty() }.map { row ->
-    Habit(id = row.id ?: newHabitId(row.label, taken).also(taken::add), label = row.label, color = formatHexColor(row.color))
-  }
+  return editingHabits
+    .map { it.copy(label = singleLineLabel(it.label)) }
+    .filter { it.label.isNotEmpty() }
+    .map { Habit(id = it.id ?: newHabitId(it.label, taken).also(taken::add), label = it.label, color = formatHexColor(it.color)) }
 }

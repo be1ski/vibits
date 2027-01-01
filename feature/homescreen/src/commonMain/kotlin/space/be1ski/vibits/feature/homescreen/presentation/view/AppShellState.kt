@@ -36,7 +36,6 @@ internal class AppShellState(
   val today: LocalDate,
   val dateFormatter: DateFormatter,
   val todayHabits: TodayHabits,
-  /** Whose journal the screens show. */
   val owner: String?,
   val activityRange: ActivityRange,
   val prewarmInputs: PrewarmInputs,

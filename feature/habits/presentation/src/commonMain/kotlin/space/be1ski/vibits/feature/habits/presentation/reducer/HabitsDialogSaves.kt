@@ -5,10 +5,7 @@ import space.be1ski.vibits.core.elm.ReducerContext
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 
-/**
- * Sends [change] to the journal that the open dialog shows. The dialog, as it stands in [dialog], waits for the answer.
- * From then on no list of habits counts as unchanged: a save that failed can have been stored.
- */
+/** Sends [change] to the journal that the open dialog shows. The dialog, as it stands in [dialog], waits for the answer. */
 internal fun ReducerContext<HabitsState, HabitsEffect, Nothing>.send(
   change: Command,
   dialog: HabitsState,
