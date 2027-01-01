@@ -17,6 +17,7 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -34,8 +35,12 @@ import space.be1ski.vibits.contract.encodeAnswer
 import space.be1ski.vibits.contract.status
 import java.security.MessageDigest
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 private const val BEARER = "Bearer "
+
+/** Together with [REQUEST_LIMIT] less than the 40 seconds after which a sender repeats: a late command could undo a newer one. */
+private val BODY_LIMIT = 5.seconds
 private val BARE_WORDS = setOf("true", "false", "null")
 
 /** Who may ask: the names of the keys by the SHA-256 of each key, and the web origins whose pages may read an answer. */
@@ -70,7 +75,7 @@ internal fun Application.door(
     val answer =
       when {
         request.httpMethod == HttpMethod.Post && path == COMMANDS_PATH -> {
-          val command = commandOf(call.receive(), line)
+          val command = commandOf(call, line)
           parameters(request.queryString(), names = emptySet())
           Json.encodeAnswer(carryOut(keyName, command))
         }
@@ -145,10 +150,13 @@ private fun Clients.nameOfKey(request: ApplicationRequest): String? {
 internal fun sha256(text: String): String = MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray()).toHexString()
 
 /** The messages of the library quote the body. They go back to who sent it and nowhere else. */
-private fun commandOf(
-  body: ByteArray,
+private suspend fun commandOf(
+  call: ApplicationCall,
   line: RequestLine,
 ): Command {
+  val body =
+    withTimeoutOrNull(BODY_LIMIT) { call.receive<ByteArray>() }
+      ?: throw Refusal(ApiError.Unavailable("The command did not arrive in time", "busy"))
   val command =
     try {
       val tree = Json.parseToJsonElement(body.decodeToString(throwOnInvalidSequence = true))

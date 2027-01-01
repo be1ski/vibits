@@ -32,6 +32,7 @@ import space.be1ski.vibits.contract.ReadAnswer
 import space.be1ski.vibits.contract.SetMarks
 import space.be1ski.vibits.contract.Thoughts
 import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -40,7 +41,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.TimeSource
 
 // Made by: key=$(openssl rand -hex 32); printf %s "$key" | openssl dgst -sha256
 private const val PHONE_KEY = "044889e610ca1a943d0651bba51d7604a65d71218aaca3e5108c6a99aed1ff0d"
@@ -280,6 +283,24 @@ class DoorTest {
   }
 
   @Test
+  fun `when a command does not arrive in time then it is refused and not carried out later`() {
+    val head = "POST $COMMANDS HTTP/1.1\r\nAuthorization: Bearer $PHONE_KEY\r\nContent-Length: ${PUT_THOUGHT.length}\r\n\r\n"
+    val next = "GET /api/v1/thoughts HTTP/1.1\r\nAuthorization: Bearer $PHONE_KEY\r\nConnection: close\r\n\r\n"
+    connected { socket ->
+      val answers = socket.getInputStream().bufferedReader()
+      val start = TimeSource.Monotonic.markNow()
+
+      socket.getOutputStream().write((head + PUT_THOUGHT.dropLast(1)).encodeToByteArray())
+      assertEquals("HTTP/1.1 503 Service Unavailable", answers.readLine())
+      assertTrue(start.elapsedNow() in 5.seconds..8.seconds, "${start.elapsedNow()}")
+
+      socket.getOutputStream().write((PUT_THOUGHT.takeLast(1) + next).encodeToByteArray())
+      assertTrue("HTTP/1.1 200 OK" in answers.readText())
+    }
+    assertEquals(emptyList(), carriedOut)
+  }
+
+  @Test
   fun `when a parameter is wrong then the request is invalid`() =
     testDoor {
       listOf(
@@ -483,40 +504,41 @@ class DoorTest {
       assertFalse(answer.headers.names().any { it.startsWith("Access-Control", ignoreCase = true) })
     }
 
-  /**
-   * Status and code of each answer when [requests] go over one connection to the engine of the server, as the client of the tests
-   * refuses to send some of them. Each gets an empty line at its end, a body too.
-   */
-  private fun exchange(vararg requests: String): List<String> {
-    val clients = Clients(mapOf(PHONE_DIGEST to "phone"), emptyList())
+  /** What [connected] has carried out. */
+  private val carriedOut = CopyOnWriteArrayList<Command>()
+
+  /** A connection to the engine of the server itself, as the client of the tests refuses to send some requests. */
+  private fun <T> connected(talk: (Socket) -> T): T {
+    val carryOut = { _: String, command: Command -> DeletedAnswer(carriedOut.add(command)) }
     val server =
       embeddedServer(CIO, port = 0, host = "127.0.0.1") {
-        door(clients, Clock.System, {}, carryOut = { _, _ -> DeletedAnswer(true) }, read = { Thoughts(emptyList()) })
+        door(Clients(mapOf(PHONE_DIGEST to "phone"), emptyList()), Clock.System, {}, carryOut, read = { Thoughts(emptyList()) })
       }.start()
     try {
-      val port =
-        runBlocking {
-          server.engine
-            .resolvedConnectors()
-            .single()
-            .port
-        }
-      val all =
-        Socket("127.0.0.1", port).use { socket ->
-          socket.soTimeout = 5_000
-          val last = requests.last() + "\r\nConnection: close"
-          val sent = (requests.dropLast(1) + last).joinToString("") { "$it\r\n\r\n" }
-          socket.getOutputStream().write(sent.encodeToByteArray())
-          socket.getInputStream().readBytes().decodeToString()
-        }
-      return all.split(Regex("(?=HTTP/1\\.1 )")).filter { it.isNotEmpty() }.map { answer ->
-        val (head, body) = answer.split("\r\n\r\n")
-        assertTrue("Cache-Control: no-store" in head, answer)
-        val error = if (body.isEmpty()) null else Json.parseToJsonElement(body).jsonObject["error"]
-        "${head.split(' ')[1]} ${error?.text("code") ?: "-"}"
+      val connector = runBlocking { server.engine.resolvedConnectors().single() }
+      return Socket("127.0.0.1", connector.port).use { socket ->
+        socket.soTimeout = 10_000
+        talk(socket)
       }
     } finally {
       server.stop(0, 0)
+    }
+  }
+
+  /** Status and code of each answer when [requests] go over one connection. Each gets an empty line at its end, a body too. */
+  private fun exchange(vararg requests: String): List<String> {
+    val last = requests.last() + "\r\nConnection: close"
+    val sent = (requests.dropLast(1) + last).joinToString("") { "$it\r\n\r\n" }
+    val all =
+      connected { socket ->
+        socket.getOutputStream().write(sent.encodeToByteArray())
+        socket.getInputStream().readBytes().decodeToString()
+      }
+    return all.split(Regex("(?=HTTP/1\\.1 )")).filter { it.isNotEmpty() }.map { answer ->
+      val (head, body) = answer.split("\r\n\r\n")
+      assertTrue("Cache-Control: no-store" in head, answer)
+      val error = if (body.isEmpty()) null else Json.parseToJsonElement(body).jsonObject["error"]
+      "${head.split(' ')[1]} ${error?.text("code") ?: "-"}"
     }
   }
 
