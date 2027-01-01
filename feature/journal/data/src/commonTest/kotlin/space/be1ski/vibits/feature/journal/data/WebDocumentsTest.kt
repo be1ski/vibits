@@ -66,6 +66,16 @@ class WebDocumentsTest {
     }
 
   @Test
+  fun `when a text has half a character then the write throws because the server could not get it as it is`() =
+    runTest {
+      documents.write(DocumentName.QUEUE, "old")
+
+      assertFailsWith<CharacterCodingException> { documents.write(DocumentName.QUEUE, "half \uD83C") }
+
+      assertEquals("old", documents.read(DocumentName.QUEUE))
+    }
+
+  @Test
   fun `when the storage is full then the write throws and the old text stays`() =
     runTest {
       documents.write(DocumentName.OFFLINE, "short")

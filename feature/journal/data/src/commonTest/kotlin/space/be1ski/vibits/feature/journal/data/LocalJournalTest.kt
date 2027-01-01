@@ -364,6 +364,26 @@ class LocalJournalTest {
     }
 
   @Test
+  fun `when the journal is read again behind a deletion then a change that waited does not make the document anew`() =
+    runTest {
+      offline.synchronize()
+      val disk = CompletableDeferred<Unit>()
+      documents.beforeChange = { number, _ -> if (number == 1) disk.await() }
+      val deletion = launch { offline.delete() }
+      runCurrent()
+      val reading = launch { offline.synchronize() }
+      val waiting = async { offline.send(readWater, "offline") }
+      runCurrent()
+      disk.complete(Unit)
+      deletion.join()
+      reading.join()
+
+      assertFalse(waiting.await())
+      assertNull(onDisk)
+      assertEquals(unreadView.copy(owner = "offline"), offline.view.value)
+    }
+
+  @Test
   fun `when a broken document that was never read is deleted then it is gone`() =
     runTest {
       documents.texts[DocumentName.OFFLINE] = "{"
@@ -383,6 +403,8 @@ class LocalJournalTest {
 
       assertEquals(stored, read(onDisk))
       assertEquals(stored, offline.view.value.journal)
+      documents.beforeChange = { _, _ -> }
+      assertTrue(offline.send(readWater, "offline"))
     }
 
   @Test

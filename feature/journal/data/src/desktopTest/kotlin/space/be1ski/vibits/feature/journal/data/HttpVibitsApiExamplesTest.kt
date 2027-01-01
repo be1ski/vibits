@@ -19,8 +19,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import space.be1ski.vibits.contract.ApiError
 import space.be1ski.vibits.contract.Command
+import space.be1ski.vibits.contract.DailyHabits
 import space.be1ski.vibits.contract.DeleteThought
 import space.be1ski.vibits.contract.ElapsedCommand
+import space.be1ski.vibits.contract.Meta
+import space.be1ski.vibits.contract.Thoughts
 import space.be1ski.vibits.contract.decodeAnswer
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.journal.domain.Held
@@ -91,6 +94,16 @@ class HttpVibitsApiExamplesTest {
         val example = examples.getValue(name)
         assertEquals(expected, api { example.status to example.answer }.send(connection, DeleteThought("c", "t", "text")), name)
       }
+    }
+
+  @Test
+  fun `when a read is one of an example then it is done`() =
+    runTest {
+      val api = api { request -> 200 to examples.values.single { it["read"]?.jsonPrimitive?.content == request.url.encodedPath }.answer }
+
+      assertEquals(Answer.Done(Json.decodeFromJsonElement<Meta>(examples.getValue("meta").answer)), api.meta(connection))
+      assertEquals(Answer.Done(Json.decodeFromJsonElement<DailyHabits>(examples.getValue("daily").answer)), api.dailyHabits(connection))
+      assertEquals(Answer.Done(Json.decodeFromJsonElement<Thoughts>(examples.getValue("thoughts").answer)), api.thoughts(connection))
     }
 
   @Test

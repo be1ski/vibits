@@ -21,7 +21,7 @@ internal class FileDocuments(
 ) : Documents {
   private val DocumentName.file: Path get() = folder.resolve("$storedName.json")
 
-  /** A crash can leave it behind, with everything the person wrote in it. */
+  /** A crash or a failure leaves it behind, until the next write or deletion. */
   private val DocumentName.newFile: Path get() = folder.resolve("$storedName.json.tmp")
 
   override suspend fun read(name: DocumentName): String? =
@@ -40,18 +40,14 @@ internal class FileDocuments(
     val bytes = ByteBuffer.wrap(text.encodeToByteArray(throwOnInvalidSequence = true))
     withContext(Dispatchers.IO) {
       Files.createDirectories(folder)
-      try {
-        FileChannel
-          .open(name.newFile, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)
-          .use { channel ->
-            while (bytes.hasRemaining()) channel.write(bytes)
-            // Renamed before it is on the disk, a power cut would leave an empty file under the right name
-            channel.force(true)
-          }
-        Files.move(name.newFile, name.file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-      } finally {
-        Files.deleteIfExists(name.newFile)
-      }
+      FileChannel
+        .open(name.newFile, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)
+        .use { channel ->
+          while (bytes.hasRemaining()) channel.write(bytes)
+          // Renamed before it is on the disk, a power cut would leave an empty file under the right name
+          channel.force(true)
+        }
+      Files.move(name.newFile, name.file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
   }
 

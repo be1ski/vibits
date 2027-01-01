@@ -101,21 +101,26 @@ class DesktopDocumentsTest {
     }
 
   @Test
-  fun `when the write fails then the old text stays and nothing is left of the new one`() =
+  fun `when the write fails then the old text stays`() =
     runTest {
-      // A folder with something in it takes no file in its place
-      folder.resolve("offline.json/old").createDirectories()
-      assertFailsWith<IOException> { documents.write(DocumentName.OFFLINE, "new") }
-      assertEquals(listOf("offline.json"), files)
-
       documents.write(DocumentName.QUEUE, "old")
       assertFailsWith<CharacterCodingException> { documents.write(DocumentName.QUEUE, "half a character \uD83C") }
       assertEquals("old", documents.read(DocumentName.QUEUE))
-      assertEquals(listOf("offline.json", "queue.json"), files)
+
+      // The new text finds no place to be written to
+      folder.resolve("queue.json.tmp/in the way").createDirectories()
+      assertFailsWith<IOException> { documents.write(DocumentName.QUEUE, "new") }
+      assertEquals("old", documents.read(DocumentName.QUEUE))
+
+      // Nor can it take the place of a folder
+      folder.resolve("offline.json/in the way").createDirectories()
+      assertFailsWith<IOException> { documents.write(DocumentName.OFFLINE, "new") }
+      documents.delete(DocumentName.THOUGHTS)
+      assertEquals(listOf("offline.json", "offline.json.tmp", "queue.json", "queue.json.tmp"), files)
     }
 
   @Test
-  fun `when a crash has left half a text then it is not read and the next write or deletion removes it`() =
+  fun `when a crash or a failure has left half a text then it is not read and the next write or deletion removes it`() =
     runTest {
       documents.write(DocumentName.QUEUE, "old")
       val rest = folder.resolve("queue.json.tmp")

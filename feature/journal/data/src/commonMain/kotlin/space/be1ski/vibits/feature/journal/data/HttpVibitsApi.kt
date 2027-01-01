@@ -6,7 +6,7 @@ import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -35,11 +35,17 @@ private const val PATIENCE_MILLIS = 40_000L
 
 private val later = Answer.Later(isHttpRefused = false)
 
+/** Where the name of the server is missing, Ktor would send the key to localhost. */
+private val WHOLE_ADDRESS = Regex("https?://[^/?#:].*", RegexOption.IGNORE_CASE)
+
 /** With [isHttpsOnly] the key goes out over HTTPS or not at all. */
 class HttpVibitsApi(
-  private val client: HttpClient,
+  client: HttpClient,
   private val isHttpsOnly: Boolean,
 ) : VibitsApi {
+  /** Only the address that the person gave is asked. */
+  private val client = client.config { followRedirects = false }
+
   override suspend fun meta(connection: Credentials): Answer<Meta> =
     ask(connection, "meta") { text -> answerJson.decodeFromString<Meta>(text).also { require(!it.isStorageOk || it.account != null) } }
 
@@ -68,18 +74,24 @@ class HttpVibitsApi(
     connection: Credentials,
     question: Question<T>,
   ): Answer<T> {
-    val address = connection.baseUrl.normalizeBaseUrl()
-    val isAllowed = address.startsWith("https://", ignoreCase = true) || (!isHttpsOnly && address.startsWith("http://", ignoreCase = true))
     val start = TimeSource.Monotonic.markNow()
-    val (answer, outcome) =
-      if (isAllowed) {
-        runSuspendCatching { client.request(address, connection.token.trim(), question).answerTo(question) }
-          .getOrElse { later to "${it.logName()}" }
-      } else {
-        Answer.Later(isHttpRefused = isHttpsOnly) to "the address was refused"
-      }
-    Log.i(JournalLogTags.API, "${question.name}: $outcome, ${start.elapsedNow().inWholeMilliseconds} ms")
-    return answer
+    var outcome = "cancelled"
+    try {
+      return answerTo(question, connection).also { outcome = it.second }.first
+    } finally {
+      Log.i(JournalLogTags.API, "${question.name}: $outcome, ${start.elapsedNow().inWholeMilliseconds} ms")
+    }
+  }
+
+  private suspend fun <T> answerTo(
+    question: Question<T>,
+    connection: Credentials,
+  ): Pair<Answer<T>, String> {
+    val address = connection.baseUrl.normalizeBaseUrl()
+    val isHttpRefused = isHttpsOnly && !address.startsWith("https://", ignoreCase = true)
+    if (isHttpRefused || !WHOLE_ADDRESS.matches(address)) return Answer.Later(isHttpRefused) to "the address was refused"
+    return runSuspendCatching { client.request(address, connection.token.trim(), question).judged(question) }
+      .getOrElse { later to "${it.logName()}" }
   }
 }
 
@@ -111,8 +123,8 @@ private suspend fun HttpClient.request(
   }
 
 /** The class of an answer, and what the log says of it. */
-private suspend fun <T> HttpResponse.answerTo(question: Question<T>): Pair<Answer<T>, String> {
-  val text = bodyAsText()
+private suspend fun <T> HttpResponse.judged(question: Question<T>): Pair<Answer<T>, String> {
+  val text = bodyAsBytes().decodeToString(throwOnInvalidSequence = true)
   val done = if (status == HttpStatusCode.OK) runSuspendCatching { Answer.Done(question.read(text)) }.getOrNull() else null
   val refusal = if (done == null) refusalOf(status.value, text, question.command) else null
   val answer =
@@ -122,6 +134,6 @@ private suspend fun <T> HttpResponse.answerTo(question: Question<T>): Pair<Answe
       refusal.isFinal && question.command != null -> Answer.Held(refusal.error)
       else -> later
     }
-  val kind = if (done == null && refusal == null) "is no answer" else refusal?.code
-  return answer to listOfNotNull(status.value, kind, refusal?.reason).joinToString(" ")
+  val kind = if (done == null && refusal == null) "is no answer" else refusal?.name
+  return answer to listOfNotNull(status.value, kind).joinToString(" ")
 }

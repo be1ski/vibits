@@ -25,13 +25,19 @@ private val knownCodes =
     .elementNames
     .toSet()
 
+private val reasons = setOf("unreachable", "refused", "unexpected", "limited", "busy", "disk")
+
+private fun nameOf(
+  code: String,
+  error: ApiError,
+): String = if (error is ApiError.Unavailable) "$code ${error.reason.takeIf(reasons::contains) ?: "unknown reason"}" else code
+
 /** An error in the shape of the contract. The [status] decides its class, so that a code this version does not know has one too. */
 internal class Refusal(
   private val status: Int,
-  val code: String,
   val error: JsonObject,
-  /** Of a server that cannot work now. */
-  val reason: String?,
+  /** For the log, which gets no word that is not of the contract. */
+  val name: String,
 ) {
   val isOfKey: Boolean get() = status == HttpStatusCode.Unauthorized.value
 
@@ -55,5 +61,5 @@ internal fun refusalOf(
     val known = if (code in knownCodes) answerJson.decodeFromJsonElement<ApiError>(error) else null
     require(known == null || known.status == status)
     if (known is ApiError.Conflict) requireNotNull(command?.changed(known.now))
-    Refusal(status, code, error, (known as? ApiError.Unavailable)?.reason)
+    Refusal(status, error, known?.let { nameOf(code, it) } ?: "unknown code")
   }.getOrNull()

@@ -13,6 +13,7 @@ import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -22,6 +23,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -130,11 +132,12 @@ class HttpVibitsApiTest {
       listOf("http://a.example", "a.example", "", "ftp://a.example", "http://https://a.example").forEach {
         assertEquals(Answer.Later(isHttpRefused = true), api.meta(connection.copy(baseUrl = it)), it)
       }
+      assertEquals(later, api.meta(connection.copy(baseUrl = "https://:8443/vibits")))
       assertEquals(0, requests)
     }
 
   @Test
-  fun `when HTTP is allowed then it is used and an address without a scheme gets no request`() =
+  fun `when HTTP is allowed then it is used and an address without a scheme or a server gets no request`() =
     runTest {
       val urls = mutableListOf<String>()
       val api =
@@ -144,7 +147,8 @@ class HttpVibitsApiTest {
         }
 
       api.meta(connection.copy(baseUrl = "http://localhost:8080"))
-      listOf("a.example", "", "ftp://a.example").forEach { assertEquals(later, api.meta(connection.copy(baseUrl = it)), it) }
+      val incomplete = listOf("http://:8080/vibits", "http:///vibits", "https://?url=a.example", "https://#a.example", "http://")
+      (incomplete + listOf("a.example", "", "ftp://a.example")).forEach { assertEquals(later, api.meta(connection.copy(baseUrl = it)), it) }
 
       assertEquals(listOf("http://localhost:8080/api/v1/meta"), urls)
     }
@@ -188,6 +192,36 @@ class HttpVibitsApiTest {
         assertEquals(later, api.dailyHabits(connection), "$status $body")
         assertEquals(later, api.thoughts(connection), "$status $body")
       }
+    }
+
+  @Test
+  fun `when the server sends the request on to another address then that is no answer and nobody else is asked`() =
+    runTest {
+      listOf(301, 302, 307, 308).forEach { status ->
+        val urls = mutableListOf<String>()
+        val api =
+          api {
+            urls += it.url.toString()
+            if (it.url.host == "vibits.example.com") {
+              respond("", HttpStatusCode.fromValue(status), headersOf(HttpHeaders.Location, "https://other.example.com/api/v1/meta"))
+            } else {
+              respond(META)
+            }
+          }
+
+        assertEquals(later, api.meta(connection), "$status")
+        assertEquals(listOf("https://vibits.example.com/api/v1/meta"), urls)
+      }
+    }
+
+  @Test
+  fun `when a byte of an answer is no UTF-8 then it is no answer`() =
+    runTest {
+      val answer = """{"changed":true,"thought":{"id":"t","text":"?","writtenAt":"2027-01-05T17:20:00Z","hiddenContent":false}}"""
+      val bytes = answer.encodeToByteArray().also { it[answer.indexOf('?')] = 0xFF.toByte() }
+      val command = PutThought("c", "t", "text", moment("2027-01-05T17:20:00Z"), base = null)
+
+      assertEquals(later, api { respond(bytes) }.send(connection, command))
     }
 
   @Test
@@ -292,6 +326,7 @@ class HttpVibitsApiTest {
 
       assertNull(answer)
       assertEquals(1_000, currentTime)
+      assertEquals("meta: cancelled", logged { withTimeoutOrNull(1.seconds) { api { awaitCancellation() }.meta(connection) } })
     }
 
   @Test
@@ -303,6 +338,8 @@ class HttpVibitsApiTest {
       assertEquals("delete_thought command-1: 200", logged { api { respond("""{"changed":true}""") }.send(connection, deletion) })
       assertEquals("delete_thought command-1: 422 reserved_text", logged { refusing(422, reserved).send(connection, deletion) })
       assertEquals("meta: 503 unavailable busy", logged { refusing(503, down).meta(connection) })
+      assertEquals("meta: 503 unavailable unknown reason", logged { refusing(503, down.replace("busy", "a\\nb")).meta(connection) })
+      assertEquals("meta: 404 unknown code", logged { refusing(404, """{"error":{"code":"a\\nb","message":""}}""").meta(connection) })
       assertEquals("habits/daily: 200 is no answer", logged { api { respond("secret-text") }.dailyHabits(connection) })
       assertEquals("thoughts: 502 is no answer", logged { refusing(502, "secret-text").thoughts(connection) })
       assertEquals("thoughts: IllegalStateException", logged { api { error("secret-text") }.thoughts(connection) })
@@ -324,13 +361,15 @@ class HttpVibitsApiTest {
           SetMarks("c", LocalDate(2027, 1, 5), listOf(Mark(secret, done = true))),
         )
       val handlers =
-        listOf(200, 400, 401, 404, 422, 500, 503).map<Int, MockRequestHandler> { status ->
+        listOf(200, 400, 401, 422, 500, 503).map<Int, MockRequestHandler> { status ->
           { refuse(status, """{"error":"$secret","$secret":"$secret"}""") }
         } +
           listOf<MockRequestHandler>(
             { error(secret) },
             { respond(it.body.toByteArray()) },
             { refuse(409, """{"error":{"code":"conflict","message":"$secret","now":"$secret"}}""") },
+            { refuse(422, """{"error":{"code":"$secret","message":"$secret"}}""") },
+            { refuse(503, """{"error":{"code":"unavailable","message":"$secret","reason":"$secret"}}""") },
             { refuse(422, """{"error":{"code":"unknown_habit","message":"$secret","habits":["$secret"]}}""") },
           )
       Log.clear()
@@ -344,7 +383,7 @@ class HttpVibitsApiTest {
           api.thoughts(private)
         }
       }
-      assertEquals(11 * 5 * 8, Log.logs.size)
+      assertEquals(12 * 5 * 8, Log.logs.size)
       assertEquals(emptyList(), Log.logs.filter { secret in it.message })
     }
 

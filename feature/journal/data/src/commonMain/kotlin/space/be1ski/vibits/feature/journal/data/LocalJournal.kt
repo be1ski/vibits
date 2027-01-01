@@ -22,6 +22,7 @@ import space.be1ski.vibits.feature.journal.domain.conflicts
 import space.be1ski.vibits.feature.journal.domain.effect
 import space.be1ski.vibits.feature.journal.domain.emptyJournal
 import space.be1ski.vibits.feature.journal.domain.unreadView
+import kotlin.concurrent.Volatile
 
 /**
  * The journal of Offline and of Demo over one document, in Offline the only copy there is. It is read once; from then on the
@@ -38,6 +39,10 @@ class LocalJournal(
   private val lock = Mutex()
   private val shown = MutableStateFlow(unreadView.copy(owner = owner))
   override val view: StateFlow<JournalView> = shown.asStateFlow()
+
+  /** A [synchronize] that waited behind a deletion finds another number. Else a change behind it would make the document anew. */
+  @Volatile
+  private var deletions = 0
 
   override suspend fun send(
     command: Command,
@@ -60,9 +65,10 @@ class LocalJournal(
     }
 
   /** Reads the document as long as that has not worked. */
-  override suspend fun synchronize() =
+  override suspend fun synchronize() {
+    val begun = deletions
     alone {
-      if (!shown.value.loaded) {
+      if (!shown.value.loaded && begun == deletions) {
         val read = runSuspendCatching { documents.read(DocumentName.OFFLINE)?.let(::strictJournal) ?: emptyJournal }
         read.failure()?.let { log("The document does not read: $it") }
         shown.value =
@@ -72,6 +78,7 @@ class LocalJournal(
           )
       }
     }
+  }
 
   override suspend fun sendAgain(commandId: String) = Unit
 
@@ -87,10 +94,11 @@ class LocalJournal(
 
   override suspend fun text(): String? = alone { documents.read(DocumentName.OFFLINE) }
 
-  /** Nothing is loaded afterwards, so that a change that waited does not make the document anew. */
+  /** Nothing is loaded afterwards, until the journal is entered again. */
   override suspend fun delete() =
     alone {
       documents.delete(DocumentName.OFFLINE)
+      deletions++
       shown.value = unreadView.copy(owner = owner)
     }
 

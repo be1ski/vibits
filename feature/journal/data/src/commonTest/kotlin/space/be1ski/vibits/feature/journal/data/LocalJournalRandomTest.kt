@@ -49,7 +49,7 @@ class LocalJournalRandomTest {
             val after = journal.view.value.journal
             assertEquals(before.without(command), after.without(command), name)
             assertNothingTwice(after, name)
-            assertEquals(after, entered(FakeDocuments(documents.texts)).view.value.journal, name)
+            assertEquals(journal.view.value, entered(FakeDocuments(documents.texts)).view.value, name)
           } else {
             refused++
             assertEquals(before, journal.view.value.journal, name)
@@ -82,7 +82,8 @@ class LocalJournalRandomTest {
     name: String,
   ) {
     val ids = listOf(journal.lists.map { it.id }, journal.days.map { it.date }, journal.thoughts.map { it.id })
-    ids.forEach { assertEquals(it.distinct(), it, name) }
+    val inner = journal.lists.map { list -> list.habits.map { it.id } } + journal.days.map { day -> day.marks.map { it.habit } }
+    (ids + inner).forEach { assertEquals(it.distinct(), it, name) }
   }
 
   /** Mostly made on what stands in [journal], and now and then on something else. */
