@@ -28,8 +28,6 @@ kotlin {
         implementation(libs.ktor.client.cio)
         implementation(libs.ktor.server.cio)
         implementation(libs.ktor.server.core)
-        implementation(libs.ktor.server.cors)
-        implementation(libs.ktor.server.status.pages)
         // Ktor logs exceptions with their messages, and a message can quote what a person wrote.
         runtimeOnly(libs.slf4j.nop)
       }
