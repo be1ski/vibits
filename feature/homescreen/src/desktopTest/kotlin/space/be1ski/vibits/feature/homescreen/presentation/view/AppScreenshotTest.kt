@@ -42,8 +42,6 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
-import space.be1ski.vibits.feature.habits.domain.model.HabitColor
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -75,38 +73,15 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 import kotlin.test.Test
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
 
 private const val CELEBRATION_SCREENSHOT_PROGRESS = 0.25f
 internal const val LOTTIE_LOAD_TIMEOUT_MS = 30_000L
 
 @OptIn(ExperimentalTestApi::class)
 class AppScreenshotTest {
-  private val configDate = LocalDate(2024, 1, 1)
-  private val configInstant = kotlin.time.Instant.fromEpochMilliseconds(1_704_067_200_000) // 2024-01-01T00:00:00Z
   private val timeZone = TimeZone.UTC
-  private val today = LocalDate(2024, 12, 15)
-
-  private val exerciseConfig = HabitConfig(tag = "exercise", label = "Exercise", color = HabitColor(0xFF4CAF50))
-  private val waterConfig = HabitConfig(tag = "water", label = "Water", color = HabitColor(0xFF2196F3))
-  private val readingConfig = HabitConfig(tag = "reading", label = "Reading", color = HabitColor(0xFFFF9800))
-  private val meditationConfig = HabitConfig(tag = "meditation", label = "Meditation", color = HabitColor(0xFF9C27B0))
-  private val walkingConfig = HabitConfig(tag = "walking", label = "Walking", color = HabitColor(0xFF00BCD4))
-  private val learningConfig = HabitConfig(tag = "learning", label = "Learning", color = HabitColor(0xFFE91E63))
-  private val noSugarConfig = HabitConfig(tag = "no_sugar", label = "No Sugar", color = HabitColor(0xFFF44336))
-  private val earlySleepConfig = HabitConfig(tag = "early_sleep", label = "Early Sleep", color = HabitColor(0xFF607D8B))
-  private val allHabits =
-    listOf(
-      waterConfig,
-      meditationConfig,
-      exerciseConfig,
-      readingConfig,
-      walkingConfig,
-      learningConfig,
-      noSugarConfig,
-      earlySleepConfig,
-    )
+  private val today = DemoYear.lastDay
+  private val allHabits = DemoYear.habits
 
   private val fakeExportService =
     object : ExportService {
@@ -117,69 +92,10 @@ class AppScreenshotTest {
 
   private val fakeGetChangelog = GetChangelogUseCase(FakeChangelogRepository(), FakeLastSeenVersionStore())
 
-  private val demoMemos: List<Memo> by lazy { generateDemoMemos().sortedByDescending { it.createTime } }
+  private val demoMemos = DemoYear.memos
   private val buildActivityData = BuildActivityDataUseCase(BuildDayDataUseCase())
 
-  // region Demo data generation
-
-  private fun generateDemoMemos(): List<Memo> {
-    val memos = mutableListOf<Memo>()
-    val rng = kotlin.random.Random(42)
-
-    // Config memo
-    val configContent =
-      buildString {
-        appendLine("#habits/config")
-        appendLine()
-        allHabits.forEach { h ->
-          appendLine("${h.label} | #habits/${h.tag} | #${h.color.argb.toString(16).takeLast(6).uppercase()}")
-        }
-      }
-    memos.add(Memo(name = "memos/1", content = configContent, createTime = configInstant))
-
-    // Daily tracking memos for ~11 months (Jan 2024 – Dec 2024)
-    var id = 2
-    var cursor = configDate
-    while (cursor <= today) {
-      val completedHabits =
-        allHabits.filter { rng.nextFloat() < 0.5f }
-      if (completedHabits.isNotEmpty()) {
-        val dayStr = cursor.toString()
-        val content =
-          buildString {
-            appendLine("#habits/daily $dayStr")
-            appendLine()
-            completedHabits.forEach { h -> appendLine("#habits/${h.tag}") }
-          }
-        val dayOffset = cursor.toEpochDays() - configDate.toEpochDays()
-        memos.add(
-          Memo(
-            name = "memos/$id",
-            content = content,
-            createTime = configInstant + dayOffset.days + 8.hours,
-          ),
-        )
-        id++
-      }
-
-      // Occasional regular posts
-      if (rng.nextFloat() < 0.3f) {
-        val content = "Day note for $cursor - ${listOf("Great day!", "Feeling productive", "Need more rest", "Good progress").random(rng)}"
-        val dayOffset = cursor.toEpochDays() - configDate.toEpochDays()
-        memos.add(
-          Memo(
-            name = "memos/$id",
-            content = content,
-            createTime = configInstant + dayOffset.days + 12.hours,
-          ),
-        )
-        id++
-      }
-
-      cursor = LocalDate.fromEpochDays(cursor.toEpochDays() + 1)
-    }
-    return memos
-  }
+  // region Demo data
 
   private fun computeCache(
     memos: List<Memo>,
