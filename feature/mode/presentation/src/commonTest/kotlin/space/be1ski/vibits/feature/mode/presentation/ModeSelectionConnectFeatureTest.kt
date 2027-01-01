@@ -8,6 +8,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.FakeClock
+import space.be1ski.vibits.core.platform.test.FakeFileExporter
+import space.be1ski.vibits.core.platform.test.FakeOldOfflineData
 import space.be1ski.vibits.core.platform.test.createFakeLocalConfigProvider
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
@@ -26,6 +29,7 @@ import space.be1ski.vibits.feature.mode.domain.usecase.ConnectServerUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.SaveAppModeUseCase
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect
+import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionOldDataEffectHandler
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -440,6 +444,7 @@ class ModeSelectionConnectFeatureTest {
         loadStoredOrConfiguredCredentials =
           LoadStoredOrConfiguredCredentialsUseCase(LoadCredentialsUseCase(credentialsRepository), createFakeLocalConfigProvider(config)),
         saveAppMode = SaveAppModeUseCase(appModeRepository),
+        oldDataHandler = ModeSelectionOldDataEffectHandler(FakeOldOfflineData(), FakeFileExporter(), FakeClock()),
       )
     }
   }

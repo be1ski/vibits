@@ -22,7 +22,9 @@ import space.be1ski.vibits.core.platform.export.createFileExporter
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.network.createHttpClient
 import space.be1ski.vibits.core.platform.storage.KeyValueStore
+import space.be1ski.vibits.core.platform.storage.OldOfflineData
 import space.be1ski.vibits.core.platform.storage.createKeyValueStore
+import space.be1ski.vibits.core.platform.storage.createOldOfflineData
 import space.be1ski.vibits.feature.auth.data.platform.CredentialsStore
 import space.be1ski.vibits.feature.auth.data.platform.createCredentialsStore
 import space.be1ski.vibits.feature.changelog.data.GitHubReleasesApi
@@ -121,6 +123,10 @@ abstract class AppGraph {
   @Provides
   @SingleIn(AppScope::class)
   fun fileExporter(): FileExporter = createFileExporter()
+
+  @Provides
+  @SingleIn(AppScope::class)
+  fun oldOfflineData(): OldOfflineData = createOldOfflineData()
 
   @Provides
   @SingleIn(AppScope::class)

@@ -29,9 +29,16 @@ data class ModeSelectionState(
   val unsavedMode: AppMode? = null,
   /** Belongs to the dialogs. */
   val error: CredentialValidationError? = null,
+  /** The offline data of versions up to 1.9.0 lies on this device, or nobody can tell. */
+  val hasOldData: Boolean = false,
+  /** No mode can be chosen meanwhile: it would end the read, and nobody would hear of it. */
+  val isSavingOldData: Boolean = false,
+  /** What the export gave back: the path, or the name of the file where the user picks the place. */
+  val oldDataFile: String? = null,
+  val isOldDataFailed: Boolean = false,
 ) {
   val isBusy: Boolean
-    get() = isValidating || isConnecting || isSavingMode
+    get() = isValidating || isConnecting || isSavingMode || isSavingOldData
 
   /** Text typed since the start was not checked: an answer about another pair than the one on the screen does not count. */
   internal val isSubmittedPairOnScreen: Boolean

@@ -10,6 +10,8 @@ import space.be1ski.vibits.core.platform.app.AppDetailsProvider
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.platform.test.FakeClock
+import space.be1ski.vibits.core.platform.test.FakeFileExporter
+import space.be1ski.vibits.core.platform.test.FakeOldOfflineData
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
 import space.be1ski.vibits.feature.auth.domain.model.ServerUser
@@ -57,6 +59,7 @@ import space.be1ski.vibits.feature.mode.domain.usecase.LoadAppModeUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.SaveAppModeUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.SwitchAppModeUseCase
+import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionOldDataEffectHandler
 import space.be1ski.vibits.feature.onboarding.data.HabitPresetsDataSourceImpl
 import space.be1ski.vibits.feature.onboarding.data.OnboardingRepositoryImpl
 import space.be1ski.vibits.feature.onboarding.di.OnboardingDependencies
@@ -91,6 +94,7 @@ internal class AppFakes(
   val offlineFirst = FakeOfflineFirstMemoOperations()
   val memoStorage = FakeMemoStorageManager()
   val clock = FakeClock()
+  val oldOfflineData = FakeOldOfflineData()
 
   init {
     AppMode.entries.forEach { show(it, emptyJournal) }
@@ -205,6 +209,7 @@ internal class TestFeaturesGraph(
       loadStoredOrConfiguredCredentials =
         LoadStoredOrConfiguredCredentialsUseCase(LoadCredentialsUseCase(fakes.credentials), localConfigProvider = { null }),
       saveAppMode = SaveAppModeUseCase(fakes.modes),
+      oldDataHandler = ModeSelectionOldDataEffectHandler(fakes.oldOfflineData, FakeFileExporter(), fakes.clock),
     )
   private val onboardingRepository =
     OnboardingRepositoryImpl(fakes.onboardingStore, HabitPresetsDataSourceImpl(), fakes.repository)
