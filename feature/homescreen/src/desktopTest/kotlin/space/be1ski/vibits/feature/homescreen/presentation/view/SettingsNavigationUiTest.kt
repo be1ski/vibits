@@ -28,6 +28,7 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.reducer.appReducer
+import space.be1ski.vibits.feature.homescreen.presentation.testOwners
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.view.FeedTestTags
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
@@ -232,6 +233,7 @@ class SettingsNavigationUiTest {
         habits = RecordingFeature(HabitsState()),
         settings = FeatureImpl("settings", SettingsState(), settingsReducer, { emptyFlow() }),
         loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository(saved)),
+        owners = testOwners,
       )
     features.app.launchIn(scope)
     features.settings.launchIn(scope)

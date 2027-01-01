@@ -2,12 +2,18 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
+import space.be1ski.vibits.contract.Command
+import space.be1ski.vibits.contract.Mark
+import space.be1ski.vibits.contract.SetMarks
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
@@ -22,13 +28,18 @@ import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityDataUs
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.homescreen.di.RecordingBridge
+import space.be1ski.vibits.feature.homescreen.di.after
+import space.be1ski.vibits.feature.homescreen.di.bridgeTo
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.ClickDateFixture
 import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,6 +61,36 @@ class TrackTodayUiTest {
         onNodeWithContentDescription("Track today").performClick()
 
         assertEditorOpensOnMonday(features)
+      }
+    }
+
+  @Test
+  fun `when a mark is set after midnight then it is sent and written for the new date`() =
+    withEnglishLocale {
+      runCompactUiTest {
+        val stored = FakeStatefulMemosRepository(*fixture.memos.toTypedArray())
+        val journal = RecordingBridge(bridgeTo(stored, modes = FakeAppModeRepository(AppMode.DEMO)))
+        val features = startApp(wideLayout = false)
+        val habits = features.habits as RecordingFeature
+        val inEditor = hasAnyAncestor(hasTestTag(AppShellTestTags.HABIT_EDITOR_DIALOG))
+
+        onNodeWithContentDescription("Track today").performClick()
+        habits.setState(habits.state.value.after(habits.actions, journal))
+        waitForIdle()
+        val opening = habits.actions.size
+        onNode(hasText("Drink Water") and inEditor).performClick()
+        onNode(hasText("Update") and inEditor).performClick()
+        habits.setState(habits.state.value.after(habits.actions.drop(opening), journal))
+
+        assertEquals(listOf<Pair<Command, String?>>(SetMarks("id", monday, listOf(Mark("water", done = true))) to "demo"), journal.sent)
+        val day = stored.memos.single { it.content.startsWith("#habits/daily 2026-11-30") }
+        assertEquals(
+          listOf("#habits/exercise", "#habits/water"),
+          day.content
+            .lines()
+            .filter { it.startsWith("#habits/") }
+            .drop(1),
+        )
       }
     }
 
@@ -135,6 +176,7 @@ class TrackTodayUiTest {
   private fun assertEditorOpensOnMonday(features: AppFeatures) {
     val editor = (features.habits as RecordingFeature).actions.filterIsInstance<HabitsAction.Editor.OpenEditor>().last()
     assertEquals(monday, editor.day.date)
+    assertEquals("demo", editor.owner)
     assertEquals(listOf("exercise", "water"), editor.config.map { it.tag })
     assertEquals(listOf(true, false), editor.day.habitStatuses.map { it.done })
   }

@@ -34,6 +34,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.effect.AppEffect
 import space.be1ski.vibits.feature.homescreen.presentation.reducer.appReducer
+import space.be1ski.vibits.feature.homescreen.presentation.testOwners
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
@@ -222,6 +223,7 @@ class SettingsResetUiTest {
         habits = RecordingFeature(HabitsState()),
         settings = settings,
         loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+        owners = testOwners,
       )
     setContent { VibitsTheme(wideLayout = wideLayout.value) { AppContentForTest(AppMode.ONLINE, features) } }
     waitForIdle()

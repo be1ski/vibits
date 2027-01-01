@@ -7,31 +7,37 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import space.be1ski.vibits.contract.Command
+import space.be1ski.vibits.contract.DeleteHabitList
+import space.be1ski.vibits.contract.Mark
+import space.be1ski.vibits.contract.PutHabitList
+import space.be1ski.vibits.contract.SetMarks
 import space.be1ski.vibits.core.elm.test.test
+import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
 import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsDialogError
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.journal.domain.JournalRepository
+import space.be1ski.vibits.feature.journal.domain.emptyJournal
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournals
+import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.habitList
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
-import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Clock
 
 /** The dialogs of the habits while a save runs, after it failed and after they were closed before its answer. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,48 +45,40 @@ class HabitDialogSavesTest {
   private val monday = LocalDate(2026, 12, 28)
   private val tuesday = LocalDate(2026, 12, 29)
   private val habits = listOf(HabitConfig("gym", "Gym"), HabitConfig("read", "Read"))
-  private val configMemo = Memo("memos/config", "#habits/config\n\nGym | #habits/gym\nRead | #habits/read\n")
-  private val gymOnMonday = Memo("memos/monday", "#habits/daily 2026-12-28\n\n#habits/gym\n")
-  private val gymOnTuesday = Memo("memos/tuesday", "#habits/daily 2026-12-29\n\n#habits/gym\n")
-  private val gymAndReadOnMonday = gymOnMonday.copy(content = "#habits/daily 2026-12-28\n\n#habits/gym\n#habits/read\n")
-  private val stored = listOf(configMemo, gymOnMonday, gymOnTuesday)
-  private val todaysConfig = configMemo.copy(name = "memos/today", createTime = Clock.System.now())
+  private val list = habitList("2026-12-20T08:00:00Z", "gym" to "Gym", "read" to "Read")
+  private val stored = journal(lists = listOf(list), days = listOf(day("2026-12-28", "gym"), day("2026-12-29", "gym")))
 
   private val openMonday = openDay(monday)
   private val openTuesday = openDay(tuesday)
   private val clearGym = HabitsAction.Editor.ToggleHabit("gym", false)
   private val setRead = HabitsAction.Editor.ToggleHabit("read", true)
   private val clearRead = setRead.copy(checked = false)
-  private val openTodaysList = HabitsAction.Config.OpenConfigDialog(habits, todayConfigMemo = null)
-  private val openStoredList = openTodaysList.copy(existingMemo = configMemo)
+  private val openSettings = HabitsAction.Config.OpenConfigDialog(stored, "alice", list = null)
+  private val openStoredList = openSettings.copy(list = list)
   private val renameGym = HabitsAction.Config.UpdateHabitLabel("habit_0", "Weights")
-  private val openMark = HabitsAction.SingleToggle.RequestSingleHabitToggle(openMonday.day, "read", "Read", habits)
+  private val renameGymAgain = renameGym.copy(label = "Lifting")
+  private val openMark = HabitsAction.SingleToggle.RequestSingleHabitToggle(openMonday.day, "read", "Read", habits, "alice")
 
   private val editorSave = listOf(openMonday, setRead, HabitsAction.Editor.ConfirmEditor)
   private val clearedDaySave = listOf(openMonday, clearGym, HabitsAction.Editor.ConfirmEditor)
   private val mark = listOf(openMark, HabitsAction.SingleToggle.ConfirmSingleHabitToggle)
-  private val newListSave = listOf(openTodaysList, renameGym, HabitsAction.Config.SaveConfigDialog)
-  private val todaysListSave =
-    listOf(openTodaysList.copy(todayConfigMemo = todaysConfig), renameGym, HabitsAction.Config.SaveConfigDialog)
+  private val listSave = listOf(openSettings, renameGym, HabitsAction.Config.SaveConfigDialog)
   private val listWarned = listOf(openStoredList, renameGym, HabitsAction.Config.SaveConfigDialog)
   private val editAnyway = listWarned + HabitsAction.ConfigWarning.ConfirmEditExistingConfig
   private val createInstead = listWarned + HabitsAction.ConfigWarning.CreateNewConfigInstead
   private val listDelete =
     listOf(openStoredList, renameGym, HabitsAction.ConfigDelete.RequestDeleteConfig, HabitsAction.ConfigDelete.ConfirmDeleteConfig)
-  private val listSaves = listOf(newListSave, editAnyway, createInstead)
+  private val listSaves = listOf(listSave, editAnyway, createInstead)
   private val allWrites = listSaves + listOf(editorSave, clearedDaySave, mark, listDelete)
 
-  private val openTodaysFromFeed = openTodaysList.copy(existingMemo = todaysConfig)
-  private val renameGymAgain = renameGym.copy(label = "Lifting")
-  private val weights = "Weights | #habits/gym | #4CAF50, Read | #habits/read | #4CAF50"
-  private val lifting = "Lifting | #habits/gym | #4CAF50, Read | #habits/read | #4CAF50"
+  private val reducer = habitsReducer(newId = { "id" }, clock = clockAt("2027-01-05T08:00:00Z"))
 
   // region One save at a time
 
   @Test
   fun `when a button that writes is clicked twice then one save is sent`() =
     allWrites.forEach { actions ->
-      habitsReducer.test(HabitsState()) {
+      reducer.test(HabitsState()) {
         (actions + actions.last()).forEach(::send)
 
         assertEquals(1, allEmittedCommands.size, "${actions.last()}")
@@ -88,14 +86,14 @@ class HabitDialogSavesTest {
     }
 
   @Test
-  fun `when a button is clicked again after the answer closed its dialog then nothing more is written`() =
+  fun `when a button is clicked again after the answer closed its dialog then nothing more is sent`() =
     allWrites.forEach { actions ->
       dialogTest {
         send(actions)
-        repository.answer()
+        journal.answer(isWritten = true)
         send(actions.takeLast(1))
 
-        assertEquals(1, repository.writes, "${actions.last()}")
+        assertEquals(1, journal.sent.size, "${actions.last()}")
       }
     }
 
@@ -112,19 +110,8 @@ class HabitDialogSavesTest {
         send(actions.takeLast(1))
 
         assertEquals(cancelled, state)
-        assertEquals(0, repository.writes, "${actions.last()}")
+        assertEquals(0, journal.sent.size, "${actions.last()}")
       }
-    }
-
-  @Test
-  fun `when Save of the settings is clicked twice during a slow write then one memo is written`() =
-    dialogTest {
-      send(newListSave + HabitsAction.Config.SaveConfigDialog)
-      repository.answer()
-
-      assertEquals(1, repository.writes)
-      assertEquals(listOf("#habits/config\n\nWeights | #habits/gym | #4CAF50\nRead | #habits/read | #4CAF50\n"), newConfigs())
-      assertTrue(!state.showConfigDialog)
     }
 
   // endregion
@@ -137,14 +124,14 @@ class HabitDialogSavesTest {
       listOf(openMonday, HabitsAction.Editor.CloseEditor) to editorClicks + listClicks,
       listOf(openStoredList, HabitsAction.Config.CloseConfigDialog) to editorClicks + listClicks,
       editorSave to editorClicks,
-      newListSave to listClicks,
+      listSave to listClicks,
       editAnyway to listClicks,
       clearedDaySave to editorClicks,
       listWarned to listClicks,
       listOf(openStoredList, renameGym, HabitsAction.ConfigDelete.RequestDeleteConfig) to listClicks,
     ).forEach { (actions, clicks) ->
       clicks.forEach { click ->
-        habitsReducer.test(HabitsState()) {
+        reducer.test(HabitsState()) {
           actions.forEach(::send)
           val reached = state
           send(click)
@@ -160,7 +147,7 @@ class HabitDialogSavesTest {
       listOf(openStoredList, HabitsAction.Config.SaveConfigDialog, HabitsAction.Config.CloseConfigDialog),
       listOf(openStoredList, HabitsAction.ConfigDelete.RequestDeleteConfig, HabitsAction.Config.CloseConfigDialog),
     ).forEach { actions ->
-      habitsReducer.test(HabitsState()) {
+      reducer.test(HabitsState()) {
         actions.forEach(::send)
 
         assertState(HabitsState())
@@ -172,155 +159,109 @@ class HabitDialogSavesTest {
   // region One write after another
 
   @Test
-  fun `when the settings are deleted after their slow save was cancelled then they stay deleted`() =
-    assertWrittenInOrder(
-      memos = stored + todaysConfig,
-      first = todaysListSave,
-      cancel = HabitsAction.Config.CloseConfigDialog,
-      second = listOf(openTodaysFromFeed, HabitsAction.ConfigDelete.RequestDeleteConfig, HabitsAction.ConfigDelete.ConfirmDeleteConfig),
-      writes = listOf("update memos/today: $weights", "delete memos/today"),
-    ) {
-      assertEquals(stored, repository.memos)
+  fun `when a dialog saves while the save of a cancelled one runs then its change waits for the end of the first`() =
+    listOf(
+      Triple(listSave, HabitsAction.Config.CloseConfigDialog, listDelete),
+      Triple(listSave, HabitsAction.Config.CloseConfigDialog, listOf(openStoredList, renameGymAgain) + editAnyway.drop(2)),
+      Triple(editorSave, HabitsAction.Editor.CloseEditor, clearedDaySave),
+      Triple(mark, HabitsAction.SingleToggle.CancelSingleHabitToggle, editorSave),
+    ).forEach { (first, cancel, second) ->
+      dialogTest {
+        send(first + cancel + second)
+        assertEquals(2, state.runningSaveId)
+        assertEquals(1, journal.sent.size)
+        val secondDialog = state
+
+        journal.answer(isWritten = true)
+        assertEquals(2, journal.sent.size)
+        assertEquals(secondDialog, state)
+        assertEquals(1, refreshes)
+
+        journal.answer(isWritten = true)
+        assertEquals(HabitsState(lastSaveId = 2), state)
+        assertEquals(2, refreshes)
+      }
+    }
+
+  // endregion
+
+  // region Whose journal
+
+  @Test
+  fun `when the account or the mode changes under an open dialog then its change still names the journal it was opened on`() =
+    allWrites.forEach { actions ->
+      dialogTest {
+        send(actions.dropLast(1))
+        journals.enter(AppMode.OFFLINE)
+        send(actions.takeLast(1))
+
+        assertEquals(emptyList(), journal.sent)
+        assertEquals("alice", offlineJournal.sent.single().second, "${actions.last()}")
+
+        offlineJournal.answer(isWritten = false)
+        val expected = if (actions == listDelete) HabitsDialogError.NOT_DELETED else HabitsDialogError.NOT_SAVED
+        assertEquals(expected, state.dialogError, "${actions.last()}")
+      }
     }
 
   @Test
-  fun `when the settings are edited in the feed after their slow save was cancelled then the later list stays`() =
-    assertWrittenInOrder(
-      memos = stored + todaysConfig,
-      first = todaysListSave,
-      cancel = HabitsAction.Config.CloseConfigDialog,
-      second =
-        listOf(
-          openTodaysFromFeed,
-          renameGymAgain,
-          HabitsAction.Config.SaveConfigDialog,
-          HabitsAction.ConfigWarning.ConfirmEditExistingConfig,
-        ),
-      writes = listOf("update memos/today: $weights", "update memos/today: $lifting"),
-    ) {
-      assertEquals("#habits/config\n\n${lifting.replace(", ", "\n")}\n", repository.memos.first { it.name == "memos/today" }.content)
+  fun `when a dialog is opened after another one then its change names its own journal`() =
+    dialogTest {
+      send(editorSave.dropLast(1) + openSettings.copy(owner = "bob") + listSave.drop(1))
+
+      assertEquals("bob", journal.sent.single().second)
     }
-
-  @Test
-  fun `when a new list is created from the feed after a slow save was cancelled then it is a memo of its own and the later one`() =
-    assertWrittenInOrder(
-      memos = stored,
-      first = newListSave,
-      cancel = HabitsAction.Config.CloseConfigDialog,
-      second =
-        listOf(openStoredList, renameGymAgain, HabitsAction.Config.SaveConfigDialog, HabitsAction.ConfigWarning.CreateNewConfigInstead),
-      writes = listOf("create: $weights", "create: $lifting"),
-    ) {
-      assertEquals(2, newConfigs().size)
-    }
-
-  @Test
-  fun `when a day is deleted after its slow save was cancelled then it stays deleted`() =
-    assertWrittenInOrder(
-      memos = stored,
-      first = editorSave,
-      cancel = HabitsAction.Editor.CloseEditor,
-      second = listOf(openDay(monday, listOf(configMemo, gymAndReadOnMonday, gymOnTuesday)), clearGym, clearRead, editorSave.last()),
-      writes = listOf("update memos/monday: #habits/gym, #habits/read", "delete memos/monday"),
-    ) {
-      assertEquals(listOf(configMemo, gymOnTuesday), repository.memos)
-    }
-
-  /** The first save is still reading when the dialog of the second one sends its write. */
-  private fun assertWrittenInOrder(
-    memos: List<Memo>,
-    first: List<HabitsAction>,
-    cancel: HabitsAction,
-    second: List<HabitsAction>,
-    writes: List<String>,
-    checkEnd: DialogScope.() -> Unit,
-  ) = dialogTest(memos) {
-    val firstRead = repository.holdNextRead()
-    send(first)
-    assertEquals(1, state.runningSaveId)
-    send(listOf(cancel) + second)
-    assertEquals(2, state.runningSaveId)
-    val secondDialog = state
-
-    firstRead.complete(Unit)
-    runCurrent()
-    assertEquals(writes.take(1), repository.log)
-
-    repository.answer()
-    assertEquals(writes, repository.log)
-    assertEquals(secondDialog, state)
-    assertEquals(1, refreshes)
-
-    repository.answer()
-    assertEquals(HabitsState(lastSaveId = 2), state)
-    assertEquals(2, refreshes)
-    checkEnd()
-  }
 
   // endregion
 
   // region An unchanged list
 
   @Test
-  fun `when the settings are saved as they were opened then they close and nothing is written`() =
-    listOf(emptyList(), habits).forEach { opened ->
+  fun `when the settings are saved as they were opened then they close and nothing is sent`() =
+    listOf(stored, emptyJournal).forEach { opened ->
       listOf(emptyList(), listOf(HabitsAction.Config.AddHabit)).forEach { blankRow ->
         dialogTest {
-          send(listOf(openTodaysList.copy(currentConfig = opened)) + blankRow + HabitsAction.Config.SaveConfigDialog)
+          send(listOf(openSettings.copy(journal = opened)) + blankRow + HabitsAction.Config.SaveConfigDialog)
 
           assertEquals(HabitsState(), state)
-          assertEquals(emptyList(), repository.log)
+          assertEquals(emptyList(), journal.sent)
         }
       }
     }
 
   @Test
-  fun `when all habits are taken out of the settings then the empty list is written`() =
+  fun `when all habits are taken out of the settings then the empty list is sent`() =
     dialogTest {
       val takeOut = listOf("habit_0", "habit_1").map(HabitsAction.Config::DeleteHabit)
-      send(listOf(openTodaysList) + takeOut + HabitsAction.Config.SaveConfigDialog)
-      repository.answer()
+      send(listOf(openSettings) + takeOut + HabitsAction.Config.SaveConfigDialog)
+      assertEquals(emptyList(), sentList().habits)
 
-      assertEquals(listOf("#habits/config\n\n"), newConfigs())
+      journal.answer(isWritten = true)
       assertTrue(!state.showConfigDialog)
     }
 
   @Test
-  fun `when the settings are opened again during their slow save and saved without a change then the new list stays`() =
-    listOf(emptyList(), habits).forEach { opened ->
-      dialogTest {
-        val open = openTodaysList.copy(currentConfig = opened)
-        val firstRead = repository.holdNextRead()
-        send(listOf(open, HabitsAction.Config.AddHabit))
-        val added = state.editingHabits.last()
-        send(
-          listOf(
-            HabitsAction.Config.UpdateHabitLabel(added.id, "Water"),
-            HabitsAction.Config.SaveConfigDialog,
-            HabitsAction.Config.CloseConfigDialog,
-            open,
-            HabitsAction.Config.SaveConfigDialog,
-          ),
-        )
-        firstRead.complete(Unit)
-        runCurrent()
-        repository.answer()
+  fun `when the settings get their old names back after a failed save then they are sent because that save can have been stored`() =
+    dialogTest {
+      send(listSave)
+      journal.answer(isWritten = false)
+      send(listOf(renameGym.copy(label = "Gym"), HabitsAction.Config.SaveConfigDialog))
 
-        assertEquals(1, newConfigs().size)
-        assertTrue(newConfigs().single().endsWith("Water | #habits/Water | #4CAF50\n"), newConfigs().single())
-        assertEquals(1, repository.log.size)
-      }
+      assertEquals(list.habits, sentList().habits)
     }
 
   @Test
-  fun `when the settings get their old names back after a failed save then they are written because that save can have been stored`() =
+  fun `when a list from the feed is edited anyway as it was opened then it closes and nothing is sent unless a save failed`() =
     dialogTest {
-      send(newListSave)
-      repository.fail()
-      send(listOf(renameGym.copy(label = "Gym"), HabitsAction.Config.SaveConfigDialog))
-      repository.answer()
+      val editUnchanged = listOf(openStoredList, HabitsAction.Config.SaveConfigDialog, HabitsAction.ConfigWarning.ConfirmEditExistingConfig)
+      send(editUnchanged)
+      assertEquals(HabitsState(), state)
+      assertEquals(emptyList(), journal.sent)
 
-      assertEquals(listOf("#habits/config\n\nGym | #habits/gym | #4CAF50\nRead | #habits/read | #4CAF50\n"), newConfigs())
+      send(editAnyway)
+      journal.answer(isWritten = false)
+      send(listOf(renameGym.copy(label = "Gym")) + editUnchanged.drop(1))
+      assertEquals(list.habits, sentList().habits)
     }
 
   @Test
@@ -330,9 +271,8 @@ class HabitDialogSavesTest {
       assertTrue(state.showEditConfigWarning)
 
       send(listOf(HabitsAction.ConfigWarning.CreateNewConfigInstead))
-      repository.answer()
 
-      assertEquals(1, newConfigs().size)
+      assertEquals(list.habits, sentList().habits)
     }
 
   // endregion
@@ -340,59 +280,32 @@ class HabitDialogSavesTest {
   // region The answer of a closed dialog
 
   @Test
-  fun `when a dialog was closed before its save succeeds then the dialog opened after it stays and the memos are refreshed`() {
+  fun `when a dialog was closed before its save is answered then the dialog opened after it stays and the feed is refreshed`() {
     val cases =
       listOf(
         listOf(HabitsAction.Editor.CloseEditor, openTuesday, setRead),
-        listOf(HabitsAction.Editor.CloseEditor, openTodaysList, renameGym),
+        listOf(HabitsAction.Editor.CloseEditor, openSettings, renameGym),
         listOf(openTuesday, setRead),
       ).map { editorSave to it } +
         listOf(
-          newListSave to listOf(HabitsAction.Config.CloseConfigDialog, openTodaysList, renameGym),
+          listSave to listOf(HabitsAction.Config.CloseConfigDialog, openSettings, renameGym),
+          listSave to listOf(HabitsAction.Config.CloseConfigDialog, openMonday),
           mark to listOf(HabitsAction.SingleToggle.CancelSingleHabitToggle, openMark),
+          mark to listOf(HabitsAction.SingleToggle.CancelSingleHabitToggle, openMonday),
         )
-    cases.forEach { (save, next) ->
-      dialogTest {
-        send(save + next)
-        val opened = state
-        repository.answer()
+    listOf(true, false).forEach { isWritten ->
+      cases.forEach { (save, next) ->
+        dialogTest {
+          send(save + next)
+          val opened = state
+          journal.answer(isWritten)
 
-        assertEquals(opened, state)
-        assertEquals(1, refreshes)
+          assertEquals(opened, state)
+          assertEquals(1, refreshes)
+        }
       }
     }
   }
-
-  @Test
-  fun `when a dialog was closed before its save fails then the dialog opened after it shows no error`() =
-    listOf(
-      editorSave to listOf(HabitsAction.Editor.CloseEditor, openTuesday),
-      newListSave to listOf(HabitsAction.Config.CloseConfigDialog, openMonday),
-      mark to listOf(HabitsAction.SingleToggle.CancelSingleHabitToggle, openMonday),
-    ).forEach { (save, next) ->
-      dialogTest {
-        send(save + next)
-        val opened = state
-        repository.fail()
-
-        assertEquals(opened, state)
-        assertEquals(0, refreshes)
-      }
-    }
-
-  @Test
-  fun `when a day was closed before its save deletes it then the day opened after it stays`() =
-    dialogTest {
-      val firstRead = repository.holdNextRead()
-      send(clearedDaySave + listOf(HabitsAction.Editor.CloseEditor, openMonday, clearGym))
-      val opened = state
-      firstRead.complete(Unit)
-      runCurrent()
-      repository.answer()
-
-      assertEquals(listOf("delete memos/monday"), repository.log)
-      assertEquals(opened, state)
-    }
 
   // endregion
 
@@ -413,7 +326,7 @@ class HabitDialogSavesTest {
     listSaves.forEach { save ->
       dialogTest {
         send(save)
-        repository.fail()
+        journal.answer(isWritten = false)
 
         assertTrue(state.showConfigDialog && !state.showEditConfigWarning, "${save.last()}: $state")
         assertEquals(listOf("Weights", "Read"), state.editingHabits.map { it.label })
@@ -421,11 +334,11 @@ class HabitDialogSavesTest {
 
         send(save.drop(2))
         assertNull(state.dialogError)
-        repository.answer()
+        assertEquals(listOf("gym" to "Weights", "read" to "Read"), sentList().habits.map { it.id to it.label })
+        journal.answer(isWritten = true)
 
         assertTrue(!state.showConfigDialog && state.editingHabits.isEmpty(), "${save.last()}: $state")
-        assertEquals(2, repository.writes)
-        assertTrue(repository.memos.any { it.content.startsWith("#habits/config\n\nWeights | #habits/gym") })
+        assertEquals(2, journal.sent.size)
       }
     }
 
@@ -433,7 +346,7 @@ class HabitDialogSavesTest {
   fun `when the list cannot be deleted then its dialog stays with the list and the error and a second try works`() =
     dialogTest {
       send(listDelete)
-      repository.fail()
+      journal.answer(isWritten = false)
 
       assertTrue(state.showConfigDialog && !state.showDeleteConfigConfirm, "$state")
       assertEquals(listOf("Weights", "Read"), state.editingHabits.map { it.label })
@@ -441,41 +354,41 @@ class HabitDialogSavesTest {
 
       send(listDelete.drop(2))
       assertNull(state.dialogError)
-      repository.answer()
+      assertIs<DeleteHabitList>(journal.sent.last().first)
+      journal.answer(isWritten = true)
 
       assertTrue(!state.showConfigDialog && state.editingHabits.isEmpty(), "$state")
-      assertTrue(repository.memos.none { it.name == configMemo.name })
     }
 
   @Test
-  fun `when the marks of a new day are cleared after a failed save then Save asks to select a habit`() =
+  fun `when the marks of a new day are cleared after a failed save then they are sent as they stand now`() =
     dialogTest {
       send(listOf(openDay(LocalDate(2026, 12, 30)), setRead, HabitsAction.Editor.ConfirmEditor))
-      repository.fail()
+      journal.answer(isWritten = false)
       assertEquals(HabitsDialogError.NOT_SAVED, state.dialogError)
 
       send(listOf(clearRead, HabitsAction.Editor.ConfirmEditor))
+      assertEquals(listOf(Mark("read", done = false)), assertIs<SetMarks>(journal.sent.last().first).marks)
+      journal.answer(isWritten = true)
 
-      assertEquals(HabitsDialogError.NOTHING_SELECTED, state.dialogError)
-      assertTrue(state.isEditorOpen && !state.isSaving, "$state")
-      assertEquals(1, repository.writes)
+      assertTrue(!state.isEditorOpen, "$state")
     }
 
   @Test
   fun `when a mark cannot be saved then the dialog of the matrix stays with the error and a second try works`() =
     dialogTest {
       send(mark)
-      repository.fail()
+      journal.answer(isWritten = false)
 
       assertTrue(state.showSingleToggleConfirm, "$state")
       assertEquals(HabitsDialogError.NOT_SAVED, state.dialogError)
 
       send(mark.drop(1))
       assertNull(state.dialogError)
-      repository.answer()
+      journal.answer(isWritten = true)
 
       assertTrue(!state.showSingleToggleConfirm, "$state")
-      assertEquals("#habits/daily 2026-12-28\n\n#habits/gym\n#habits/read\n", repository.memos.first { it.name == "memos/monday" }.content)
+      assertEquals(List(2) { listOf(Mark("read", done = true)) }, journal.sent.map { (command, _) -> assertIs<SetMarks>(command).marks })
     }
 
   // endregion
@@ -491,33 +404,26 @@ class HabitDialogSavesTest {
       HabitsAction.ConfigDelete.RequestDeleteConfig,
     )
 
-  private fun openDay(
-    date: LocalDate,
-    memos: List<Memo> = stored,
-  ): HabitsAction.Editor.OpenEditor {
-    val list = habitList("2026-12-28T00:00:00Z", "gym" to "Gym", "read" to "Read")
-    return assertNotNull(openDayAction(journalOf(memos).copy(lists = listOf(list)), date, TimeZone.UTC))
-  }
+  private fun openDay(date: LocalDate): HabitsAction.Editor.OpenEditor = assertNotNull(openDayAction(stored, "alice", date, TimeZone.UTC))
 
-  private fun dialogTest(
-    memos: List<Memo> = stored,
-    block: DialogScope.() -> Unit,
-  ) = runTest { DialogScope(this, memos).block() }
+  private fun dialogTest(block: DialogScope.() -> Unit) = runTest { DialogScope(this).block() }
 
-  /** The real feature over a repository whose writes wait. */
+  /** The real feature over journals whose writes wait. */
   private inner class DialogScope(
     private val scope: TestScope,
-    private val memos: List<Memo>,
   ) {
     var refreshes = 0
-    val repository = GatedRepository(FakeStatefulMemosRepository(*memos.toTypedArray()), ::runCurrent)
+    val journal = GatedJournal(::runCurrent)
+    val offlineJournal = GatedJournal(::runCurrent)
+    val journals = FakeJournals(of = { mode -> if (mode == AppMode.OFFLINE) offlineJournal else journal })
+    private var ids = 0
     private val feature =
       createHabitsFeature(
         HabitsDependencies(
-          memosRepository = repository,
           buildActivityDataUseCase = BuildActivityDataUseCase(BuildDayDataUseCase()),
-          saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository) { _, _, _ -> null },
-          saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(repository),
+          journals = journals,
+          newId = { "id ${++ids}" },
+          clock = clockAt("2027-01-05T08:00:00Z"),
         ),
         onRefresh = { refreshes++ },
       ).also { it.launchIn(scope.backgroundScope) }
@@ -530,70 +436,28 @@ class HabitDialogSavesTest {
 
     fun runCurrent() = scope.runCurrent()
 
-    fun newConfigs(): List<String> = repository.memos.filter { memo -> memos.none { it.name == memo.name } }.map { it.content }
+    fun sentList(): PutHabitList = assertIs(journal.sent.last().first)
   }
 
-  /** Each write waits for [answer] or [fail], the oldest one first. */
-  private class GatedRepository(
-    private val store: FakeStatefulMemosRepository,
+  /** Each change waits for its [answer], the oldest one first. */
+  private class GatedJournal(
     private val runCurrent: () -> Unit,
-  ) : MemosRepository by store {
-    val memos: List<Memo> get() = store.memos
+  ) : JournalRepository by FakeJournalRepository() {
+    /** Each change and its owner, in the order in which they came. */
+    val sent = mutableListOf<Pair<Command, String?>>()
+    private val waiting = ArrayDeque<CompletableDeferred<Boolean>>()
 
-    /** What was written, in the order in which the writes began. */
-    val log = mutableListOf<String>()
-    val writes: Int get() = log.size
-    private val waiting = ArrayDeque<CompletableDeferred<Unit>>()
-    private var readGate: CompletableDeferred<Unit>? = null
+    override suspend fun send(
+      command: Command,
+      owner: String?,
+    ): Boolean {
+      sent += command to owner
+      return CompletableDeferred<Boolean>().also { waiting += it }.await()
+    }
 
-    /** The next read waits for the result, the reads after it do not. */
-    fun holdNextRead() = CompletableDeferred<Unit>().also { readGate = it }
-
-    fun answer() {
-      waiting.removeFirst().complete(Unit)
+    fun answer(isWritten: Boolean) {
+      waiting.removeFirst().complete(isWritten)
       runCurrent()
     }
-
-    fun fail() {
-      waiting.removeFirst().completeExceptionally(IllegalStateException("Disk full"))
-      runCurrent()
-    }
-
-    private suspend fun awaitAnswer(write: String) {
-      log += write
-      CompletableDeferred<Unit>().also { waiting += it }.await()
-    }
-
-    override suspend fun cachedMemos(): List<Memo> {
-      val gate = readGate
-      readGate = null
-      gate?.await()
-      return store.cachedMemos()
-    }
-
-    override suspend fun createMemo(content: String): Memo {
-      awaitAnswer("create: ${linesOf(content)}")
-      return store.createMemo(content)
-    }
-
-    override suspend fun updateMemo(
-      memo: Memo,
-      content: String,
-    ): Memo {
-      awaitAnswer("update ${memo.name}: ${linesOf(content)}")
-      return store.updateMemo(memo, content)
-    }
-
-    override suspend fun deleteMemo(memo: Memo): String {
-      awaitAnswer("delete ${memo.name}")
-      return store.deleteMemo(memo)
-    }
-
-    private fun linesOf(content: String) =
-      content
-        .lines()
-        .drop(1)
-        .filter { it.isNotBlank() }
-        .joinToString()
   }
 }

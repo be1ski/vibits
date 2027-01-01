@@ -23,11 +23,7 @@ import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadStoredOrConfiguredCredentialsUseCase
-import space.be1ski.vibits.feature.habits.di.HabitsDependencies
-import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.homescreen.domain.usecase.LoadAppDetailsUseCase
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.view.AppContent
@@ -190,6 +186,8 @@ internal class TestFeaturesGraph(
   private val checkConnection = CheckConnectionUseCase(fakes.connectionTester, fakes.credentials, learnOnlineAccount)
   private val connectOnline = ConnectOnlineUseCase(fakes.credentials, fakes.accounts, fakes.modes, fakes.gatedOfflineFirst)
   private val saveDailyHabitMemo = SaveDailyHabitMemoUseCase(fakes.recordingRepository) { _, _, _ -> null }
+  private val bridge = bridgeTo(fakes.recordingRepository, modes = fakes.modes, accounts = fakes.accounts)
+  val journal = RecordingBridge(bridge)
   var scope = createAppCoroutineScope()
     private set
   var holder = createHolder()
@@ -237,9 +235,10 @@ internal class TestFeaturesGraph(
           loadAppMode = LoadAppModeUseCase(fakes.modes),
           savePostsTimeRangeTab = SavePostsTimeRangeTabUseCase(fakes.preferences),
           memosDependencies = memosDependencies(),
-          habitsDependencies = habitsDependencies(),
+          habitsDependencies = habitsOver(journal),
           settingsDependencies = settingsDependencies(),
           learnOnlineAccount = learnOnlineAccount,
+          memosJournal = bridge,
         ),
       appScope = scope,
       loadAppDetails = LoadAppDetailsUseCase(AppDetailsProvider()),
@@ -261,14 +260,6 @@ internal class TestFeaturesGraph(
       syncEngine = fakes.recordingEngine,
       syncQueueRepository = fakes.observedQueue,
       clock = fakes.clock,
-    )
-
-  private fun habitsDependencies() =
-    HabitsDependencies(
-      memosRepository = fakes.recordingRepository,
-      buildActivityDataUseCase = BuildActivityDataUseCase(BuildDayDataUseCase()),
-      saveDailyHabitMemo = saveDailyHabitMemo,
-      saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(fakes.recordingRepository),
     )
 
   private fun settingsDependencies(): SettingsDependencies {

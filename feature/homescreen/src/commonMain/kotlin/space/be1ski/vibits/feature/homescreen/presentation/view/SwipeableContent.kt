@@ -18,10 +18,9 @@ import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.theme.LocalWideLayout
-import space.be1ski.vibits.feature.habits.domain.listedHabits
+import space.be1ski.vibits.feature.habits.domain.habitListOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
-import space.be1ski.vibits.feature.habits.domain.toHabitConfigs
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityRangeDeltaUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.NavigateActivityRangeUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.parseDailyDateFromContent
@@ -50,6 +49,7 @@ import space.be1ski.vibits.feature.memos.presentation.view.FeedScreenState
 @Composable
 internal fun SwipeableTabContent(
   memosState: MemosState,
+  owner: String?,
   appState: AppState,
   currentRange: ActivityRange,
   minRange: ActivityRange?,
@@ -81,6 +81,7 @@ internal fun SwipeableTabContent(
             handleMemoClick(
               memo = memo,
               journal = memosState.journal,
+              owner = owner,
               onMemosAction = dispatchMemos,
               onHabitsAction = onHabitsAction,
             )
@@ -104,6 +105,7 @@ internal fun SwipeableTabContent(
   key(selectedTab) {
     SwipeablePagerContent(
       memosState = memosState,
+      owner = owner,
       appState = appState,
       currentRange = currentRange,
       minRange = minRange,
@@ -122,6 +124,7 @@ internal fun SwipeableTabContent(
 @Composable
 private fun SwipeablePagerContent(
   memosState: MemosState,
+  owner: String?,
   appState: AppState,
   currentRange: ActivityRange,
   minRange: ActivityRange?,
@@ -181,6 +184,7 @@ private fun SwipeablePagerContent(
       Box(Modifier.testTag(AppShellTestTags.periodPageTag(pageRange))) {
         MemosTabContent(
           memosState = memosState,
+          owner = owner,
           appState = appState,
           activityRange = pageRange,
           habitsState = habitsState,
@@ -199,6 +203,7 @@ private fun SwipeablePagerContent(
 @Composable
 private fun MemosTabContent(
   memosState: MemosState,
+  owner: String?,
   appState: AppState,
   activityRange: ActivityRange,
   habitsState: HabitsState,
@@ -210,7 +215,6 @@ private fun MemosTabContent(
   onTrackToday: () -> Unit,
 ) {
   val wideLayout = LocalWideLayout.current
-  val todayConfigMemo = rememberTodayHabits(memosState, today).configMemo
 
   fun periodContent(mode: ActivityMode) =
     resolvePeriodContent(ActivityCacheKey(activityRange, mode, appState.appMode), memosState, habitsState, prewarmInputs)
@@ -221,13 +225,13 @@ private fun MemosTabContent(
         state =
           StatsScreenState(
             journal = memosState.journal,
+            owner = owner,
             range = activityRange,
             activityMode = ActivityMode.HABITS,
             demoMode = appState.isDemoMode,
             wideLayout = wideLayout,
             selectedHabitTag = appState.selectedHabitTag,
             today = today,
-            todayConfigMemo = todayConfigMemo,
           ),
         appMode = appState.appMode,
         periodContent = periodContent(ActivityMode.HABITS),
@@ -242,13 +246,13 @@ private fun MemosTabContent(
         state =
           StatsScreenState(
             journal = memosState.journal,
+            owner = owner,
             range = activityRange,
             activityMode = ActivityMode.POSTS,
             demoMode = appState.isDemoMode,
             postsListExpanded = appState.postsListExpanded,
             wideLayout = wideLayout,
             today = today,
-            todayConfigMemo = todayConfigMemo,
           ),
         appMode = appState.appMode,
         periodContent = periodContent(ActivityMode.POSTS),
@@ -265,17 +269,17 @@ private fun MemosTabContent(
 internal fun handleMemoClick(
   memo: Memo,
   journal: Journal,
+  owner: String?,
   onMemosAction: (MemosAction) -> Unit,
   onHabitsAction: (HabitsAction) -> Unit,
 ) {
   when (ClassifyPostTypeUseCase(memo)) {
     PostFilter.CONFIG -> {
-      val habits = listedHabits(memo).toHabitConfigs()
-      onHabitsAction(HabitsAction.Config.OpenConfigDialog(habits, todayConfigMemo = null, existingMemo = memo))
+      onHabitsAction(HabitsAction.Config.OpenConfigDialog(journal, owner, habitListOf(memo)))
     }
     PostFilter.HABIT_TRACKING -> {
       val date = parseDailyDateFromContent(memo.content) ?: return
-      openDayAction(journal, date, TimeZoneContext.System.currentTimeZone())?.let(onHabitsAction)
+      openDayAction(journal, owner, date, TimeZoneContext.System.currentTimeZone())?.let(onHabitsAction)
     }
     else -> {
       onMemosAction(MemosAction.EditDialog.ShowEditDialog(memo))

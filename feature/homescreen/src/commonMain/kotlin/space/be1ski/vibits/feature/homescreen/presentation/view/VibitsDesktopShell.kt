@@ -27,6 +27,7 @@ import space.be1ski.vibits.core.utils.logging.LogEntry
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
 import space.be1ski.vibits.feature.habits.domain.usecase.FirstDayUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.IsActivityRangeBeforeUseCase
+import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
@@ -34,6 +35,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.currentRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
+import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.view.FeedScreenState
@@ -80,6 +82,7 @@ internal fun VibitsDesktopShell(
         callbacks =
           rememberDesktopSidebarCallbacks(
             shell = shell,
+            journal = memosState.journal,
             features = features,
             onUpgrade = onUpgrade,
             onRestart = onRestart,
@@ -117,6 +120,7 @@ internal fun VibitsDesktopShell(
 @Composable
 private fun rememberDesktopSidebarCallbacks(
   shell: AppShellState,
+  journal: Journal,
   features: AppFeatures,
   onUpgrade: () -> Unit,
   onRestart: () -> Unit,
@@ -127,10 +131,7 @@ private fun rememberDesktopSidebarCallbacks(
     onOpenTodayEditor = shell.callbacks.onOpenTodayEditor,
     onOpenConfigDialog = {
       features.habits.send(
-        space.be1ski.vibits.feature.habits.presentation.action.HabitsAction.Config.OpenConfigDialog(
-          shell.todayHabits.config,
-          shell.todayHabits.configMemo,
-        ),
+        HabitsAction.Config.OpenConfigDialog(journal, shell.owner, list = null),
       )
     },
     onShowCreateMemoDialog = shell.callbacks.onShowCreateMemoDialog,
@@ -193,6 +194,7 @@ private fun DesktopContent(
 
     SwipeableTabContent(
       memosState = memosState,
+      owner = shell.owner,
       appState = appState,
       currentRange = currentRange,
       minRange = minRange,

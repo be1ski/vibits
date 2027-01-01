@@ -14,5 +14,5 @@ internal fun rememberTodayHabits(
   today: LocalDate,
 ): TodayHabits {
   val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
-  return remember(memosState.memos, today, timeZone) { buildTodayHabits(memosState.journal, memosState.memos, today, timeZone) }
+  return remember(memosState.journal, today, timeZone) { buildTodayHabits(memosState.journal, today, timeZone) }
 }

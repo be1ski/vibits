@@ -1,5 +1,7 @@
 package space.be1ski.vibits.feature.habits.presentation.reducer
 
+import space.be1ski.vibits.contract.Mark
+import space.be1ski.vibits.contract.SetMarks
 import space.be1ski.vibits.core.elm.Reducer
 import space.be1ski.vibits.core.elm.reducer
 import space.be1ski.vibits.feature.habits.domain.buildHabitsEditorSelections
@@ -9,13 +11,15 @@ import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsDialogError
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.journal.domain.NewId
 
-internal val editorReducer: Reducer<HabitsAction.Editor, HabitsState, HabitsEffect, Nothing> =
+internal fun editorReducer(newId: NewId): Reducer<HabitsAction.Editor, HabitsState, HabitsEffect, Nothing> =
   reducer { action, state ->
     when (action) {
       is HabitsAction.Editor.OpenEditor -> {
         state {
           state.closeDialogs().copy(
+            dialogOwner = action.owner,
             editorDay = action.day,
             editorConfig = action.config,
             editorSelections = buildHabitsEditorSelections(action.day, action.config),
@@ -39,9 +43,8 @@ internal val editorReducer: Reducer<HabitsAction.Editor, HabitsState, HabitsEffe
         val changedMarks = state.changedMarks()
         when {
           changedMarks.isNotEmpty() -> {
-            val saveId = state.lastSaveId + 1
-            state { state.withRunningSave(saveId).copy(sentHabits = changedMarks.keys) }
-            command(HabitsEffect.SaveDailyMarks(day.date, changedMarks.mapKeys { (id, _) -> habitTagOf(id) }, saveId))
+            val marks = changedMarks.map { (habit, done) -> Mark(habit, done) }
+            send(SetMarks(newId(), day.date, marks), dialog = state.copy(sentHabits = changedMarks.keys))
           }
           state.isEditing -> {
             state { state.closeDialogs() }

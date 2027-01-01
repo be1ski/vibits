@@ -20,6 +20,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.effect.AppEffect
 import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
+import space.be1ski.vibits.feature.homescreen.presentation.testOwners
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
@@ -156,6 +157,7 @@ class FeedDeleteUiTest {
             habits = RecordingFeature(HabitsState()),
             settings = settingsFeature,
             loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+            owners = testOwners,
           )
         setContent { VibitsAppForTest(features, today, { today }, wideLayout) }
         block()

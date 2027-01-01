@@ -2,6 +2,8 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.datetime.LocalDate
@@ -34,6 +36,8 @@ internal class AppShellState(
   val today: LocalDate,
   val dateFormatter: DateFormatter,
   val todayHabits: TodayHabits,
+  /** Whose journal the screens show. */
+  val owner: String?,
   val activityRange: ActivityRange,
   val prewarmInputs: PrewarmInputs,
   val feedState: FeedScreenState,
@@ -53,6 +57,11 @@ internal fun rememberAppShellState(
   val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
   val dateFormatter = rememberDateFormatter()
   val todayHabits = rememberTodayHabits(memosState, today)
+  // Asked again with every change of the screens: the account can become known while they are shown
+  val isAccountAsked by features.owners.isAccountAsked.collectAsState()
+  val settingsState by features.settings.state.collectAsState()
+  val owner =
+    remember(features, isAccountAsked, appState, memosState, habitsState, settingsState) { features.owners.ownerIn(appState.appMode) }
 
   val activityRange = activityRangeForAppState(appState, today)
   val prewarmInputs = PrewarmInputs(memosState.memosRevision, appState.appMode, today)
@@ -67,6 +76,7 @@ internal fun rememberAppShellState(
       feedListState = feedState.listState,
       scope = scope,
       journal = memosState.journal,
+      owner = owner,
       timeZone = timeZone,
       clock = clock,
     )
@@ -78,6 +88,7 @@ internal fun rememberAppShellState(
     today = today,
     dateFormatter = dateFormatter,
     todayHabits = todayHabits,
+    owner = owner,
     activityRange = activityRange,
     prewarmInputs = prewarmInputs,
     feedState = feedState,

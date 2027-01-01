@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.homescreen.di
 
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import space.be1ski.vibits.core.platform.app.AppDetails
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -9,6 +10,7 @@ import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.homescreen.presentation.JournalOwners
 import space.be1ski.vibits.feature.memos.di.MemosDependencies
 import space.be1ski.vibits.feature.memos.di.createMemosFeature
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
@@ -33,6 +35,7 @@ class AppFeaturesFactory(
   private val habitsDependencies: HabitsDependencies,
   private val settingsDependencies: SettingsDependencies,
   private val learnOnlineAccount: LearnOnlineAccountUseCase,
+  private val memosJournal: MemosJournal,
 ) {
   fun create(
     scope: CoroutineScope,
@@ -77,7 +80,13 @@ class AppFeaturesFactory(
     memosFeature.launchIn(scope)
     habitsFeature.launchIn(scope)
     settingsFeature.launchIn(scope)
-    if (initialMode == AppMode.ONLINE) scope.launch { learnOnlineAccount() }
+    val isAccountAsked = MutableStateFlow(false)
+    if (initialMode == AppMode.ONLINE) {
+      scope.launch {
+        learnOnlineAccount()
+        isAccountAsked.value = true
+      }
+    }
 
     return AppFeatures(
       app = appFeature,
@@ -85,6 +94,7 @@ class AppFeaturesFactory(
       habits = habitsFeature,
       settings = settingsFeature,
       loadPreferences = loadPreferences,
+      owners = JournalOwners(memosJournal::ownerIn, isAccountAsked),
     )
   }
 }

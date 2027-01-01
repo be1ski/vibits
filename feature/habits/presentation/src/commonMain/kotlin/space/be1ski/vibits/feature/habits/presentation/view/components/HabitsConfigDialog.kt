@@ -41,10 +41,11 @@ import space.be1ski.vibits.core.strings.generated.label_habits_config
 import space.be1ski.vibits.core.strings.generated.msg_delete_config_warning
 import space.be1ski.vibits.core.strings.generated.title_delete_config
 import space.be1ski.vibits.core.ui.Indent
+import space.be1ski.vibits.core.ui.habits.localizedHabitLabel
 import space.be1ski.vibits.core.ui.icons.Icons
 import space.be1ski.vibits.core.ui.theme.ColorPalette
+import space.be1ski.vibits.core.utils.habits.DemoHabit
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
-import space.be1ski.vibits.feature.habits.domain.model.demoHabit
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.EditableHabit
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
@@ -75,7 +76,7 @@ fun HabitsConfigDialog(
     },
     confirmButton = {
       Row(horizontalArrangement = Arrangement.spacedBy(Indent.xs)) {
-        if (habitsState.editingConfigMemo != null) {
+        if (habitsState.openedList != null) {
           TextButton(
             onClick = { dispatch(HabitsAction.ConfigDelete.RequestDeleteConfig) },
             enabled = !habitsState.isSaving,
@@ -146,9 +147,9 @@ private fun HabitsConfigDialogContent(
         habit = habit,
         demoMode = demoMode,
         isSaving = habitsState.isSaving,
-        onLabelChange = { dispatch(HabitsAction.Config.UpdateHabitLabel(habit.id, it)) },
-        onColorChange = { dispatch(HabitsAction.Config.UpdateHabitColor(habit.id, it)) },
-        onDelete = { dispatch(HabitsAction.Config.DeleteHabit(habit.id)) },
+        onLabelChange = { dispatch(HabitsAction.Config.UpdateHabitLabel(habit.rowId, it)) },
+        onColorChange = { dispatch(HabitsAction.Config.UpdateHabitColor(habit.rowId, it)) },
+        onDelete = { dispatch(HabitsAction.Config.DeleteHabit(habit.rowId)) },
       )
     }
 
@@ -163,6 +164,8 @@ private fun HabitsConfigDialogContent(
   }
 }
 
+private fun EditableHabit.demoHabit(): DemoHabit? = id?.let(DemoHabit::fromId)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HabitConfigItem(
@@ -173,8 +176,7 @@ private fun HabitConfigItem(
   onColorChange: (HabitColor) -> Unit,
   onDelete: () -> Unit,
 ) {
-  val habitConfig = habit.toHabitConfig()
-  val isDemoHabit = demoMode && habitConfig.demoHabit() != null
+  val isDemoHabit = demoMode && habit.demoHabit() != null
 
   OutlinedCard(modifier = Modifier.fillMaxWidth()) {
     Column(
@@ -215,9 +217,8 @@ private fun HabitLabelEditor(
   onLabelChange: (String) -> Unit,
   onDelete: () -> Unit,
 ) {
-  val habitConfig = habit.toHabitConfig()
-  val isDemoHabit = demoMode && habitConfig.demoHabit() != null
-  val displayLabel = if (isDemoHabit) habitConfig.localizedLabel(demoMode) else habit.label
+  val isDemoHabit = demoMode && habit.demoHabit() != null
+  val displayLabel = localizedHabitLabel(habit.label, habit.demoHabit(), demoMode)
 
   Row(
     verticalAlignment = Alignment.CenterVertically,

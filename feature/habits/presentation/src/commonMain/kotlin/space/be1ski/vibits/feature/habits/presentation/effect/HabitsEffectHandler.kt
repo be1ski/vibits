@@ -5,13 +5,13 @@ import space.be1ski.vibits.core.elm.EffectHandler
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 
 class HabitsEffectHandler(
-  private val memoHandler: HabitsMemoEffectHandler,
+  private val sendHandler: HabitsSendEffectHandler,
   private val refreshHandler: HabitsRefreshEffectHandler,
   private val activityHandler: HabitsActivityEffectHandler,
 ) : EffectHandler<HabitsEffect, HabitsAction> {
   override fun invoke(effect: HabitsEffect): Flow<HabitsAction> =
     when (effect) {
-      is HabitsEffect.Memo -> memoHandler(effect)
+      is HabitsEffect.Send -> sendHandler(effect)
       is HabitsEffect.Refresh -> refreshHandler(effect)
       is HabitsEffect.Activity -> activityHandler(effect)
     }

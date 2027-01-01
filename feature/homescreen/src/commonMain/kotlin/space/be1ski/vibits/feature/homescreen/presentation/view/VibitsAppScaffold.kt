@@ -58,6 +58,7 @@ internal fun VibitsAppScaffold(
       features = features,
       appState = appState,
       memosState = memosState,
+      owner = shell.owner,
       habitsState = habitsState,
       activityRange = shell.activityRange,
       timeZone = shell.timeZone,
@@ -98,6 +99,7 @@ private fun ScaffoldContent(
   features: AppFeatures,
   appState: AppState,
   memosState: MemosState,
+  owner: String?,
   habitsState: HabitsState,
   activityRange: ActivityRange,
   timeZone: TimeZone,
@@ -137,6 +139,7 @@ private fun ScaffoldContent(
 
     SwipeableTabContent(
       memosState = memosState,
+      owner = owner,
       appState = appState,
       currentRange = currentRange,
       minRange = minRange,

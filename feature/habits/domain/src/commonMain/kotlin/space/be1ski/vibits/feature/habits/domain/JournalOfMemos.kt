@@ -4,7 +4,6 @@ import space.be1ski.vibits.contract.Day
 import space.be1ski.vibits.contract.Habit
 import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.contract.Mark
-import space.be1ski.vibits.contract.Moment
 import space.be1ski.vibits.contract.Thought
 import space.be1ski.vibits.contract.oldestListFirst
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
@@ -27,8 +26,8 @@ fun journalOf(memos: List<Memo>): Journal =
   Journal(
     lists =
       memos
-        .filter { it.isConfigPost }
-        .mapNotNull { memo -> memo.writtenAt?.let { HabitList(memo.journalId, wholeSeconds(it), listedHabits(memo)) } }
+        .filter { it.isConfigPost && it.writtenAt != null }
+        .map(::habitListOf)
         .sortedWith(oldestListFirst),
     days =
       ExtractDailyMemosUseCase(memos)
@@ -38,11 +37,13 @@ fun journalOf(memos: List<Memo>): Journal =
     thoughts =
       memos
         .filter { it.isRegularPost }
-        .mapNotNull { memo -> memo.writtenAt?.let { Thought(memo.journalId, memo.content, wholeSeconds(it), hiddenContent = false) } }
+        .mapNotNull { memo -> memo.writtenAt?.let { Thought(memo.journalId, memo.content, it.toMoment(), hiddenContent = false) } }
         .sortedWith(compareBy(Thought::writtenAt, Thought::id)),
   )
 
-private fun wholeSeconds(instant: Instant) = Moment(Instant.fromEpochSeconds(instant.epochSeconds))
+/** The list in this [memo]. One without any time, which the journal leaves out, can still be opened and counts as the oldest. */
+fun habitListOf(memo: Memo): HabitList =
+  HabitList(memo.journalId, (memo.writtenAt ?: Instant.fromEpochSeconds(0)).toMoment(), listedHabits(memo))
 
 /** The habits of the list in this [memo]; none when it has no list. */
 fun listedHabits(memo: Memo): List<Habit> =
