@@ -1,5 +1,12 @@
 name: Check the server
-description: Checks contract/ and server/, builds the folder of jars and guards the published examples. Needs a checkout with fetch-depth 0.
+description: >-
+  Checks contract/ and server/, guards the published examples, and tries the image and the server beside the released app.
+  Leaves the image vibits-server:try. Needs a checkout with fetch-depth 0.
+
+inputs:
+  version:
+    description: What the image calls itself
+    default: dev
 
 runs:
   using: composite
@@ -43,3 +50,18 @@ runs:
           echo "$CHANGED"
           exit 1
         fi
+
+    - name: Try the image
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        docker build --build-arg "VERSION=$VERSION" --tag vibits-server:try server
+        .github/scripts/try-image.sh vibits-server:try "$VERSION"
+
+    # Without a condition: a script that goes missing must fail.
+    - name: Work on the records of the released app
+      shell: bash
+      env:
+        MEMOS_VERSION: 26.11.3
+      run: server/exchange/run.sh "$MEMOS_VERSION"

@@ -23,7 +23,7 @@ trap finish EXIT
 
 key=$(openssl rand -hex 32)
 digest=$(printf %s "$key" | openssl dgst -sha256 | sed 's/.* //')
-echo "no token" > "$dir/memos-token"
+echo "no-token" > "$dir/memos-token"
 cat > "$dir/config.json" << JSON
 {"port": 8080, "oldTexts": "/old-texts",
  "memos": {"url": "http://127.0.0.1:1", "tokenFile": "/config/memos-token"},

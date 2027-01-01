@@ -26,13 +26,10 @@ jobs:
           fi
           echo "VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
 
-      - name: Check the server
+      - name: Check the server and try the image
         uses: ./.github/actions/check-server
-
-      - name: Try the image
-        run: |
-          docker build --build-arg "VERSION=$VERSION" --tag vibits-server:try server
-          .github/scripts/try-image.sh vibits-server:try "$VERSION"
+        with:
+          version: ${{ env.VERSION }}
 
       - name: Push the image for both architectures
         env:
