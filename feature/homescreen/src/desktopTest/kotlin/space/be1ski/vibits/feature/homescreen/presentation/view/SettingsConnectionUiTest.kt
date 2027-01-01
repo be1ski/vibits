@@ -36,6 +36,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.homescreen.presentation.testOwners
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
@@ -268,6 +269,7 @@ class SettingsConnectionUiTest {
         habits = RecordingFeature(HabitsState()),
         settings = settings,
         loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+        owners = testOwners,
       )
     setContent { VibitsTheme(wideLayout = wideLayout.value) { AppContentForTest(appMode, features) } }
     waitForIdle()

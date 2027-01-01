@@ -120,5 +120,6 @@ class AppFeaturesTest {
         LoadPreferencesUseCase(
           FakePreferencesRepository(UserPreferences(TimeRangeTab.WEEKS, AppLanguage.RUSSIAN, AppTheme.DARK, 25.seconds)),
         ),
+      owners = testOwners,
     )
 }

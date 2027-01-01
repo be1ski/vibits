@@ -38,6 +38,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
+import space.be1ski.vibits.feature.homescreen.presentation.testOwners
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosRepository
 import space.be1ski.vibits.feature.memos.data.platform.createOfflineMemoStorage
 import space.be1ski.vibits.feature.memos.di.MemosDependencies
@@ -335,6 +336,7 @@ class FirstLoadFailureUiTest {
           habits = RecordingFeature(HabitsState()),
           settings = RecordingFeature(SettingsState()),
           loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+          owners = testOwners,
         )
       setAppContentForTest(AppMode.OFFLINE, features, wideLayout)
       waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(AppShellTestTags.FIRST_LOAD_FAILURE).fetchSemanticsNodes().isNotEmpty() }
@@ -358,6 +360,7 @@ class FirstLoadFailureUiTest {
         habits = RecordingFeature(HabitsState()),
         settings = RecordingFeature(settingsState),
         loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository(preferences)),
+        owners = testOwners,
       )
     setAppContentForTest(appMode, features, wideLayout)
     waitForIdle()

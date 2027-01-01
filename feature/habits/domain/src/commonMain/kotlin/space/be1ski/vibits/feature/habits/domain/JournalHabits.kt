@@ -12,6 +12,10 @@ import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
+import kotlin.time.Instant
+
+/** The storage keeps whole seconds. */
+fun Instant.toMoment(): Moment = Moment(Instant.fromEpochSeconds(epochSeconds))
 
 fun Moment.dateIn(timeZone: TimeZone): LocalDate = instant.toLocalDateTime(timeZone).date
 

@@ -10,18 +10,17 @@ import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.journal.domain.Journal
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 /**
  * Public state holder for the stats screen.
  */
 data class StatsScreenState(
   val journal: Journal,
+  /** Whose [journal] this is. */
+  val owner: String?,
   val range: ActivityRange,
   val activityMode: ActivityMode,
   val today: LocalDate,
-  /** The memo that saving the habit list changes, null when today has none. */
-  val todayConfigMemo: Memo?,
   val demoMode: Boolean = false,
   val postsListExpanded: Boolean = false,
   val wideLayout: Boolean = false,

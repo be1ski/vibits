@@ -1,15 +1,24 @@
 package space.be1ski.vibits.feature.habits.presentation.reducer
 
-import space.be1ski.vibits.feature.habits.domain.model.HabitTag
+import space.be1ski.vibits.contract.Command
+import space.be1ski.vibits.core.elm.ReducerContext
+import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
-import space.be1ski.vibits.feature.memos.domain.model.PostTags
 
-/** The open dialog now waits for the answer with [saveId], the id its effect has to carry. */
-internal fun HabitsState.withRunningSave(saveId: Int): HabitsState = copy(lastSaveId = saveId, runningSaveId = saveId, dialogError = null)
+/** Sends [change] to the journal that the open dialog shows. The dialog, as it stands in [dialog], waits for the answer. */
+internal fun ReducerContext<HabitsState, HabitsEffect, Nothing>.send(
+  change: Command,
+  dialog: HabitsState,
+) {
+  val saveId = dialog.lastSaveId + 1
+  state { dialog.copy(lastSaveId = saveId, runningSaveId = saveId, dialogError = null, openedHabits = null) }
+  command(HabitsEffect.Send(change, dialog.dialogOwner, saveId))
+}
 
 /** Closes whichever habit dialog is open and forgets its running save, so that a late answer touches no dialog. */
 internal fun HabitsState.closeDialogs(): HabitsState =
   copy(
+    dialogOwner = null,
     runningSaveId = null,
     dialogError = null,
     editorDay = null,
@@ -23,11 +32,10 @@ internal fun HabitsState.closeDialogs(): HabitsState =
     showConfigDialog = false,
     editingHabits = emptyList(),
     openedHabits = null,
-    editingConfigMemo = null,
-    todayConfigMemo = null,
+    openedList = null,
+    newestList = null,
+    takenHabitIds = emptySet(),
     showDeleteConfigConfirm = false,
     showEditConfigWarning = false,
+    replacedListDate = null,
   )
-
-/** The dialogs have the ids of the journal, the memos the tags made of them: a mark under a bare id would not be read back. */
-internal fun habitTagOf(id: String): HabitTag = PostTags.HABITS_PREFIX + id

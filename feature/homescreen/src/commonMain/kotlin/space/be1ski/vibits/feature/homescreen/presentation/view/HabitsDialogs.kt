@@ -61,7 +61,7 @@ internal fun HabitsDialogs(
   val demoMode = appState.isDemoMode
   HabitsConfigDialog(habitsState, demoMode, dispatch)
   // Above the list it asks about: of two dialogs that open in one frame the later one lies on top.
-  EditConfigWarningDialog(habitsState, dispatch)
+  EditConfigWarningDialog(habitsState, dateFormatter, dispatch)
   HabitEditorDialog(appState, habitsState, dateFormatter, dispatch)
 }
 

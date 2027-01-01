@@ -28,6 +28,8 @@ import space.be1ski.vibits.feature.auth.data.platform.createCredentialsStore
 import space.be1ski.vibits.feature.changelog.data.GitHubReleasesApi
 import space.be1ski.vibits.feature.changelog.data.platform.createInstallationSource
 import space.be1ski.vibits.feature.changelog.domain.repository.InstallationSource
+import space.be1ski.vibits.feature.journal.domain.Journals
+import space.be1ski.vibits.feature.journal.domain.NewId
 import space.be1ski.vibits.feature.memos.data.platform.OfflineMemoStorage
 import space.be1ski.vibits.feature.memos.data.platform.createMemoCache
 import space.be1ski.vibits.feature.memos.data.platform.createOfflineMemoStorage
@@ -39,6 +41,8 @@ import space.be1ski.vibits.feature.sync.data.platform.SyncOperationStore
 import space.be1ski.vibits.feature.sync.data.platform.createLocalTransaction
 import space.be1ski.vibits.feature.sync.data.platform.createSyncOperationStore
 import kotlin.time.Clock
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 @Suppress("TooManyFunctions")
 @SingleIn(AppScope::class)
@@ -123,6 +127,15 @@ abstract class AppGraph {
   @Provides
   @SingleIn(AppScope::class)
   fun clock(): Clock = Clock.System
+
+  @Provides
+  @SingleIn(AppScope::class)
+  fun journals(bridge: MemosJournal): Journals = BridgeJournals(bridge)
+
+  @OptIn(ExperimentalUuidApi::class)
+  @Provides
+  @SingleIn(AppScope::class)
+  fun newId(): NewId = NewId { Uuid.random().toString() }
 
   @Provides
   @SingleIn(AppScope::class)

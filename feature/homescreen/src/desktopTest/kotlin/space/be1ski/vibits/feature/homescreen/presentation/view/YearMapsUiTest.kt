@@ -33,7 +33,6 @@ import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCas
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityDataUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
-import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
@@ -45,6 +44,7 @@ import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
 import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
 import space.be1ski.vibits.feature.homescreen.presentation.reducer.appReducer
+import space.be1ski.vibits.feature.homescreen.presentation.testHabitsReducer
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
@@ -397,7 +397,7 @@ class YearMapsUiTest {
     val habits = features.habits as RecordingFeature
     val action = assertNotNull(habits.actions.filterIsInstance<HabitsAction.Selection.SelectDay>().lastOrNull(), "no SelectDay")
     assertEquals(date to selectionId, action.day.date to action.selectionId, "recorded: ${habits.actions}")
-    habits.setState(habitsReducer(action, habits.state.value).state)
+    habits.setState(testHabitsReducer(action, habits.state.value).state)
     waitForIdle()
   }
 

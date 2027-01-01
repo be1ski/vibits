@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.habits.domain
 
 import space.be1ski.vibits.contract.Habit
+import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.contract.Mark
 import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.journal.domain.emptyJournal
@@ -50,6 +51,13 @@ class JournalOfMemosTest {
       )
 
     assertEquals(Journal(lists = emptyList(), days = listOf(day("2027-01-05", "water")), thoughts = emptyList()), journal)
+  }
+
+  @Test
+  fun `when a list has no time at all then it can still be opened as the oldest one`() {
+    val list = habitListOf(Memo("memos/a", "#habits/config\n\nDrink water | #habits/water | #2196F3"))
+
+    assertEquals(HabitList("a", moment("1970-01-01T00:00:00Z"), listOf(Habit("water", "Drink water", "#2196F3"))), list)
   }
 
   @Test

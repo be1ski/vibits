@@ -21,22 +21,20 @@ import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
-import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
 import space.be1ski.vibits.feature.habits.domain.extractDoneHabitTags
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
-import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
+import space.be1ski.vibits.feature.homescreen.di.bridgeTo
+import space.be1ski.vibits.feature.homescreen.di.habitsOver
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
+import space.be1ski.vibits.feature.homescreen.presentation.testOwners
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
@@ -122,12 +120,7 @@ class HabitWritesUiTest {
         val memos = recorded.memos as RecordingFeature
         val habits =
           createHabitsFeature(
-            HabitsDependencies(
-              memosRepository = repository,
-              buildActivityDataUseCase = BuildActivityDataUseCase(BuildDayDataUseCase()),
-              saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository) { _, _, _ -> null },
-              saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(repository),
-            ),
+            habitsOver(bridgeTo(repository)),
             onRefresh = { memos.setState(stateOf(repository)) },
           )
         val features =
@@ -137,6 +130,7 @@ class HabitWritesUiTest {
             habits = habits,
             settings = RecordingFeature(SettingsState()),
             loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+            owners = testOwners,
           )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         habits.launchIn(scope)
