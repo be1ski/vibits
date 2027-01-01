@@ -1,10 +1,17 @@
 package space.be1ski.vibits.feature.habits.domain.usecase
 
 import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.contract.Day
+import space.be1ski.vibits.contract.Mark
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,36 +28,29 @@ class CalculateActivityDataUseCaseTest {
 
   @Test
   fun `when today is wednesday then that cell is clickable and the rate counts days up to it`() {
-    val memos =
-      listOf(
-        createMemo(
-          content = "#habits/config\n\nExercise | #habits/exercise | #4CAF50",
-          createTime = Instant.parse("2025-03-01T12:00:00Z"),
-        ),
-      ) +
-        listOf(10, 11, 12).map { day ->
-          createMemo(
-            content = "#habits/daily 2025-03-$day\n\n#habits/exercise",
-            createTime = Instant.parse("2025-03-${day}T12:00:00Z"),
-          )
-        }
+    val journal =
+      journal(
+        lists = listOf(habitList("2025-03-01T12:00:00Z", "exercise" to "Exercise")),
+        days = listOf(10, 11, 12).map { day("2025-03-$it", "exercise") },
+      )
     val range = ActivityRange.Week(startDate = LocalDate(2025, 3, 10))
 
-    val onWednesday = useCase(memos, LocalDate(2025, 3, 12))(range, ActivityMode.HABITS)
-    val onSunday = useCase(memos, LocalDate(2025, 3, 16))(range, ActivityMode.HABITS)
+    val onWednesday = useCase(journal, LocalDate(2025, 3, 12))(range, ActivityMode.HABITS)
+    val onSunday = useCase(journal, LocalDate(2025, 3, 16))(range, ActivityMode.HABITS)
 
     assertTrue(onWednesday.day(LocalDate(2025, 3, 12)).isClickable)
     assertFalse(onWednesday.day(LocalDate(2025, 3, 13)).isClickable)
-    assertEquals(1f, onWednesday.successRate?.rate)
+    assertEquals(100, onWednesday.successRate?.percent)
     assertTrue(onSunday.day(LocalDate(2025, 3, 13)).isClickable)
-    assertTrue(assertNotNull(onSunday.successRate).rate < 1f)
+    assertTrue(assertNotNull(onSunday.successRate).percent < 100)
   }
 
   @Test
   fun `when a day has two memos then the statistics count the marks of both`() {
     val config =
-      createMemo(
-        content = "#habits/config\n\nGym | #habits/gym\nRead | #habits/read\nWater | #habits/water",
+      Memo(
+        "memos/config",
+        "#habits/config\n\nGym | #habits/gym\nRead | #habits/read\nWater | #habits/water",
         createTime = Instant.parse("2026-12-28T12:00:00Z"),
       )
     val gym = Memo("memos/1", "#habits/daily 2026-12-30\n\n#habits/gym\n", createTime = Instant.parse("2026-12-30T08:00:00Z"))
@@ -58,7 +58,7 @@ class CalculateActivityDataUseCaseTest {
     val range = ActivityRange.Week(startDate = LocalDate(2026, 12, 28))
 
     listOf(listOf(config, gym, read), listOf(read, gym, config)).forEach { memos ->
-      val day = useCase(memos, LocalDate(2026, 12, 30))(range, ActivityMode.HABITS).day(LocalDate(2026, 12, 30))
+      val day = useCase(journalOf(memos), LocalDate(2026, 12, 30))(range, ActivityMode.HABITS).day(LocalDate(2026, 12, 30))
 
       assertEquals(listOf(true, true, false), day.habitStatuses.map { it.done })
       assertEquals(2, day.count)
@@ -66,92 +66,70 @@ class CalculateActivityDataUseCaseTest {
   }
 
   @Test
-  fun `when memos is empty then returns empty week data`() {
+  fun `when days and thoughts are empty then returns empty week data`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
 
-    val result = useCase(emptyList(), today)(range, ActivityMode.POSTS)
+    val result = useCase(journal(), today)(range, ActivityMode.POSTS)
 
     assertTrue(result.weekData.weeks.isNotEmpty())
-    assertTrue(result.configTimeline.isEmpty())
+    assertTrue(result.lists.isEmpty())
     assertNull(result.successRate)
   }
 
   @Test
   fun `when mode is POSTS then successRate is null`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
-    val memos =
-      listOf(
-        createMemo(
-          content = "Regular post",
-          createTime = Instant.parse("2024-01-16T10:00:00Z"),
-        ),
-      )
+    val journal =
+      journal(thoughts = listOf(thought("Regular post", "2024-01-16T10:00:00Z")))
 
-    val result = useCase(memos, today)(range, ActivityMode.POSTS)
+    val result = useCase(journal, today)(range, ActivityMode.POSTS)
 
     assertNull(result.successRate)
-    assertTrue(result.configTimeline.isEmpty())
+    assertTrue(result.lists.isEmpty())
   }
 
   @Test
   fun `when mode is HABITS and no config then successRate is null`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
-    val memos =
-      listOf(
-        createMemo(
-          content = "#habits/daily 2024-01-16\n- [x] exercise",
-          createTime = Instant.parse("2024-01-16T10:00:00Z"),
-        ),
-      )
+    val journal =
+      journal(days = listOf(day("2024-01-16", "exercise")))
 
-    val result = useCase(memos, today)(range, ActivityMode.HABITS)
+    val result = useCase(journal, today)(range, ActivityMode.HABITS)
 
     assertNull(result.successRate)
-    assertTrue(result.configTimeline.isEmpty())
+    assertTrue(result.lists.isEmpty())
   }
 
   @Test
   fun `when mode is HABITS and config exists then successRate is calculated`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
-    val memos =
-      listOf(
-        createMemo(
-          content = "#habits/config\n- exercise",
-          createTime = Instant.parse("2024-01-10T10:00:00Z"),
-        ),
-        createMemo(
-          content = "#habits/daily 2024-01-16\n- [x] exercise",
-          createTime = Instant.parse("2024-01-16T10:00:00Z"),
-        ),
+    val journal =
+      journal(
+        lists = listOf(habitList("2024-01-10T10:00:00Z", "exercise" to "exercise")),
+        days = listOf(day("2024-01-16", "exercise")),
       )
 
-    val result = useCase(memos, today)(range, ActivityMode.HABITS)
+    val result = useCase(journal, today)(range, ActivityMode.HABITS)
 
     assertNotNull(result.successRate)
-    assertEquals(1, result.configTimeline.size)
+    assertEquals(1, result.lists.size)
   }
 
   @Test
   fun `when mode is HABITS then configTimeline is passed to buildWeekData`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
-    val memos =
-      listOf(
-        createMemo(
-          content = "#habits/config\n- reading\n- exercise",
-          createTime = Instant.parse("2024-01-10T10:00:00Z"),
-        ),
-        createMemo(
-          content = "#habits/daily 2024-01-16\n- [x] reading\n- [ ] exercise",
-          createTime = Instant.parse("2024-01-16T10:00:00Z"),
-        ),
+    val journal =
+      journal(
+        lists = listOf(habitList("2024-01-10T10:00:00Z", "reading" to "reading", "exercise" to "exercise")),
+        days = listOf(Day(LocalDate(2024, 1, 16), listOf(Mark("reading", done = true), Mark("exercise", done = false)))),
       )
 
-    val result = useCase(memos, today)(range, ActivityMode.HABITS)
+    val result = useCase(journal, today)(range, ActivityMode.HABITS)
 
-    assertEquals(1, result.configTimeline.size)
+    assertEquals(1, result.lists.size)
     assertEquals(
       2,
-      result.configTimeline
+      result.lists
         .first()
         .habits.size,
     )
@@ -160,73 +138,55 @@ class CalculateActivityDataUseCaseTest {
   @Test
   fun `when mode is POSTS then configTimeline is empty in weekData calculation`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
-    val memos =
-      listOf(
-        createMemo(
-          content = "#habits/config\n- reading",
-          createTime = Instant.parse("2024-01-10T10:00:00Z"),
-        ),
-        createMemo(
-          content = "Regular post",
-          createTime = Instant.parse("2024-01-16T10:00:00Z"),
-        ),
+    val journal =
+      journal(
+        lists = listOf(habitList("2024-01-10T10:00:00Z", "reading" to "reading")),
+        thoughts = listOf(thought("Regular post", "2024-01-16T10:00:00Z")),
       )
 
-    val result = useCase(memos, today)(range, ActivityMode.POSTS)
+    val result = useCase(journal, today)(range, ActivityMode.POSTS)
 
-    assertTrue(result.configTimeline.isNotEmpty())
+    assertTrue(result.lists.isNotEmpty())
     assertNull(result.successRate)
   }
 
   @Test
   fun `when multiple config entries then all are extracted in timeline`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
-    val memos =
-      listOf(
-        createMemo(
-          content = "#habits/config\n- reading",
-          createTime = Instant.parse("2024-01-01T10:00:00Z"),
-        ),
-        createMemo(
-          content = "#habits/config\n- reading\n- exercise",
-          createTime = Instant.parse("2024-01-10T10:00:00Z"),
-        ),
+    val journal =
+      journal(
+        lists =
+          listOf(
+            habitList("2024-01-01T10:00:00Z", "reading" to "reading"),
+            habitList("2024-01-10T10:00:00Z", "reading" to "reading", "exercise" to "exercise"),
+          ),
       )
 
-    val result = useCase(memos, today)(range, ActivityMode.HABITS)
+    val result = useCase(journal, today)(range, ActivityMode.HABITS)
 
-    assertEquals(2, result.configTimeline.size)
-    assertEquals(1, result.configTimeline[0].habits.size)
-    assertEquals(2, result.configTimeline[1].habits.size)
+    assertEquals(2, result.lists.size)
+    assertEquals(1, result.lists[0].habits.size)
+    assertEquals(2, result.lists[1].habits.size)
   }
 
   @Test
   fun `when weekData is built then maxDaily is calculated`() {
     val range = ActivityRange.Week(startDate = LocalDate(2024, 1, 15))
-    val memos =
-      listOf(
-        createMemo(content = "post 1", createTime = Instant.parse("2024-01-16T10:00:00Z")),
-        createMemo(content = "post 2", createTime = Instant.parse("2024-01-16T11:00:00Z")),
-        createMemo(content = "post 3", createTime = Instant.parse("2024-01-16T12:00:00Z")),
-        createMemo(content = "post 4", createTime = Instant.parse("2024-01-17T10:00:00Z")),
+    val journal =
+      journal(
+        thoughts =
+          listOf(
+            thought("post 1", "2024-01-16T10:00:00Z"),
+            thought("post 2", "2024-01-16T11:00:00Z"),
+            thought("post 3", "2024-01-16T12:00:00Z"),
+            thought("post 4", "2024-01-17T10:00:00Z"),
+          ),
       )
 
-    val result = useCase(memos, today)(range, ActivityMode.POSTS)
+    val result = useCase(journal, today)(range, ActivityMode.POSTS)
 
     assertEquals(3, result.weekData.maxDaily)
   }
 
   private fun CachedActivity.day(date: LocalDate): ContributionDay = weekData.weeks.flatMap { it.days }.single { it.date == date }
-
-  private fun createMemo(
-    content: String,
-    createTime: Instant,
-    name: String = "memos/test-${content.hashCode()}",
-  ): Memo =
-    Memo(
-      name = name,
-      content = content,
-      createTime = createTime,
-      updateTime = null,
-    )
 }

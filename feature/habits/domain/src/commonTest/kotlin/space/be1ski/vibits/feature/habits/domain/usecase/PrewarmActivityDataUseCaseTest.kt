@@ -8,11 +8,18 @@ import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
+import space.be1ski.vibits.contract.Thought
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.habits.domain.dateIn
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
 import space.be1ski.vibits.feature.habits.domain.model.SuccessRate
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,8 +36,7 @@ class PrewarmActivityDataUseCaseTest {
     )
   private val useCase = PrewarmActivityDataUseCase(calculateActivityDataUseCase)
   private val today = LocalDate(2024, 6, 30)
-  private val recordsFromMarch3 =
-    listOf(createMemo(content = "Regular memo", createTime = Instant.parse("2025-03-03T12:00:00Z")))
+  private val recordsFromMarch3 = journal(thoughts = listOf(thought("Regular memo", "2025-03-03T12:00:00Z")))
 
   @Test
   fun `when today is given then prewarm ranges end at that date`() =
@@ -52,43 +58,20 @@ class PrewarmActivityDataUseCaseTest {
     }
 
   @Test
-  fun `when memos is empty then returns empty list`() =
+  fun `when days and thoughts are empty then returns empty list`() =
     runTest {
-      val result = useCase(emptyList(), AppMode.ONLINE, today)
+      val result = useCase(journal(), AppMode.ONLINE, today)
 
       assertTrue(result.isEmpty())
     }
 
   @Test
-  fun `when memos have no extractable dates then returns empty list`() =
+  fun `when thoughts exist then generates results for both modes`() =
     runTest {
-      val memos =
-        listOf(
-          Memo(
-            name = "memos/test",
-            content = "No date content",
-            createTime = null,
-            updateTime = null,
-          ),
-        )
+      val journal =
+        journal(thoughts = listOf(thought("Regular memo", "2024-01-15T10:00:00Z")))
 
-      val result = useCase(memos, AppMode.ONLINE, today)
-
-      assertTrue(result.isEmpty())
-    }
-
-  @Test
-  fun `when memos exist then generates results for both modes`() =
-    runTest {
-      val memos =
-        listOf(
-          createMemo(
-            content = "Regular memo",
-            createTime = Instant.parse("2024-01-15T10:00:00Z"),
-          ),
-        )
-
-      val result = useCase(memos, AppMode.ONLINE, today)
+      val result = useCase(journal, AppMode.ONLINE, today)
 
       val modes = result.map { it.mode }.distinct()
       assertEquals(2, modes.size)
@@ -97,55 +80,42 @@ class PrewarmActivityDataUseCaseTest {
     }
 
   @Test
-  fun `when memos exist then all results have correct appMode`() =
+  fun `when thoughts exist then all results have correct appMode`() =
     runTest {
-      val memos =
-        listOf(
-          createMemo(
-            content = "Regular memo",
-            createTime = Instant.parse("2024-01-15T10:00:00Z"),
-          ),
-        )
+      val journal =
+        journal(thoughts = listOf(thought("Regular memo", "2024-01-15T10:00:00Z")))
 
-      val result = useCase(memos, AppMode.DEMO, today)
+      val result = useCase(journal, AppMode.DEMO, today)
 
       assertTrue(result.isNotEmpty())
       assertTrue(result.all { it.appMode == AppMode.DEMO })
     }
 
   @Test
-  fun `when memos exist then results contain weekData for each range and mode`() =
+  fun `when thoughts exist then results contain weekData for each range and mode`() =
     runTest {
-      val memos =
-        listOf(
-          createMemo(
-            content = "Regular memo",
-            createTime = Instant.parse("2024-01-15T10:00:00Z"),
-          ),
-        )
+      val journal =
+        journal(thoughts = listOf(thought("Regular memo", "2024-01-15T10:00:00Z")))
 
-      val result = useCase(memos, AppMode.ONLINE, today)
+      val result = useCase(journal, AppMode.ONLINE, today)
 
       assertTrue(result.isNotEmpty())
       assertTrue(result.all { it.weekData.weeks.isNotEmpty() })
     }
 
   @Test
-  fun `when multiple memos exist then ranges cover from earliest to today`() =
+  fun `when multiple thoughts exist then ranges cover from earliest to today`() =
     runTest {
-      val memos =
-        listOf(
-          createMemo(
-            content = "Older memo",
-            createTime = Instant.parse("2024-01-01T10:00:00Z"),
-          ),
-          createMemo(
-            content = "Recent memo",
-            createTime = Instant.parse("2024-06-15T10:00:00Z"),
-          ),
+      val journal =
+        journal(
+          thoughts =
+            listOf(
+              thought("Older memo", "2024-01-01T10:00:00Z"),
+              thought("Recent memo", "2024-06-15T10:00:00Z"),
+            ),
         )
 
-      val result = useCase(memos, AppMode.ONLINE, today)
+      val result = useCase(journal, AppMode.ONLINE, today)
 
       assertTrue(result.isNotEmpty())
       val ranges = result.map { it.range }.distinct()
@@ -153,25 +123,19 @@ class PrewarmActivityDataUseCaseTest {
     }
 
   @Test
-  fun `when config memo exists then HABITS mode results have configTimeline`() =
+  fun `when config list exists then HABITS mode results have configTimeline`() =
     runTest {
-      val memos =
-        listOf(
-          createMemo(
-            content = "#habits/config\n- reading\n- exercise",
-            createTime = Instant.parse("2024-01-10T10:00:00Z"),
-          ),
-          createMemo(
-            content = "#habits/daily 2024-01-15\n- [x] reading",
-            createTime = Instant.parse("2024-01-15T10:00:00Z"),
-          ),
+      val journal =
+        journal(
+          lists = listOf(habitList("2024-01-10T10:00:00Z", "reading" to "reading", "exercise" to "exercise")),
+          days = listOf(day("2024-01-15", "reading")),
         )
 
-      val result = useCase(memos, AppMode.ONLINE, today)
+      val result = useCase(journal, AppMode.ONLINE, today)
 
       val habitsResults = result.filter { it.mode == ActivityMode.HABITS }
       assertTrue(habitsResults.isNotEmpty())
-      assertTrue(habitsResults.all { it.configTimeline.isNotEmpty() })
+      assertTrue(habitsResults.all { it.lists.isNotEmpty() })
     }
 
   @Test
@@ -181,7 +145,7 @@ class PrewarmActivityDataUseCaseTest {
         listOf("2025-12-31", "2026-01-01", "2026-09-30", "2026-10-01") + List(3) { "2026-11-30" } + List(2) { "2026-12-01" } + "2026-12-04"
       val memos = notes.mapIndexed { index, day -> createMemo("Note $index", noon(day)) } + habitMemos
 
-      val result = useCase(memos, AppMode.OFFLINE, LocalDate(2026, 12, 4)).filter { it.mode == ActivityMode.POSTS }
+      val result = useCase(journalOf(memos), AppMode.OFFLINE, LocalDate(2026, 12, 4)).filter { it.mode == ActivityMode.POSTS }
 
       val week = result.period(ActivityRange.Week(monday))
       assertEquals(listOf(3, 2, 0, 0, 1, 0, 0), week.countsOfWeek(monday))
@@ -209,14 +173,14 @@ class PrewarmActivityDataUseCaseTest {
   @Test
   fun `when the habit set changes in a week of two months then each day counts by its own set`() =
     runTest {
-      val result = useCase(habitMemos, AppMode.OFFLINE, LocalDate(2026, 12, 4)).filter { it.mode == ActivityMode.HABITS }
+      val result = useCase(journalOf(habitMemos), AppMode.OFFLINE, LocalDate(2026, 12, 4)).filter { it.mode == ActivityMode.HABITS }
 
       val periods =
         listOf(
-          ActivityRange.Week(monday) to SuccessRate(completed = 6, total = 12, rate = 0.5f),
-          ActivityRange.Month(2026, Month.DECEMBER) to SuccessRate(completed = 4, total = 10, rate = 0.4f),
-          ActivityRange.Quarter(2026, 4) to SuccessRate(completed = 6, total = 22, rate = 0.27272728f),
-          ActivityRange.Year(2026) to SuccessRate(completed = 6, total = 22, rate = 0.27272728f),
+          ActivityRange.Week(monday) to SuccessRate(completed = 6, total = 12),
+          ActivityRange.Month(2026, Month.DECEMBER) to SuccessRate(completed = 4, total = 10),
+          ActivityRange.Quarter(2026, 4) to SuccessRate(completed = 6, total = 22),
+          ActivityRange.Year(2026) to SuccessRate(completed = 6, total = 22),
         )
       periods.forEach { (range, successRate) ->
         val period = result.period(range)
@@ -224,7 +188,13 @@ class PrewarmActivityDataUseCaseTest {
         assertEquals(listOf(2, 2, 2, 3, 3, 3, 3), period.daysOfWeek(monday).map { it.totalHabits }, "$range")
         assertEquals(listOf(6, 2, 6), listOf(period.weeklyCount(monday), period.weekData.maxDaily, period.weekData.maxWeekly), "$range")
         assertEquals(successRate, period.successRate, "$range")
-        assertEquals(listOf(LocalDate(2026, 11, 25), LocalDate(2026, 12, 3)), period.configTimeline.map { it.date }, "$range")
+        assertEquals(
+          listOf(LocalDate(2026, 11, 25), LocalDate(2026, 12, 3)),
+          period.lists.map {
+            it.since.dateIn(TimeZoneContext.System.currentTimeZone())
+          },
+          "$range",
+        )
       }
     }
 
@@ -234,7 +204,7 @@ class PrewarmActivityDataUseCaseTest {
       val note = createMemo("Met Ann", noon("2026-12-20"))
       val typo = createMemo("#habits/daily 1996-12-30\n\n#habits/gym", noon("2026-12-30"))
 
-      val ranges = useCase(listOf(note, typo), AppMode.OFFLINE, LocalDate(2026, 12, 31)).map { it.range }
+      val ranges = useCase(journalOf(listOf(note, typo)), AppMode.OFFLINE, LocalDate(2026, 12, 31)).map { it.range }
 
       assertEquals(12, ranges.size)
       assertEquals(
@@ -251,15 +221,16 @@ class PrewarmActivityDataUseCaseTest {
     }
 
   @Test
-  fun `when the history is longer then the memos are not read more often`() =
+  fun `when the history is longer then the thoughts are not read more often`() =
     runTest {
-      val memos = ReadCountingList(recordsFromMarch3)
+      val thoughts = ReadCountingList(recordsFromMarch3.thoughts)
+      val journal = journal(thoughts = thoughts)
 
-      useCase(memos, AppMode.OFFLINE, LocalDate(2025, 3, 3))
-      val readsForOneWeek = memos.reads
-      useCase(memos, AppMode.OFFLINE, LocalDate(2026, 3, 3))
+      useCase(journal, AppMode.OFFLINE, LocalDate(2025, 3, 3))
+      val readsForOneWeek = thoughts.reads
+      useCase(journal, AppMode.OFFLINE, LocalDate(2026, 3, 3))
 
-      assertEquals(readsForOneWeek, memos.reads - readsForOneWeek)
+      assertEquals(readsForOneWeek, thoughts.reads - readsForOneWeek)
     }
 
   /** Two sets, the second in force from Thursday, and two daily memos of Tuesday. */
@@ -283,14 +254,14 @@ class PrewarmActivityDataUseCaseTest {
   private fun PrewarmResult.weeklyCount(start: LocalDate) = weekData.weeks.single { it.startDate == start }.weeklyCount
 
   private class ReadCountingList(
-    private val memos: List<Memo>,
-  ) : AbstractList<Memo>() {
+    private val thoughts: List<Thought>,
+  ) : AbstractList<Thought>() {
     var reads = 0
       private set
 
-    override val size = memos.size
+    override val size = thoughts.size
 
-    override fun get(index: Int): Memo = memos[index].also { reads++ }
+    override fun get(index: Int): Thought = thoughts[index].also { reads++ }
   }
 
   /** Noon in the zone the use case reads, so that a memo belongs to [day] wherever the test runs. */

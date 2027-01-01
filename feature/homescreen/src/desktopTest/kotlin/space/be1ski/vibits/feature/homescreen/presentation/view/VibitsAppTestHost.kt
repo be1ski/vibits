@@ -24,6 +24,7 @@ import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.feature.changelog.domain.test.FakeChangelogRepository
 import space.be1ski.vibits.feature.changelog.domain.test.FakeLastSeenVersionStore
 import space.be1ski.vibits.feature.changelog.domain.usecase.GetChangelogUseCase
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -166,7 +167,7 @@ fun ComposeUiTest.startStatistics(
       periodStartDate = periodStartDate,
     )
   val range = activityRangeForAppState(appState, today)
-  val calculate = CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, today)
+  val calculate = CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(journalOf(memos), today)
   val cache = ActivityMode.entries.associate { mode -> ActivityCacheKey(range, mode, AppMode.DEMO) to calculate(range, mode) }
   val features = testFeatures(appState, MemosState(memos = memos, initialDataLoaded = true), HabitsState(activityDataCache = cache))
   setContent {

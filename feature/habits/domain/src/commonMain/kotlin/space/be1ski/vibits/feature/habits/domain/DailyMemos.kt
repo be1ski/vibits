@@ -56,4 +56,4 @@ private fun isReadBack(
   date: LocalDate,
 ): Boolean = extractDoneHabitTags(emptyDailyContent(date) + tag) == setOf(tag)
 
-private fun doneHabitTags(dailyMemos: List<Memo>): Set<HabitTag> = dailyMemos.flatMap { extractDoneHabitTags(it.content) }.toSet()
+internal fun doneHabitTags(dailyMemos: List<Memo>): Set<HabitTag> = dailyMemos.flatMap { extractDoneHabitTags(it.content) }.toSet()

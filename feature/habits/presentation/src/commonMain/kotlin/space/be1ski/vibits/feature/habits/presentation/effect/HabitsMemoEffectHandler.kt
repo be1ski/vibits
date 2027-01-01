@@ -43,12 +43,11 @@ class HabitsMemoEffectHandler(
   private fun handleSaveDailyMarks(effect: HabitsEffect.SaveDailyMarks): Flow<HabitsAction> =
     actions {
       Log.d(TAG, "Saving marks for ${effect.date}: ${effect.marks.size}")
-      val results = saveDailyHabitMemo(effect.date, effect.marks, effect.isDeleteConfirmed)
+      val results = saveDailyHabitMemo(effect.date, effect.marks, isDeleteConfirmed = true)
       results.forEach(::logResult)
       val answer =
         when {
           results.isEmpty() -> HabitsAction.Response.MemoUnchanged(effect.saveId)
-          results.any { it is SaveDailyMemoResult.DeleteNotConfirmed } -> HabitsAction.Response.DeleteNotConfirmed(effect.saveId)
           results.any { it is SaveDailyMemoResult.Error } -> {
             if (results.any { it !is SaveDailyMemoResult.Error }) emit(HabitsAction.Response.DayPartlySaved)
             HabitsAction.Response.MemoOperationFailed(effect.saveId, HabitsDialogError.NOT_SAVED)

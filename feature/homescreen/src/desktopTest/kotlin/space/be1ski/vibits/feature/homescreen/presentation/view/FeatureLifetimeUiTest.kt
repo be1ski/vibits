@@ -103,7 +103,7 @@ class FeatureLifetimeUiTest {
 
       onNodeWithTag(AppShellTestTags.HABIT_EDITOR_DIALOG).assertExists()
       assertEquals(
-        mapOf("#habits/exercise" to true),
+        mapOf("exercise" to true),
         screen.features.habits.state.value.editorSelections,
       )
       onNode(hasSetTextAction()).assertTextContains("a changed note")

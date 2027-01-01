@@ -27,6 +27,7 @@ import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -66,7 +67,7 @@ class YearMapsUiTest {
       ),
       noonMemo("memos/d20", "#habits/daily 2026-11-20\n\n#habits/exercise", LocalDate(2026, 11, 20), timeZone),
     )
-  private val sixHabits = (1..6).map { FixtureHabit("h$it", "#habits/h$it") }
+  private val sixHabits = (1..6).map { FixtureHabit("h$it", "h$it") }
   private val h1 = sixHabits[0]
   private val h2 = sixHabits[1]
   private val h5 = sixHabits[4]
@@ -455,14 +456,14 @@ class YearMapsUiTest {
   private fun yearMemos(habits: List<FixtureHabit>) =
     listOf(
       configMemo("memos/c1", habits, LocalDate(2025, 12, 1)),
-      noonMemo("memos/d0610", "#habits/daily 2026-06-10\n\n${h6.tag}", june10, timeZone),
+      noonMemo("memos/d0610", "#habits/daily 2026-06-10\n\n#habits/${h6.tag}", june10, timeZone),
     )
 
   private fun configMemo(
     name: String,
     habits: List<FixtureHabit>,
     date: LocalDate,
-  ) = noonMemo(name, "#habits/config\n\n" + habits.joinToString("\n") { "${it.name} | ${it.tag}" }, date, timeZone)
+  ) = noonMemo(name, "#habits/config\n\n" + habits.joinToString("\n") { "${it.name} | #habits/${it.tag}" }, date, timeZone)
 
   private fun cacheFor(
     appState: AppState,
@@ -470,7 +471,7 @@ class YearMapsUiTest {
   ) = activityRangeForAppState(appState, today).let { range ->
     val mode = if (appState.selectedScreen == Screen.STATS) ActivityMode.POSTS else ActivityMode.HABITS
     ActivityCacheKey(range, mode, appState.appMode) to
-      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, today)(range, mode)
+      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(journalOf(memos), today)(range, mode)
   }
 
   private class FixtureHabit(
@@ -479,7 +480,7 @@ class YearMapsUiTest {
   )
 
   private companion object {
-    const val EXERCISE = "#habits/exercise"
-    const val WATER = "#habits/water"
+    const val EXERCISE = "exercise"
+    const val WATER = "water"
   }
 }

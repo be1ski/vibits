@@ -7,7 +7,6 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
-import space.be1ski.vibits.feature.habits.presentation.state.DeleteConfirmation
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsDialogError
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 
@@ -20,7 +19,6 @@ internal val editorReducer: Reducer<HabitsAction.Editor, HabitsState, HabitsEffe
             editorDay = action.day,
             editorConfig = action.config,
             editorSelections = buildHabitsEditorSelections(action.day, action.config),
-            memoToDelete = action.memoToDelete,
           )
         }
       }
@@ -43,7 +41,7 @@ internal val editorReducer: Reducer<HabitsAction.Editor, HabitsState, HabitsEffe
           changedMarks.isNotEmpty() -> {
             val saveId = state.lastSaveId + 1
             state { state.withRunningSave(saveId).copy(sentHabits = changedMarks.keys) }
-            command(HabitsEffect.SaveDailyMarks(day.date, changedMarks, isDeleteConfirmed = false, saveId))
+            command(HabitsEffect.SaveDailyMarks(day.date, changedMarks.mapKeys { (id, _) -> habitTagOf(id) }, saveId))
           }
           state.isEditing -> {
             state { state.closeDialogs() }
@@ -52,31 +50,6 @@ internal val editorReducer: Reducer<HabitsAction.Editor, HabitsState, HabitsEffe
             state { state.copy(dialogError = HabitsDialogError.NOTHING_SELECTED) }
           }
         }
-      }
-
-      is HabitsAction.Editor.RequestDelete -> {
-        if (state.isEditorActive) {
-          state { state.copy(deleteConfirmation = DeleteConfirmation.DELETE_REQUESTED) }
-        }
-      }
-
-      is HabitsAction.Editor.ConfirmDelete -> {
-        val day = state.editorDay ?: return@reducer
-        val saveId = state.lastSaveId + 1
-        val effect =
-          when (state.deleteConfirmation) {
-            // Marks may have reached the memo since the question: the use case deletes it only if nothing else is there.
-            DeleteConfirmation.NOTHING_LEFT ->
-              HabitsEffect.SaveDailyMarks(day.date, state.changedMarks(), isDeleteConfirmed = true, saveId)
-            DeleteConfirmation.DELETE_REQUESTED -> HabitsEffect.DeleteMemo(state.memoToDelete ?: return@reducer, saveId)
-            null -> return@reducer
-          }
-        state { state.withRunningSave(saveId).copy(deleteConfirmation = null) }
-        command(effect)
-      }
-
-      is HabitsAction.Editor.CancelDelete -> {
-        state { state.copy(deleteConfirmation = null) }
       }
     }
   }

@@ -18,7 +18,7 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
         // A sync that ended after the local write may already have brought the memo.
         val updatedMemos = sortedMemos(state.memos.filterNot { it.name == action.memo.name } + action.memo)
         state {
-          val created = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1)
+          val created = state.withChangedMemos(updatedMemos)
           if (state.createDialogAttemptId == action.attemptId) {
             created.copy(showCreateDialog = false, createDialogContent = "", createDialogAttemptId = null)
           } else {
@@ -36,7 +36,7 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
         val otherMemos = state.memos.filterNot { it.name == action.shownName || it.name == action.memo.name }
         val updatedMemos = sortedMemos(otherMemos + action.memo)
         state {
-          val updated = state.copy(memos = updatedMemos, memosRevision = state.memosRevision + 1)
+          val updated = state.withChangedMemos(updatedMemos)
           if (state.editDialogAttemptId == action.attemptId) {
             updated.copy(showEditDialog = false, editDialogContent = "", editDialogMemo = null, editDialogAttemptId = null)
           } else {
@@ -53,12 +53,7 @@ internal val crudReducer: Reducer<MemosAction.Crud, MemosState, MemosEffect, Not
         val names = setOf(action.name, action.shownName)
         val updatedMemos = sortedMemos(state.memos.filterNot { it.name in names })
         state {
-          val deleted =
-            state.copy(
-              memos = updatedMemos,
-              memosRevision = state.memosRevision + 1,
-              editDrafts = state.editDrafts - names,
-            )
+          val deleted = state.withChangedMemos(updatedMemos).copy(editDrafts = state.editDrafts - names)
           if (state.editDialogMemo?.name in names) deleted.withEditDialogClosed() else deleted
         }
         // Trigger sync to push local changes to server in online mode

@@ -21,6 +21,8 @@ import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
+import space.be1ski.vibits.feature.habits.domain.dateIn
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -30,8 +32,6 @@ import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCas
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateSuccessRateUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CountDailyPostsUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
@@ -104,11 +104,11 @@ class PeriodStatusUiTest {
   fun `when the period is loading then the habit filter and open dialogs stay`() =
     withEnglishLocale {
       runWideUiTest {
-        val appState = habitsApp(AppMode.DEMO).copy(selectedHabitTag = "#habits/exercise")
+        val appState = habitsApp(AppMode.DEMO).copy(selectedHabitTag = "exercise")
         val habitsState =
           loadingHabits(AppMode.DEMO).copy(
             singleToggleDay = todayDay(),
-            singleToggleHabitTag = "#habits/exercise",
+            singleToggleHabitTag = "exercise",
             singleToggleHabitLabel = "Exercise",
           )
         val features = startApp(appState, memos(), habitsState, wideLayout = true)
@@ -411,10 +411,10 @@ class PeriodStatusUiTest {
       completionRatio = 0.5f,
       habitStatuses =
         listOf(
-          HabitStatus(tag = "#habits/exercise", label = "Exercise", done = true),
-          HabitStatus(tag = "#habits/water", label = "Water", done = false),
+          HabitStatus(tag = "exercise", label = "Exercise", done = true),
+          HabitStatus(tag = "water", label = "Water", done = false),
         ),
-      dailyMemos = emptyList(),
+      day = null,
       inRange = true,
     )
 
@@ -423,23 +423,32 @@ class PeriodStatusUiTest {
     mode: ActivityMode,
     appMode: AppMode,
   ): Pair<ActivityCacheKey, CachedActivity> {
-    val configTimeline = ExtractHabitsConfigUseCase(memos, TimeZone.UTC)
+    val journal = journalOf(memos)
     val weekData =
       BuildActivityDataUseCase(BuildDayDataUseCase()).buildWeekData(
-        configTimeline = if (mode == ActivityMode.HABITS) configTimeline else emptyList(),
-        dailyMemos = ExtractDailyMemosUseCase(memos),
-        counts = CountDailyPostsUseCase(memos, TimeZone.UTC),
+        lists = journal.lists,
+        timeZone = TimeZone.UTC,
+        days = journal.days.associateBy { it.date },
+        counts = CountDailyPostsUseCase(journal, TimeZone.UTC),
         range = week,
         mode = mode,
         today = today,
       )
     val successRate =
       if (mode == ActivityMode.HABITS) {
-        CalculateSuccessRateUseCase(weekData, week, today, configTimeline.firstOrNull()?.date)
+        CalculateSuccessRateUseCase(
+          weekData,
+          week,
+          today,
+          journal.lists
+            .firstOrNull()
+            ?.since
+            ?.dateIn(TimeZone.UTC),
+        )
       } else {
         null
       }
-    return ActivityCacheKey(week, mode, appMode) to CachedActivity(weekData, configTimeline, successRate)
+    return ActivityCacheKey(week, mode, appMode) to CachedActivity(weekData, journal.lists, successRate)
   }
 
   // endregion

@@ -1,11 +1,13 @@
 package space.be1ski.vibits.feature.habits.domain.usecase
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.DayBuildContext
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.domain.model.RangeBounds
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,9 +18,7 @@ class BuildDayDataUseCaseTest {
   private val useCase = BuildDayDataUseCase()
   private val today = LocalDate(2024, 1, 15)
   private val configDate = LocalDate(2024, 1, 10)
-  private val habits = listOf(HabitConfig(tag = "#habits/test", label = "Test"))
-  private val configMemo = Memo(name = "config", content = "#habits/config\nTest | #habits/test")
-  private val configEntry = HabitsConfigEntry(date = configDate, habits = habits, memo = configMemo)
+  private val configList = habitList("2024-01-10T12:00:00Z", "test" to "Test")
   private val bounds = RangeBounds(start = LocalDate(2024, 1, 1), end = LocalDate(2024, 1, 31))
 
   @Test
@@ -28,8 +28,9 @@ class BuildDayDataUseCaseTest {
         date = today,
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = emptyMap(),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -46,8 +47,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = emptyMap(),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -64,8 +66,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2024, 1, 20),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = emptyMap(),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -82,8 +85,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2024, 1, 5),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = emptyMap(),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -100,8 +104,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.POSTS,
-        configTimeline = emptyList(),
-        dailyMemos = emptyMap(),
+        lists = emptyList(),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -118,8 +123,9 @@ class BuildDayDataUseCaseTest {
         date = configDate,
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = emptyMap(),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -138,8 +144,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2024, 1, 15),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = emptyMap(),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -156,8 +163,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2023, 12, 31),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = emptyMap(),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -174,8 +182,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2024, 2, 1),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = emptyMap(),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -192,8 +201,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2024, 1, 1),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = emptyMap(),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -210,8 +220,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2024, 1, 31),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = emptyMap(),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -224,15 +235,15 @@ class BuildDayDataUseCaseTest {
   // count and completionRatio tests for HABITS mode
 
   @Test
-  fun `when habit is completed in dailyMemo then count is 1`() {
-    val dailyMemo = Memo(name = "daily", content = "#habits/test done!")
+  fun `when habit is completed in the day then count is 1`() {
     val context =
       DayBuildContext(
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = mapOf(LocalDate(2024, 1, 12) to listOf(dailyMemo)),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = mapOf(LocalDate(2024, 1, 12) to day("2024-01-12", "test")),
         counts = emptyMap(),
         today = today,
       )
@@ -244,14 +255,15 @@ class BuildDayDataUseCaseTest {
   }
 
   @Test
-  fun `when no dailyMemo for date then count is 0`() {
+  fun `when no day for date then count is 0`() {
     val context =
       DayBuildContext(
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = emptyMap(),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -263,15 +275,15 @@ class BuildDayDataUseCaseTest {
   }
 
   @Test
-  fun `when habit tag not in dailyMemo then count is 0`() {
-    val dailyMemo = Memo(name = "daily", content = "just some text without habits")
+  fun `when habit is not marked in the day then count is 0`() {
     val context =
       DayBuildContext(
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(configEntry),
-        dailyMemos = mapOf(LocalDate(2024, 1, 12) to listOf(dailyMemo)),
+        lists = listOf(configList),
+        timeZone = TimeZone.UTC,
+        days = mapOf(LocalDate(2024, 1, 12) to day("2024-01-12")),
         counts = emptyMap(),
         today = today,
       )
@@ -283,34 +295,16 @@ class BuildDayDataUseCaseTest {
 
   @Test
   fun `when multiple habits and some completed then count reflects completed`() {
-    val multiHabits =
-      listOf(
-        HabitConfig(tag = "#habits/exercise", label = "Exercise"),
-        HabitConfig(tag = "#habits/reading", label = "Reading"),
-        HabitConfig(tag = "#habits/meditation", label = "Meditation"),
-      )
-    val multiConfigEntry =
-      HabitsConfigEntry(
-        date = configDate,
-        habits = multiHabits,
-        memo =
-          Memo(
-            name = "config",
-            content =
-              "#habits/config\n" +
-                "Exercise | #habits/exercise\n" +
-                "Reading | #habits/reading\n" +
-                "Meditation | #habits/meditation",
-          ),
-      )
-    val dailyMemo = Memo(name = "daily", content = "#habits/exercise #habits/reading")
+    val multiList =
+      habitList("2024-01-10T12:00:00Z", "exercise" to "Exercise", "reading" to "Reading", "meditation" to "Meditation")
     val context =
       DayBuildContext(
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(multiConfigEntry),
-        dailyMemos = mapOf(LocalDate(2024, 1, 12) to listOf(dailyMemo)),
+        lists = listOf(multiList),
+        timeZone = TimeZone.UTC,
+        days = mapOf(LocalDate(2024, 1, 12) to day("2024-01-12", "exercise", "reading")),
         counts = emptyMap(),
         today = today,
       )
@@ -324,12 +318,7 @@ class BuildDayDataUseCaseTest {
 
   @Test
   fun `when checkbox memo has unchecked habit then count matches habit statuses`() {
-    val checkboxHabits =
-      listOf(
-        HabitConfig(tag = "#habits/exercise", label = "Exercise"),
-        HabitConfig(tag = "#habits/daily_walk", label = "Daily walk"),
-      )
-    val checkboxConfigEntry = HabitsConfigEntry(date = configDate, habits = checkboxHabits, memo = configMemo)
+    val checkboxList = habitList("2024-01-10T12:00:00Z", "exercise" to "Exercise", "daily_walk" to "Daily walk")
     val dailyMemo =
       Memo(name = "daily", content = "#daily 2024-01-12\n- [x] #habits/exercise\n- [ ] #habits/daily_walk")
     val context =
@@ -337,8 +326,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.HABITS,
-        configTimeline = listOf(checkboxConfigEntry),
-        dailyMemos = mapOf(LocalDate(2024, 1, 12) to listOf(dailyMemo)),
+        lists = listOf(checkboxList),
+        timeZone = TimeZone.UTC,
+        days = journalOf(listOf(dailyMemo)).days.associateBy { it.date },
         counts = emptyMap(),
         today = today,
       )
@@ -359,8 +349,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.POSTS,
-        configTimeline = emptyList(),
-        dailyMemos = emptyMap(),
+        lists = emptyList(),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = mapOf(LocalDate(2024, 1, 12) to 5),
         today = today,
       )
@@ -381,8 +372,9 @@ class BuildDayDataUseCaseTest {
             date = date,
             bounds = bounds,
             mode = ActivityMode.POSTS,
-            configTimeline = emptyList(),
-            dailyMemos = emptyMap(),
+            lists = emptyList(),
+            timeZone = TimeZone.UTC,
+            days = emptyMap(),
             counts = counts,
             today = today,
           ),
@@ -399,8 +391,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.POSTS,
-        configTimeline = emptyList(),
-        dailyMemos = emptyMap(),
+        lists = emptyList(),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         today = today,
       )
@@ -417,8 +410,9 @@ class BuildDayDataUseCaseTest {
         date = LocalDate(2024, 1, 12),
         bounds = bounds,
         mode = ActivityMode.POSTS,
-        configTimeline = emptyList(),
-        dailyMemos = emptyMap(),
+        lists = emptyList(),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = mapOf(LocalDate(2024, 1, 12) to 3),
         today = today,
       )

@@ -45,7 +45,7 @@ import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 internal fun TimeRangeControls(
   selectedTab: TimeRangeTab,
   rangeLabel: String,
-  successRate: Float? = null,
+  successPercent: Int? = null,
   canGoBack: Boolean,
   canGoForward: Boolean,
   onTabChange: (TimeRangeTab) -> Unit,
@@ -77,7 +77,7 @@ internal fun TimeRangeControls(
     }
     TimeRangeNavigator(
       rangeLabel = rangeLabel,
-      successRate = successRate,
+      successPercent = successPercent,
       canGoBack = canGoBack,
       canGoForward = canGoForward,
       onNavigateBack = onNavigateBack,
@@ -89,7 +89,7 @@ internal fun TimeRangeControls(
 @Composable
 private fun TimeRangeNavigator(
   rangeLabel: String,
-  successRate: Float?,
+  successPercent: Int?,
   canGoBack: Boolean,
   canGoForward: Boolean,
   onNavigateBack: () -> Unit,
@@ -116,9 +116,7 @@ private fun TimeRangeNavigator(
         style = MaterialTheme.typography.titleSmall,
         modifier = Modifier.weight(1f, fill = false).testTag(AppShellTestTags.PERIOD_LABEL),
       )
-      successRate?.let { rate ->
-        SuccessRateBadge(rate)
-      }
+      successPercent?.let { SuccessRateBadge(it) }
     }
     IconButton(
       onClick = onNavigateForward,
@@ -147,9 +145,8 @@ internal fun formatRangeLabel(
   }
 
 @Composable
-private fun SuccessRateBadge(rate: Float) {
-  val percent = (rate * PERCENT_MULTIPLIER).toInt()
-  val level = GetSuccessRateLevelUseCase(rate)
+private fun SuccessRateBadge(percent: Int) {
+  val level = GetSuccessRateLevelUseCase(percent)
   val color = colorForLevel(level)
   Box(
     modifier =
@@ -173,7 +170,6 @@ private fun colorForLevel(level: SuccessRateLevel) =
     SuccessRateLevel.BAD -> AppColors.statusRed.resolve()
   }
 
-private const val PERCENT_MULTIPLIER = 100
 private const val BADGE_ALPHA = 0.2f
 private val BADGE_CORNER_RADIUS = 4.dp
 private val BADGE_PADDING_H = 6.dp

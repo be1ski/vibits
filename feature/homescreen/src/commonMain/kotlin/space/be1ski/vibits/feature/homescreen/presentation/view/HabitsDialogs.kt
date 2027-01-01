@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -35,18 +33,13 @@ import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_cancel
 import space.be1ski.vibits.core.strings.generated.action_create
-import space.be1ski.vibits.core.strings.generated.action_delete
 import space.be1ski.vibits.core.strings.generated.action_update
-import space.be1ski.vibits.core.strings.generated.msg_delete_day_confirm
-import space.be1ski.vibits.core.strings.generated.msg_delete_day_warning
 import space.be1ski.vibits.core.strings.generated.title_create_day
-import space.be1ski.vibits.core.strings.generated.title_delete_day
 import space.be1ski.vibits.core.strings.generated.title_update_day
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.theme.LocalWideLayout
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
-import space.be1ski.vibits.feature.habits.presentation.state.DeleteConfirmation
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.components.EditConfigWarningDialog
 import space.be1ski.vibits.feature.habits.presentation.view.components.HabitsConfigDialog
@@ -70,7 +63,6 @@ internal fun HabitsDialogs(
   // Above the list it asks about: of two dialogs that open in one frame the later one lies on top.
   EditConfigWarningDialog(habitsState, dispatch)
   HabitEditorDialog(appState, habitsState, dateFormatter, dispatch)
-  DeleteDayConfirmDialog(habitsState, dispatch)
 }
 
 @Composable
@@ -190,15 +182,6 @@ private fun HabitEditorActions(
     modifier = Modifier.fillMaxWidth(),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    if (habitsState.isEditing) {
-      TextButton(
-        onClick = { dispatch(HabitsAction.Editor.RequestDelete) },
-        enabled = !habitsState.isSaving,
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-      ) {
-        Text(stringResource(Res.string.action_delete))
-      }
-    }
     Spacer(Modifier.weight(1f))
     TextButton(onClick = { dispatch(HabitsAction.Editor.CloseEditor) }) {
       Text(stringResource(Res.string.action_cancel))
@@ -209,39 +192,4 @@ private fun HabitEditorActions(
       Text(stringResource(actionRes))
     }
   }
-}
-
-@Composable
-private fun DeleteDayConfirmDialog(
-  habitsState: HabitsState,
-  dispatch: (HabitsAction) -> Unit,
-) {
-  val messageRes =
-    when (habitsState.deleteConfirmation) {
-      DeleteConfirmation.NOTHING_LEFT -> Res.string.msg_delete_day_confirm
-      DeleteConfirmation.DELETE_REQUESTED -> Res.string.msg_delete_day_warning
-      null -> return
-    }
-
-  AlertDialog(
-    onDismissRequest = { dispatch(HabitsAction.Editor.CancelDelete) },
-    title = { Text(stringResource(Res.string.title_delete_day)) },
-    text = { Text(stringResource(messageRes)) },
-    confirmButton = {
-      Button(
-        onClick = { dispatch(HabitsAction.Editor.ConfirmDelete) },
-        colors =
-          ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.error,
-          ),
-      ) {
-        Text(stringResource(Res.string.action_delete))
-      }
-    },
-    dismissButton = {
-      TextButton(onClick = { dispatch(HabitsAction.Editor.CancelDelete) }) {
-        Text(stringResource(Res.string.action_cancel))
-      }
-    },
-  )
 }

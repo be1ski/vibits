@@ -72,7 +72,8 @@ internal val configReducer: Reducer<HabitsAction.Config, HabitsState, HabitsEffe
     }
   }
 
-internal fun HabitsState.configContent(): String = buildHabitsConfigContentFromList(editingHabits.toHabitsToSave())
+internal fun HabitsState.configContent(): String =
+  buildHabitsConfigContentFromList(editingHabits.toHabitsToSave().map { it.copy(tag = habitTagOf(it.tag)) })
 
 private inline fun HabitsState.withEditedHabits(edit: (List<EditableHabit>) -> List<EditableHabit>): HabitsState =
   if (isConfigDialogActive) copy(editingHabits = edit(editingHabits)) else this

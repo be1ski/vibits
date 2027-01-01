@@ -26,6 +26,7 @@ kotlin {
         api(projects.feature.changelog.domain)
         api(projects.feature.habits.domain)
         api(projects.feature.habits.presentation)
+        api(projects.feature.journal.domain)
         api(projects.feature.memos.data)
         api(projects.feature.memos.domain)
         api(projects.feature.memos.presentation)
@@ -57,6 +58,7 @@ kotlin {
       dependencies {
         implementation(projects.core.elm.test)
         implementation(projects.feature.changelog.domain.testing)
+        implementation(projects.feature.journal.domain.testing)
         implementation(projects.feature.settings.domain.testing)
         implementation(libs.ktor.client.mock)
       }

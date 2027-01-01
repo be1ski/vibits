@@ -6,11 +6,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
-import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -18,7 +18,7 @@ import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCa
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
-import space.be1ski.vibits.feature.habits.presentation.state.DeleteConfirmation
+import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
@@ -40,8 +40,7 @@ import kotlin.time.Instant
 class DayEditorSavesTest {
   private val date = LocalDate(2026, 12, 30)
   private val december = Instant.parse("2026-12-30T08:00:00Z")
-  private val habitSet =
-    listOf(HabitsConfigEntry(date, listOf("gym", "read").map { HabitConfig("#habits/$it", it) }, Memo(name = "memos/config")))
+  private val lists = listOf(habitList("2026-12-30T08:00:00Z", "gym" to "gym", "read" to "read"))
   private val savedMarks = mutableListOf<Map<HabitTag, IsSelected>?>()
   private val fakeQueue = FakeSyncQueueRepository()
   private val queue =
@@ -74,23 +73,15 @@ class DayEditorSavesTest {
     }
 
   @Test
-  fun `when the only mark is cleared and saved, then the question is cancelled and the mark set again then nothing is queued`() {
-    val dayText = "#habits/daily 2026-12-30\n\n#habits/gym\n"
-    editorTest(dayText) {
+  fun `when the only mark is cleared and saved then the memo of the day goes without a question`() =
+    editorTest("#habits/daily 2026-12-30\n\n#habits/gym\n") {
       clickAndSave(isSelected = false)
       firstWrite.complete(Unit)
       runCurrent()
-      assertEquals(DeleteConfirmation.NOTHING_LEFT, editor.state.value.deleteConfirmation)
 
-      editor.send(HabitsAction.Editor.CancelDelete)
-      clickAndSave(isSelected = true)
-
-      assertEquals(dayText, repository.getCachedMemos().single().content)
-      assertEquals(emptyList(), savedMarks.toList())
+      assertEquals(emptyList(), repository.getCachedMemos())
       assertNull(editor.state.value.editorDay)
-      assertNull(editor.state.value.deleteConfirmation)
     }
-  }
 
   private fun editorTest(
     dayText: String,
@@ -129,10 +120,11 @@ class DayEditorSavesTest {
 
     suspend fun open() = open(repository.getCachedMemos())
 
-    private fun open(memos: List<Memo>) = editor.send(assertNotNull(openDayAction(habitSet, date, memos, clickedMemo = null)))
+    private fun open(memos: List<Memo>) =
+      editor.send(assertNotNull(openDayAction(journalOf(memos).copy(lists = lists), date, TimeZone.UTC)))
 
     fun clickAndSave(isSelected: Boolean) {
-      editor.send(HabitsAction.Editor.ToggleHabit("#habits/gym", isSelected))
+      editor.send(HabitsAction.Editor.ToggleHabit("gym", isSelected))
       editor.send(HabitsAction.Editor.ConfirmEditor)
       runCurrent()
     }

@@ -31,7 +31,7 @@ class CalculateSuccessRateUseCaseTest {
 
     assertEquals(8, result.completed)
     assertEquals(12, result.total)
-    assertEquals(0.667f, result.rate, 0.01f)
+    assertEquals(66, result.percent)
   }
 
   @Test
@@ -54,7 +54,7 @@ class CalculateSuccessRateUseCaseTest {
 
     assertEquals(13, result.completed)
     assertEquals(14, result.total)
-    assertEquals(0.929f, result.rate, 0.01f)
+    assertEquals(92, result.percent)
   }
 
   @Test
@@ -72,7 +72,7 @@ class CalculateSuccessRateUseCaseTest {
 
     assertEquals(17, result.completed)
     assertEquals(34, result.total)
-    assertEquals(0.5f, result.rate, 0.01f)
+    assertEquals(50, result.percent)
   }
 
   @Test
@@ -90,7 +90,7 @@ class CalculateSuccessRateUseCaseTest {
 
     assertEquals(62, result.completed)
     assertEquals(62, result.total)
-    assertEquals(1f, result.rate, 0.01f)
+    assertEquals(100, result.percent)
   }
 
   @Test
@@ -106,7 +106,7 @@ class CalculateSuccessRateUseCaseTest {
 
     assertEquals(0, result.completed)
     assertEquals(0, result.total)
-    assertEquals(0f, result.rate)
+    assertEquals(0, result.percent)
   }
 
   @Test
@@ -128,7 +128,7 @@ class CalculateSuccessRateUseCaseTest {
     // Should only count Wednesday (3/3) and Thursday (2/3), not Monday and Tuesday
     assertEquals(5, result.completed)
     assertEquals(6, result.total)
-    assertEquals(0.833f, result.rate, 0.01f)
+    assertEquals(83, result.percent)
   }
 
   @Test
@@ -150,7 +150,7 @@ class CalculateSuccessRateUseCaseTest {
     // Config started before this week, so use full week range
     assertEquals(8, result.completed)
     assertEquals(12, result.total)
-    assertEquals(0.667f, result.rate, 0.01f)
+    assertEquals(66, result.percent)
   }
 
   @Test
@@ -169,7 +169,7 @@ class CalculateSuccessRateUseCaseTest {
 
     assertEquals(5, result.completed)
     assertEquals(6, result.total)
-    assertEquals(0.833f, result.rate, 0.01f)
+    assertEquals(83, result.percent)
   }
 
   private fun dayWithHabits(
@@ -184,7 +184,7 @@ class CalculateSuccessRateUseCaseTest {
       totalHabits = total,
       completionRatio = if (total > 0) completed.toFloat() / total else 0f,
       habitStatuses = emptyList(),
-      dailyMemos = emptyList(),
+      day = null,
       inRange = inRange,
     )
 

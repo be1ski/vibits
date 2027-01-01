@@ -35,6 +35,7 @@ import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.elm.test.test
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
@@ -51,12 +52,14 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
 import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
+import space.be1ski.vibits.feature.journal.domain.emptyJournal
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -77,7 +80,7 @@ class OpenDayUiTest {
 
   private val inMatrix = hasAnyAncestor(hasTestTag(StatsTestTags.WEEK_MATRIX))
   private val inSummary = hasAnyAncestor(hasTestTag(StatsTestTags.SUMMARY_MAP))
-  private val waterMap = StatsTestTags.habitMap("#habits/water")
+  private val waterMap = StatsTestTags.habitMap("water")
   private val inWaterMap = hasAnyAncestor(hasTestTag(waterMap))
   private val inEditor = hasAnyAncestor(hasTestTag(AppShellTestTags.HABIT_EDITOR_DIALOG))
   private val isCheckbox = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
@@ -91,9 +94,9 @@ class OpenDayUiTest {
 
       val request = habits.actions.filterIsInstance<HabitsAction.SingleToggle.RequestSingleHabitToggle>().single()
       assertEquals(LocalDate(2026, 11, 17), request.day.date)
-      assertEquals("#habits/read", request.habitTag)
-      assertEquals(listOf("#habits/gym" to true, "#habits/read" to false), request.day.habitStatuses.map { it.tag to it.done })
-      assertEquals(listOf("#habits/gym", "#habits/read"), request.config.map { it.tag })
+      assertEquals("read", request.habitTag)
+      assertEquals(listOf("gym" to true, "read" to false), request.day.habitStatuses.map { it.tag to it.done })
+      assertEquals(listOf("gym", "read"), request.config.map { it.tag })
     }
 
   @Test
@@ -124,7 +127,7 @@ class OpenDayUiTest {
       habitsReducer.test(habitsState) {
         send(HabitsAction.SingleToggle.ConfirmSingleHabitToggle)
         assertCommands(
-          HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/read" to false), isDeleteConfirmed = true, saveId = 1),
+          HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/read" to false), saveId = 1),
         )
       }
     }
@@ -152,7 +155,7 @@ class OpenDayUiTest {
       habitsReducer.test(habitsState) {
         send(HabitsAction.SingleToggle.ConfirmSingleHabitToggle)
         assertCommands(
-          HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/water" to true), isDeleteConfirmed = true, saveId = 1),
+          HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/water" to true), saveId = 1),
         )
       }
     }
@@ -236,7 +239,7 @@ class OpenDayUiTest {
         applyHabitsActions()
 
         assertEquals(LocalDate(2026, 11, 18), habitsState.selectedDate)
-        assertEquals("habit:#habits/water", habitsState.activeSelectionId)
+        assertEquals("habit:water", habitsState.activeSelectionId)
       }
     }
 
@@ -318,7 +321,7 @@ class OpenDayUiTest {
       applyHabitsActions()
 
       onNode(hasText("Gym") and inEditor).assertIsOff()
-      assertEquals(mapOf("#habits/gym" to false, "#habits/read" to true), habitsState.editorSelections)
+      assertEquals(mapOf("gym" to false, "read" to true), habitsState.editorSelections)
     }
 
   // endregion
@@ -332,8 +335,8 @@ class OpenDayUiTest {
       onNodeWithText("Edit day").performClick()
       applyHabitsActions()
 
-      assertEquals("memos/d17", habitsState.memoToDelete?.name)
-      assertEquals(mapOf("#habits/gym" to true, "#habits/read" to false), habitsState.editorSelections)
+      assertTrue(habitsState.isEditing)
+      assertEquals(mapOf("gym" to true, "read" to false), habitsState.editorSelections)
     }
 
   @Test
@@ -342,7 +345,7 @@ class OpenDayUiTest {
       selectDay("17")
       onNodeWithText("Edit day").performClick()
       applyHabitsActions()
-      assertEquals(mapOf("#habits/gym" to true, "#habits/read" to false), habitsState.editorSelections)
+      assertEquals(mapOf("gym" to true, "read" to false), habitsState.editorSelections)
 
       onNode(hasText("Read") and inEditor).performClick()
       onNode(hasText("Update") and inEditor).performClick()
@@ -356,7 +359,7 @@ class OpenDayUiTest {
       onNodeWithText("Edit day").performClick()
       applyHabitsActions()
 
-      assertEquals(mapOf("#habits/gym" to true, "#habits/read" to true), habitsState.editorSelections)
+      assertEquals(mapOf("gym" to true, "read" to true), habitsState.editorSelections)
     }
 
   @Test
@@ -446,8 +449,8 @@ class OpenDayUiTest {
       applyHabitsActions()
 
       assertEquals(LocalDate(2026, 11, 19), habitsState.editorDay?.date)
-      assertNull(habitsState.memoToDelete)
-      assertEquals(mapOf("#habits/read" to false, "#habits/water" to false), habitsState.editorSelections)
+      assertFalse(habitsState.isEditing)
+      assertEquals(mapOf("read" to false, "water" to false), habitsState.editorSelections)
     }
 
   @Test
@@ -459,13 +462,12 @@ class OpenDayUiTest {
 
       onNode(hasText("morning run") and inEditor).assertExists()
       onNode(hasText("gym") and inEditor).assertExists()
-      assertEquals(mapOf("#habits/morning_run" to true, "#habits/gym" to false), habitsState.editorSelections)
+      assertEquals(mapOf("morning_run" to true, "gym" to false), habitsState.editorSelections)
 
       onNode(hasText("Update") and inEditor).performClick()
       applyHabitsActions()
 
       assertTrue(!habitsState.isEditorOpen, "editor stays open")
-      assertNull(habitsState.deleteConfirmation)
     }
 
   @Test
@@ -514,8 +516,8 @@ class OpenDayUiTest {
       onNodeWithText("Edit day").performClick()
       applyHabitsActions()
 
-      assertEquals("memos/d17", habitsState.memoToDelete?.name)
-      assertEquals(mapOf("#habits/gym" to true), habitsState.editorSelections)
+      assertTrue(habitsState.isEditing)
+      assertEquals(mapOf("gym" to true), habitsState.editorSelections)
     }
 
   // endregion
@@ -528,49 +530,39 @@ class OpenDayUiTest {
       onNode(hasClickAction() and hasText("1/2")).performClick()
       applyHabitsActions()
 
-      assertEquals(listOf("#habits/gym", "#habits/read"), habitsState.editorConfig.map { it.tag })
-      assertEquals(mapOf("#habits/gym" to true, "#habits/read" to false), habitsState.editorSelections)
+      assertEquals(listOf("gym", "read"), habitsState.editorConfig.map { it.tag })
+      assertEquals(mapOf("gym" to true, "read" to false), habitsState.editorSelections)
     }
 
   @Test
-  fun `when either of two memos of a date is clicked then the marks of both open and Delete removes the clicked one`() =
+  fun `when either of two memos of a date is clicked then the marks of both open`() =
     runApp(app(Screen.FEED), memos + readOnTuesday) {
-      listOf("Gym" to memos.first { it.name == "memos/d17" }, "Read" to readOnTuesday).forEach { (card, memo) ->
+      listOf("Gym", "Read").forEach { card ->
         onNode(hasClickAction() and hasText("1/2") and hasText(card)).performClick()
         applyHabitsActions()
 
-        assertEquals(mapOf("#habits/gym" to true, "#habits/read" to true), habitsState.editorSelections)
-        habitsReducer.test(habitsState) {
-          send(HabitsAction.Editor.RequestDelete)
-          send(HabitsAction.Editor.ConfirmDelete)
-          assertCommands(HabitsEffect.DeleteMemo(memo, saveId = 1))
-        }
+        assertEquals(mapOf("gym" to true, "read" to true), habitsState.editorSelections)
         habits.send(HabitsAction.Editor.CloseEditor)
         applyHabitsActions()
       }
     }
 
   @Test
-  fun `when a day with two memos is opened in the calendar then the marks of both open and Delete removes the older memo`() =
+  fun `when a day with two memos is opened in the calendar then the marks of both open`() =
     runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), listOf(readOnTuesday) + memos) {
       selectDay("17")
       onNodeWithText("Nov 17, 2026: 2/2 habits").assertExists()
       onNodeWithText("Edit day").performClick()
       applyHabitsActions()
 
-      assertEquals(mapOf("#habits/gym" to true, "#habits/read" to true), habitsState.editorSelections)
-      habitsReducer.test(habitsState) {
-        send(HabitsAction.Editor.RequestDelete)
-        send(HabitsAction.Editor.ConfirmDelete)
-        assertCommands(HabitsEffect.DeleteMemo(memos.first { it.name == "memos/d17" }, saveId = 1))
-      }
+      assertEquals(mapOf("gym" to true, "read" to true), habitsState.editorSelections)
     }
 
   @Test
   fun `when the clicked memo is no longer in the list then no day opens`() {
     val opened = mutableListOf<HabitsAction>()
 
-    handleMemoClick(gymOnTuesday, memos = emptyList(), onMemosAction = {}, onHabitsAction = { opened += it })
+    handleMemoClick(gymOnTuesday, emptyJournal, onMemosAction = {}, onHabitsAction = { opened += it })
 
     assertEquals(emptyList(), opened.toList())
   }
@@ -582,7 +574,7 @@ class OpenDayUiTest {
       applyHabitsActions()
 
       assertEquals(listOf("morning run", "gym"), habitsState.editorConfig.map { it.label })
-      assertEquals(mapOf("#habits/morning_run" to true, "#habits/gym" to false), habitsState.editorSelections)
+      assertEquals(mapOf("morning_run" to true, "gym" to false), habitsState.editorSelections)
     }
 
   @Test
@@ -610,7 +602,7 @@ class OpenDayUiTest {
       onNodeWithContentDescription("Habits config").performClick()
 
       val opened = habits.actions.filterIsInstance<HabitsAction.Config.OpenConfigDialog>().single()
-      assertEquals(listOf("#habits/read", "#habits/water", "#habits/sleep"), opened.currentConfig.map { it.tag })
+      assertEquals(listOf("read", "water", "sleep"), opened.currentConfig.map { it.tag })
       assertEquals(null, opened.todayConfigMemo, "the list is of the 18th")
     }
   }
@@ -626,7 +618,7 @@ class OpenDayUiTest {
       onNodeWithContentDescription("Habits config").performClick()
 
       val opened = habits.actions.filterIsInstance<HabitsAction.Config.OpenConfigDialog>().single()
-      assertEquals(listOf("#habits/read"), opened.currentConfig.map { it.tag })
+      assertEquals(listOf("read"), opened.currentConfig.map { it.tag })
       assertEquals(readToday, opened.todayConfigMemo)
     }
   }
@@ -724,13 +716,13 @@ class OpenDayUiTest {
       waitForIdle()
     }
 
-    fun showMemos(memos: List<Memo>) = memosFeature.setState(memosFeature.state.value.copy(memos = memos))
+    fun showMemos(memos: List<Memo>) = memosFeature.setState(memosFeature.state.value.copy(memos = memos, journal = journalOf(memos)))
 
     fun statistics(memos: List<Memo>): Pair<ActivityCacheKey, CachedActivity> {
       val range = activityRangeForAppState(appState, friday)
       val mode = if (appState.selectedScreen == Screen.STATS) ActivityMode.POSTS else ActivityMode.HABITS
       return ActivityCacheKey(range, mode, appState.appMode) to
-        CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, friday)(range, mode)
+        CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(journalOf(memos), friday)(range, mode)
     }
 
     fun calendarDay(day: String): SemanticsNodeInteraction = onNode(hasClickAction() and hasText(day) and inSummary)

@@ -4,6 +4,7 @@ import space.be1ski.vibits.core.elm.Reducer
 import space.be1ski.vibits.core.elm.ReducerContext
 import space.be1ski.vibits.core.elm.reducer
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
@@ -135,6 +136,9 @@ internal fun MemosState.withNewLoadGeneration(): MemosState =
 internal fun MemosState.withMemos(memos: List<Memo>?): MemosState {
   if (memos == null) return this
   val sorted = sortedMemos(memos)
-  val revision = if (sorted == this.memos) memosRevision else memosRevision + 1
-  return copy(memos = sorted, memosRevision = revision, initialDataLoaded = true)
+  val shown = if (sorted == this.memos) this else withChangedMemos(sorted)
+  return shown.copy(initialDataLoaded = true)
 }
+
+internal fun MemosState.withChangedMemos(sorted: List<Memo>): MemosState =
+  copy(memos = sorted, journal = journalOf(sorted), memosRevision = memosRevision + 1)

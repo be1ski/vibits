@@ -11,6 +11,7 @@ import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.habits.domain.normalizeHabitTag
 import space.be1ski.vibits.feature.habits.domain.singleLineLabel
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.model.PostTags
 
 /**
  * Editable habit entry for the config dialog.
@@ -23,7 +24,7 @@ data class EditableHabit(
 ) {
   fun toHabitConfig(): HabitConfig {
     val finalLabel = singleLineLabel(label)
-    val finalTag = tag.ifBlank { normalizeHabitTag(finalLabel) }
+    val finalTag = tag.ifBlank { normalizeHabitTag(finalLabel).removePrefix(PostTags.HABITS_PREFIX) }
     return HabitConfig(tag = finalTag, label = finalLabel, color = color)
   }
 
@@ -51,9 +52,6 @@ data class HabitsState(
   val editorSelections: Map<HabitTag, IsSelected> = emptyMap(),
   /** Habits that the open editor has sent: that save can have been stored, so they may no longer stand as at the opening. */
   val sentHabits: Set<HabitTag> = emptySet(),
-  val memoToDelete: Memo? = null,
-  // Delete confirmation
-  val deleteConfirmation: DeleteConfirmation? = null,
   // Single habit toggle state
   val singleToggleDay: ContributionDay? = null,
   val singleToggleHabitTag: String? = null,
@@ -86,13 +84,12 @@ data class HabitsState(
   val lastSucceededPrewarmRevision: Int = 0,
 ) {
   val isEditorOpen: Boolean get() = editorDay != null
-  val isEditing: Boolean get() = memoToDelete != null
+  val isEditing: Boolean get() = editorDay?.day != null
   val showSingleToggleConfirm: Boolean get() = singleToggleDay != null
   val isSingleToggleDone: Boolean get() = singleToggleDay?.habitStatuses.orEmpty().any { it.tag == singleToggleHabitTag && it.done }
   val isSaving: Boolean get() = runningSaveId != null
 
-  /** The editor takes its own actions: no question lies over it, and nothing is being saved. */
-  val isEditorActive: Boolean get() = isEditorOpen && deleteConfirmation == null && !isSaving
+  val isEditorActive: Boolean get() = isEditorOpen && !isSaving
 
   /** The config dialog takes its own actions: neither of its questions lies over it, and nothing is being saved. */
   val isConfigDialogActive: Boolean get() = showConfigDialog && !showDeleteConfigConfirm && !showEditConfigWarning && !isSaving

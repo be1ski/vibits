@@ -3,14 +3,16 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import kotlinx.datetime.LocalDate
-import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
+import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.homescreen.presentation.buildTodayHabits
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 
 @Composable
 internal fun rememberTodayHabits(
-  habitsTimeline: List<HabitsConfigEntry>,
-  memos: List<Memo>,
+  memosState: MemosState,
   today: LocalDate,
-): TodayHabits = remember(habitsTimeline, memos, today) { buildTodayHabits(habitsTimeline, memos, today) }
+): TodayHabits {
+  val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
+  return remember(memosState.memos, today, timeZone) { buildTodayHabits(memosState.journal, memosState.memos, today, timeZone) }
+}

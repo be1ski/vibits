@@ -1,7 +1,7 @@
 package space.be1ski.vibits.feature.habits.domain.model
 
 import kotlinx.datetime.LocalDate
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.contract.Day
 
 /**
  * Per-day activity entry.
@@ -17,8 +17,8 @@ data class ContributionDay(
   val completionRatio: Float,
   /** Parsed habit status list for the day. */
   val habitStatuses: List<HabitStatus>,
-  /** Daily memos of the date, the main one first. */
-  val dailyMemos: List<Memo>,
+  /** The marks of the date, null when it has none. */
+  val day: Day?,
   /** True if the day is within the requested range. */
   val inRange: Boolean,
   /** True if the day can be clicked to toggle habits (not future, not before config). */

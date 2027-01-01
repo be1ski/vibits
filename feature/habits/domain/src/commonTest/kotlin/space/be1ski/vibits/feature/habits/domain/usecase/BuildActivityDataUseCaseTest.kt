@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.habits.domain.usecase
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import kotlin.test.Test
@@ -20,8 +21,9 @@ class BuildActivityDataUseCaseTest {
 
     val result =
       useCase.buildWeekData(
-        configTimeline = emptyList(),
-        dailyMemos = emptyMap(),
+        lists = emptyList(),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         range = range,
         mode = ActivityMode.POSTS,
@@ -44,8 +46,9 @@ class BuildActivityDataUseCaseTest {
 
     val result =
       useCase.buildWeekData(
-        configTimeline = emptyList(),
-        dailyMemos = emptyMap(),
+        lists = emptyList(),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = mapOf(LocalDate(2024, 1, 15) to 3, LocalDate(2024, 1, 16) to 1),
         range = range,
         mode = ActivityMode.POSTS,
@@ -62,8 +65,9 @@ class BuildActivityDataUseCaseTest {
 
     val result =
       useCase.buildWeekData(
-        configTimeline = emptyList(),
-        dailyMemos = emptyMap(),
+        lists = emptyList(),
+        timeZone = TimeZone.UTC,
+        days = emptyMap(),
         counts = emptyMap(),
         range = range,
         mode = ActivityMode.HABITS,
