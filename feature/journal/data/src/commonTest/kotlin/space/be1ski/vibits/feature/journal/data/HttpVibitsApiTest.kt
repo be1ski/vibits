@@ -136,7 +136,7 @@ class HttpVibitsApiTest {
       listOf("http://a.example", "a.example", "", "ftp://a.example", "http://https://a.example", "https:/a.example").forEach {
         assertEquals(Answer.Later(isHttpRefused = true), api.meta(connection.copy(baseUrl = it)), it)
       }
-      listOf("https://:8443/vibits", "https:///a.example/vibits", "HTTPS://a.example:port").forEach {
+      listOf(" https://", "https://:8443/vibits", "https:///a.example/vibits", "HTTPS://a.example:port").forEach {
         assertEquals(later, api.meta(connection.copy(baseUrl = it)), it)
       }
       assertEquals(0, requests)

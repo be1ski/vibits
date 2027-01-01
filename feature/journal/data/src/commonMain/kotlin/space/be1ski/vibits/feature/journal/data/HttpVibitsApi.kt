@@ -91,7 +91,7 @@ class HttpVibitsApi(
     connection: Credentials,
   ): Pair<Answer<T>, String> {
     val address = connection.baseUrl.normalizeBaseUrl()
-    val isHttpRefused = isHttpsOnly && !address.startsWith("https://", ignoreCase = true)
+    val isHttpRefused = isHttpsOnly && !connection.baseUrl.trimStart().startsWith("https://", ignoreCase = true)
     // Where the scheme or the server is missing, Ktor would send the key to localhost
     val hasServer = webStart.matchesAt(address, 0) && runSuspendCatching { URLBuilder(address).host.isNotEmpty() }.getOrDefault(false)
     if (isHttpRefused || !hasServer) return Answer.Later(isHttpRefused) to "the address was refused"
