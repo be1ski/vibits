@@ -19,6 +19,7 @@ import space.be1ski.vibits.contract.Moment
 import space.be1ski.vibits.contract.Thought
 import space.be1ski.vibits.core.utils.habits.DemoHabit
 import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.oldestThoughtFirst
 import kotlin.random.Random
 
 private const val SEED = 42
@@ -128,7 +129,7 @@ internal fun demoJournal(
   return Journal(
     lists = listOf(HabitList(id = "demo_list", since = moment(start, LIST_TIME), habits = habits)),
     days = days,
-    thoughts = thoughts.sortedWith(compareBy<Thought> { it.writtenAt }.thenBy { it.id }),
+    thoughts = thoughts.sortedWith(oldestThoughtFirst),
   )
 }
 

@@ -34,11 +34,12 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-private val connection = Credentials("https://vibits.example.com", "key-1")
 private val later = Answer.Later(isHttpRefused = false)
 
 /** The files of the contract, by which the server is tested too. */
 class HttpVibitsApiExamplesTest {
+  private val connection = Credentials("https://vibits.example.com", "key-1")
+
   private val examples: Map<String, JsonObject> =
     File("../../../contract/examples").listFiles().orEmpty().associate {
       it.nameWithoutExtension to Json.parseToJsonElement(it.readText()).jsonObject

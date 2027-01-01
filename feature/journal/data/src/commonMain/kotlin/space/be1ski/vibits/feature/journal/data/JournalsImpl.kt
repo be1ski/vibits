@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.journal.data
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,7 +24,8 @@ class JournalsImpl(
   override fun enter(mode: AppMode) {
     val journal = journalOf(mode)
     entered.value = journal
-    scope.launch { journal.synchronize() }
+    // Put off, a reading that was asked for before a deletion would begin behind it and open the journal anew
+    scope.launch(start = CoroutineStart.UNDISPATCHED) { journal.synchronize() }
   }
 
   private fun journalOf(mode: AppMode): JournalRepository =

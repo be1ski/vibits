@@ -58,12 +58,13 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val META = """{"api":1,"server":"1.0.0","storage":"ok","account":"9f2c","memos":"26.11.3"}"""
 private const val UNAUTHORIZED = """{"error":{"code":"unauthorized","message":"Unknown key"}}"""
-private val connection = Credentials("https://vibits.example.com", "key-1")
 private val later = Answer.Later(isHttpRefused = false)
 private val deletion = DeleteThought("command-1", "thought-1", base = "text")
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HttpVibitsApiTest {
+  private val connection = Credentials("https://vibits.example.com", "key-1")
+
   @Test
   fun `when something is read then the request has its path and the key and the answer its type`() =
     runTest {

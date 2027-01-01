@@ -7,12 +7,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.contract.DeleteThought
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.journal.domain.JournalView
+import space.be1ski.vibits.feature.journal.domain.OFFLINE_OWNER
 import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
 import space.be1ski.vibits.feature.journal.domain.unreadView
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 
@@ -50,7 +53,6 @@ class JournalsImplTest {
 
       journals.enter(AppMode.OFFLINE)
       assertSame(offline, journals.current.value)
-      assertEquals(emptyList(), offline.calls)
       runCurrent()
 
       assertEquals(listOf("synchronize"), offline.calls)
@@ -81,6 +83,23 @@ class JournalsImplTest {
 
       assertNotSame(first, journals.current.value)
       assertEquals(listOf(listOf("synchronize"), listOf("synchronize")), demos.map { it.calls })
+    }
+
+  @Test
+  fun `when the document is deleted right after Offline was entered then it stays gone`() =
+    runTest {
+      val documents = FakeDocuments()
+      val offline = LocalJournal(documents, OFFLINE_OWNER, asksConflicts = true)
+      offline.synchronize()
+      val journals = JournalsImpl(online, offline, demo = { error("no Demo here") }, backgroundScope, AppMode.NOT_SELECTED)
+
+      journals.enter(AppMode.OFFLINE)
+      offline.delete()
+      runCurrent()
+
+      assertFalse(offline.send(DeleteThought("c", "t", base = "text"), "offline"))
+      assertFalse(offline.view.value.loaded)
+      assertEquals(emptyMap(), documents.texts)
     }
 
   @Test
