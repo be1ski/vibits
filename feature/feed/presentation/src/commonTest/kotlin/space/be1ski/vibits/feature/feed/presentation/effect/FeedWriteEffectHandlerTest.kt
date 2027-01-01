@@ -10,13 +10,22 @@ import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.DeleteThought
 import space.be1ski.vibits.contract.PutThought
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.feed.presentation.THOUGHT_CHANGED
+import space.be1ski.vibits.feature.feed.presentation.THOUGHT_DELETED
+import space.be1ski.vibits.feature.feed.presentation.TOO_LONG
 import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.entry
+import space.be1ski.vibits.feature.feed.presentation.heldDeletion
+import space.be1ski.vibits.feature.feed.presentation.heldEdit
+import space.be1ski.vibits.feature.feed.presentation.heldMarks
 import space.be1ski.vibits.feature.feed.presentation.state.WriteFailure
 import space.be1ski.vibits.feature.journal.domain.NewId
+import space.be1ski.vibits.feature.journal.domain.Unsent
 import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
 import space.be1ski.vibits.feature.journal.domain.test.FakeJournals
 import space.be1ski.vibits.feature.journal.domain.test.moment
 import space.be1ski.vibits.feature.journal.domain.test.thought
+import space.be1ski.vibits.feature.journal.domain.unreadView
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
@@ -111,4 +120,100 @@ class FeedWriteEffectHandlerTest {
       assertEquals(emptyList(), online.sent)
       assertEquals(listOf<String?>("account"), offline.sent.map { it.second })
     }
+
+  // region Held changes
+
+  private fun holds(vararg unsent: Unsent) {
+    online.view.value = unreadView.copy(owner = "account", unsent = unsent.toList(), loaded = true)
+  }
+
+  @Test
+  fun `when mine is kept then the same command with a new id and the text of now takes the place of the entry`() =
+    runTest {
+      holds(heldEdit.entry(THOUGHT_CHANGED), heldDeletion.entry(THOUGHT_CHANGED))
+
+      val answers = handler(FeedEffect.KeepMine("edit")).toList() + handler(FeedEffect.KeepMine("deletion")).toList()
+
+      assertEquals(emptyList(), answers)
+      assertEquals(listOf("replace edit", "replace deletion"), online.calls)
+      assertEquals(
+        listOf(heldEdit.copy(id = "id 1", base = "Soy milk"), heldDeletion.copy(id = "id 2", base = "Soy milk")),
+        online.sent.map { it.first },
+      )
+    }
+
+  @Test
+  fun `when mine cannot be kept then nothing is replaced`() =
+    runTest {
+      holds(heldEdit.entry(THOUGHT_DELETED), heldMarks.entry(TOO_LONG))
+
+      val answers = listOf("edit", "marks", "gone").flatMap { handler(FeedEffect.KeepMine(it)).toList() }
+
+      assertEquals(emptyList(), answers)
+      assertEquals(emptyList(), online.calls)
+    }
+
+  @Test
+  fun `when the text of a held change is edited then the new one keeps its base and its moment`() =
+    runTest {
+      holds(heldEdit.entry(TOO_LONG))
+
+      val answers = handler(FeedEffect.UpdateHeldThought("edit", "Milk", 4)).toList()
+
+      assertEquals(listOf("replace edit"), online.calls)
+      assertEquals(listOf<Command>(heldEdit.copy(id = "id 1", text = "Milk")), online.sent.map { it.first })
+      assertEquals(listOf<FeedAction>(FeedAction.Crud.ThoughtSaved(4)), answers)
+    }
+
+  @Test
+  fun `when the edited entry has left the queue or waits again then the save fails`() =
+    runTest {
+      listOf(heldMarks.entry(TOO_LONG), heldEdit.entry(error = null)).forEach { entry ->
+        holds(entry)
+
+        val answers = handler(FeedEffect.UpdateHeldThought("edit", "Milk", 4)).toList()
+
+        assertEquals(listOf<FeedAction>(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 4)), answers)
+      }
+      assertEquals(emptyList(), online.calls)
+    }
+
+  @Test
+  fun `when a replacement is not written then the answer says so`() =
+    runTest {
+      holds(heldEdit.entry(THOUGHT_CHANGED))
+      online.isWritten = false
+
+      val kept = handler(FeedEffect.KeepMine("edit")).toList()
+      val edited = handler(FeedEffect.UpdateHeldThought("edit", "Milk", 4)).toList()
+
+      assertEquals(listOf<FeedAction>(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, null)), kept)
+      assertEquals(listOf<FeedAction>(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 4)), edited)
+    }
+
+  @Test
+  fun `when held changes are sent again or discarded then the journal gets each of them`() =
+    runTest {
+      val answers =
+        handler(FeedEffect.SendAgain("edit")).toList() + handler(FeedEffect.Discard(listOf("marks", "deletion"))).toList()
+
+      assertEquals(emptyList(), answers)
+      assertEquals(listOf("sendAgain edit", "discard marks", "discard deletion"), online.calls)
+    }
+
+  @Test
+  fun `when a change is held back then the answer to a held one waits for it`() =
+    runTest {
+      val background = UnconfinedTestDispatcher(testScheduler)
+      online.gate = CompletableDeferred()
+      backgroundScope.launch(background) { handler(FeedEffect.DeleteThought(milk, "account")).collect {} }
+      backgroundScope.launch(background) { handler(FeedEffect.Discard(listOf("edit"))).collect {} }
+      assertEquals(emptyList(), online.calls)
+
+      online.gate.complete(Unit)
+
+      assertEquals(listOf("discard edit"), online.calls)
+    }
+
+  // endregion
 }

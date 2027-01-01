@@ -46,7 +46,13 @@ internal val editDialogReducer: Reducer<FeedAction.EditDialog, FeedState, FeedEf
             state {
               state.copy(lastWriteAttemptId = attemptId, editDialogAttemptId = attemptId, editDialogFailed = false, writeFailure = null)
             }
-            command(FeedEffect.UpdateThought(edit.thought, text, state.owner, attemptId))
+            command(
+              if (edit.heldCommand == null) {
+                FeedEffect.UpdateThought(edit.thought, text, state.owner, attemptId)
+              } else {
+                FeedEffect.UpdateHeldThought(edit.heldCommand, text, attemptId)
+              },
+            )
           }
         }
       }

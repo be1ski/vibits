@@ -11,8 +11,11 @@ import space.be1ski.vibits.core.elm.EffectHandler
 import space.be1ski.vibits.core.elm.actions
 import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
 import space.be1ski.vibits.feature.feed.presentation.state.WriteFailure
+import space.be1ski.vibits.feature.feed.presentation.state.mineOverNow
+import space.be1ski.vibits.feature.journal.domain.JournalRepository
 import space.be1ski.vibits.feature.journal.domain.Journals
 import space.be1ski.vibits.feature.journal.domain.NewId
+import space.be1ski.vibits.feature.journal.domain.Unsent
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -27,9 +30,9 @@ internal class FeedWriteEffectHandler(
 ) : EffectHandler<FeedEffect.Write, FeedAction> {
   private val turn = Mutex()
 
-  override fun invoke(effect: FeedEffect.Write): Flow<FeedAction> = actions { emit(turn.withLock { write(effect) }) }
+  override fun invoke(effect: FeedEffect.Write): Flow<FeedAction> = actions { turn.withLock { write(effect) }?.let { emit(it) } }
 
-  private suspend fun write(effect: FeedEffect.Write): FeedAction =
+  private suspend fun write(effect: FeedEffect.Write): FeedAction? =
     when (effect) {
       is FeedEffect.CreateThought -> {
         val now = Moment(Instant.fromEpochSeconds(clock.now().epochSeconds))
@@ -49,7 +52,39 @@ internal class FeedWriteEffectHandler(
           FeedAction.Crud.OperationFailed(WriteFailure.DELETE, attemptId = null)
         }
       }
+      is FeedEffect.KeepMine -> keepMine(effect.commandId)
+      is FeedEffect.UpdateHeldThought -> saved(updateHeld(effect.commandId, effect.text), effect.attemptId)
+      is FeedEffect.SendAgain -> {
+        journals.current.value.sendAgain(effect.commandId)
+        null
+      }
+      is FeedEffect.Discard -> {
+        val journal = journals.current.value
+        effect.commandIds.forEach { journal.discard(it) }
+        null
+      }
     }
+
+  /** Without an entry there is nothing left to keep: another answer to it came first. */
+  private suspend fun keepMine(commandId: String): FeedAction? {
+    val journal = journals.current.value
+    val mine = journal.heldEntry(commandId)?.mineOverNow(newId())
+    val isKept = mine == null || journal.replace(commandId, mine)
+    return if (isKept) null else FeedAction.Crud.OperationFailed(WriteFailure.SAVE, attemptId = null)
+  }
+
+  private suspend fun updateHeld(
+    commandId: String,
+    text: String,
+  ): Boolean {
+    val journal = journals.current.value
+    val command = journal.heldEntry(commandId)?.command
+    return command is PutThought && journal.replace(commandId, command.copy(id = newId(), text = text))
+  }
+
+  private fun JournalRepository.heldEntry(commandId: String): Unsent? =
+    view.value.unsent
+      .find { it.command.id == commandId && it.error != null }
 
   // A change that comes too late for its mode is refused by the journal of the new one: it has another owner.
   private suspend fun send(

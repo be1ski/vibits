@@ -75,6 +75,31 @@ sealed interface FeedAction : Action {
     data object ConfirmEditDialog : EditDialog
   }
 
+  /** The dialog of the held changes. An answer that its entry does not have changes nothing. */
+  sealed interface Held : FeedAction {
+    data object Open : Held
+
+    data object Close : Held
+
+    data class KeepMine(
+      val commandId: String,
+    ) : Held
+
+    data class SendAgain(
+      val commandId: String,
+    ) : Held
+
+    data class Edit(
+      val commandId: String,
+    ) : Held
+
+    data class Discard(
+      val commandId: String,
+    ) : Held
+
+    data object DiscardAll : Held
+  }
+
   sealed interface Sync : FeedAction {
     /** The app came back to the front: another device can have changed something meanwhile. */
     data object AppResumed : Sync

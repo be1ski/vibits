@@ -12,6 +12,7 @@ internal val feedReducer: Reducer<FeedAction, FeedState, FeedEffect, Nothing> =
       is FeedAction.Crud -> crudReducer(action, state)
       is FeedAction.CreateDialog -> createDialogReducer(action, state)
       is FeedAction.EditDialog -> editDialogReducer(action, state)
+      is FeedAction.Held -> heldReducer(action, state)
       is FeedAction.Sync -> syncReducer(action, state)
     }
   }

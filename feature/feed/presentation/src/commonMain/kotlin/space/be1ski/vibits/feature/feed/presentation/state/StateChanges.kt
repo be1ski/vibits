@@ -15,10 +15,12 @@ internal fun FeedState.withView(view: JournalView): FeedState {
   val revision = if (view.journal == journal) journalRevision else journalRevision + 1
   val hasPassEnded = view.passEndedAt != null && view.passEndedAt != this.view.passEndedAt
   val current = if (view.owner == owner) this else withOwner(view.owner)
+  val unsentIds = view.unsent.map { it.command.id }
   return current.copy(
     view = view,
     journalRevision = revision,
     lastReadRevision = if (hasPassEnded) revision else lastReadRevision,
+    editDrafts = current.editDrafts.filterValues { it.heldCommand == null || it.heldCommand in unsentIds || !view.loaded },
     showHeldDialog = current.showHeldDialog && view.unsent.any { it.error != null },
   )
 }

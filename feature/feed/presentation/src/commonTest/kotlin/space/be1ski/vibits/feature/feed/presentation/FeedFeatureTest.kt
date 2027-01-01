@@ -132,4 +132,21 @@ class FeedFeatureTest {
 
       assertEquals("Oat milk", next.state.value.editDialogContent)
     }
+
+  @Test
+  fun `when the process dies while a held text is edited then saving still takes the place of the entry`() =
+    runTest {
+      val holding = view.copy(unsent = listOf(heldEdit.entry(TOO_LONG)))
+      online.view.value = holding
+      val feature = start()
+      send(feature, FeedAction.Sync.StatusClicked, FeedAction.Held.Edit("edit"), FeedAction.EditDialog.UpdateEditContent("Milk"))
+      val saved = feature.state.value.saveDrafts()
+
+      val next = start(saved)
+      send(next, FeedAction.EditDialog.ConfirmEditDialog)
+
+      assertEquals(listOf("replace edit"), online.calls)
+      assertEquals(heldEdit.copy(id = "id 1", text = "Milk") to "account", online.sent.single())
+      assertFalse(next.state.value.showEditDialog)
+    }
 }
