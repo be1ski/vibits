@@ -35,6 +35,12 @@
     <string name="action_export">导出</string>
     <string name="action_export_logs">导出日志</string>
     <string name="action_export_memos">导出备忘</string>
+    <string name="action_export_data">导出数据</string>
+    <string name="action_save_old_data">保存旧版本的离线数据</string>
+    <string name="action_drop_copy">删除副本并继续</string>
+    <string name="action_use_here">在此处使用</string>
+    <string name="action_edit">编辑</string>
+    <string name="action_discard">放弃</string>
     <string name="msg_export_success">已导出至 %1$s</string>
     <string name="msg_export_failed">导出失败</string>
 
@@ -85,7 +91,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">添加习惯配置备忘以开始跟踪。</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">例如，晨练</string>
     <string name="hint_write_memo">写一条备忘...</string>
 
@@ -94,6 +100,7 @@
     <string name="label_all_habits">全部</string>
     <string name="label_app_mode">应用模式</string>
     <string name="label_base_url">服务器地址</string>
+    <string name="label_server_key">密钥</string>
     <string name="label_credentials">凭证</string>
     <string name="label_environment">环境</string>
     <string name="label_habits_config">习惯配置</string>
@@ -114,6 +121,8 @@
     <string name="label_time_night">夜晚</string>
     <string name="label_today">今天</string>
     <string name="label_version">版本</string>
+    <string name="label_server_version">服务器版本</string>
+    <string name="label_memos_version">Memos 版本</string>
 
     <!-- Filter options -->
     <string name="filter_all">全部</string>
@@ -128,9 +137,16 @@
     <string name="format_active_since">自 %1$s 起生效</string>
     <string name="msg_connection_failed">连接失败</string>
     <string name="msg_https_required">此地址使用 http。在此设备上，Vibits 需要 https。</string>
+    <string name="msg_no_server_here">此地址没有 Vibits 服务器响应。</string>
+    <string name="msg_key_unknown">服务器无法识别此密钥。</string>
+    <string name="msg_storage_down">服务器正在运行，但无法访问其存储（%1$s）。</string>
+    <string name="msg_other_data">此地址现在指向其他数据。此设备上保留着原数据的副本。未发送的更改：%1$d。</string>
+    <string name="msg_open_in_other_tab">Vibits 已在另一个标签页中打开。请在此处使用；如果那个标签页不释放，请将其关闭。</string>
+    <string name="msg_new_config_replaces_newest">最新的配置（%1$s）将被此配置替换。</string>
+    <string name="msg_deleted_elsewhere">此内容已在另一台设备上删除。</string>
     <string name="msg_edit_config_warning">编辑此配置将影响所有历史数据。新习惯在过去的日期中将显示为"未完成"。</string>
     <string name="msg_edit_config_warning_detail">最佳实践：创建新配置。历史数据将保留旧配置，新数据将使用新配置。</string>
-    <string name="msg_delete_config_warning">您确定要删除此配置吗？这将永久删除您备忘录中的配置帖子。</string>
+    <string name="msg_delete_config_warning">您确定要删除此配置吗？这将永久删除配置帖子。</string>
     <string name="msg_checkins_calc_failed">无法计算打卡</string>
     <string name="msg_memo_save_failed">无法保存备忘。请重试。</string>
     <string name="msg_memo_delete_failed">无法删除备忘。请重试。</string>
@@ -191,7 +207,7 @@
     <string name="mode_select_title">选择模式</string>
     <string name="mode_select_subtitle">选择您想使用应用的方式</string>
     <string name="mode_online_title">在线</string>
-    <string name="mode_online_desc">连接到您的 Memos 服务器进行完全同步</string>
+    <string name="mode_online_desc">连接到您的 Vibits 服务器</string>
     <string name="mode_offline_title">离线</string>
     <string name="mode_offline_desc">本地存储数据，无需服务器连接</string>
     <string name="mode_demo_title">演示</string>
@@ -248,7 +264,7 @@
     <string name="demo_habit_early_sleep">23点前睡觉</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">检查URL和访问令牌，然后重试。</string>
+    <string name="msg_connection_failed_hint">请检查地址和密钥，然后重试。</string>
     <string name="msg_credentials_stored_locally">您的凭据存储在此设备上。</string>
     <string name="msg_feed_empty_all">创建后，你的备忘录会显示在这里。</string>
     <string name="msg_feed_empty_filtered">没有符合此筛选条件的备忘录。</string>
@@ -279,10 +295,16 @@
     <string name="msg_refused_text_too_long">有一段文本对服务器来说太长</string>
     <string name="msg_refused_changes_list">服务器未接受这些更改。</string>
     <string name="hint_refused_text_too_long">对服务器来说太长。缩短后会重新发送。</string>
-    <string name="hint_refused_day_too_long">这一天的内容对服务器来说太长。请在 Memos 中缩短其文本，然后重新发送。</string>
+    <string name="hint_refused_day_too_long">这一天的内容对服务器来说太长。请在存储中缩短其文本，然后重新发送。</string>
     <string name="hint_refused_leftover_too_long">对服务器来说太长。请复制文本，缩短后重新保存。</string>
     <string name="hint_refused_leftover_text">无法重新发送。如果仍需要，请复制文本。</string>
     <string name="hint_refused_leftover_delete">无法重新发送。</string>
+    <string name="hint_held_clock">此设备的时钟快了（服务器时间：%1$s）。请校准时钟，然后放弃此更改并重新操作。</string>
+    <string name="hint_held_hidden_content">此记录在存储中带有文件、评论或关联。只能在存储中删除。</string>
+    <string name="hint_held_reserved_text">此开头或此标签保留给服务器自己的记录使用。</string>
+    <string name="hint_held_list_conflict">习惯列表已在另一台设备上更改。请放弃此更改并重新操作。</string>
+    <string name="hint_held_unknown_habit">任何习惯列表中都已没有此习惯。</string>
+    <string name="hint_held_other">服务器未接受此更改（%1$s）。</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s 可用</string>
     <string name="action_upgrade">升级</string>

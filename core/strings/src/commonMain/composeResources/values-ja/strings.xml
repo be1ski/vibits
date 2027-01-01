@@ -35,6 +35,12 @@
     <string name="action_export">エクスポート</string>
     <string name="action_export_logs">ログをエクスポート</string>
     <string name="action_export_memos">メモをエクスポート</string>
+    <string name="action_export_data">データをエクスポート</string>
+    <string name="action_save_old_data">旧バージョンのオフラインデータを保存</string>
+    <string name="action_drop_copy">コピーを削除して続ける</string>
+    <string name="action_use_here">ここで使用</string>
+    <string name="action_edit">編集</string>
+    <string name="action_discard">破棄</string>
     <string name="msg_export_success">%1$s にエクスポートしました</string>
     <string name="msg_export_failed">エクスポートに失敗しました</string>
 
@@ -85,7 +91,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">トラッキングを開始するには習慣設定メモを追加してください。</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">例：朝の運動</string>
     <string name="hint_write_memo">メモを書く...</string>
 
@@ -93,7 +99,8 @@
     <string name="label_access_token">アクセストークン</string>
     <string name="label_all_habits">すべて</string>
     <string name="label_app_mode">アプリモード</string>
-    <string name="label_base_url">ベースURL</string>
+    <string name="label_base_url">サーバーアドレス</string>
+    <string name="label_server_key">アクセスキー</string>
     <string name="label_credentials">認証情報</string>
     <string name="label_environment">環境</string>
     <string name="label_habits_config">習慣設定</string>
@@ -114,6 +121,8 @@
     <string name="label_time_night">夜</string>
     <string name="label_today">今日</string>
     <string name="label_version">バージョン</string>
+    <string name="label_server_version">サーバーのバージョン</string>
+    <string name="label_memos_version">Memosのバージョン</string>
 
     <!-- Filter options -->
     <string name="filter_all">すべて</string>
@@ -128,9 +137,16 @@
     <string name="format_active_since">%1$s からアクティブ</string>
     <string name="msg_connection_failed">接続に失敗しました</string>
     <string name="msg_https_required">このアドレスはhttpを使用しています。このデバイスでは、Vibitsにhttpsが必要です。</string>
+    <string name="msg_no_server_here">このアドレスには応答するVibitsサーバーがありません。</string>
+    <string name="msg_key_unknown">サーバーはこのアクセスキーを認識できません。</string>
+    <string name="msg_storage_down">サーバーは動作していますが、ストレージに接続できません（%1$s）。</string>
+    <string name="msg_other_data">このアドレスの接続先は、別のデータに変わりました。このデバイスには以前のデータのコピーがあります。未送信の変更: %1$d</string>
+    <string name="msg_open_in_other_tab">Vibitsは別のタブで開いています。ここで使用してください。そのタブがVibitsを解放しない場合は、そのタブを閉じてください。</string>
+    <string name="msg_new_config_replaces_newest">最新の設定（%1$s）は、この設定に置き換えられます。</string>
+    <string name="msg_deleted_elsewhere">これは別のデバイスで削除されました。</string>
     <string name="msg_edit_config_warning">この設定を編集すると、すべての過去データに影響します。新しい習慣は過去の日付で「未完了」と表示されます。</string>
     <string name="msg_edit_config_warning_detail">推奨: 新しい設定を作成してください。過去データは古い設定のまま保持され、新しいデータは新しい設定を使用します。</string>
-    <string name="msg_delete_config_warning">この設定を削除してもよろしいですか？これにより、メモから設定投稿が完全に削除されます。</string>
+    <string name="msg_delete_config_warning">この設定を削除してもよろしいですか？これにより、設定投稿が完全に削除されます。</string>
     <string name="msg_checkins_calc_failed">記録を集計できませんでした</string>
     <string name="msg_memo_save_failed">メモを保存できませんでした。もう一度お試しください。</string>
     <string name="msg_memo_delete_failed">メモを削除できませんでした。もう一度お試しください。</string>
@@ -191,7 +207,7 @@
     <string name="mode_select_title">モードを選択</string>
     <string name="mode_select_subtitle">アプリの使用方法を選択</string>
     <string name="mode_online_title">オンライン</string>
-    <string name="mode_online_desc">Memosサーバーに接続して完全同期</string>
+    <string name="mode_online_desc">自分のVibitsサーバーに接続</string>
     <string name="mode_offline_title">オフライン</string>
     <string name="mode_offline_desc">サーバー接続なしでローカルにデータを保存</string>
     <string name="mode_demo_title">デモ</string>
@@ -248,7 +264,7 @@
     <string name="demo_habit_early_sleep">23時までに就寝</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">URLとアクセストークンを確認して、もう一度お試しください。</string>
+    <string name="msg_connection_failed_hint">アドレスとアクセスキーを確認して、もう一度お試しください。</string>
     <string name="msg_credentials_stored_locally">認証情報はこのデバイスに保存されます。</string>
     <string name="msg_feed_empty_all">作成されたメモはここに表示されます。</string>
     <string name="msg_feed_empty_filtered">このフィルターに一致するメモはありません。</string>
@@ -279,10 +295,16 @@
     <string name="msg_refused_text_too_long">サーバーには長すぎるテキストがあります</string>
     <string name="msg_refused_changes_list">サーバーは次の変更を受け付けませんでした。</string>
     <string name="hint_refused_text_too_long">サーバーには長すぎます。短くすると、もう一度送信されます。</string>
-    <string name="hint_refused_day_too_long">この日のテキストはサーバーには長すぎます。Memos で短くしてから、再送信してください。</string>
+    <string name="hint_refused_day_too_long">この日のテキストはサーバーには長すぎます。ストレージで短くしてから、再送信してください。</string>
     <string name="hint_refused_leftover_too_long">サーバーには長すぎます。テキストをコピーし、短くして新しく保存してください。</string>
     <string name="hint_refused_leftover_text">再送信できません。まだ必要な場合は、テキストをコピーしてください。</string>
     <string name="hint_refused_leftover_delete">再送信できません。</string>
+    <string name="hint_held_clock">このデバイスの時計が進んでいました（サーバーの日時: %1$s）。時計を合わせてから、この変更を破棄して、もう一度やり直してください。</string>
+    <string name="hint_held_hidden_content">この記録には、ストレージ上にファイル、コメント、または関連付けがあります。削除はストレージ側でのみ可能です。</string>
+    <string name="hint_held_reserved_text">この冒頭の文字列またはタグは、サーバー自身の記録用に予約されています。</string>
+    <string name="hint_held_list_conflict">習慣リストが別のデバイスで変更されました。この変更を破棄して、もう一度やり直してください。</string>
+    <string name="hint_held_unknown_habit">この習慣は、どの習慣リストにもなくなりました。</string>
+    <string name="hint_held_other">サーバーはこの変更を受け付けませんでした（%1$s）。</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s が利用可能</string>
     <string name="action_upgrade">アップグレード</string>

@@ -60,6 +60,32 @@ class StringFilesTest {
       "format_pending_sync" to listOf("%1\$d"),
     )
 
+  private val serverTexts =
+    listOf(
+      "label_server_key",
+      "msg_no_server_here",
+      "msg_key_unknown",
+      "msg_storage_down",
+      "msg_other_data",
+      "action_drop_copy",
+      "msg_open_in_other_tab",
+      "action_use_here",
+      "hint_held_clock",
+      "hint_held_hidden_content",
+      "hint_held_reserved_text",
+      "hint_held_list_conflict",
+      "msg_new_config_replaces_newest",
+      "hint_held_unknown_habit",
+      "hint_held_other",
+      "msg_deleted_elsewhere",
+      "action_export_data",
+      "action_save_old_data",
+      "action_edit",
+      "action_discard",
+      "label_server_version",
+      "label_memos_version",
+    )
+
   // Arabic says none, one and two in words
   private val arabicWithoutNumber = listOf("zero", "one", "two")
 
@@ -117,6 +143,50 @@ class StringFilesTest {
     val names = stringFiles["values-en"]?.elements("*").orEmpty().map { it.getAttribute("name") }
 
     assertEquals(counts.keys, names.filter { it.isNotEmpty() }.toSet())
+  }
+
+  @Test
+  fun `when the app talks to its own server then English has the texts for it`() {
+    val missing = serverTexts.filter { stringFiles.getValue("values")["string", it] == null }
+
+    assertEquals(emptyList(), missing)
+  }
+
+  @Test
+  fun `when English has a text then every other locale has it with the same placeholders`() {
+    val english = stringFiles.getValue("values")
+    val problems =
+      (stringFiles - "values" - "values-en").flatMap { (locale, strings) ->
+        val missingStrings =
+          english.elements("string").mapNotNull { expected ->
+            val name = expected.getAttribute("name")
+            val actual = strings["string", name]?.let { placeholders(it.textContent) }
+            "$locale $name: $actual".takeIf { actual != placeholders(expected.textContent) }
+          }
+        val missingPlurals =
+          english
+            .elements("plurals")
+            .map { it.getAttribute("name") }
+            .filter { strings["plurals", it] == null }
+            .map { "$locale $it: null" }
+        missingStrings + missingPlurals
+      }
+
+    assertEquals(emptyList(), problems)
+  }
+
+  @Test
+  fun `when a locale has a text about the server then it is not the English one`() {
+    val english = stringFiles.getValue("values")
+    val problems =
+      (stringFiles - "values" - "values-en").flatMap { (locale, strings) ->
+        serverTexts.mapNotNull { name ->
+          val actual = strings["string", name]?.textContent
+          "$locale $name: $actual".takeIf { actual == null || actual == english["string", name]?.textContent }
+        }
+      }
+
+    assertEquals(emptyList(), problems)
   }
 
   private fun parse(file: File): Element =

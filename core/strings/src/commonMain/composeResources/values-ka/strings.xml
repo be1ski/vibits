@@ -35,6 +35,12 @@
     <string name="action_export">ექსპორტი</string>
     <string name="action_export_logs">ლოგების ექსპორტი</string>
     <string name="action_export_memos">ჩანაწერების ექსპორტი</string>
+    <string name="action_export_data">მონაცემების ექსპორტი</string>
+    <string name="action_save_old_data">ძველი ვერსიის ოფლაინ მონაცემების შენახვა</string>
+    <string name="action_drop_copy">ასლის წაშლა და გაგრძელება</string>
+    <string name="action_use_here">აქ გამოყენება</string>
+    <string name="action_edit">რედაქტირება</string>
+    <string name="action_discard">ცვლილების გაუქმება</string>
     <string name="msg_export_success">ექსპორტირებულია %1$s-ში</string>
     <string name="msg_export_failed">ექსპორტის შეცდომა</string>
 
@@ -88,7 +94,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">დაამატეთ ჩვევების კონფიგურაცია თვალყურის დევნებისთვის.</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">მაგალითად, დილის ვარჯიში</string>
     <string name="hint_write_memo">დაწერეთ ჩანაწერი...</string>
 
@@ -96,7 +102,8 @@
     <string name="label_access_token">წვდომის ტოკენი</string>
     <string name="label_all_habits">ყველა</string>
     <string name="label_app_mode">აპის რეჟიმი</string>
-    <string name="label_base_url">Base URL</string>
+    <string name="label_base_url">სერვერის მისამართი</string>
+    <string name="label_server_key">გასაღები</string>
     <string name="label_credentials">რწმუნებები</string>
     <string name="label_environment">გარემო</string>
     <string name="label_habits_config">ჩვევების კონფიგურაცია</string>
@@ -117,6 +124,8 @@
     <string name="label_time_night">ღამე</string>
     <string name="label_today">დღეს</string>
     <string name="label_version">ვერსია</string>
+    <string name="label_server_version">სერვერის ვერსია</string>
+    <string name="label_memos_version">Memos-ის ვერსია</string>
 
     <!-- Filter options -->
     <string name="filter_all">ყველა</string>
@@ -132,9 +141,16 @@
     <string name="format_active_since">აქტიური %1$s-დან</string>
     <string name="msg_connection_failed">კავშირის შეცდომა</string>
     <string name="msg_https_required">ეს მისამართი იყენებს http-ს. ამ მოწყობილობაზე Vibits-ს სჭირდება https.</string>
+    <string name="msg_no_server_here">ამ მისამართზე Vibits სერვერი არ პასუხობს.</string>
+    <string name="msg_key_unknown">სერვერმა ეს გასაღები არ იცის.</string>
+    <string name="msg_storage_down">სერვერი მუშაობს, მაგრამ საცავს ვერ უკავშირდება (%1$s).</string>
+    <string name="msg_other_data">ეს მისამართი ახლა სხვა მონაცემებზე მიუთითებს. ამ მოწყობილობაზე ინახება წინა მონაცემების ასლი და გაუგზავნელი ცვლილებები: %1$d.</string>
+    <string name="msg_open_in_other_tab">Vibits გახსნილია სხვა ჩანართში. გამოიყენეთ აქ; თუ ის ჩანართი არ ათავისუფლებს, დახურეთ იგი.</string>
+    <string name="msg_new_config_replaces_newest">უახლეს კონფიგურაციას (%1$s) ეს ჩაანაცვლებს.</string>
+    <string name="msg_deleted_elsewhere">ეს სხვა მოწყობილობაზე წაიშალა.</string>
     <string name="msg_edit_config_warning">ამ კონფიგურაციის რედაქტირება ყველა ისტორიულ მონაცემზე იმოქმედებს. ახალი ჩვევები წარსულ დღეებში «შეუსრულებლად» გამოჩნდება.</string>
     <string name="msg_edit_config_warning_detail">საუკეთესო პრაქტიკა: შექმენით ახალი კონფიგურაცია. ისტორიული მონაცემები დარჩება ძველ კონფიგურაციაზე, ხოლო ახალი მონაცემები გამოიყენებს ახალს.</string>
-    <string name="msg_delete_config_warning">დარწმუნებული ხართ, რომ გსურთ ამ კონფიგურაციის წაშლა? ეს სამუდამოდ წაშლის კონფიგურაციის ჩანაწერს თქვენი შენიშვნებიდან.</string>
+    <string name="msg_delete_config_warning">დარწმუნებული ხართ, რომ გსურთ ამ კონფიგურაციის წაშლა? ეს სამუდამოდ წაშლის კონფიგურაციის ჩანაწერს.</string>
     <string name="msg_checkins_calc_failed">ჩანაწერების დათვლა ვერ მოხერხდა</string>
     <string name="msg_memo_save_failed">ჩანაწერის შენახვა ვერ მოხერხდა. სცადეთ ხელახლა.</string>
     <string name="msg_memo_delete_failed">ჩანაწერის წაშლა ვერ მოხერხდა. სცადეთ ხელახლა.</string>
@@ -195,7 +211,7 @@
     <string name="mode_select_title">აირჩიეთ რეჟიმი</string>
     <string name="mode_select_subtitle">როგორ გსურთ აპის გამოყენება?</string>
     <string name="mode_online_title">ონლაინ</string>
-    <string name="mode_online_desc">დაუკავშირდით Memos სერვერს სრული სინქრონიზაციისთვის</string>
+    <string name="mode_online_desc">დაუკავშირდით თქვენს Vibits სერვერს</string>
     <string name="mode_offline_title">ოფლაინ</string>
     <string name="mode_offline_desc">შეინახეთ მონაცემები ლოკალურად სერვერთან კავშირის გარეშე</string>
     <string name="mode_demo_title">დემო</string>
@@ -252,7 +268,7 @@
     <string name="demo_habit_early_sleep">ძილი 23:00-მდე</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">შეამოწმეთ URL და წვდომის ტოკენი, შემდეგ სცადეთ ხელახლა.</string>
+    <string name="msg_connection_failed_hint">შეამოწმეთ მისამართი და გასაღები, შემდეგ სცადეთ ხელახლა.</string>
     <string name="msg_credentials_stored_locally">თქვენი ავტორიზაციის მონაცემები ინახება ამ მოწყობილობაზე.</string>
     <string name="msg_feed_empty_all">შენი მოგონებები აქ გამოჩნდება შექმნის შემდეგ.</string>
     <string name="msg_feed_empty_filtered">ამ ფილტრს მოგონება არ შეესაბამება.</string>
@@ -284,10 +300,16 @@
     <string name="msg_refused_text_too_long">ტექსტი სერვერისთვის ძალიან გრძელია</string>
     <string name="msg_refused_changes_list">სერვერმა ეს ცვლილებები არ მიიღო.</string>
     <string name="hint_refused_text_too_long">სერვერისთვის ძალიან გრძელია. შეამოკლეთ და ხელახლა გაიგზავნება.</string>
-    <string name="hint_refused_day_too_long">ეს დღე სერვერისთვის ძალიან გრძელია. შეამოკლეთ მისი ტექსტი Memos-ში და ხელახლა გაგზავნეთ.</string>
+    <string name="hint_refused_day_too_long">ეს დღე სერვერისთვის ძალიან გრძელია. შეამოკლეთ მისი ტექსტი საცავში და ხელახლა გაგზავნეთ.</string>
     <string name="hint_refused_leftover_too_long">სერვერისთვის ძალიან გრძელია. დააკოპირეთ ტექსტი და შეინახეთ თავიდან, უფრო მოკლედ.</string>
     <string name="hint_refused_leftover_text">ხელახლა გაგზავნა შეუძლებელია. დააკოპირეთ ტექსტი, თუ ის ჯერ კიდევ გჭირდებათ.</string>
     <string name="hint_refused_leftover_delete">ხელახლა გაგზავნა შეუძლებელია.</string>
+    <string name="hint_held_clock">ამ მოწყობილობის საათი წინ მიდიოდა (დრო სერვერზე: %1$s). გაასწორეთ საათი, შემდეგ გააუქმეთ ეს ცვლილება და ხელახლა შეიტანეთ.</string>
+    <string name="hint_held_hidden_content">ამ ჩანაწერს საცავში აქვს ფაილები, კომენტარები ან კავშირები. მისი წაშლა მხოლოდ იქ შეიძლება.</string>
+    <string name="hint_held_reserved_text">ტექსტის ასეთ დასაწყისს ან ასეთ თეგს სერვერი საკუთარი ჩანაწერებისთვის ინახავს.</string>
+    <string name="hint_held_list_conflict">ჩვევების სია სხვა მოწყობილობაზე შეიცვალა. გააუქმეთ ეს ცვლილება და ხელახლა შეიტანეთ.</string>
+    <string name="hint_held_unknown_habit">ეს ჩვევა აღარც ერთ სიაში არ არის.</string>
+    <string name="hint_held_other">სერვერმა ეს ცვლილება არ მიიღო (%1$s).</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s ხელმისაწვდომია</string>
     <string name="action_upgrade">განახლება</string>

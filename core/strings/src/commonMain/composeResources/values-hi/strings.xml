@@ -35,6 +35,12 @@
     <string name="action_export">निर्यात</string>
     <string name="action_export_logs">लॉग निर्यात करें</string>
     <string name="action_export_memos">मेमो निर्यात करें</string>
+    <string name="action_export_data">डेटा निर्यात करें</string>
+    <string name="action_save_old_data">पुराने संस्करण का ऑफ़लाइन डेटा सेव करें</string>
+    <string name="action_drop_copy">कॉपी हटाएं और जारी रखें</string>
+    <string name="action_use_here">यहाँ उपयोग करें</string>
+    <string name="action_edit">संपादित करें</string>
+    <string name="action_discard">परिवर्तन हटाएं</string>
     <string name="msg_export_success">%1$s पर निर्यात हुआ</string>
     <string name="msg_export_failed">निर्यात विफल</string>
 
@@ -88,7 +94,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">ट्रैकिंग शुरू करने के लिए आदत कॉन्फ़िगरेशन मेमो जोड़ें।</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">उदाहरण, सुबह की कसरत</string>
     <string name="hint_write_memo">एक मेमो लिखें...</string>
 
@@ -96,7 +102,8 @@
     <string name="label_access_token">एक्सेस टोकन</string>
     <string name="label_all_habits">सभी</string>
     <string name="label_app_mode">ऐप मोड</string>
-    <string name="label_base_url">बेस URL</string>
+    <string name="label_base_url">सर्वर का पता</string>
+    <string name="label_server_key">कुंजी</string>
     <string name="label_credentials">क्रेडेंशियल</string>
     <string name="label_environment">वातावरण</string>
     <string name="label_habits_config">आदत कॉन्फ़िगरेशन</string>
@@ -117,6 +124,8 @@
     <string name="label_time_night">रात</string>
     <string name="label_today">आज</string>
     <string name="label_version">संस्करण</string>
+    <string name="label_server_version">सर्वर संस्करण</string>
+    <string name="label_memos_version">Memos संस्करण</string>
 
     <!-- Filter options -->
     <string name="filter_all">सभी</string>
@@ -132,9 +141,16 @@
     <string name="format_active_since">%1$s से सक्रिय</string>
     <string name="msg_connection_failed">कनेक्शन विफल</string>
     <string name="msg_https_required">यह पता http का उपयोग करता है। इस डिवाइस पर Vibits को https चाहिए।</string>
+    <string name="msg_no_server_here">इस पते पर कोई Vibits सर्वर जवाब नहीं देता।</string>
+    <string name="msg_key_unknown">सर्वर इस कुंजी को नहीं पहचानता।</string>
+    <string name="msg_storage_down">सर्वर चल रहा है, लेकिन अपने स्टोरेज तक नहीं पहुँच पा रहा (%1$s)।</string>
+    <string name="msg_other_data">यह पता अब दूसरे डेटा पर ले जाता है। इस डिवाइस पर पहले वाले डेटा की एक कॉपी और न भेजे गए परिवर्तन मौजूद हैं: %1$d।</string>
+    <string name="msg_open_in_other_tab">Vibits दूसरे टैब में खुला है। इसे यहाँ उपयोग करें; अगर वह टैब इसे न छोड़े, तो उसे बंद कर दें।</string>
+    <string name="msg_new_config_replaces_newest">सबसे नई कॉन्फ़िगरेशन (%1$s) की जगह यह ले लेगी।</string>
+    <string name="msg_deleted_elsewhere">इसे किसी दूसरे डिवाइस पर हटा दिया गया है।</string>
     <string name="msg_edit_config_warning">इस कॉन्फ़िगरेशन को संपादित करने से सभी ऐतिहासिक डेटा प्रभावित होगा। नई आदतें पुराने दिनों के लिए "पूरा नहीं" दिखेंगी।</string>
     <string name="msg_edit_config_warning_detail">बेहतर तरीका: नई कॉन्फ़िगरेशन बनाएँ। ऐतिहासिक डेटा पुरानी कॉन्फ़िगरेशन के साथ रहेगा और नया डेटा नई कॉन्फ़िगरेशन का उपयोग करेगा।</string>
-    <string name="msg_delete_config_warning">क्या आप वाकई इस कॉन्फ़िग को हटाना चाहते हैं? यह आपके मेमो से कॉन्फ़िगरेशन पोस्ट को स्थायी रूप से हटा देगा।</string>
+    <string name="msg_delete_config_warning">क्या आप वाकई इस कॉन्फ़िग को हटाना चाहते हैं? यह कॉन्फ़िगरेशन पोस्ट को स्थायी रूप से हटा देगा।</string>
     <string name="msg_checkins_calc_failed">चेक-इन की गणना नहीं हो सकी</string>
     <string name="msg_memo_save_failed">मेमो सेव नहीं हो सका। दोबारा प्रयास करें।</string>
     <string name="msg_memo_delete_failed">मेमो हटाया नहीं जा सका। दोबारा प्रयास करें।</string>
@@ -195,7 +211,7 @@
     <string name="mode_select_title">मोड चुनें</string>
     <string name="mode_select_subtitle">ऐप का उपयोग कैसे करना चाहते हैं चुनें</string>
     <string name="mode_online_title">ऑनलाइन</string>
-    <string name="mode_online_desc">पूर्ण सिंक के लिए अपने Memos सर्वर से कनेक्ट करें</string>
+    <string name="mode_online_desc">अपने Vibits सर्वर से कनेक्ट करें</string>
     <string name="mode_offline_title">ऑफ़लाइन</string>
     <string name="mode_offline_desc">सर्वर कनेक्शन के बिना स्थानीय रूप से डेटा स्टोर करें</string>
     <string name="mode_demo_title">डेमो</string>
@@ -252,7 +268,7 @@
     <string name="demo_habit_early_sleep">रात 11 बजे तक सोना</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">URL और एक्सेस टोकन जांचें, फिर दोबारा प्रयास करें।</string>
+    <string name="msg_connection_failed_hint">पता और कुंजी जांचें, फिर दोबारा प्रयास करें।</string>
     <string name="msg_credentials_stored_locally">आपके प्रमाण-पत्र इस डिवाइस पर संग्रहीत हैं।</string>
     <string name="msg_feed_empty_all">आपकी यादें बनाने के बाद यहाँ दिखाई देंगी।</string>
     <string name="msg_feed_empty_filtered">इस फ़िल्टर से कोई याद नहीं मिली।</string>
@@ -284,10 +300,16 @@
     <string name="msg_refused_text_too_long">एक टेक्स्ट सर्वर के लिए बहुत लंबा है</string>
     <string name="msg_refused_changes_list">सर्वर ने ये परिवर्तन स्वीकार नहीं किए।</string>
     <string name="hint_refused_text_too_long">सर्वर के लिए बहुत लंबा है। इसे छोटा करें, फिर यह दोबारा भेजा जाएगा।</string>
-    <string name="hint_refused_day_too_long">यह दिन सर्वर के लिए बहुत लंबा है। Memos में इसका टेक्स्ट छोटा करें, फिर दोबारा भेजें।</string>
+    <string name="hint_refused_day_too_long">यह दिन सर्वर के लिए बहुत लंबा है। स्टोरेज में इसका टेक्स्ट छोटा करें, फिर दोबारा भेजें।</string>
     <string name="hint_refused_leftover_too_long">सर्वर के लिए बहुत लंबा है। टेक्स्ट कॉपी करें और छोटा करके नए सिरे से सहेजें।</string>
     <string name="hint_refused_leftover_text">इसे दोबारा नहीं भेजा जा सकता। अगर टेक्स्ट अब भी चाहिए, तो उसे कॉपी करें।</string>
     <string name="hint_refused_leftover_delete">इसे दोबारा नहीं भेजा जा सकता।</string>
+    <string name="hint_held_clock">इस डिवाइस की घड़ी आगे चल रही थी (सर्वर पर समय: %1$s)। घड़ी ठीक करें, फिर इस परिवर्तन को हटाएं और इसे दोबारा करें।</string>
+    <string name="hint_held_hidden_content">स्टोरेज में इस रिकॉर्ड के साथ फ़ाइलें, टिप्पणियाँ या लिंक जुड़े हैं। इसे केवल वहीं हटाया जा सकता है।</string>
+    <string name="hint_held_reserved_text">सर्वर टेक्स्ट की इस शुरुआत या इस टैग को अपने रिकॉर्ड के लिए आरक्षित रखता है।</string>
+    <string name="hint_held_list_conflict">आदतों की सूची किसी दूसरे डिवाइस पर बदली गई है। इस परिवर्तन को हटाएं और इसे दोबारा करें।</string>
+    <string name="hint_held_unknown_habit">यह आदत अब किसी भी आदत सूची में नहीं है।</string>
+    <string name="hint_held_other">सर्वर ने यह परिवर्तन स्वीकार नहीं किया (%1$s)।</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s उपलब्ध</string>
     <string name="action_upgrade">अपग्रेड</string>

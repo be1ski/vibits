@@ -35,6 +35,12 @@
     <string name="action_export">Експорт</string>
     <string name="action_export_logs">Експорт логів</string>
     <string name="action_export_memos">Експорт нотаток</string>
+    <string name="action_export_data">Експортувати дані</string>
+    <string name="action_save_old_data">Зберегти офлайн-дані старої версії</string>
+    <string name="action_drop_copy">Видалити копію й продовжити</string>
+    <string name="action_use_here">Продовжити тут</string>
+    <string name="action_edit">Редагувати</string>
+    <string name="action_discard">Скасувати зміну</string>
     <string name="msg_export_success">Експортовано до %1$s</string>
     <string name="msg_export_failed">Помилка експорту</string>
 
@@ -94,7 +100,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Додайте нотатку з конфігурацією звичок, щоб почати відстеження.</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">напр., Ранкова зарядка</string>
     <string name="hint_write_memo">Напишіть нотатку...</string>
 
@@ -102,7 +108,8 @@
     <string name="label_access_token">Токен доступу</string>
     <string name="label_all_habits">Всі</string>
     <string name="label_app_mode">Режим додатку</string>
-    <string name="label_base_url">Base URL</string>
+    <string name="label_base_url">Адреса сервера</string>
+    <string name="label_server_key">Ключ</string>
     <string name="label_credentials">Облікові дані</string>
     <string name="label_environment">Середовище</string>
     <string name="label_habits_config">Конфігурація звичок</string>
@@ -122,6 +129,8 @@
     <string name="label_time_night">Ніч</string>
     <string name="label_today">Сьогодні</string>
     <string name="label_version">Версія</string>
+    <string name="label_server_version">Версія сервера</string>
+    <string name="label_memos_version">Версія Memos</string>
 
     <!-- Filter options -->
     <string name="filter_all">Всі</string>
@@ -139,9 +148,16 @@
     <string name="format_active_since">Активно з %1$s</string>
     <string name="msg_connection_failed">Помилка підключення</string>
     <string name="msg_https_required">Адреса починається з http. На цьому пристрої Vibits потрібен https.</string>
+    <string name="msg_no_server_here">За цією адресою сервер Vibits не відповідає.</string>
+    <string name="msg_key_unknown">Сервер не знає цього ключа.</string>
+    <string name="msg_storage_down">Сервер працює, але не може отримати доступ до свого сховища (%1$s).</string>
+    <string name="msg_other_data">За цією адресою тепер інші дані. На пристрої залишилися копія колишніх даних і ненадіслані зміни: %1$d.</string>
+    <string name="msg_open_in_other_tab">Vibits відкрито в іншій вкладці. Продовжте тут; якщо та вкладка не відпускає, закрийте її.</string>
+    <string name="msg_new_config_replaces_newest">Найновіша конфігурація — від %1$s: ця замінить її.</string>
+    <string name="msg_deleted_elsewhere">Це видалено на іншому пристрої.</string>
     <string name="msg_edit_config_warning">Редагування цієї конфігурації вплине на всі історичні дані. Нові звички відображатимуться як «не виконано» для минулих днів.</string>
     <string name="msg_edit_config_warning_detail">Найкраща практика: створіть нову конфігурацію. Історичні дані збережуть стару конфігурацію, а нові дані використовуватимуть нову.</string>
-    <string name="msg_delete_config_warning">Ви впевнені, що хочете видалити цей конфіг? Пост з конфігурацією буде видалено з ваших нотаток назавжди.</string>
+    <string name="msg_delete_config_warning">Ви впевнені, що хочете видалити цей конфіг? Пост з конфігурацією буде видалено назавжди.</string>
     <string name="msg_checkins_calc_failed">Не вдалося порахувати відмітки</string>
     <string name="msg_memo_save_failed">Не вдалося зберегти нотатку. Спробуйте знову.</string>
     <string name="msg_memo_delete_failed">Не вдалося видалити нотатку. Спробуйте знову.</string>
@@ -203,7 +219,7 @@
     <string name="mode_select_title">Оберіть режим</string>
     <string name="mode_select_subtitle">Як ви хочете використовувати додаток?</string>
     <string name="mode_online_title">Онлайн</string>
-    <string name="mode_online_desc">Підключення до сервера Memos для повної синхронізації</string>
+    <string name="mode_online_desc">Підключитися до свого сервера Vibits</string>
     <string name="mode_offline_title">Офлайн</string>
     <string name="mode_offline_desc">Зберігання даних локально без підключення до сервера</string>
     <string name="mode_demo_title">Демо</string>
@@ -260,7 +276,7 @@
     <string name="demo_habit_early_sleep">Сон до 23:00</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">Перевірте URL і токен доступу, потім спробуйте знову.</string>
+    <string name="msg_connection_failed_hint">Перевірте адресу й ключ і спробуйте знову.</string>
     <string name="msg_credentials_stored_locally">Ваші облікові дані зберігаються на цьому пристрої.</string>
     <string name="msg_feed_empty_all">Ваші спогади з'являться тут після створення.</string>
     <string name="msg_feed_empty_filtered">Немає спогадів за цим фільтром.</string>
@@ -294,10 +310,16 @@
     <string name="msg_refused_text_too_long">Текст задовгий для сервера</string>
     <string name="msg_refused_changes_list">Сервер не прийняв ці зміни.</string>
     <string name="hint_refused_text_too_long">Текст задовгий для сервера. Скоротіть його, і він надішлеться знову.</string>
-    <string name="hint_refused_day_too_long">Цей день задовгий для сервера. Скоротіть його текст у Memos і надішліть ще раз.</string>
+    <string name="hint_refused_day_too_long">Цей день задовгий для сервера. Скоротіть його текст у сховищі й надішліть ще раз.</string>
     <string name="hint_refused_leftover_too_long">Текст задовгий для сервера. Скопіюйте його та збережіть заново, коротшим.</string>
     <string name="hint_refused_leftover_text">Надіслати ще раз не можна. Скопіюйте текст, якщо він ще потрібен.</string>
     <string name="hint_refused_leftover_delete">Надіслати ще раз не можна.</string>
+    <string name="hint_held_clock">Годинник пристрою поспішав (на сервері %1$s). Налаштуйте його, скасуйте цю зміну та зробіть її знову.</string>
+    <string name="hint_held_hidden_content">Цей запис має у сховищі файли, коментарі або зв'язки. Видалити його можна лише там.</string>
+    <string name="hint_held_reserved_text">Такий початок або такий тег сервер залишає для власних записів.</string>
+    <string name="hint_held_list_conflict">Список звичок змінено на іншому пристрої. Скасуйте цю зміну та зробіть її знову.</string>
+    <string name="hint_held_unknown_habit">Цієї звички вже немає в жодному списку.</string>
+    <string name="hint_held_other">Сервер не прийняв цю зміну (%1$s).</string>
     <!-- Update -->
     <string name="label_update_available">Доступна v%1$s</string>
     <string name="action_upgrade">Оновити</string>

@@ -35,6 +35,12 @@
     <string name="action_export">Экспорт</string>
     <string name="action_export_logs">Логтарды экспорттау</string>
     <string name="action_export_memos">Жазбаларды экспорттау</string>
+    <string name="action_export_data">Деректерді экспорттау</string>
+    <string name="action_save_old_data">Ескі нұсқаның офлайн деректерін сақтау</string>
+    <string name="action_drop_copy">Көшірмені жойып, жалғастыру</string>
+    <string name="action_use_here">Осында пайдалану</string>
+    <string name="action_edit">Өңдеу</string>
+    <string name="action_discard">Өзгерістен бас тарту</string>
     <string name="msg_export_success">%1$s-ге экспортталды</string>
     <string name="msg_export_failed">Экспорт қатесі</string>
 
@@ -88,7 +94,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Бақылауды бастау үшін әдеттер конфигурациясын қосыңыз.</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">мысалы, Таңғы жаттығу</string>
     <string name="hint_write_memo">Жазба жазыңыз...</string>
 
@@ -96,7 +102,8 @@
     <string name="label_access_token">Қол жеткізу токені</string>
     <string name="label_all_habits">Барлығы</string>
     <string name="label_app_mode">Қолданба режимі</string>
-    <string name="label_base_url">Base URL</string>
+    <string name="label_base_url">Сервер мекенжайы</string>
+    <string name="label_server_key">Кілт</string>
     <string name="label_credentials">Тіркелгі деректері</string>
     <string name="label_environment">Орта</string>
     <string name="label_habits_config">Әдеттер конфигурациясы</string>
@@ -116,6 +123,8 @@
     <string name="label_time_night">Түн</string>
     <string name="label_today">Бүгін</string>
     <string name="label_version">Нұсқа</string>
+    <string name="label_server_version">Сервер нұсқасы</string>
+    <string name="label_memos_version">Memos нұсқасы</string>
 
     <!-- Filter options -->
     <string name="filter_all">Барлығы</string>
@@ -131,9 +140,16 @@
     <string name="format_active_since">%1$s бастап белсенді</string>
     <string name="msg_connection_failed">Қосылу қатесі</string>
     <string name="msg_https_required">Бұл мекенжай http қолданады. Осы құрылғыда Vibits үшін https қажет.</string>
+    <string name="msg_no_server_here">Бұл мекенжайда Vibits сервері жауап бермейді.</string>
+    <string name="msg_key_unknown">Сервер бұл кілтті танымайды.</string>
+    <string name="msg_storage_down">Сервер жұмыс істеп тұр, бірақ өзінің сақтау орнына қосыла алмайды (%1$s).</string>
+    <string name="msg_other_data">Бұл мекенжай енді басқа деректерге апарады. Осы құрылғыда бұрынғы деректердің көшірмесі мен жіберілмеген өзгерістер сақталған: %1$d.</string>
+    <string name="msg_open_in_other_tab">Vibits басқа қойындыда ашық. Осында пайдаланыңыз; ол қойынды оны босатпаса, қойындыны жабыңыз.</string>
+    <string name="msg_new_config_replaces_newest">Ең жаңа конфигурация (%1$s) осы конфигурациямен ауыстырылады.</string>
+    <string name="msg_deleted_elsewhere">Бұл жазба басқа құрылғыда жойылған.</string>
     <string name="msg_edit_config_warning">Бұл конфигурацияны өңдеу барлық тарихи деректерге әсер етеді. Жаңа әдеттер өткен күндер үшін «орындалмаған» деп көрінеді.</string>
     <string name="msg_edit_config_warning_detail">Ең дұрыс тәсіл: жаңа конфигурация жасаңыз. Тарихи деректер ескі конфигурацияда қалады, ал жаңа деректер жаңасын қолданады.</string>
-    <string name="msg_delete_config_warning">Бұл конфигті жойғыңыз келетініне сенімдісіз бе? Бұл конфигурация жазбасын жазбаларыңыздан біржола жояды.</string>
+    <string name="msg_delete_config_warning">Бұл конфигті жойғыңыз келетініне сенімдісіз бе? Бұл конфигурация жазбасын біржола жояды.</string>
     <string name="msg_checkins_calc_failed">Белгілерді есептеу мүмкін болмады</string>
     <string name="msg_memo_save_failed">Жазбаны сақтау мүмкін болмады. Қайталап көріңіз.</string>
     <string name="msg_memo_delete_failed">Жазбаны жою мүмкін болмады. Қайталап көріңіз.</string>
@@ -195,7 +211,7 @@
     <string name="mode_select_title">Режимді таңдаңыз</string>
     <string name="mode_select_subtitle">Қолданбаны қалай пайдаланғыңыз келеді?</string>
     <string name="mode_online_title">Онлайн</string>
-    <string name="mode_online_desc">Толық синхрондау үшін Memos серверіне қосылу</string>
+    <string name="mode_online_desc">Өзіңіздің Vibits серверіңізге қосылу</string>
     <string name="mode_offline_title">Офлайн</string>
     <string name="mode_offline_desc">Серверге қосылусыз деректерді жергілікті сақтау</string>
     <string name="mode_demo_title">Демо</string>
@@ -252,7 +268,7 @@
     <string name="demo_habit_early_sleep">23:00-ге дейін ұйықтау</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">URL мен кіру токенін тексеріңіз, содан кейін қайталап көріңіз.</string>
+    <string name="msg_connection_failed_hint">Мекенжай мен кілтті тексеріп, қайталап көріңіз.</string>
     <string name="msg_credentials_stored_locally">Сіздің тіркелгі деректеріңіз осы құрылғыда сақталады.</string>
     <string name="msg_feed_empty_all">Естеліктеріңіз жасалғаннан кейін осында пайда болады.</string>
     <string name="msg_feed_empty_filtered">Бұл сүзгіге сәйкес естелік жоқ.</string>
@@ -284,10 +300,16 @@
     <string name="msg_refused_text_too_long">Мәтін сервер үшін тым ұзын</string>
     <string name="msg_refused_changes_list">Сервер бұл өзгерістерді қабылдамады.</string>
     <string name="hint_refused_text_too_long">Сервер үшін тым ұзын. Қысқартыңыз, сонда ол қайта жіберіледі.</string>
-    <string name="hint_refused_day_too_long">Бұл күн сервер үшін тым ұзын. Мәтінін Memos ішінде қысқартып, қайта жіберіңіз.</string>
+    <string name="hint_refused_day_too_long">Бұл күн сервер үшін тым ұзын. Мәтінін сақтау орнында қысқартып, қайта жіберіңіз.</string>
     <string name="hint_refused_leftover_too_long">Сервер үшін тым ұзын. Мәтінді көшіріп, қысқартып, жаңадан сақтаңыз.</string>
     <string name="hint_refused_leftover_text">Қайта жіберу мүмкін емес. Мәтін әлі керек болса, көшіріп алыңыз.</string>
     <string name="hint_refused_leftover_delete">Қайта жіберу мүмкін емес.</string>
+    <string name="hint_held_clock">Бұл құрылғының сағаты алға кетіп қалған (сервердегі уақыт: %1$s). Сағатты дұрыстаңыз, содан кейін бұл өзгерістен бас тартып, оны қайта енгізіңіз.</string>
+    <string name="hint_held_hidden_content">Бұл жазбаның сақтау орнында файлдары, пікірлері немесе байланыстары бар. Оны тек сол жерде жоюға болады.</string>
+    <string name="hint_held_reserved_text">Сервер мәтіннің мұндай басын немесе мұндай тегті өз жазбалары үшін сақтайды.</string>
+    <string name="hint_held_list_conflict">Әдеттер тізімі басқа құрылғыда өзгертілген. Бұл өзгерістен бас тартып, оны қайта енгізіңіз.</string>
+    <string name="hint_held_unknown_habit">Бұл әдет енді ешбір әдеттер тізімінде жоқ.</string>
+    <string name="hint_held_other">Сервер бұл өзгерісті қабылдамады (%1$s).</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s қол жетімді</string>
     <string name="action_upgrade">Жаңарту</string>
