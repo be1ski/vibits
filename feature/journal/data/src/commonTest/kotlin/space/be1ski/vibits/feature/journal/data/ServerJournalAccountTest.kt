@@ -36,14 +36,23 @@ class ServerJournalAccountTest {
   @Test
   fun `when the first meta answers then its account is stored with the queue before anything is read`() =
     runTest {
-      server.api.onDailyHabits = { noAnswer }
       server.api.onThoughts = { noAnswer }
+      documents.beforeChange = { _, _ -> error("The disk does not answer") }
       val device = synchronized()
+      assertEquals(listOf("meta"), server.asked)
+      assertEquals(null to SyncState.NoConnection, device.view.owner to device.view.state)
 
+      documents.beforeChange = { _, _ -> }
+      var ownerAtFirstRead: String? = null
+      server.api.onDailyHabits = {
+        ownerAtFirstRead = restarted().view.owner
+        noAnswer
+      }
+      device.journal.synchronize()
+
+      assertEquals(ACCOUNT, ownerAtFirstRead)
       assertEquals(ACCOUNT, device.view.owner)
       assertEquals(setOf(DocumentName.QUEUE), documents.texts.keys)
-      val restarted = TestDevice(this, FakeVibitsApi(), documents).also { it.journal.synchronize() }
-      assertEquals(ACCOUNT, restarted.view.owner)
     }
 
   @Test
@@ -365,6 +374,9 @@ class ServerJournalAccountTest {
     server.meta = goodMeta.copy(account = "account-2")
     server.journal = otherJournal
   }
+
+  /** The app after a restart without a server. */
+  private suspend fun TestScope.restarted() = TestDevice(this, FakeVibitsApi(), documents).also { it.journal.synchronize() }
 
   private suspend fun TestScope.synchronized() = TestDevice(this, server.api, documents).also { it.journal.synchronize() }
 }

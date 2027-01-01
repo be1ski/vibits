@@ -34,23 +34,23 @@ class ServerJournalCrashTest {
   private var refusals = 0
 
   @Test
-  fun `when the app dies at any of 102 points then one pass brings it to what the server has and nothing is lost`() =
+  fun `when the app dies at any of 114 points then one pass brings it to what the server has and nothing is lost`() =
     runTest {
-      assertEquals(102, stories.sumOf { story -> deathsOf(story) })
+      assertEquals(114, stories.sumOf { story -> deathsOf(story) })
       assertEquals(5, refusals, "before and after the two deletions of the cache, and before that of the queue")
     }
 
   @Test
   fun `when any write or deletion fails once then the app says so and goes on to what the server has`() =
     runTest {
-      assertEquals(51, stories.sumOf { story -> failuresOf(story) { error("The disk does not answer") } })
+      assertEquals(57, stories.sumOf { story -> failuresOf(story) { error("The disk does not answer") } })
       assertEquals(3, refusals, "each of the three deletions")
     }
 
   @Test
   fun `when any write or deletion is cancelled on its own then that is a failure like any other`() =
     runTest {
-      assertEquals(51, stories.sumOf { story -> failuresOf(story) { throw CancellationException("Too slow") } })
+      assertEquals(57, stories.sumOf { story -> failuresOf(story) { throw CancellationException("Too slow") } })
     }
 
   private suspend fun TestScope.deathsOf(story: Story): Int {
@@ -107,6 +107,7 @@ class ServerJournalCrashTest {
     delay(1.seconds)
     if (documents is FakeDocuments || told.isCompleted) told.await()
     life.cancel()
+    person.readAgain()
     return person
   }
 
@@ -119,6 +120,8 @@ class ServerJournalCrashTest {
     documents.beforeChange = { _, _ -> }
     val stored = TestDevice(this, FakeVibitsApi(), documents).also { it.journal.synchronize() }.view
     if (stored.owner == null) assertEquals(emptyJournal, stored.journal, "$name, a cache of nobody")
+    val changes = server.done + stored.unsent.map { it.command }
+    if (stored.loaded) assertEquals(stored.journal, changes.fold(stored.journal, ::effect), "$name, done and not shown")
     val asked = server.asked.size
     val view = TestDevice(this, server.api, documents).also { it.journal.synchronize() }.view
 
@@ -145,6 +148,8 @@ class ServerJournalCrashTest {
     private val documents: Documents,
     private val test: TestScope,
   ) {
+    private val disk = (documents as? Mortal)?.documents ?: documents as FakeDocuments
+
     /** All that was ever sent, and by their ids those that were accepted and not given up. */
     private val made = mutableSetOf<Command>(unsentBefore)
     private val changes = mutableMapOf<String, Command>()
@@ -183,6 +188,23 @@ class ServerJournalCrashTest {
       server.api.onMeta = { noAnswer }
       device.journal.synchronize()
       server.api.onMeta = onMeta
+    }
+
+    /** The cached document does not read and no read of the server brings it, until [happens] or the app is over. */
+    suspend fun without(
+      name: DocumentName,
+      happens: suspend Person.() -> Unit,
+    ) {
+      disk.beforeRead = { check(it != name) { "The disk does not answer" } }
+      server.api.onDailyHabits = { noAnswer }
+      server.api.onThoughts = { noAnswer }
+      happens()
+      readAgain()
+    }
+
+    fun readAgain() {
+      disk.beforeRead = {}
+      server.answerReads()
     }
 
     suspend fun send(command: Command) = change(command) { device.send(command) }
@@ -227,8 +249,9 @@ class ServerJournalCrashTest {
 
     /** The app shows what it would show after a restart. One that is dying does not. */
     private suspend fun checkView() {
-      val texts = (documents as? FakeDocuments)?.texts ?: return
-      val restarted = TestDevice(test, FakeVibitsApi(), FakeDocuments(texts.toMutableMap())).also { it.journal.synchronize() }.view
+      if (documents !is FakeDocuments) return
+      val copy = FakeDocuments(documents.texts.toMutableMap()).also { it.beforeRead = documents.beforeRead }
+      val restarted = TestDevice(test, FakeVibitsApi(), copy).also { it.journal.synchronize() }.view
       val view = device.view
       assertEquals(restarted, view.copy(state = restarted.state, meta = restarted.meta, passEndedAt = restarted.passEndedAt))
     }
@@ -311,6 +334,20 @@ class ServerJournalCrashTest {
         send(deletion("four", river))
         synchronize()
         discard("four")
+      },
+      Story("habits that do not read", texts = ::synchronized) {
+        without(DocumentName.HABITS) {
+          startWithoutConnection()
+          send(marks("mark", "reading" to true))
+          synchronize()
+        }
+      },
+      Story("thoughts that do not read", texts = ::synchronized) {
+        without(DocumentName.THOUGHTS) {
+          startWithoutConnection()
+          send(newThought("thought", "One"))
+          synchronize()
+        }
       },
       Story("the same account again", texts = ::synchronized) {
         startWithoutConnection()

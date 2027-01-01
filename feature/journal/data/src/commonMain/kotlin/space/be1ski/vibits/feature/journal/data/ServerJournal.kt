@@ -5,8 +5,12 @@ import kotlinx.coroutines.flow.StateFlow
 import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.Moment
 import space.be1ski.vibits.contract.SetMarks
+import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
+import space.be1ski.vibits.core.utils.logging.Log
+import space.be1ski.vibits.core.utils.logging.logName
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.JournalLogTags
 import space.be1ski.vibits.feature.journal.domain.JournalView
 import space.be1ski.vibits.feature.journal.domain.Kept
 import space.be1ski.vibits.feature.journal.domain.OnlineJournal
@@ -44,7 +48,7 @@ class ServerJournal(
       when {
         owner == null || owner != account -> false
         news == null -> true
-        else -> keep(unsent = unsent + unsentNow(news)).also { if (it) passes.startAfter(sendDelay()) }
+        else -> keep(unsent = unsent + unsentNow(news)).also { if (it) passes.startAfter(sendDelay.orNone()) }
       }
     }
 
@@ -92,7 +96,7 @@ class ServerJournal(
 
   override suspend fun kept(): Kept =
     shown.change {
-      readQueue()
+      check(readQueue()) { "The queue does not read" }
       Kept(account, unsent.size)
     }
 
@@ -104,6 +108,13 @@ class ServerJournal(
 
   private fun unsentNow(command: Command) = Unsent(command, Moment(Instant.fromEpochSeconds(clock.now().epochSeconds)), error = null)
 }
+
+/** One that does not read is none: it only makes one pass of a row of changes. */
+private suspend fun (() -> Duration).orNone(): Duration =
+  runSuspendCatching { this() }.getOrElse {
+    Log.w(JournalLogTags.JOURNAL, "The delay does not read: ${it.logName()}")
+    Duration.ZERO
+  }
 
 /** Without the marks that [journal] shows already, null when none is left. They would undo what another device does after them. */
 private fun Command.newTo(journal: Journal): Command? =

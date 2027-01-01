@@ -42,12 +42,19 @@ internal class PlayedServer(
     FakeVibitsApi().also {
       it.onMeta = { Answer.Done(meta) }
       it.onSend = ::carryOut
-      it.onDailyHabits = { Answer.Done(DailyHabits(journal.lists, journal.days)) }
-      it.onThoughts = { Answer.Done(Thoughts(journal.thoughts)) }
     }
+
+  init {
+    answerReads()
+  }
 
   /** What went out, in order. */
   val asked: List<String> get() = api.asked.map { it.first }
+
+  fun answerReads() {
+    api.onDailyHabits = { Answer.Done(DailyHabits(journal.lists, journal.days)) }
+    api.onThoughts = { Answer.Done(Thoughts(journal.thoughts)) }
+  }
 
   fun carryOut(command: Command): Answer<CommandAnswer> {
     commands += command

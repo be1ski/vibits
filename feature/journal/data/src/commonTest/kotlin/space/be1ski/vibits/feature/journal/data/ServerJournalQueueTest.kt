@@ -299,6 +299,38 @@ class ServerJournalQueueTest {
       assertEquals(before.unsent, restarted().unsent)
     }
 
+  @Test
+  fun `when the delay does not read then a change is kept all the same and goes out at once`() =
+    runTest {
+      val device = synchronized()
+      device.beforeDelay = { error("The store does not answer") }
+
+      assertFalse(device.journal.send(newThought("none", "None"), owner = null))
+      assertTrue(device.send(marks("same", "reading" to true, date = "2027-01-04")))
+      assertTrue(device.send(newThought("one", "One")))
+      assertEquals(listOf("one"), device.view.unsent.map { it.command.id })
+      runCurrent()
+
+      assertEquals(listOf("one"), server.commands.map { it.id })
+    }
+
+  @Test
+  fun `when the connection does not read after an answer about a held command then the view shows it and a retry sends it`() =
+    runTest {
+      val device = withHeld()
+      server.api.onSend = server::carryOut
+      device.beforeConnection = { error("The store does not answer") }
+
+      device.journal.sendAgain("one")
+      assertTrue(device.journal.replace("two", newThought("three", "Three")))
+      assertEquals(listOf("one" to null, "three" to null), device.view.unsent.map { it.command.id to it.error })
+      assertEquals(device.view.unsent, restarted().unsent)
+
+      device.beforeConnection = {}
+      delay(31.seconds)
+      assertEquals(listOf("one", "three"), server.commands.map { it.id })
+    }
+
   private suspend fun TestScope.synchronized() = TestDevice(this, server.api, documents).also { it.journal.synchronize() }
 
   /** Two thoughts, each refused with an error this version does not know. */

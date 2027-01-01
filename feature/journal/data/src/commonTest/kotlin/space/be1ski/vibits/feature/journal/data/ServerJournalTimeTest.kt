@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.journal.data
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -11,6 +12,7 @@ import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.feature.journal.domain.SyncState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -162,6 +164,50 @@ class ServerJournalTimeTest {
 
       assertEquals(listOf<Long>(0), starts)
       assertEquals(firstJournal to SyncState.Idle, device.view.journal to device.view.state)
+    }
+
+  @Test
+  fun `when the connection does not read then that is a pass without a connection and it is tried again with growing pauses`() =
+    runTest {
+      val device = device(Answer.Done(goodMeta))
+      val looks = mutableListOf<Long>()
+      device.beforeConnection = {
+        looks += currentTime / 1_000
+        check(looks.size > 3) { "The store does not answer" }
+      }
+
+      device.journal.synchronize()
+      assertEquals(SyncState.NoConnection to startOfTest, device.view.state to device.view.passEndedAt)
+      delay(2.seconds)
+      device.journal.synchronize()
+      delay(10.minutes)
+
+      assertEquals(listOf<Long>(0, 2, 32, 152), looks)
+      assertEquals(listOf<Long>(152), starts)
+      assertEquals(firstJournal to SyncState.Idle, device.view.journal to device.view.state)
+    }
+
+  @Test
+  fun `when the connection does not read before one more pass then that one is tried again and nobody waits for it`() =
+    runTest {
+      val device = device(Answer.Done(goodMeta))
+      val onThoughts = server.api.onThoughts
+      server.api.onThoughts = {
+        val second = async { device.journal.synchronize() }
+        delay(1.seconds)
+        assertFalse(second.isCompleted)
+        device.beforeConnection = { error("The store does not answer") }
+        onThoughts()
+      }
+      device.journal.synchronize()
+      assertEquals(listOf<Long>(0), starts)
+      assertEquals(SyncState.NoConnection, device.view.state)
+
+      device.beforeConnection = {}
+      server.api.onThoughts = onThoughts
+      delay(5.minutes)
+      assertEquals(listOf<Long>(0, 6), starts)
+      assertEquals(SyncState.Idle, device.view.state)
     }
 
   private fun TestScope.device(

@@ -55,8 +55,9 @@ class ServerJournalExamplesTest {
     server.api.onDailyHabits = { noAnswer }
     server.api.onThoughts = { noAnswer }
 
-    device.send(command)
+    assertTrue(device.send(command), name)
     device.journal.synchronize()
+    assertTrue(command.id in server.asked, name)
 
     val after = device.view.journal
     assertEquals(emptyList(), device.view.unsent, name)

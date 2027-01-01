@@ -12,7 +12,7 @@ import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.unreadView
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -148,6 +148,7 @@ class ServerJournalViewTest {
       val failures =
         listOf<Pair<String, () -> Unit>>(
           "broken" to { documents.texts[DocumentName.QUEUE] = text.dropLast(1) },
+          "no queue at all" to { documents.texts[DocumentName.QUEUE] = "null" },
           "of another kind" to { documents.texts[DocumentName.QUEUE] = text.replace("put_thought", "put_mood") },
           "closed" to { documents.beforeRead = { if (it == DocumentName.QUEUE) error("The disk does not answer") } },
           "too slow" to { documents.beforeRead = { if (it == DocumentName.QUEUE) throw CancellationException("Too slow") } },
@@ -158,7 +159,7 @@ class ServerJournalViewTest {
         assertEquals(unreadView.copy(state = SyncState.Unreadable), device.view, name)
         assertFalse(device.send(newThought("two", "Two")), name)
         assertFalse(device.journal.replace("one", newThought("two", "Two")), name)
-        assertFailsWith<Exception>(name) { device.journal.kept() }
+        assertFalse(assertFails(name) { device.journal.kept() } is CancellationException, name)
       }
       assertEquals(asked, server.asked)
       assertEquals(changes, documents.changes)

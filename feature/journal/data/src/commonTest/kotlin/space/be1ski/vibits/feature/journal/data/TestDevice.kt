@@ -40,11 +40,23 @@ internal class TestDevice(
 ) {
   var connection: Credentials? = space.be1ski.vibits.feature.journal.data.connection
   var sendDelay: Duration = 10.seconds
+
+  /** What they throw is the failure of the look at the one or the other of the two above. */
+  var beforeConnection: () -> Unit = {}
+  var beforeDelay: () -> Unit = {}
   private val clock =
     object : Clock {
       override fun now(): Instant = startOfTest + test.currentTime.milliseconds
     }
-  val journal = ServerJournal(api, documents, { connection }, { sendDelay }, scope, clock)
+  val journal =
+    ServerJournal(
+      api,
+      documents,
+      connection = { connection.also { beforeConnection() } },
+      sendDelay = { sendDelay.also { beforeDelay() } },
+      scope,
+      clock,
+    )
   val view: JournalView get() = journal.view.value
 
   suspend fun send(command: Command): Boolean = journal.send(command, ACCOUNT)

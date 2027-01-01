@@ -51,7 +51,7 @@ internal class DeviceCopy(
 
   /** False when the queue cannot be read, the only copy of what the person did. What cannot be read of the cache counts as none. */
   suspend fun load(): Boolean {
-    val isQueueRead = succeeds("QUEUE does not read") { readQueue() }
+    val isQueueRead = readQueue()
     if (isQueueRead) {
       succeeds("HABITS does not read") { habits = habits ?: documents.get(DocumentName.HABITS) }
       succeeds("THOUGHTS does not read") { thoughts = thoughts ?: documents.get(DocumentName.THOUGHTS) }
@@ -59,10 +59,10 @@ internal class DeviceCopy(
     return isQueueRead
   }
 
-  /** Throws when it cannot be read. */
-  suspend fun readQueue() {
-    queue = queue ?: documents.get(DocumentName.QUEUE) ?: emptyQueue
-  }
+  suspend fun readQueue(): Boolean =
+    succeeds("QUEUE does not read") {
+      queue = queue ?: documents.get(DocumentName.QUEUE) ?: emptyQueue
+    }
 
   suspend fun keep(
     account: String? = this.account,
@@ -125,7 +125,7 @@ private data class Queue(
 private val emptyQueue = Queue(account = null, unsent = emptyList())
 
 /** Throws when the document cannot be read. */
-private suspend inline fun <reified T> Documents.get(name: DocumentName): T? = read(name)?.let { Json.decodeFromString<T>(it) }
+private suspend inline fun <reified T : Any> Documents.get(name: DocumentName): T? = read(name)?.let { Json.decodeFromString<T>(it) }
 
 private suspend inline fun <reified T> Documents.put(
   name: DocumentName,
