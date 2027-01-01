@@ -25,12 +25,13 @@ private val knownCodes =
     .elementNames
     .toSet()
 
-private val reasons = setOf("unreachable", "refused", "unexpected", "limited", "busy", "disk")
+/** Of a storage that is down. */
+internal val knownReasons = setOf("unreachable", "refused", "unexpected", "limited", "busy", "disk")
 
 private fun nameOf(
   code: String,
   error: ApiError,
-): String = if (error is ApiError.Unavailable) "$code ${error.reason.takeIf(reasons::contains) ?: "unknown reason"}" else code
+): String = if (error is ApiError.Unavailable) "$code ${error.reason.takeIf(knownReasons::contains) ?: "unknown reason"}" else code
 
 /** An error in the shape of the contract. The [status] decides its class, so that a code this version does not know has one too. */
 internal class Refusal(
