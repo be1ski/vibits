@@ -14,9 +14,9 @@ import space.be1ski.vibits.core.strings.generated.nav_habits
 import space.be1ski.vibits.core.strings.generated.nav_memos
 import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.strings.generated.title_new_memo
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import java.awt.Toolkit
 import java.awt.event.InputEvent
 
@@ -36,7 +36,7 @@ fun FrameWindowScope.VibitsMenuBar(features: AppFeatures) {
       Item(
         newMemoLabel,
         shortcut = shortcut(Key.N),
-        onClick = { features.memos.send(MemosAction.CreateDialog.ShowCreateDialog) },
+        onClick = { features.feed.send(FeedAction.CreateDialog.ShowCreateDialog) },
       )
       Item(
         settingsLabel,

@@ -1,6 +1,5 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -22,12 +21,12 @@ import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.core.utils.logging.LogEntry
 import space.be1ski.vibits.feature.changelog.domain.model.ChangelogEntry
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
+import space.be1ski.vibits.feature.feed.presentation.view.rememberFeedScreenState
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.view.FeedScreenState
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsConfirmations
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsDialog
@@ -42,29 +41,22 @@ internal fun VibitsApp(
   today: LocalDate = rememberToday(clock),
 ) {
   val appState by features.app.state.collectAsState()
-  val memosState by features.memos.state.collectAsState()
+  val feedState = shownFeedState(features)
   val habitsState by features.habits.state.collectAsState()
   val settingsState by features.settings.state.collectAsState()
 
-  val todayHabits = rememberTodayHabits(memosState, today)
+  val todayHabits = rememberTodayHabits(feedState.journal, today)
 
   val celebrationAnimation = rememberCelebrationState(todayHabits, today, justFinishedOnboarding)
   val changelogEntries = rememberChangelogEntries(config)
   val updateState = rememberUpdateState(config)
-
-  FeatureCoordinator(
-    features = features,
-    appState = appState,
-    memosState = memosState,
-    settingsState = settingsState,
-  )
 
   val wideLayout = LocalWideLayout.current
   VibitsAppShell(
     wideLayout = wideLayout,
     features = features,
     appState = appState,
-    memosState = memosState,
+    feedState = feedState,
     habitsState = habitsState,
     settingsState = settingsState,
     config = config,
@@ -77,7 +69,7 @@ internal fun VibitsApp(
   VibitsAppDialogs(
     features = features,
     appState = appState,
-    memosState = memosState,
+    feedState = feedState,
     habitsState = habitsState,
     settingsState = settingsState,
     config = config,
@@ -95,7 +87,7 @@ private fun VibitsAppShell(
   wideLayout: Boolean,
   features: AppFeatures,
   appState: AppState,
-  memosState: MemosState,
+  feedState: FeedState,
   habitsState: HabitsState,
   settingsState: SettingsState,
   config: AppContentConfig,
@@ -104,14 +96,12 @@ private fun VibitsAppShell(
   today: LocalDate,
   clock: () -> LocalDate,
 ) {
-  val feedListState = rememberLazyListState()
-  // New for every screen and for Settings: an open question about a delete must not wait for the next visit to the feed
-  val feedState = remember(feedListState, appState.selectedScreen, settingsState.isOpen) { FeedScreenState(feedListState) }
+  val feedScreenState = rememberFeedScreenState(feedState.owner, appState.selectedScreen, settingsState.isOpen)
   if (wideLayout) {
     VibitsDesktopShell(
       features = features,
       appState = appState,
-      memosState = memosState,
+      feedState = feedState,
       habitsState = habitsState,
       settingsState = settingsState,
       exportService = config.exportService,
@@ -122,17 +112,17 @@ private fun VibitsAppShell(
       onRestart = updateState.onRestart,
       today = today,
       clock = clock,
-      feedState = feedState,
+      feedScreenState = feedScreenState,
     )
   } else {
     VibitsAppScaffold(
       features = features,
       appState = appState,
-      memosState = memosState,
+      feedState = feedState,
       habitsState = habitsState,
       today = today,
       clock = clock,
-      feedState = feedState,
+      feedScreenState = feedScreenState,
     )
   }
 }
@@ -214,7 +204,7 @@ private fun rememberUpdateState(config: AppContentConfig): AppUpdateState {
 private fun VibitsAppDialogs(
   features: AppFeatures,
   appState: AppState,
-  memosState: MemosState,
+  feedState: FeedState,
   habitsState: HabitsState,
   settingsState: SettingsState,
   config: AppContentConfig,
@@ -234,8 +224,10 @@ private fun VibitsAppDialogs(
   key(wideLayout) {
     SettingsConfirmations(state = settingsState, dispatch = features.settings::send)
   }
-  MemoCreateDialog(state = memosState, dispatch = features.memos::send)
-  MemoEditDialog(state = memosState, dispatch = features.memos::send)
+  // Before the editors, which a held change opens over the list
+  SyncDialogs(feedState = feedState, dispatchFeed = features.feed::send)
+  MemoCreateDialog(state = feedState, dispatch = features.feed::send)
+  MemoEditDialog(state = feedState, dispatch = features.feed::send)
   HabitsDialogs(appState = appState, habitsState = habitsState, dateFormatter = dateFormatter, dispatch = features.habits::send)
 
   changelogEntries?.let { entries ->

@@ -175,11 +175,9 @@ class HabitDialogSavesTest {
         journal.answer(isWritten = true)
         assertEquals(2, journal.sent.size)
         assertEquals(secondDialog, state)
-        assertEquals(1, refreshes)
 
         journal.answer(isWritten = true)
         assertEquals(HabitsState(lastSaveId = 2), state)
-        assertEquals(2, refreshes)
       }
     }
 
@@ -301,7 +299,6 @@ class HabitDialogSavesTest {
           journal.answer(isWritten)
 
           assertEquals(opened, state)
-          assertEquals(1, refreshes)
         }
       }
     }
@@ -412,7 +409,6 @@ class HabitDialogSavesTest {
   private inner class DialogScope(
     private val scope: TestScope,
   ) {
-    var refreshes = 0
     val journal = GatedJournal(::runCurrent)
     val offlineJournal = GatedJournal(::runCurrent)
     val journals = FakeJournals(of = { mode -> if (mode == AppMode.OFFLINE) offlineJournal else journal })
@@ -425,7 +421,6 @@ class HabitDialogSavesTest {
           newId = { "id ${++ids}" },
           clock = clockAt("2027-01-05T08:00:00Z"),
         ),
-        onRefresh = { refreshes++ },
       ).also { it.launchIn(scope.backgroundScope) }
     val state: HabitsState get() = feature.state.value
 

@@ -4,8 +4,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,12 +12,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.datetime.TimeZoneContext
+import kotlinx.coroutines.flow.update
+import space.be1ski.vibits.contract.PutThought
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.core.utils.date.currentLocalDate
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
 import space.be1ski.vibits.feature.homescreen.di.AppFakes
@@ -28,173 +27,119 @@ import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
-import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.view.FeedTestTags
-import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
-import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
-import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
-import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
-import space.be1ski.vibits.feature.sync.domain.model.SyncResult
+import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
+import space.be1ski.vibits.feature.journal.domain.unreadView
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class)
 class ReloadOnReturnUiTest {
   private val today = currentLocalDate()
-  private val timeZone = TimeZoneContext.System.currentTimeZone()
-  private val note = noonMemo("memos/1", "an old note", today, timeZone)
-  private val noteFromPhone = noonMemo("memos/2", "written on the phone", today, timeZone)
-  private val habits = noonMemo("memos/config", "#habits/config\n\nExercise | #habits/exercise", today, timeZone)
-  private val conflict = conflictAbout("memos/1")
+  private val note = thought("an old note", noon("$today"))
+  private val noteFromPhone = thought("written on the phone", noon("$today"), id = "phone")
+  private val habits = habitList(noon("$today"), "exercise" to "Exercise")
   private val textField = hasSetTextAction()
 
   @Test
-  fun `when the app comes back 60 seconds after the first load then it syncs once and shows the new list`() =
+  fun `when the app comes back 60 seconds after the last pass then one starts and the screen shows what it brings`() =
     returnTest { screen ->
       runOnUiThread { screen.features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED)) }
-      screen.serve(listOf(noteFromPhone, note))
 
       comeBack(screen, after = 60.seconds)
+      assertEquals(listOf("synchronize"), screen.online.calls)
 
-      assertEquals(2, screen.syncs, "the start and the return")
+      show(screen, journal(thoughts = listOf(note, noteFromPhone)))
       onNodeWithText("written on the phone").assertIsDisplayed()
     }
 
   @Test
-  fun `when the app comes back 59 seconds after the first load then it does not sync`() =
+  fun `when the app comes back 59 seconds after the last pass then none starts`() =
     returnTest { screen ->
       comeBack(screen, after = 59.seconds)
 
-      assertEquals(1, screen.syncs, "only the start")
+      assertEquals(emptyList(), screen.online.calls)
     }
 
   @Test
-  fun `when the app comes back in Offline then it does not sync`() =
-    returnTest(mode = AppMode.OFFLINE) { screen ->
-      comeBack(screen, after = 60.seconds)
-
-      assertEquals(0, screen.syncs)
-    }
-
-  @Test
-  fun `when a return brings another text of the memo being edited then the typed text stays and Save starts from the opened memo`() =
+  fun `when the first load failed and the app comes back 60 seconds later then a pass starts`() =
     returnTest { screen ->
-      val newerNote = note.copy(content = "a newer note")
-      runOnUiThread { screen.features.memos.send(MemosAction.EditDialog.ShowEditDialog(note)) }
-      onNode(textField).performTextReplacement("a typed text")
-      screen.serve(listOf(newerNote))
+      runOnUiThread {
+        screen.online.view.update { unreadView.copy(owner = it.owner, state = SyncState.Key, passEndedAt = it.passEndedAt) }
+      }
+      waitForIdle()
+      onNodeWithTag(AppShellTestTags.FIRST_LOAD_FAILURE).assertExists()
 
       comeBack(screen, after = 60.seconds)
 
-      assertEquals(listOf(newerNote), screen.memosState.memos)
+      assertEquals(listOf("synchronize"), screen.online.calls)
+    }
+
+  @Test
+  fun `when a return brings another text of the thought being edited then the typed text stays and Save starts from the opened one`() =
+    returnTest { screen ->
+      runOnUiThread { screen.features.feed.send(FeedAction.EditDialog.ShowEditDialog(note, ownerOf(AppMode.ONLINE))) }
+      onNode(textField).performTextReplacement("a typed text")
+
+      comeBack(screen, after = 60.seconds)
+      assertEquals(listOf("synchronize"), screen.online.calls)
+      show(screen, journal(thoughts = listOf(note.copy(text = "a newer note"))))
+
       onNode(textField).assertTextContains("a typed text")
       onNodeWithText("Save").performClick()
       waitForIdle()
-      assertEquals(listOf(note to "a typed text"), screen.fakes.updates.toList())
+      val saved =
+        assertIs<PutThought>(
+          screen.online.sent
+            .single()
+            .first,
+        )
+      assertEquals(listOf(note.id, "a typed text", "an old note"), listOf(saved.thought, saved.text, saved.base))
     }
 
   @Test
   fun `when a return brings another habit list while the settings are open then the typed name stays`() =
-    returnTest(memos = listOf(habits)) { screen ->
-      val newerHabits = habits.copy(content = habits.content + "\nReading | #habits/reading")
-      runOnUiThread {
-        screen.features.habits.send(
-          HabitsAction.Config.OpenConfigDialog(screen.memosState.journal, owner = "online", list = null),
-        )
-      }
+    returnTest(journal(lists = listOf(habits))) { screen ->
+      val feed = screen.features.feed.state.value
+      runOnUiThread { screen.features.habits.send(HabitsAction.Config.OpenConfigDialog(feed.journal, feed.owner, list = null)) }
       onNode(textField).performTextReplacement("Running")
-      screen.serve(listOf(newerHabits))
 
       comeBack(screen, after = 60.seconds)
+      assertEquals(listOf("synchronize"), screen.online.calls)
+      show(screen, journal(lists = listOf(habitList(noon("$today"), "exercise" to "Exercise", "reading" to "Reading"))))
 
-      assertEquals(listOf(newerHabits), screen.memosState.memos)
       onNodeWithTag(StatsTestTags.HABITS_CONFIG_DIALOG).assertExists()
       onNode(textField).assertTextContains("Running")
     }
 
   /** A Web tab that another one has put aside: it is stopped, but its last picture stays. */
   @Test
-  fun `when the features are stopped under a screen that stays then a return neither syncs nor starts new ones`() =
+  fun `when the features are stopped under a screen that stays then a return neither starts a pass nor new ones`() =
     listOf(true, false).forEach { isStopped ->
       returnTest { screen ->
         if (isStopped) runOnUiThread { screen.graph.reset() }
 
         comeBack(screen, after = 60.seconds)
 
-        assertEquals(if (isStopped) 1 else 2, screen.syncs, "stopped: $isStopped")
-        assertEquals(if (isStopped) 0 else 1, screen.fakes.runningMemosFeatures, "stopped: $isStopped")
+        assertEquals(if (isStopped) 0 else 1, screen.online.calls.size, "stopped: $isStopped")
+        assertEquals(if (isStopped) 0 else 1, screen.fakes.journals.runningFeeds, "stopped: $isStopped")
       }
     }
 
-  @Test
-  fun `when a return brings another number of conflicts then the open question waits for them and the answer is about them`() {
-    val brought = listOf(conflict.copy(serverMemo = note), conflictAbout("memos/2"))
-    returnTest(conflicts = listOf(conflict)) { screen ->
-      assertAnswerWaitsForReturn(screen, SyncResult.Success(listOf(note), brought))
-
-      onNodeWithText("2 conflicts detected").assertIsDisplayed()
-      onNodeWithText("Keep local").performClick()
-      waitForIdle()
-
-      assertEquals(
-        listOf(brought to ConflictChoice.KEEP_LOCAL),
-        screen.fakes.engine.answers
-          .toList(),
-      )
-    }
-  }
-
-  @Test
-  fun `when a return fails before it looked at the changes then the open question can be answered again`() =
-    returnTest(conflicts = listOf(conflict)) { screen ->
-      assertAnswerWaitsForReturn(screen, SyncResult.Error(exception = null, memos = null, conflicts = null))
-
-      onNodeWithText("1 conflict detected").assertIsDisplayed()
-      onNodeWithText("Keep server").performClick()
-      waitForIdle()
-
-      assertEquals(
-        listOf(listOf(conflict) to ConflictChoice.KEEP_SERVER),
-        screen.fakes.engine.answers
-          .toList(),
-      )
-    }
-
-  private fun ComposeUiTest.assertAnswerWaitsForReturn(
+  private fun ComposeUiTest.show(
     screen: ReturnScreen,
-    result: SyncResult,
+    journal: Journal,
   ) {
-    onNodeWithTag(FeedTestTags.SYNC_CONFLICT_DIALOG).assertIsDisplayed()
-    val gate = CompletableDeferred<Unit>()
-    screen.fakes.syncGate = gate
-    screen.fakes.engine.performSyncResult = result
-
-    comeBack(screen, after = 60.seconds)
-
-    assertEquals(2, screen.syncs, "the start and the return")
-    onNodeWithText("Keep local").assertIsNotEnabled()
-    onNodeWithText("Keep server").assertIsNotEnabled()
-    onNodeWithText("Cancel").assertIsEnabled()
-
-    runOnUiThread { gate.complete(Unit) }
+    runOnUiThread { screen.online.view.update { it.copy(journal = journal) } }
     waitForIdle()
-
-    onNodeWithText("Keep local").assertIsEnabled()
-    onNodeWithText("Keep server").assertIsEnabled()
+    assertEquals(journal, screen.features.feed.state.value.journal)
   }
-
-  private fun conflictAbout(memoName: String) =
-    SyncConflict(
-      operation = SyncOperation(id = "op of $memoName", type = SyncOperationType.UPDATE, memoName = memoName, content = "local"),
-      operationIds = setOf("op of $memoName"),
-      localMemo = null,
-      serverMemo = null,
-    )
 
   private fun ComposeUiTest.comeBack(
     screen: ReturnScreen,
@@ -207,16 +152,13 @@ class ReloadOnReturnUiTest {
     waitForIdle()
   }
 
-  /** The app with [memos] on the device and on the server, after its first load. */
+  /** The app in Online after a pass that left [records]. */
   private fun returnTest(
-    mode: AppMode = AppMode.ONLINE,
-    memos: List<Memo> = listOf(note),
-    conflicts: List<SyncConflict> = emptyList(),
+    records: Journal = journal(thoughts = listOf(note)),
     block: ComposeUiTest.(ReturnScreen) -> Unit,
   ) = withEnglishLocale {
     runCompactUiTest {
-      val screen = ReturnScreen(mode)
-      screen.serve(memos, conflicts)
+      val screen = ReturnScreen(records)
       try {
         setContent {
           CompositionLocalProvider(LocalLifecycleOwner provides screen.lifecycleOwner) {
@@ -224,7 +166,6 @@ class ReloadOnReturnUiTest {
           }
         }
         waitForIdle()
-        assertEquals(memos, screen.memosState.memos)
         block(screen)
       } finally {
         screen.graph.close()
@@ -233,24 +174,16 @@ class ReloadOnReturnUiTest {
   }
 
   internal class ReturnScreen(
-    mode: AppMode,
+    records: Journal,
   ) {
-    val fakes = AppFakes(mode)
+    val fakes = AppFakes(AppMode.ONLINE)
+    val online = fakes.journals.of(AppMode.ONLINE)
     val graph = TestFeaturesGraph(fakes)
     val lifecycleOwner = ResumedLifecycleOwner()
     val features: AppFeatures get() = graph.features
-    val memosState: MemosState get() = features.memos.state.value
 
-    /** The syncs that started, also those that still wait for their answer. */
-    val syncs: Int get() = fakes.calls.count { it.startsWith("sync") }
-
-    /** The fake engine does not store what it brings. */
-    fun serve(
-      memos: List<Memo>,
-      conflicts: List<SyncConflict> = emptyList(),
-    ) {
-      fakes.repository.cachedMemosResult = memos
-      fakes.engine.performSyncResult = SyncResult.Success(memos, conflicts)
+    init {
+      fakes.show(AppMode.ONLINE, records)
     }
   }
 }

@@ -23,22 +23,20 @@ import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.icons.Icons
 import space.be1ski.vibits.core.utils.date.currentLocalDate
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
+import space.be1ski.vibits.feature.feed.presentation.view.HeldChangesDialog
+import space.be1ski.vibits.feature.feed.presentation.view.SyncDot
+import space.be1ski.vibits.feature.feed.presentation.view.SyncLogDialog
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.view.RefusedChangesDialog
-import space.be1ski.vibits.feature.memos.presentation.view.SyncConflictDialog
-import space.be1ski.vibits.feature.memos.presentation.view.SyncDot
-import space.be1ski.vibits.feature.memos.presentation.view.SyncLogDialog
-import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
-import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 
 @Composable
 internal fun MemosHeader(
-  memosState: MemosState,
-  dispatchMemos: (MemosAction) -> Unit,
+  isOnline: Boolean,
+  feedState: FeedState,
+  dispatchFeed: (FeedAction) -> Unit,
   onSettingsClick: () -> Unit,
 ) {
   Row(
@@ -48,48 +46,25 @@ internal fun MemosHeader(
   ) {
     Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.headlineSmall)
     Row(horizontalArrangement = Arrangement.spacedBy(Indent.xs), verticalAlignment = Alignment.CenterVertically) {
-      if (!memosState.isOfflineMode) {
-        SyncDot(
-          syncStatus = memosState.syncStatus,
-          isSyncing = memosState.isSyncing,
-          hasError = memosState.hasSyncError,
-          onClick = { dispatchMemos(MemosAction.Sync.SyncStatusClicked) },
-        )
+      if (isOnline) {
+        SyncDot(feedState, onClick = { dispatchFeed(FeedAction.Sync.StatusClicked) })
       }
       TextButton(onClick = onSettingsClick) {
         Text(stringResource(Res.string.nav_settings))
       }
     }
   }
-
-  SyncDialogs(memosState = memosState, dispatchMemos = dispatchMemos)
 }
 
 @Composable
 internal fun SyncDialogs(
-  memosState: MemosState,
-  dispatchMemos: (MemosAction) -> Unit,
+  feedState: FeedState,
+  dispatchFeed: (FeedAction) -> Unit,
 ) {
-  if (memosState.showSyncLogDialog) {
-    SyncLogDialog(onDismiss = { dispatchMemos(MemosAction.Sync.DismissSyncLogDialog) })
+  if (feedState.showSyncLogDialog) {
+    SyncLogDialog(onDismiss = { dispatchFeed(FeedAction.Sync.DismissSyncLogDialog) })
   }
-  memosState.openRefusals?.let {
-    RefusedChangesDialog(
-      refused = it,
-      onSendAgain = { dispatchMemos(MemosAction.Sync.AnswerRefused(RefusalChoice.SEND_AGAIN)) },
-      onDiscard = { dispatchMemos(MemosAction.Sync.AnswerRefused(RefusalChoice.DISCARD)) },
-      onDismiss = { dispatchMemos(MemosAction.Sync.DismissRefusedDialog) },
-    )
-  }
-  if (memosState.showConflictDialog) {
-    SyncConflictDialog(
-      conflictCount = memosState.syncConflicts.size,
-      canAnswer = !memosState.hasRequestInFlight,
-      onKeepLocal = { dispatchMemos(MemosAction.Sync.ResolveConflicts(memosState.syncConflicts, ConflictChoice.KEEP_LOCAL)) },
-      onKeepServer = { dispatchMemos(MemosAction.Sync.ResolveConflicts(memosState.syncConflicts, ConflictChoice.KEEP_SERVER)) },
-      onDismiss = { dispatchMemos(MemosAction.Sync.DismissConflictDialog) },
-    )
-  }
+  HeldChangesDialog(feedState, dispatchFeed)
 }
 
 @Composable

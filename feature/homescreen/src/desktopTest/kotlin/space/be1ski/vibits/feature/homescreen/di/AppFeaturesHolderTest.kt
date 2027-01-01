@@ -3,10 +3,10 @@ package space.be1ski.vibits.feature.homescreen.di
 import kotlinx.coroutines.cancel
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
+import space.be1ski.vibits.feature.feed.presentation.state.saveDrafts
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.state.saveDrafts
 import javax.swing.SwingUtilities
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -44,7 +44,7 @@ class AppFeaturesHolderTest {
     val next = currentFeatures()
 
     assertNotSame(old, next)
-    assertEquals(1, graph.fakes.runningMemosFeatures)
+    assertEquals(1, graph.fakes.journals.runningFeeds)
     assertEquals(AppMode.OFFLINE, next.app.state.value.appMode)
     assertSame(next, currentFeatures())
     assertFalse(graph.holder.isBehindStores())
@@ -90,13 +90,13 @@ class AppFeaturesHolderTest {
   @Test
   fun `when the features are released then the old ones stop and the next ones are new`() {
     val old = currentFeatures()
-    assertEquals(1, graph.fakes.runningMemosFeatures)
+    assertEquals(1, graph.fakes.journals.runningFeeds)
 
     onMainThread { graph.holder.release() }
-    assertEquals(0, graph.fakes.runningMemosFeatures)
+    assertEquals(0, graph.fakes.journals.runningFeeds)
 
     val next = currentFeatures()
-    assertEquals(1, graph.fakes.runningMemosFeatures)
+    assertEquals(1, graph.fakes.journals.runningFeeds)
     assertNotSame(old, next)
     assertFalse(old.opensNewMemoEditor())
     assertTrue(next.opensNewMemoEditor())
@@ -105,22 +105,22 @@ class AppFeaturesHolderTest {
   @Test
   fun `when the app scope is cancelled then the features stop`() {
     val features = currentFeatures()
-    assertEquals(1, graph.fakes.runningMemosFeatures)
+    assertEquals(1, graph.fakes.journals.runningFeeds)
 
     onMainThread { graph.scope.cancel() }
 
-    assertEquals(0, graph.fakes.runningMemosFeatures)
+    assertEquals(0, graph.fakes.journals.runningFeeds)
     assertFalse(features.opensNewMemoEditor())
   }
 
   @Test
   fun `when the graph is reset then its features stop`() {
     val features = currentFeatures()
-    assertEquals(1, graph.fakes.runningMemosFeatures)
+    assertEquals(1, graph.fakes.journals.runningFeeds)
 
     onMainThread { graph.reset() }
 
-    assertEquals(0, graph.fakes.runningMemosFeatures)
+    assertEquals(0, graph.fakes.journals.runningFeeds)
     assertFalse(features.opensNewMemoEditor())
   }
 
@@ -131,14 +131,14 @@ class AppFeaturesHolderTest {
   fun `when the features of one graph save their drafts then the first features of the next graph have the text`() {
     val old = currentFeatures()
     assertTrue(old.opensNewMemoEditor())
-    onMainThread { old.memos.send(MemosAction.CreateDialog.UpdateCreateContent("a draft")) }
+    onMainThread { old.feed.send(FeedAction.CreateDialog.UpdateCreateContent("a draft")) }
     val drafts = assertNotNull(graph.holder.saveDrafts())
 
     graph.close()
     graph = TestFeaturesGraph(graph.fakes)
     currentFeatures(drafts)
 
-    val next = currentFeatures().memos.state.value
+    val next = currentFeatures().feed.state.value
     assertTrue(next.showCreateDialog)
     assertEquals("a draft", next.createDialogContent)
   }
@@ -177,8 +177,8 @@ class AppFeaturesHolderTest {
 
   /** The text of the new-memo editor after the holder was asked for the features with a saved draft. */
   private fun newMemoText(): String {
-    val drafts = assertNotNull(MemosState(showCreateDialog = true, createDialogContent = "a draft").saveDrafts(user = null))
-    val state = currentFeatures(drafts).memos.state
+    val drafts = assertNotNull(FeedState(showCreateDialog = true, createDialogContent = "a draft").saveDrafts())
+    val state = currentFeatures(drafts).feed.state
     return state.value.createDialogContent
   }
 
@@ -189,8 +189,8 @@ class AppFeaturesHolderTest {
   }
 
   private fun AppFeatures.opensNewMemoEditor(): Boolean {
-    onMainThread { memos.send(MemosAction.CreateDialog.ShowCreateDialog) }
-    return memos.state.value.showCreateDialog
+    onMainThread { feed.send(FeedAction.CreateDialog.ShowCreateDialog) }
+    return feed.state.value.showCreateDialog
   }
 
   /** What [block] left for later messages of the thread is done too when this returns. */

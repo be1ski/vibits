@@ -175,7 +175,7 @@ class HabitsReducerTest {
       send(HabitsAction.Response.NotSaved(saveId = 1, HabitsDialogError.NOT_SAVED))
 
       assertState { dialogError == null && !isSaving }
-      assertCommands(HabitsEffect.RefreshMemos)
+      assertNoEffects()
     }
 
   @Test
@@ -186,7 +186,7 @@ class HabitsReducerTest {
       send(HabitsAction.Response.NotSaved(saveId = 1, HabitsDialogError.NOT_SAVED))
 
       assertState { dialogError == null && !isSaving }
-      assertCommands(HabitsEffect.RefreshMemos)
+      assertNoEffects()
     }
 
   @Test
@@ -202,7 +202,7 @@ class HabitsReducerTest {
       send(HabitsAction.Response.NotSaved(saveId = 1, HabitsDialogError.NOT_SAVED))
 
       assertState { dialogError == null && isEditorOpen && !isSaving }
-      assertCommands(HabitsEffect.RefreshMemos)
+      assertNoEffects()
     }
 
   @Test
@@ -215,7 +215,7 @@ class HabitsReducerTest {
       send(HabitsAction.Response.NotSaved(saveId = 1, HabitsDialogError.NOT_SAVED))
 
       assertState { dialogError == HabitsDialogError.NOT_SAVED && editorSelections["exercise"] == false && !isSaving }
-      assertCommands(HabitsEffect.RefreshMemos)
+      assertNoEffects()
     }
 
   @Test
@@ -392,7 +392,7 @@ class HabitsReducerTest {
     }
 
   @Test
-  fun `when Saved then clears editor and emits refresh`() =
+  fun `when Saved then clears editor`() =
     reducer.test(
       HabitsState(
         lastSaveId = 1,
@@ -404,7 +404,7 @@ class HabitsReducerTest {
       send(HabitsAction.Response.Saved(saveId = 1))
 
       assertState { !isSaving && editorDay == null && editorConfig.isEmpty() }
-      assertCommands(HabitsEffect.RefreshMemos)
+      assertNoEffects()
     }
 
   @Test
@@ -416,7 +416,7 @@ class HabitsReducerTest {
       send(HabitsAction.Response.NotSaved(saveId = 1, HabitsDialogError.NOT_SAVED))
 
       assertState { !isSaving && isEditorOpen && dialogError == HabitsDialogError.NOT_SAVED }
-      assertCommands(HabitsEffect.RefreshMemos)
+      assertNoEffects()
 
       send(HabitsAction.Editor.ConfirmEditor)
 
@@ -431,7 +431,7 @@ class HabitsReducerTest {
       send(HabitsAction.Response.Saved(saveId = 1))
 
       assertState { !isSaving && !showSingleToggleConfirm && dialogError == null }
-      assertCommands(HabitsEffect.RefreshMemos)
+      assertNoEffects()
     }
 
   @Test
@@ -452,19 +452,18 @@ class HabitsReducerTest {
 
       assertState { !isEditorOpen && !isSaving && activityDataCache == saving.activityDataCache }
       assertState { !shouldStartPrewarm(inputsA, hasRecords = true) && shouldStartPrewarm(reloaded, hasRecords = true) }
-      assertCommands(HabitsEffect.RefreshMemos)
 
       repeat(2) { send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmJournal, reloaded)) }
 
       assertEquals(
-        listOf(HabitsEffect.RefreshMemos, HabitsEffect.RunPrewarmAllRanges(prewarmJournal, reloaded)),
+        listOf<HabitsEffect>(HabitsEffect.RunPrewarmAllRanges(prewarmJournal, reloaded)),
         allEmittedCommands,
       )
     }
   }
 
   @Test
-  fun `when a late answer arrives then the state asks for no run of its own and the memos are loaded again`() {
+  fun `when a late answer arrives then the state asks for no run of its own`() {
     val idle = HabitsState(lastStartedPrewarm = inputsA, lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = false))
     listOf(
       HabitsAction.Response.Saved(saveId = 1),
@@ -474,7 +473,7 @@ class HabitsReducerTest {
         send(response)
 
         assertState("$response") { !shouldStartPrewarm(inputsA, hasRecords = true) }
-        assertCommands(HabitsEffect.RefreshMemos)
+        assertNoEffects()
       }
     }
   }
@@ -490,7 +489,7 @@ class HabitsReducerTest {
         send(answer)
 
         assertState(saving)
-        assertCommands(HabitsEffect.RefreshMemos)
+        assertNoEffects()
       }
     }
   }
@@ -501,7 +500,7 @@ class HabitsReducerTest {
       send(HabitsAction.Response.NotSaved(saveId = 1, HabitsDialogError.NOT_SAVED))
 
       assertState { !isSaving && dialogError == HabitsDialogError.NOT_SAVED }
-      assertCommands(HabitsEffect.RefreshMemos)
+      assertNoEffects()
     }
 
   @Test
@@ -1036,14 +1035,27 @@ class HabitsReducerTest {
     }
 
   @Test
-  fun `when the cache is invalidated during a prewarm then the same inputs run again after it`() =
-    reducer.test(HabitsState(isInitialLoading = true, lastStartedPrewarm = inputsA)) {
-      send(HabitsAction.Cache.InvalidateAllCache)
-      send(HabitsAction.Cache.PrewarmSucceeded(inputsA, emptyList()))
-      send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmJournal, inputsA))
+  fun `when the cache is invalidated during a prewarm then its result is dropped and the same inputs run again`() {
+    val week = ActivityRange.Week(LocalDate(2026, 11, 23))
+    val numbers = PrewarmResult(week, ActivityMode.HABITS, AppMode.ONLINE, ActivitySummary(emptyList(), 3, 5), emptyList(), null)
+    val outcomes =
+      listOf(
+        HabitsAction.Cache.PrewarmSucceeded(inputsA, listOf(numbers)),
+        HabitsAction.Cache.PrewarmFailed(inputsA),
+      )
+    outcomes.forEach { outcome ->
+      reducer.test(HabitsState(isInitialLoading = true, lastStartedPrewarm = inputsA, lastSucceededPrewarmRevision = 4)) {
+        send(HabitsAction.Cache.InvalidateAllCache)
+        send(outcome)
 
-      assertCommands(HabitsEffect.RunPrewarmAllRanges(prewarmJournal, inputsA))
+        assertState("$outcome") { activityDataCache.isEmpty() && lastFinishedPrewarm == null && lastSucceededPrewarmRevision == 4 }
+
+        send(HabitsAction.Cache.RequestPrewarmAllRanges(prewarmJournal, inputsA))
+
+        assertCommands(HabitsEffect.RunPrewarmAllRanges(prewarmJournal, inputsA))
+      }
     }
+  }
 
   private fun HabitsTestScope.sentList(): PutHabitList = assertIs(assertHasCommand<HabitsEffect.Send>().command)
 }

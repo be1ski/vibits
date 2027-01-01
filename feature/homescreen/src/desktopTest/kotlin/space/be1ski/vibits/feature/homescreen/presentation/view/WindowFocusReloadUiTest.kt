@@ -5,13 +5,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.datetime.TimeZoneContext
-import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
-import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
-import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
 import space.be1ski.vibits.feature.homescreen.presentation.view.ReloadOnReturnUiTest.ReturnScreen
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import java.awt.Dimension
 import java.awt.event.WindowEvent
 import javax.swing.JFrame
@@ -24,52 +22,44 @@ import kotlin.time.Duration.Companion.seconds
  * composition and its effects run, a recomposition does not.
  */
 class WindowFocusReloadUiTest {
-  private val today = currentLocalDate()
-  private val timeZone = TimeZoneContext.System.currentTimeZone()
-  private val note = noonMemo("memos/1", "an old note", today, timeZone)
-  private val noteFromPhone = noonMemo("memos/2", "written on the phone", today, timeZone)
-
   @Test
-  fun `when the window gets the focus back after 60 seconds then it syncs once and has the new list`() =
+  fun `when the window gets the focus back after 60 seconds then one pass starts`() =
     windowTest { window, screen ->
       window.moveFocus(isFocused = false)
-      screen.serve(listOf(noteFromPhone, note))
       screen.fakes.clock.move(60.seconds)
-      assertEquals(1, screen.syncs, "only the start")
+      assertEquals(emptyList(), screen.online.calls)
 
       window.moveFocus(isFocused = true)
 
-      assertEquals(2, screen.syncs, "the start and the return")
-      assertEquals(listOf(noteFromPhone, note), screen.memosState.memos)
+      assertEquals(listOf("synchronize"), screen.online.calls)
     }
 
   @Test
-  fun `when the window gets the focus back after 59 seconds then it does not sync`() =
+  fun `when the window gets the focus back after 59 seconds then no pass starts`() =
     windowTest { window, screen ->
       window.moveFocus(isFocused = false)
       screen.fakes.clock.move(59.seconds)
       window.moveFocus(isFocused = true)
 
-      assertEquals(1, screen.syncs, "only the start")
+      assertEquals(emptyList(), screen.online.calls)
     }
 
   @Test
-  fun `when the window is minimized and restored with the focus after 60 seconds then it syncs once`() =
+  fun `when the window is minimized and restored with the focus after 60 seconds then one pass starts`() =
     windowTest { window, screen ->
       window.minimize()
       screen.fakes.clock.move(60.seconds)
-      assertEquals(1, screen.syncs, "only the start")
+      assertEquals(emptyList(), screen.online.calls)
 
       window.restore()
 
-      assertEquals(2, screen.syncs, "the start and the return")
+      assertEquals(listOf("synchronize"), screen.online.calls)
     }
 
-  /** The app in a window that has the focus, after its first load. All of it runs on the event thread. */
+  /** The app in a window that has the focus, after its first pass. All of it runs on the event thread. */
   private fun windowTest(block: (HiddenWindow, ReturnScreen) -> Unit) =
     runBlocking(Dispatchers.Main) {
-      val screen = ReturnScreen(AppMode.ONLINE)
-      screen.serve(listOf(note))
+      val screen = ReturnScreen(journal(thoughts = listOf(thought("an old note", "2026-11-30T12:00:00Z"))))
       val window = HiddenWindow()
       try {
         val panel = ComposePanel()
@@ -78,8 +68,8 @@ class WindowFocusReloadUiTest {
         window.contentPane.add(panel)
         window.pack()
         withTimeout(10.seconds) {
-          screen.features.memos.state
-            .first { it.initialDataLoaded && !it.hasRequestInFlight }
+          screen.features.feed.state
+            .first { it.initialDataLoaded }
         }
         block(window, screen)
       } finally {

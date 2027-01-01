@@ -9,7 +9,6 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
-import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
@@ -59,12 +58,12 @@ class HabitsCacheTest {
   }
 
   @Test
-  fun `TC-06 memo operations should close editor and trigger refresh`() {
+  fun `TC-06 memo operations should close editor`() {
     val (newState, effects) = reducer.invoke(HabitsAction.Response.Saved(saveId = 1), savingEditor)
 
     assertEquals(false, newState.isSaving)
     assertEquals(false, newState.isEditorOpen)
-    assertTrue(effects.commands.any { it is HabitsEffect.RefreshMemos })
+    assertTrue(effects.commands.isEmpty())
   }
 
   @Test
@@ -94,7 +93,7 @@ class HabitsCacheTest {
       // Then: only the running save closes the editor, and the cache is never cleared
       assertEquals(isEditorOpen, newState.isEditorOpen, "Running save: $runningSaveId")
       assertEquals(initialState.activityDataCache, newState.activityDataCache, "Running save: $runningSaveId")
-      assertEquals(listOf<HabitsEffect>(HabitsEffect.RefreshMemos), effects.commands, "Running save: $runningSaveId")
+      assertEquals(emptyList(), effects.commands, "Running save: $runningSaveId")
     }
   }
 

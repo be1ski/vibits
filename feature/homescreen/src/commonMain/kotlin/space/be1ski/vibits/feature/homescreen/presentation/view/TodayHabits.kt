@@ -6,13 +6,13 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.homescreen.presentation.buildTodayHabits
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.journal.domain.Journal
 
 @Composable
 internal fun rememberTodayHabits(
-  memosState: MemosState,
+  journal: Journal,
   today: LocalDate,
 ): TodayHabits {
   val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
-  return remember(memosState.journal, today, timeZone) { buildTodayHabits(memosState.journal, today, timeZone) }
+  return remember(journal, today, timeZone) { buildTodayHabits(journal, today, timeZone) }
 }

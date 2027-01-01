@@ -34,10 +34,9 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.effect.AppEffect
 import space.be1ski.vibits.feature.homescreen.presentation.reducer.appReducer
-import space.be1ski.vibits.feature.homescreen.presentation.testOwners
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
-import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
+import space.be1ski.vibits.feature.homescreen.presentation.testJournals
+import space.be1ski.vibits.feature.homescreen.presentation.testStoredSettings
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.reducer.settingsReducer
@@ -219,11 +218,11 @@ class SettingsResetUiTest {
     val features =
       AppFeatures(
         app = app,
-        memos = RecordingFeature(MemosState(baseUrl = "https://memos.example", token = "token-1", initialDataLoaded = true)),
+        feed = RecordingFeature(loadedFeed(journal(), AppMode.ONLINE)),
         habits = RecordingFeature(HabitsState()),
         settings = settings,
-        loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
-        owners = testOwners,
+        storedSettings = testStoredSettings(),
+        journals = testJournals(),
       )
     setContent { VibitsTheme(wideLayout = wideLayout.value) { AppContentForTest(AppMode.ONLINE, features) } }
     waitForIdle()

@@ -35,12 +35,14 @@ fun AppRoot(
   onLanguageApplied: ((AppLanguage) -> Unit)? = null,
 ) {
   val rootState = rememberAppRootState(dependencies)
+  // Those of the graph in use: what they write to ends with it
+  var current by remember { mutableStateOf(dependencies) }
   val darkTheme = resolveDarkTheme(rootState.appTheme) { rememberSystemDarkTheme() }
-  val onboarding = rememberOnboardingVisibility(rootState.appMode) { dependencies.shouldShowOnboarding() }
+  val onboarding = rememberOnboardingVisibility(rootState.appMode) { current.shouldShowOnboarding() }
   val featuresState =
     rememberFeaturesState(
-      modeSelectionDependencies = dependencies.modeSelectionDependencies,
-      onboardingDependencies = dependencies.onboardingDependencies,
+      modeSelectionDependencies = current.modeSelectionDependencies,
+      onboardingDependencies = current.onboardingDependencies,
       featuresHolder = AppGraph.Companion::getFeaturesHolder,
       featuresVersion = rootState.featuresVersion,
       onModeSelected = {
@@ -70,8 +72,8 @@ fun AppRoot(
           showOnboarding = onboarding.isShown,
           justFinishedOnboarding = rootState.justFinishedOnboarding,
           featuresState = featuresState,
-          config = rootState.buildConfig(dependencies),
-          callbacks = rootState.buildCallbacks(dependencies),
+          config = rootState.buildConfig(current),
+          callbacks = rootState.buildCallbacks(current) { current = it },
         )
       }
     }
@@ -110,20 +112,24 @@ internal class AppRootState(
       appUpdater = dependencies.appUpdater,
     )
 
-  fun buildCallbacks(dependencies: AppDependencies) =
-    AppContentCallbacks(
-      onHomeScreenShown = { justFinishedOnboarding = false },
-      onResetApp = { isComplete ->
-        AppGraph.resetGraph()
-        leaveAfterReset(AppGraph.getFeaturesHolder(), dependencies.loadPreferences(), isComplete)
-        dependencies.localeProvider.configureLocale(appLanguage)
-      },
-      onThemeChanged = { appTheme = it },
-      onLanguageChanged = {
-        dependencies.localeProvider.configureLocale(it)
-        appLanguage = it
-      },
-    )
+  fun buildCallbacks(
+    dependencies: AppDependencies,
+    onGraphReset: (AppDependencies) -> Unit,
+  ) = AppContentCallbacks(
+    onHomeScreenShown = { justFinishedOnboarding = false },
+    onResetApp = { isComplete ->
+      AppGraph.resetGraph()
+      val newDependencies = AppGraph.createAppDependencies()
+      onGraphReset(newDependencies)
+      leaveAfterReset(AppGraph.getFeaturesHolder(), newDependencies.loadPreferences(), isComplete)
+      newDependencies.localeProvider.configureLocale(appLanguage)
+    },
+    onThemeChanged = { appTheme = it },
+    onLanguageChanged = {
+      dependencies.localeProvider.configureLocale(it)
+      appLanguage = it
+    },
+  )
 
   /** [preferences] are those a reset that is not complete can have left: then they hold on the mode screen too. */
   fun leaveAfterReset(

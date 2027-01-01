@@ -103,7 +103,7 @@ class TodayMarkerUiTest {
             habitsTimeRangeTab = TimeRangeTab.WEEKS,
             periodStartDate = week.startDate,
           ),
-        memosState = loadedFeed(records, AppMode.DEMO),
+        feedState = loadedFeed(records, AppMode.DEMO),
         habitsState = HabitsState(activityDataCache = mapOf(weekCache(week, today()))),
       )
     setVibitsAppForTest(features, today = today, clock = today, wideLayout = wideLayout)

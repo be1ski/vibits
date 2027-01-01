@@ -14,21 +14,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_retry
 import space.be1ski.vibits.core.strings.generated.msg_connection_failed_hint
-import space.be1ski.vibits.core.strings.generated.msg_data_load_failure
 import space.be1ski.vibits.core.strings.generated.msg_state_loading
 import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.strings.generated.title_state_loading
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.StatePanel
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
+import space.be1ski.vibits.feature.feed.presentation.state.shownIn
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
+import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.mode.presentation.view.ModeSelectionScreen
 import space.be1ski.vibits.feature.onboarding.presentation.view.OnboardingScreen
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsConfirmations
@@ -104,21 +106,33 @@ private fun AppWithLoadingScreen(
   config: AppContentConfig,
   callbacks: AppContentCallbacks,
 ) {
-  val memosState by features.memos.state.collectAsState()
-  val firstLoadFailure = memosState.firstLoadFailure
+  // Also when the screen is composed anew: Android can recreate it over features that have been alive for hours
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { features.feed.send(FeedAction.Sync.AppResumed) }
 
-  when {
-    memosState.initialDataLoaded -> {
-      VibitsApp(
-        features = features,
-        justFinishedOnboarding = justFinishedOnboarding,
-        config = config,
-      )
-      LaunchedEffect(Unit) { callbacks.onHomeScreenShown() }
-    }
-    firstLoadFailure != null -> FirstLoadFailureScreen(firstLoadFailure, memosState, features, config)
-    else -> LoadingScreen()
+  val feedState = shownFeedState(features)
+  if (feedState.initialDataLoaded) {
+    VibitsApp(
+      features = features,
+      justFinishedOnboarding = justFinishedOnboarding,
+      config = config,
+    )
+    LaunchedEffect(Unit) { callbacks.onHomeScreenShown() }
+  } else {
+    val failure = failureText(feedState)
+    if (failure == null) LoadingScreen() else FirstLoadFailureScreen(failure, feedState, features)
+    // Over both: a pass that begins while the connection is being corrected must not close the dialog
+    val settingsState by features.settings.state.collectAsState()
+    SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService)
+    SettingsConfirmations(state = settingsState, dispatch = features.settings::send)
   }
+}
+
+/** What the screens show of the feed: only what belongs to the mode they are in. */
+@Composable
+internal fun shownFeedState(features: AppFeatures): FeedState {
+  val appState by features.app.state.collectAsState()
+  val feedState by features.feed.state.collectAsState()
+  return feedState.shownIn(appState.appMode)
 }
 
 @Composable
@@ -134,35 +148,24 @@ private fun LoadingScreen() {
 
 @Composable
 private fun FirstLoadFailureScreen(
-  serverFailure: ServerFailure,
-  memosState: MemosState,
+  failure: String,
+  feedState: FeedState,
   features: AppFeatures,
-  config: AppContentConfig,
 ) {
-  val settingsState by features.settings.state.collectAsState()
-  val offline = memosState.isOfflineMode
-  val retrying = memosState.hasRequestInFlight
-
   FullScreenState(AppShellTestTags.FIRST_LOAD_FAILURE) {
     StatePanel(
-      title = if (offline) stringResource(Res.string.msg_data_load_failure) else serverFailureText(serverFailure),
-      message = stringResource(Res.string.msg_connection_failed_hint).takeIf { !offline && serverFailure.mayBeCredentials() },
-      icon = if (retrying) ({ CircularProgressIndicator() }) else null,
-      primaryActionLabel = if (retrying) null else stringResource(Res.string.action_retry),
-      onPrimaryAction = { features.memos.send(MemosAction.Loading.Retry) },
+      title = failure,
+      message = stringResource(Res.string.msg_connection_failed_hint).takeIf { feedState.failure in failuresOfConnection },
+      primaryActionLabel = stringResource(Res.string.action_retry),
+      onPrimaryAction = { features.feed.send(FeedAction.Loading.Retry) },
       secondaryActionLabel = stringResource(Res.string.nav_settings),
       onSecondaryAction = features::openSettings,
     )
   }
-  SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService)
-  SettingsConfirmations(state = settingsState, dispatch = features.settings::send)
 }
 
-private const val FIRST_CLIENT_ERROR = 400
-private const val LAST_CLIENT_ERROR = 499
-
-// No answer or a refused request may come from a wrong URL or token; a 5xx is the server's own failure.
-private fun ServerFailure.mayBeCredentials(): Boolean = httpStatus == null || httpStatus in FIRST_CLIENT_ERROR..LAST_CLIENT_ERROR
+/** Those a wrong address or key can cause. */
+private val failuresOfConnection = setOf(SyncState.NoConnection, SyncState.Key)
 
 @Composable
 private fun FullScreenState(

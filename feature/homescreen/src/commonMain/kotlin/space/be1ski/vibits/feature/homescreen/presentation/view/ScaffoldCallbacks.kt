@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.usecase.NavigateActivityRangeUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
@@ -15,7 +16,6 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.journal.domain.Journal
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 
 @Suppress("LongParameterList")
@@ -36,7 +36,7 @@ internal fun rememberScaffoldCallbacks(
   activityRange: ActivityRange,
   onAppAction: (AppAction) -> Unit,
   onHabitsAction: (HabitsAction) -> Unit,
-  onMemosAction: (MemosAction) -> Unit,
+  onFeedAction: (FeedAction) -> Unit,
   feedListState: LazyListState,
   scope: CoroutineScope,
   journal: Journal,
@@ -56,8 +56,8 @@ internal fun rememberScaffoldCallbacks(
       }
     }
   val onShowCreateMemoDialog =
-    remember(onMemosAction) {
-      { onMemosAction(MemosAction.CreateDialog.ShowCreateDialog) }
+    remember(onFeedAction) {
+      { onFeedAction(FeedAction.CreateDialog.ShowCreateDialog) }
     }
   val onOpenTodayEditor =
     remember(onHabitsAction, journal, owner, timeZone, clock) {

@@ -23,19 +23,19 @@ import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
+import space.be1ski.vibits.feature.feed.presentation.view.FeedTestTags
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.reducer.appReducer
-import space.be1ski.vibits.feature.homescreen.presentation.testOwners
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.view.FeedTestTags
+import space.be1ski.vibits.feature.homescreen.presentation.testJournals
+import space.be1ski.vibits.feature.homescreen.presentation.testStoredSettings
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
-import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.reducer.settingsReducer
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsTestTags
@@ -50,7 +50,7 @@ private const val TYPED_ADDRESS = "https://typed.example"
 @OptIn(ExperimentalTestApi::class)
 class SettingsNavigationUiTest {
   private val periodStartDate = LocalDate(2026, 11, 2)
-  private val account = MemosState(baseUrl = "https://memos.example", token = "token-1", initialDataLoaded = true)
+  private val account = loadedFeed(journal(), AppMode.ONLINE)
 
   @Test
   fun `when the menu opens Settings on the wide layout then they stay open`() =
@@ -173,21 +173,6 @@ class SettingsNavigationUiTest {
       }
     }
 
-  @Test
-  fun `when Online mode has no credentials then Settings open with the saved values and open again after Cancel`() =
-    listOf(true, false).forEach { wide ->
-      appTest(wide = wide, memosState = MemosState(credentialsMode = true, initialDataLoaded = true)) { features, _ ->
-        features.assertSavedPreferencesOffered()
-        val openings = features.settings.state.value.credentialsFillId
-
-        onNodeWithText("Cancel").performClick()
-        waitForIdle()
-
-        features.assertSavedPreferencesOffered()
-        assertEquals(openings + 1, features.settings.state.value.credentialsFillId)
-      }
-    }
-
   private fun AppFeatures.assertSavedPreferencesOffered() {
     val offered = settings.state.value
     assertTrue(offered.isOpen)
@@ -202,13 +187,12 @@ class SettingsNavigationUiTest {
   private fun appTest(
     wide: Boolean = true,
     selectedScreen: Screen = Screen.FEED,
-    memosState: MemosState = account,
     block: ComposeUiTest.(AppFeatures, wideLayout: MutableState<Boolean>) -> Unit,
   ) = withEnglishLocale {
     val scope = CoroutineScope(Dispatchers.Unconfined)
     try {
       runWideUiTest {
-        val features = liveFeatures(scope, selectedScreen, memosState)
+        val features = liveFeatures(scope, selectedScreen)
         val wideLayout = mutableStateOf(wide)
         setContent { VibitsTheme(wideLayout = wideLayout.value) { AppContentForTest(AppMode.ONLINE, features) } }
         waitForIdle()
@@ -222,18 +206,17 @@ class SettingsNavigationUiTest {
   private fun liveFeatures(
     scope: CoroutineScope,
     selectedScreen: Screen,
-    memosState: MemosState,
   ): AppFeatures {
     val appState = AppState(appMode = AppMode.ONLINE, selectedScreen = selectedScreen, periodStartDate = periodStartDate)
     val saved = UserPreferences(TimeRangeTab.WEEKS, AppLanguage.RUSSIAN, AppTheme.DARK, 25.seconds)
     val features =
       AppFeatures(
         app = FeatureImpl("app", appState, appReducer, { emptyFlow() }),
-        memos = RecordingFeature(memosState),
+        feed = RecordingFeature(account),
         habits = RecordingFeature(HabitsState()),
         settings = FeatureImpl("settings", SettingsState(), settingsReducer, { emptyFlow() }),
-        loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository(saved)),
-        owners = testOwners,
+        storedSettings = testStoredSettings(preferences = FakePreferencesRepository(saved)),
+        journals = testJournals(),
       )
     features.app.launchIn(scope)
     features.settings.launchIn(scope)

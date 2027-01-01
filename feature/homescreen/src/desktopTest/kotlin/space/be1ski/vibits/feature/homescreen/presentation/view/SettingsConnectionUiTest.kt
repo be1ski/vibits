@@ -32,18 +32,20 @@ import space.be1ski.vibits.core.ui.form.OTHER_DATA_TEST_TAG
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
-import space.be1ski.vibits.feature.homescreen.presentation.testOwners
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
+import space.be1ski.vibits.feature.homescreen.presentation.testJournals
+import space.be1ski.vibits.feature.homescreen.presentation.testStoredSettings
+import space.be1ski.vibits.feature.journal.domain.Journals
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.unreadView
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
-import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
-import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.reducer.settingsReducer
@@ -61,9 +63,9 @@ class SettingsConnectionUiTest {
   private val form =
     SettingsState(isOpen = true, appMode = AppMode.ONLINE, editBaseUrl = "https://b.example", editToken = "token-b")
   private val asking = form.copy(checked = checked, unsentToDrop = 3)
-  private val loaded = MemosState(baseUrl = "https://a.example", token = "token-a", initialDataLoaded = true)
+  private val loaded = loadedFeed(journal(), AppMode.ONLINE)
   private val firstLoadFailed =
-    MemosState(baseUrl = "https://a.example", token = "token-a", serverFailure = ServerFailure(503, ServerFailure.Retry.LOAD))
+    FeedState(view = unreadView.copy(owner = ownerOf(AppMode.ONLINE), state = SyncState.NoConnection))
   private val answers =
     mapOf(
       DROP_COPY to SettingsAction.Connection.ConfirmDiscard,
@@ -156,14 +158,9 @@ class SettingsConnectionUiTest {
       ).forEach { (appMode, connected) ->
         val sent = actionsAfter(connected, appMode, wideLayout)
 
-        assertEquals(
-          listOf(
-            MemosAction.Credentials.UpdateBaseUrl(connected.credentials.baseUrl),
-            MemosAction.Credentials.UpdateToken(connected.credentials.token),
-            MemosAction.Loading.ResetForModeChange(AppMode.ONLINE),
-          ),
-          sent.memos,
-        )
+        assertEquals(connected.credentials, sent.credentials)
+        assertEquals(listOf(AppMode.ONLINE), sent.entered)
+        assertEquals(emptyList(), sent.feed)
         assertEquals(listOf<AppAction>(AppAction.Mode.SetAppMode(AppMode.ONLINE)), sent.app)
         assertEquals(listOf<HabitsAction>(HabitsAction.Cache.InvalidateAllCache), sent.habits)
       }
@@ -176,14 +173,9 @@ class SettingsConnectionUiTest {
 
       val sent = actionsAfter(connected, AppMode.ONLINE, wideLayout)
 
-      assertEquals(
-        listOf(
-          MemosAction.Credentials.UpdateBaseUrl("https://b.example"),
-          MemosAction.Credentials.UpdateToken("token-b"),
-          MemosAction.Loading.LoadMemos,
-        ),
-        sent.memos,
-      )
+      assertEquals(Credentials("https://b.example", "token-b"), sent.credentials)
+      assertEquals(listOf(AppMode.ONLINE), sent.entered)
+      assertEquals(emptyList(), sent.feed)
       assertEquals(emptyList(), sent.app)
       assertEquals(emptyList(), sent.habits)
     }
@@ -227,12 +219,12 @@ class SettingsConnectionUiTest {
     }
 
   private fun ComposeUiTest.assertQuestionAnswers(
-    memosState: MemosState,
+    feedState: FeedState,
     wideLayout: Boolean,
     label: String,
     answer: SettingsAction,
   ) {
-    val settings = startSettings(asking, memosState, wideLayout)
+    val settings = startSettings(asking, feedState, wideLayout)
     onNodeWithTag(OTHER_DATA_TEST_TAG).assertIsDisplayed()
     onNodeWithText("This address now leads to other data. This device holds a copy and 3 unsent changes of the data it led to before.")
       .assertIsDisplayed()
@@ -245,14 +237,16 @@ class SettingsConnectionUiTest {
 
   private fun ComposeUiTest.startSettings(
     settingsState: SettingsState,
-    memosState: MemosState,
+    feedState: FeedState,
     wideLayout: Boolean,
   ) = RecordingFeature<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>(settingsState)
-    .also { startApp(it, memosState, mutableStateOf(wideLayout)) }
+    .also { startApp(it, feedState, mutableStateOf(wideLayout)) }
 
   private class SentActions(
     val app: List<AppAction>,
-    val memos: List<MemosAction>,
+    val feed: List<FeedAction>,
+    val entered: List<AppMode>,
+    val credentials: Credentials,
     val habits: List<HabitsAction>,
   )
 
@@ -263,33 +257,47 @@ class SettingsConnectionUiTest {
   ): SentActions {
     val settings =
       RecordingFeature<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>(SettingsState())
-    val features = startApp(settings, loaded, mutableStateOf(wideLayout), appMode)
+    val entered = mutableListOf<AppMode>()
+    val journals =
+      object : Journals by testJournals() {
+        override fun enter(mode: AppMode) {
+          entered += mode
+        }
+      }
+    val features = startApp(settings, loadedFeed(journal(), appMode), mutableStateOf(wideLayout), appMode, journals)
     val app = features.app as RecordingFeature
-    val memos = features.memos as RecordingFeature
+    val feed = features.feed as RecordingFeature
     val habits = features.habits as RecordingFeature
-    val before = Triple(app.actions.size, memos.actions.size, habits.actions.size)
+    val before = Triple(app.actions.size, feed.actions.size, habits.actions.size)
 
     settings.sendNotification(connected)
-    waitUntil { memos.actions.size > before.second }
+    waitUntil { entered.isNotEmpty() }
     waitForIdle()
 
-    return SentActions(app.actions.drop(before.first), memos.actions.drop(before.second), habits.actions.drop(before.third))
+    return SentActions(
+      app = app.actions.drop(before.first),
+      feed = feed.actions.drop(before.second),
+      entered = entered,
+      credentials = features.knownCredentials,
+      habits = habits.actions.drop(before.third),
+    )
   }
 
   private fun ComposeUiTest.startApp(
     settings: Feature<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>,
-    memosState: MemosState,
+    feedState: FeedState,
     wideLayout: State<Boolean>,
     appMode: AppMode = AppMode.ONLINE,
+    journals: Journals = testJournals(),
   ): AppFeatures {
     val features =
       AppFeatures(
         app = RecordingFeature(AppState(appMode = appMode, periodStartDate = LocalDate(2026, 11, 30))),
-        memos = RecordingFeature(memosState),
+        feed = RecordingFeature(feedState),
         habits = RecordingFeature(HabitsState()),
         settings = settings,
-        loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
-        owners = testOwners,
+        storedSettings = testStoredSettings(),
+        journals = journals,
       )
     setContent { VibitsTheme(wideLayout = wideLayout.value) { AppContentForTest(appMode, features) } }
     waitForIdle()

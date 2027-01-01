@@ -6,15 +6,14 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.FeatureImpl
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.reducer.appReducer
-import space.be1ski.vibits.feature.homescreen.presentation.testOwners
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
-import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
+import space.be1ski.vibits.feature.homescreen.presentation.testJournals
+import space.be1ski.vibits.feature.homescreen.presentation.testStoredSettings
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.reducer.settingsReducer
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
@@ -62,11 +61,11 @@ class AppCoroutineScopeTest {
     val features =
       AppFeatures(
         app = FeatureImpl("app", appState, appReducer, { emptyFlow() }),
-        memos = RecordingFeature(MemosState()),
+        feed = RecordingFeature(FeedState()),
         habits = RecordingFeature(HabitsState()),
         settings = FeatureImpl("settings", settingsState, settingsReducer, { emptyFlow() }),
-        loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
-        owners = testOwners,
+        storedSettings = testStoredSettings(),
+        journals = testJournals(),
       )
     SwingUtilities.invokeAndWait {
       features.app.launchIn(scope)

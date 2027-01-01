@@ -24,6 +24,6 @@ data class AppState(
   val isDemoMode: Boolean
     get() = appMode == AppMode.DEMO
 
-  val skipCredentialsCheck: Boolean
-    get() = appMode == AppMode.DEMO || appMode == AppMode.OFFLINE
+  val isOnline: Boolean
+    get() = appMode == AppMode.ONLINE
 }

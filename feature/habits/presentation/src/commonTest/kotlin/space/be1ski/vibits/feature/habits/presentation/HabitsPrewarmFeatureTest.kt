@@ -11,7 +11,6 @@ import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsActivityEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffectHandler
-import space.be1ski.vibits.feature.habits.presentation.effect.HabitsRefreshEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsSendEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
@@ -34,8 +33,14 @@ class HabitsPrewarmFeatureTest {
   @Test
   fun `when the prewarm fails then the feature keeps handling effects`() =
     runTest {
-      var refreshes = 0
-      val feature = habitsFeature(prewarm = { _, _, _ -> throw IllegalStateException("boom") }, onRefresh = { refreshes++ })
+      var runs = 0
+      val feature =
+        habitsFeature(
+          prewarm = { _, _, _ ->
+            runs++
+            throw IllegalStateException("boom")
+          },
+        )
       feature.launchIn(backgroundScope)
 
       feature.send(HabitsAction.Cache.RequestPrewarmAllRanges(journal, inputs))
@@ -44,10 +49,10 @@ class HabitsPrewarmFeatureTest {
       assertEquals(PrewarmOutcome(inputs, failed = true), feature.state.value.lastFinishedPrewarm)
       assertFalse(feature.state.value.isInitialLoading)
 
-      feature.send(HabitsAction.Response.Saved(saveId = 1))
+      feature.send(HabitsAction.Cache.RequestPrewarmAllRanges(journal, inputs.copy(memosRevision = 6)))
       runCurrent()
 
-      assertEquals(1, refreshes)
+      assertEquals(2, runs)
     }
 
   @Test
@@ -88,7 +93,6 @@ class HabitsPrewarmFeatureTest {
 
   private fun habitsFeature(
     prewarm: suspend (Journal, AppMode, LocalDate) -> List<PrewarmResult>,
-    onRefresh: () -> Unit = {},
   ): FeatureImpl<HabitsAction, HabitsState, *, Nothing> =
     FeatureImpl(
       name = "habits",
@@ -97,7 +101,6 @@ class HabitsPrewarmFeatureTest {
       effectHandler =
         HabitsEffectHandler(
           sendHandler = HabitsSendEffectHandler(FakeJournals(of = { FakeJournalRepository() })),
-          refreshHandler = HabitsRefreshEffectHandler(onRefresh = onRefresh),
           activityHandler = HabitsActivityEffectHandler(prewarm = prewarm),
         ),
     )

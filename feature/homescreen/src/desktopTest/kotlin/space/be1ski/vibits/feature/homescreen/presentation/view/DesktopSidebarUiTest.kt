@@ -21,23 +21,31 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import space.be1ski.vibits.core.elm.test.test
+import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.test.setThemedContent
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
+import space.be1ski.vibits.feature.feed.di.FeedDependencies
+import space.be1ski.vibits.feature.feed.di.createFeedFeature
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.buildTodayHabits
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournals
 import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 @OptIn(ExperimentalTestApi::class)
 class DesktopSidebarUiTest {
@@ -100,14 +108,24 @@ class DesktopSidebarUiTest {
 
   @Test
   fun `when a memo is saved during a load then Refresh stays disabled until the load ends`() {
-    val memo = Memo(name = "memos/1", content = "Buy milk")
-    memosReducer.test(MemosState(baseUrl = "https://memos.example", token = "token-1")) {
-      send(MemosAction.Loading.LoadMemos)
-      send(MemosAction.Crud.MemoCreated(memo, attemptId = 1))
-      sidebarTest(memosState = state) { onNodeWithContentDescription("Refresh").assertIsNotEnabled() }
+    val loaded = loadedView(journal(), AppMode.ONLINE)
+    val repository = FakeJournalRepository(loaded.copy(state = SyncState.Running))
+    val dependencies = FeedDependencies(FakeJournals(of = { repository }), { "id" }, FakeClock())
+    val feature = createFeedFeature(dependencies, savedDrafts = null)
+    val scope = CoroutineScope(Dispatchers.Unconfined)
+    try {
+      feature.launchIn(scope)
+      feature.send(FeedAction.CreateDialog.ShowCreateDialog)
+      feature.send(FeedAction.CreateDialog.UpdateCreateContent("Buy milk"))
+      feature.send(FeedAction.CreateDialog.ConfirmCreateDialog)
+      assertEquals(1, repository.sent.size)
+      assertFalse(feature.state.value.showCreateDialog)
+      sidebarTest(feedState = feature.state.value) { onNodeWithContentDescription("Refresh").assertIsNotEnabled() }
 
-      send(MemosAction.Loading.RemoteMemosLoaded(listOf(memo), conflicts = emptyList()))
-      sidebarTest(memosState = state) { onNodeWithContentDescription("Refresh").assertIsEnabled() }
+      repository.view.value = loaded
+      sidebarTest(feedState = feature.state.value) { onNodeWithContentDescription("Refresh").assertIsEnabled() }
+    } finally {
+      scope.cancel()
     }
   }
 
@@ -131,7 +149,7 @@ class DesktopSidebarUiTest {
 
   private fun sidebarTest(
     selectedScreen: Screen? = Screen.HABITS,
-    memosState: MemosState = MemosState(),
+    feedState: FeedState = loadedFeed(journal(), AppMode.ONLINE),
     upgradeState: UpgradeState = UpgradeState.IDLE,
     windowHeight: Dp = 700.dp,
     onSettingsClick: () -> Unit = {},
@@ -143,10 +161,11 @@ class DesktopSidebarUiTest {
           DesktopSidebar(
             selectedScreen = selectedScreen,
             settingsOpen = selectedScreen == null,
+            isOnline = true,
             todayHabits = todayHabits,
-            memosState = memosState,
+            feedState = feedState,
             onAppAction = {},
-            dispatchMemos = {},
+            dispatchFeed = {},
             callbacks = SidebarCallbacks({}, {}, {}, {}, {}, {}, onSettingsClick, {}, {}),
             updateAvailability = UpdateAvailability(latestVersion = "2.0.0", currentVersion = "1.0.0", isHomebrewInstallation = true),
             upgradeState = upgradeState,

@@ -22,28 +22,31 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.datetime.TimeZoneContext
+import kotlinx.coroutines.flow.update
+import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.core.utils.date.currentLocalDate
-import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
-import space.be1ski.vibits.feature.auth.domain.model.ServerUser
+import space.be1ski.vibits.feature.feed.di.FeedDependencies
+import space.be1ski.vibits.feature.feed.di.createFeedFeature
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.homescreen.di.AppFakes
 import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
-import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
-import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
-import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
+import space.be1ski.vibits.feature.homescreen.presentation.testJournals
+import space.be1ski.vibits.feature.journal.domain.JournalRepository
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
+import space.be1ski.vibits.feature.journal.domain.unreadView
 import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.state.restoreDrafts
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
-import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -51,7 +54,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlin.time.Instant
 
 private const val DRAFTS_KEY = "memo_drafts"
 private const val TOO_LONG = 100_001
@@ -62,104 +64,70 @@ private typealias SavedState = Map<String, List<Any?>>
 @OptIn(ExperimentalTestApi::class)
 class SavedDraftsUiTest {
   private val today = currentLocalDate()
-  private val timeZone = TimeZoneContext.System.currentTimeZone()
-  private val note = noonMemo("memos/1", "an old note", today, timeZone)
-  private val newerNote = note.copy(content = "a newer note")
-  private val habits = noonMemo("memos/config", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", today, timeZone)
-  private val alice = ServerUser("users/alice", createTime = Instant.parse("2026-01-01T10:00:00Z"))
+  private val note = thought("an old note", noon("$today"))
+  private val newerNote = note.copy(text = "a newer note")
+
+  /** The onboarding still looks for a list among the memos. */
+  private val listMemo = Memo(content = "#habits/config\n\nExercise | #habits/exercise | #4CAF50")
   private val editor = hasSetTextAction()
 
   @Test
   fun `when the process died with the new memo editor open then it shows its text and a closed edit draft opens with its memo`() =
     draftsTest { screen ->
-      send(screen, MemosAction.EditDialog.ShowEditDialog(note))
+      send(screen, FeedAction.EditDialog.ShowEditDialog(note, screen.feedState.owner))
       onNode(editor).performTextReplacement("a changed note")
-      send(screen, MemosAction.EditDialog.CloseEditDialog)
+      send(screen, FeedAction.EditDialog.CloseEditDialog)
       typeNewMemo(screen, "a half written memo")
-      screen.fakes.repository.cachedMemosResult = listOf(newerNote)
+      val saved = save(screen)
+      screen.fakes.show(AppMode.OFFLINE, journal(thoughts = listOf(newerNote)))
 
-      startNewProcess(screen, save(screen))
+      startNewProcess(screen, saved)
 
       onNode(editor).assertTextContains("a half written memo")
-      send(screen, MemosAction.CreateDialog.DismissCreateDialog)
-      assertEquals(listOf(newerNote), screen.memosState.memos)
-      send(screen, MemosAction.EditDialog.ShowEditDialog(newerNote))
+      send(screen, FeedAction.CreateDialog.DismissCreateDialog)
+      assertEquals(listOf(newerNote), screen.feedState.journal.thoughts)
+      send(screen, FeedAction.EditDialog.ShowEditDialog(newerNote, screen.feedState.owner))
       onNode(editor).assertTextContains("a changed note")
-      assertEquals(note, screen.memosState.editDialogMemo)
+      assertEquals(note, screen.feedState.editDialogThought)
     }
 
   @Test
   fun `when the process died with an edit open then the editor shows its text and keeps the memo it started from`() =
     draftsTest { screen ->
-      send(screen, MemosAction.EditDialog.ShowEditDialog(note))
+      send(screen, FeedAction.EditDialog.ShowEditDialog(note, screen.feedState.owner))
       onNode(editor).performTextReplacement("a changed note")
-      screen.fakes.repository.cachedMemosResult = listOf(newerNote)
+      waitForIdle()
+      val saved = save(screen)
+      screen.fakes.show(AppMode.OFFLINE, journal(thoughts = listOf(newerNote)))
 
-      startNewProcess(screen, save(screen))
+      startNewProcess(screen, saved)
 
       onNode(editor).assertTextContains("a changed note")
-      assertEquals(listOf(newerNote), screen.memosState.memos)
-      assertEquals(note, screen.memosState.editDialogMemo)
+      assertEquals(listOf(newerNote), screen.feedState.journal.thoughts)
+      assertEquals(note, screen.feedState.editDialogThought)
     }
 
   @Test
-  fun `when the process died and the next one starts with another server then its memo of the same name opens with its own text`() =
-    assertEditStaysWithItsAccount(Credentials("https://other.example", "token-2"), alice)
-
-  @Test
-  fun `when the process died and the next one starts with another user of the server then the memo opens with its own text`() =
-    assertEditStaysWithItsAccount(Credentials("https://memos.example", "token-2"), alice.copy(name = "users/bob"))
-
-  @Test
-  fun `when the process died and the next one starts with a new user of the same name then the memo opens with its own text`() =
-    assertEditStaysWithItsAccount(
-      Credentials("https://memos.example", "token-2"),
-      alice.copy(createTime = Instant.parse("2026-06-01T10:00:00Z")),
-    )
-
-  private fun assertEditStaysWithItsAccount(
-    next: Credentials,
-    nextUser: ServerUser,
-  ) = draftsTest(AppMode.ONLINE) { screen ->
-    screen.fakes.accounts.save(OnlineAccount("https://memos.example", alice))
-    send(screen, MemosAction.EditDialog.ShowEditDialog(note))
-    onNode(editor).performTextReplacement("a changed note")
-    send(screen, MemosAction.EditDialog.CloseEditDialog)
-    typeNewMemo(screen, "a half written memo")
-    val saved = save(screen)
-    val otherNote = note.copy(content = "a note of the other account")
-    screen.fakes.credentials.save(next)
-    screen.fakes.accounts.save(OnlineAccount(next.baseUrl, nextUser))
-    screen.fakes.repository.cachedMemosResult = listOf(otherNote)
-    screen.fakes.engine.performSyncResult = SyncResult.Success(listOf(otherNote), conflicts = emptyList())
-
-    startNewProcess(screen, saved)
-
-    onNode(editor).assertTextContains("a half written memo")
-    send(screen, MemosAction.CreateDialog.DismissCreateDialog)
-    send(screen, MemosAction.EditDialog.ShowEditDialog(otherNote))
-    onNode(editor).assertTextContains("a note of the other account")
-  }
-
-  @Test
-  fun `when an edit restored after the process died is saved in Demo and its memo is gone then the feed has the new text`() =
-    draftsTest(AppMode.DEMO) { screen ->
-      send(screen, MemosAction.EditDialog.ShowEditDialog(note))
+  fun `when the process died and the next one starts with another account then its thought of the same id opens with its own text`() =
+    draftsTest(AppMode.ONLINE) { screen ->
+      send(screen, FeedAction.EditDialog.ShowEditDialog(note, screen.feedState.owner))
       onNode(editor).performTextReplacement("a changed note")
-      // Demo makes its memos anew in every process.
-      val newMemo = noonMemo("memos/2", "a memo of the new process", today, timeZone)
-      screen.fakes.repository.cachedMemosResult = listOf(newMemo)
-      startNewProcess(screen, save(screen))
-      assertEquals(listOf(newMemo), screen.memosState.memos)
+      send(screen, FeedAction.EditDialog.CloseEditDialog)
+      typeNewMemo(screen, "a half written memo")
+      val saved = save(screen)
+      val otherNote = note.copy(text = "a note of the other account")
+      screen.fakes.show(AppMode.ONLINE, journal(thoughts = listOf(otherNote)))
+      screen.fakes.journals
+        .of(AppMode.ONLINE)
+        .view
+        .update { it.copy(owner = "bob") }
 
-      onNodeWithText("Save").performClick()
-      waitForIdle()
-      onNode(editor).assertDoesNotExist()
-      runOnUiThread { screen.features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED)) }
-      waitForIdle()
+      startNewProcess(screen, saved)
 
-      onNodeWithText("a changed note").assertExists()
-      onNodeWithText("a memo of the new process").assertExists()
+      onNode(editor).assertTextContains("a half written memo")
+      send(screen, FeedAction.CreateDialog.DismissCreateDialog)
+      send(screen, FeedAction.EditDialog.ShowEditDialog(otherNote, "bob"))
+      onNode(editor).assertTextContains("a note of the other account")
     }
 
   @Test
@@ -187,7 +155,7 @@ class SavedDraftsUiTest {
 
       val saved =
         runOnUiThread {
-          screen.features.memos.send(MemosAction.CreateDialog.UpdateCreateContent("ab"))
+          screen.features.feed.send(FeedAction.CreateDialog.UpdateCreateContent("ab"))
           screen.registry.performSave()
         }
 
@@ -207,13 +175,13 @@ class SavedDraftsUiTest {
   @Test
   fun `when a deleted text of an edit is brought back by undo and the app stops before the next frame then the text is saved`() =
     draftsTest { screen ->
-      send(screen, MemosAction.EditDialog.ShowEditDialog(note))
+      send(screen, FeedAction.EditDialog.ShowEditDialog(note, screen.feedState.owner))
       onNode(editor).performTextReplacement("a deleted text")
       waitForIdle()
 
       val saved = clearUndoAndStop(screen)
 
-      assertEquals("a deleted text", restore(saved).editDialogContent)
+      assertEquals("a deleted text", restore(saved).waitingEdits?.open?.text)
     }
 
   @Test
@@ -233,7 +201,7 @@ class SavedDraftsUiTest {
   fun `when a memo was saved before the recreation then its text does not come back`() =
     draftsTest { screen ->
       val gate = CompletableDeferred<Unit>()
-      screen.fakes.createMemoGate = gate
+      screen.offline.gate = gate
       typeNewMemo(screen, "a new memo")
       onNodeWithText("Create").performClick()
       waitForIdle()
@@ -245,7 +213,7 @@ class SavedDraftsUiTest {
       recreate(screen, saved)
 
       assertNoDraft(screen)
-      assertEquals(1, screen.fakes.enteredCreateMemoCalls)
+      assertEquals(1, screen.offline.sent.size)
     }
 
   @Test
@@ -288,8 +256,8 @@ class SavedDraftsUiTest {
   fun `when the state is saved right after a mode choice, before the next frame, then it holds no draft`() =
     draftsTest(AppMode.NOT_SELECTED) { screen ->
       // No screen offers an editor before a mode is chosen, so the text comes from an action.
-      send(screen, MemosAction.CreateDialog.ShowCreateDialog)
-      send(screen, MemosAction.CreateDialog.UpdateCreateContent("an old text"))
+      send(screen, FeedAction.CreateDialog.ShowCreateDialog)
+      send(screen, FeedAction.CreateDialog.UpdateCreateContent("an old text"))
 
       val saved = saveBeforeNextFrame(screen) { screen.chooseOffline() }
       assertEquals(AppMode.OFFLINE, screen.fakes.modes.storedMode)
@@ -303,7 +271,7 @@ class SavedDraftsUiTest {
     draftsTest { screen ->
       typeNewMemo(screen, "an old text")
       recreate(screen, save(screen))
-      send(screen, MemosAction.CreateDialog.UpdateCreateContent("a".repeat(TOO_LONG)))
+      send(screen, FeedAction.CreateDialog.UpdateCreateContent("a".repeat(TOO_LONG)))
 
       startNewProcess(screen, save(screen))
 
@@ -313,19 +281,24 @@ class SavedDraftsUiTest {
   @Test
   fun `when the process died during a save then the editor is editable and nothing is written`() =
     draftsTest { screen ->
-      screen.fakes.createMemoGate = CompletableDeferred()
+      val journal = StartedWrites(screen.offline)
+      screen.fakes.journals.onEnter = {
+        screen.fakes.journals.current.value = journal
+      }
+      runOnUiThread { screen.fakes.journals.enter(AppMode.OFFLINE) }
+      screen.offline.gate = CompletableDeferred()
       typeNewMemo(screen, "a new memo")
       onNodeWithText("Create").performClick()
       waitForIdle()
-      assertEquals(1, screen.fakes.enteredCreateMemoCalls)
+      assertEquals(1, journal.count)
 
       startNewProcess(screen, save(screen))
 
       onNodeWithText("Create").assertIsEnabled()
       onNode(editor).performTextReplacement("a changed memo")
       waitForIdle()
-      assertEquals("a changed memo", screen.memosState.createDialogContent)
-      assertEquals(1, screen.fakes.enteredCreateMemoCalls)
+      assertEquals("a changed memo", screen.feedState.createDialogContent)
+      assertEquals(1, journal.count)
     }
 
   @Test
@@ -343,16 +316,18 @@ class SavedDraftsUiTest {
   fun `when the first load fails after a restore then the editor shows its text after Retry`() =
     draftsTest(AppMode.ONLINE) { screen ->
       typeNewMemo(screen, "a half written memo")
-      screen.fakes.repository.cachedMemosResult = emptyList()
-      screen.fakes.engine.performSyncResult = SyncResult.Error(exception = null, memos = null, conflicts = null)
+      val online = screen.fakes.journals.of(AppMode.ONLINE)
+      online.view.value = unreadView.copy(state = SyncState.NoConnection, passEndedAt = screen.fakes.clock.now())
 
       startNewProcess(screen, save(screen))
 
       onNodeWithTag(AppShellTestTags.FIRST_LOAD_FAILURE).assertExists()
       onNode(editor).assertDoesNotExist()
 
-      screen.fakes.engine.performSyncResult = SyncResult.Success(listOf(note), conflicts = emptyList())
       onNodeWithText("Retry").performClick()
+      waitForIdle()
+      assertEquals(listOf("synchronize"), online.calls)
+      runOnUiThread { screen.fakes.show(AppMode.ONLINE, journal(thoughts = listOf(note))) }
       waitForIdle()
 
       onNode(editor).assertTextContains("a half written memo")
@@ -376,13 +351,13 @@ class SavedDraftsUiTest {
     draftsTest(onboardingCompleted = false) { screen ->
       skipOnboarding()
       typeNewMemo(screen, "a half written memo")
-      val loadsBefore = screen.fakes.loads()
+      val loadsBefore = screen.fakes.journals.told()
 
       recreate(screen, save(screen))
 
       onNode(editor).assertTextContains("a half written memo")
       onNodeWithText(SKIP_ONBOARDING).assertDoesNotExist()
-      assertEquals(loadsBefore, screen.fakes.loads())
+      assertEquals(loadsBefore, screen.fakes.journals.told())
     }
 
   @Test
@@ -390,14 +365,13 @@ class SavedDraftsUiTest {
     draftsTest(onboardingCompleted = false) { screen ->
       skipOnboarding()
       typeNewMemo(screen, "a half written memo")
-      val readsBefore = screen.fakes.repository.cachedMemosCalls
+      val checksBefore = screen.fakes.repository.cachedMemosCalls
 
       startNewProcess(screen, save(screen))
 
       onNode(editor).assertTextContains("a half written memo")
       onNodeWithText(SKIP_ONBOARDING).assertDoesNotExist()
-      // The new memos feature reads the store, the onboarding check does not.
-      assertEquals(readsBefore + 1, screen.fakes.repository.cachedMemosCalls)
+      assertEquals(checksBefore, screen.fakes.repository.cachedMemosCalls)
     }
 
   @Test
@@ -457,19 +431,18 @@ class SavedDraftsUiTest {
 
   @Test
   fun `when a habit list is stored and the screen is recreated twice then the onboarding check has read the memos once`() =
-    draftsTest(onboardingCompleted = false, storedMemos = listOf(habits, note)) { screen ->
-      assertEquals(listOf("read"), screen.fakes.calls)
-      assertEquals(2, screen.fakes.repository.cachedMemosCalls, "a read of the memos feature and one of the check")
+    draftsTest(onboardingCompleted = false, storedMemos = listOf(listMemo)) { screen ->
+      assertEquals(1, screen.fakes.repository.cachedMemosCalls)
 
       repeat(2) { recreate(screen, save(screen)) }
 
-      assertEquals(2, screen.fakes.repository.cachedMemosCalls)
+      assertEquals(1, screen.fakes.repository.cachedMemosCalls)
     }
 
   @Test
   fun `when the habit list was deleted and the screen is recreated then the open editor is not covered by the onboarding`() =
-    draftsTest(onboardingCompleted = false, storedMemos = listOf(habits, note)) { screen ->
-      screen.fakes.repository.cachedMemosResult = listOf(note)
+    draftsTest(onboardingCompleted = false, storedMemos = listOf(listMemo)) { screen ->
+      screen.fakes.repository.cachedMemosResult = emptyList()
       typeNewMemo(screen, "a half written memo")
 
       recreate(screen, save(screen))
@@ -488,11 +461,13 @@ class SavedDraftsUiTest {
     mode: AppMode = AppMode.OFFLINE,
     saved: SavedState = emptyMap(),
     onboardingCompleted: Boolean = true,
-    storedMemos: List<Memo> = listOf(note),
+    storedMemos: List<Memo> = emptyList(),
     block: DesktopComposeUiTest.(TestScreen) -> Unit,
   ) = withEnglishLocale {
     runWideUiTest {
-      val fakes = AppFakes(mode, onboardingCompleted = onboardingCompleted).apply { repository.cachedMemosResult = storedMemos }
+      val fakes = AppFakes(mode, onboardingCompleted = onboardingCompleted)
+      fakes.repository.cachedMemosResult = storedMemos
+      fakes.show(mode, journal(thoughts = listOf(note)))
       val screen = TestScreen(fakes, saved)
       try {
         setContent {
@@ -520,9 +495,9 @@ class SavedDraftsUiTest {
 
   private fun ComposeUiTest.send(
     screen: TestScreen,
-    action: MemosAction,
+    action: FeedAction,
   ) {
-    runOnUiThread { screen.features.memos.send(action) }
+    runOnUiThread { screen.features.feed.send(action) }
     waitForIdle()
   }
 
@@ -530,7 +505,7 @@ class SavedDraftsUiTest {
     screen: TestScreen,
     text: String,
   ) {
-    send(screen, MemosAction.CreateDialog.ShowCreateDialog)
+    send(screen, FeedAction.CreateDialog.ShowCreateDialog)
     onNode(editor).performTextInput(text)
     waitForIdle()
   }
@@ -561,7 +536,7 @@ class SavedDraftsUiTest {
         mainClock.scheduler.runCurrent()
         screen.registry.performSave()
       }
-    assertEquals(0, screen.fakes.runningMemosFeatures)
+    assertEquals(0, screen.fakes.journals.runningFeeds)
     assertSame(old, screen.features)
     mainClock.autoAdvance = true
     return saved
@@ -592,8 +567,8 @@ class SavedDraftsUiTest {
   }
 
   private fun ComposeUiTest.assertNoDraft(screen: TestScreen) {
-    assertFalse(screen.memosState.showCreateDialog)
-    assertEquals("", screen.memosState.createDialogContent)
+    assertFalse(screen.feedState.showCreateDialog)
+    assertEquals("", screen.feedState.createDialogContent)
     assertNull(save(screen)[DRAFTS_KEY])
   }
 
@@ -603,8 +578,8 @@ class SavedDraftsUiTest {
     settings.send(SettingsAction.Reset.ConfirmReset(everything = false))
   }
 
-  /** In the place of the features of [draftsTest]: Offline. */
-  private fun restore(saved: SavedState): MemosState = MemosState(isOfflineMode = true).restoreDrafts(saved.drafts(), user = null)
+  private fun restore(saved: SavedState): FeedState =
+    createFeedFeature(FeedDependencies(testJournals(), newId = { "id" }, FakeClock()), saved.drafts()).state.value
 
   private fun SavedState.drafts(): String {
     assertTrue(DRAFTS_KEY in this, "no saved drafts")
@@ -621,9 +596,25 @@ class SavedDraftsUiTest {
     var onApplied: () -> Unit = {}
     val lifecycleOwner = ResumedLifecycleOwner()
     val features: AppFeatures get() = graph.features
-    val memosState: MemosState get() = features.memos.state.value
+    val feedState: FeedState get() = features.feed.state.value
+    val offline: FakeJournalRepository get() = fakes.journals.of(AppMode.OFFLINE)
 
     fun chooseOffline() = graph.shown.modeSelection.send(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE))
+  }
+}
+
+/** Counts the writes as they begin: [journal] records one only when it has ended. */
+private class StartedWrites(
+  private val journal: JournalRepository,
+) : JournalRepository by journal {
+  var count = 0
+
+  override suspend fun send(
+    command: Command,
+    owner: String?,
+  ): Boolean {
+    count++
+    return journal.send(command, owner)
   }
 }
 

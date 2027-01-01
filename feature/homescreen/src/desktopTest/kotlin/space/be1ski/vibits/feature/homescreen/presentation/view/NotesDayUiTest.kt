@@ -7,8 +7,9 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZoneContext
+import space.be1ski.vibits.contract.Thought
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -19,13 +20,10 @@ import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
-import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
 import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.thought
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 
@@ -34,7 +32,6 @@ class NotesDayUiTest {
   private val today = LocalDate(2026, 11, 26)
   private val yesterday = LocalDate(2026, 11, 25)
   private val october10 = LocalDate(2026, 10, 10)
-  private val timeZone = TimeZoneContext.System.currentTimeZone()
   private val inStats = hasAnyAncestor(hasTestTag(StatsTestTags.STATS_SCREEN))
   private val twoHabitsDoneToday =
     journal(
@@ -79,11 +76,17 @@ class NotesDayUiTest {
     }
 
   @Test
-  fun `when a note of last month is edited today then it is not a note of today`() =
+  fun `when one note is of last month and one of today then only one is a note of today`() =
     inBothLayouts { wideLayout ->
-      val writtenToday = noonMemo("memos/p1", "Morning walk notes", today, timeZone)
-      val editedToday = noonMemo("memos/p2", "Lunch idea", october10, timeZone).copy(updateTime = writtenToday.createTime)
-      startNotes(MemosState(memos = listOf(writtenToday, editedToday), initialDataLoaded = true), TimeRangeTab.WEEKS, today, wideLayout)
+      val notes =
+        journal(
+          thoughts =
+            listOf(
+              thought("Morning walk notes", noon("$today"), id = "p1"),
+              thought("Lunch idea", noon("$october10"), id = "p2"),
+            ),
+        )
+      startNotes(loadedFeed(notes, AppMode.OFFLINE), TimeRangeTab.WEEKS, today, wideLayout)
 
       onNode(hasText("1 memo today") and inStats).assertExists()
     }
@@ -97,34 +100,24 @@ class NotesDayUiTest {
     }
 
   @Test
-  fun `when a note has no createTime then the feed shows its updateTime`() =
+  fun `when a note names an old day then the feed shows when it was written`() =
     inBothLayouts { wideLayout ->
-      val written = noonMemo("memos/p1", "Morning walk notes", today, timeZone)
-      startFeed(written.copy(createTime = null, updateTime = written.createTime), wideLayout)
-
-      onNodeWithText("Nov 26, 2026 12:00").assertExists()
-    }
-
-  @Test
-  fun `when an old daily memo was edited later then the feed shows when it was written`() =
-    inBothLayouts { wideLayout ->
-      val editedToday = noonMemo("memos/p1", "Lunch idea", today, timeZone).createTime
-      startFeed(noonMemo("memos/d1", "#daily 2024-05-01\n\nGym", yesterday, timeZone).copy(updateTime = editedToday), wideLayout)
+      startFeed(thought("#daily 2024-05-01\n\nGym", noon("$yesterday"), id = "d1"), wideLayout)
 
       onNodeWithText("Nov 25, 2026 12:00").assertExists()
     }
 
   private fun ComposeUiTest.startFeed(
-    memo: Memo,
+    note: Thought,
     wideLayout: Boolean,
   ) = startApp(
     AppState(appMode = AppMode.OFFLINE, selectedScreen = Screen.FEED, periodStartDate = today),
-    MemosState(memos = listOf(memo), initialDataLoaded = true),
+    loadedFeed(journal(thoughts = listOf(note)), AppMode.OFFLINE),
     wideLayout,
   )
 
   private fun ComposeUiTest.startNotes(
-    feed: MemosState,
+    feed: FeedState,
     tab: TimeRangeTab,
     periodStart: LocalDate,
     wideLayout: Boolean,
@@ -141,7 +134,7 @@ class NotesDayUiTest {
 
   private fun ComposeUiTest.startApp(
     appState: AppState,
-    feed: MemosState,
+    feed: FeedState,
     wideLayout: Boolean,
   ) {
     val range = activityRangeForAppState(appState, today)

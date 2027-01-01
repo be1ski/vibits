@@ -10,17 +10,18 @@ import space.be1ski.vibits.core.elm.FeatureImpl
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.auth.domain.model.Credentials
+import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.effect.AppEffect
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
-import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.reducer.settingsReducer
@@ -35,6 +36,7 @@ class AppFeaturesTest {
     RecordingFeature<AppAction, AppState, AppEffect, Nothing>(
       AppState(appMode = AppMode.ONLINE, periodStartDate = LocalDate(2026, 11, 30)),
     )
+  private val credentials = FakeCredentialsRepository(Credentials(baseUrl = "https://memos.example", token = "token-1"))
 
   @Test
   fun `when Settings are opened then they get the saved preferences and the account and the mode`() {
@@ -54,6 +56,24 @@ class AppFeaturesTest {
         isOtherData = false,
       )
     assertEquals(listOf<SettingsAction>(open), settings.actions)
+  }
+
+  @Test
+  fun `when another pair is saved in the stores then Settings opened again get it also in Offline`() {
+    val settings = recordingSettings(SettingsState())
+    val features = features(settings)
+    app.setState(app.state.value.copy(appMode = AppMode.OFFLINE))
+    features.openSettings()
+
+    credentials.save(Credentials(baseUrl = "https://other.example", token = "token-2"))
+    features.openSettings()
+
+    val opened = settings.actions.filterIsInstance<SettingsAction.Dialog.Open>()
+    assertEquals(
+      listOf("https://memos.example" to "token-1", "https://other.example" to "token-2"),
+      opened.map { it.baseUrl to it.token },
+    )
+    assertEquals(AppMode.OFFLINE, opened.last().appMode)
   }
 
   @Test
@@ -115,13 +135,14 @@ class AppFeaturesTest {
   private fun features(settings: Feature<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>) =
     AppFeatures(
       app = app,
-      memos = RecordingFeature(MemosState(baseUrl = "https://memos.example", token = "token-1")),
+      feed = RecordingFeature(FeedState()),
       habits = RecordingFeature(HabitsState()),
       settings = settings,
-      loadPreferences =
-        LoadPreferencesUseCase(
-          FakePreferencesRepository(UserPreferences(TimeRangeTab.WEEKS, AppLanguage.RUSSIAN, AppTheme.DARK, 25.seconds)),
+      storedSettings =
+        testStoredSettings(
+          preferences = FakePreferencesRepository(UserPreferences(TimeRangeTab.WEEKS, AppLanguage.RUSSIAN, AppTheme.DARK, 25.seconds)),
+          credentials = credentials,
         ),
-      owners = testOwners,
+      journals = testJournals(),
     )
 }
