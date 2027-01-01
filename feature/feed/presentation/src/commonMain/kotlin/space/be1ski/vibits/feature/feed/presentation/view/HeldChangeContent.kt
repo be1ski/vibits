@@ -35,6 +35,7 @@ import space.be1ski.vibits.contract.PutThought
 import space.be1ski.vibits.contract.SetMarks
 import space.be1ski.vibits.contract.listOn
 import space.be1ski.vibits.core.strings.generated.Res
+import space.be1ski.vibits.core.strings.generated.action_delete
 import space.be1ski.vibits.core.strings.generated.format_habit_marks_for
 import space.be1ski.vibits.core.strings.generated.hint_held_clock
 import space.be1ski.vibits.core.strings.generated.hint_held_hidden_content
@@ -69,7 +70,7 @@ internal fun HeldCommand(
       HabitRows(command.habits)
     }
     is DeleteHabitList -> {
-      TitleText(stringResource(Res.string.label_deleted_memo))
+      TitleText("${stringResource(Res.string.action_delete)}: ${stringResource(Res.string.label_habits_config)}")
       HabitRows(command.base)
     }
     is SetMarks -> {

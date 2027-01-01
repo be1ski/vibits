@@ -33,7 +33,6 @@ import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.moment
 import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.journal.domain.unreadView
-import java.util.Locale
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
@@ -45,7 +44,7 @@ class FeedScreenshotTest {
 
   @Test
   fun `when the feed has a list, a day and a thought then captures the three cards`() =
-    withLocale(Locale.ENGLISH) {
+    withLanguage("en") {
       captureAllVariants("feed_cards", assertions = { onNodeWithTag(FeedTestTags.FEED_SCREEN).assertIsDisplayed() }) {
         Surface(modifier = Modifier.fillMaxSize()) {
           FeedScreen(
@@ -107,8 +106,8 @@ class FeedScreenshotTest {
           .entry("""{"code": "unknown_habit", "message": "None", "habits": ["old_habit"]}"""),
         marks.copy(id = "another code").entry("""{"code": "later_version", "message": "New"}"""),
       )
-    withLocale(Locale.ENGLISH) { captureWhole("feed_held_refused", stateWith(*refused)) }
-    withLocale(Locale.forLanguageTag("tg")) { captureWhole("feed_held_refused_tajik", stateWith(*refused)) }
+    withLanguage("en") { captureWhole("feed_held_refused", stateWith(*refused)) }
+    withLanguage("tg") { captureWhole("feed_held_refused_tajik", stateWith(*refused)) }
   }
 
   /** As [captureAllVariants], in a window that is high enough for a dialog that would scroll in theirs. */
@@ -128,7 +127,7 @@ class FeedScreenshotTest {
   private fun captureHeld(
     name: String,
     vararg held: Unsent,
-  ) = withLocale(Locale.ENGLISH) {
+  ) = withLanguage("en") {
     val state = stateWith(*held)
     captureAllVariants(name, assertions = { onNodeWithTag(FeedTestTags.HELD_CHANGES_DIALOG).assertIsDisplayed() }) {
       DialogOverSurface(state)
@@ -144,16 +143,16 @@ class FeedScreenshotTest {
   @Composable
   private fun DialogOverSurface(state: FeedState) = Surface(modifier = Modifier.fillMaxSize()) { HeldChangesDialog(state, dispatch = {}) }
 
-  private fun withLocale(
-    locale: Locale,
+  private fun withLanguage(
+    language: String,
     block: () -> Unit,
   ) {
-    val previous = Locale.getDefault()
-    Locale.setDefault(locale)
+    val surroundings = Surroundings()
+    surroundings.set(language)
     try {
       block()
     } finally {
-      Locale.setDefault(previous)
+      surroundings.restore()
     }
   }
 }

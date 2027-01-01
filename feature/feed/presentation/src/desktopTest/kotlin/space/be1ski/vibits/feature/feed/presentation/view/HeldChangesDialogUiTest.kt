@@ -58,6 +58,7 @@ import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
 import space.be1ski.vibits.feature.feed.presentation.entry
 import space.be1ski.vibits.feature.feed.presentation.heldDeletion
 import space.be1ski.vibits.feature.feed.presentation.heldEdit
+import space.be1ski.vibits.feature.feed.presentation.heldListDeletion
 import space.be1ski.vibits.feature.feed.presentation.heldMarks
 import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.journal.domain.SyncState
@@ -66,10 +67,6 @@ import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.unreadView
 import java.awt.datatransfer.DataFlavor
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -87,7 +84,7 @@ private const val UNKNOWN_HABIT = "No habit list has this habit any more."
 
 @OptIn(ExperimentalTestApi::class)
 class HeldChangesDialogUiTest {
-  private val systemLocale = Locale.getDefault()
+  private val surroundings = Surroundings()
   private val water = Habit("water", "Water", "#2196F3")
   private val reading = Habit("reading_id", "Reading", "#FF9800")
   private val listEdit = PutHabitList("list edit", list = "list", since = null, habits = listOf(water), base = emptyList())
@@ -103,20 +100,16 @@ class HeldChangesDialogUiTest {
   private var state by mutableStateOf(FeedState())
 
   @BeforeTest
-  fun useEnglish() = Locale.setDefault(Locale.ENGLISH)
+  fun setSurroundings() = surroundings.set(language = "en")
 
   @AfterTest
-  fun restoreLocale() = Locale.setDefault(systemLocale)
+  fun restoreSurroundings() = surroundings.restore()
 
   // ========== What an entry says ==========
 
   @Test
   fun `when a change is held then its entry reads what it was, why it is held and its buttons, in this order`() {
     val clock = """{"code": "clock", "message": "Ahead", "serverTime": "2027-01-05T08:00:00Z"}"""
-    val serverTime =
-      DateTimeFormatter
-        .ofPattern("MMM d, yyyy HH:mm", Locale.ENGLISH)
-        .format(Instant.parse("2027-01-05T08:00:00Z").atZone(ZoneId.systemDefault()))
     val marks = listOf("Habit marks for Jan 5, 2027", "Water", "old habit")
     val sendAgain = listOf("Send again", "Discard")
     listOf(
@@ -127,14 +120,18 @@ class HeldChangesDialogUiTest {
       listConflict to
         listOf("Habits config", "Water", "water", LIST_CONFLICT, "Active since Jan 3, 2027", "Reading", "reading_id", "Discard"),
       listDeletion.entry(otherList) to
-        listOf("Deleted memo", "Water", "water", LIST_CONFLICT, "Active since Jan 3, 2027", "Reading", "reading_id", "Discard"),
+        listOf("Delete: Habits config", "Water", "water", LIST_CONFLICT, "Active since Jan 3, 2027", "Reading", "reading_id", "Discard"),
       listEdit.entry(THOUGHT_DELETED) to listOf("Habits config", "Water", "water", DELETED_ELSEWHERE, "Discard"),
+      listDeletion.entry(THOUGHT_DELETED) to listOf("Delete: Habits config", "Water", "water", DELETED_ELSEWHERE, "Discard"),
       heldEdit.entry(TOO_LONG) to listOf("Oat milk", SHORTEN_TEXT, "Edit") + sendAgain,
+      heldEdit.entry("""{"code": "too_long"}""") to listOf("Oat milk", SHORTEN_TEXT, "Edit") + sendAgain,
       twoMarks.entry(TOO_LONG) to marks + SHORTEN_DAY + sendAgain,
       listEdit.entry(TOO_LONG) to listOf("Habits config", "Water", "water", notAccepted("too_long")) + sendAgain,
       heldEdit.entry(RESERVED_TEXT) to listOf("Oat milk", RESERVED, "Edit") + sendAgain,
+      heldDeletion.entry(RESERVED_TEXT) to listOf("Deleted memo", "Buy milk", RESERVED) + sendAgain,
+      heldListDeletion.entry(refusal("hidden_content")) to listOf("Delete: Habits config", HIDDEN_CONTENT) + sendAgain,
       heldDeletion.entry(refusal("hidden_content")) to listOf("Deleted memo", "Buy milk", HIDDEN_CONTENT) + sendAgain,
-      twoMarks.entry(clock) to marks + clockAhead(serverTime) + sendAgain,
+      twoMarks.entry(clock) to marks + clockAhead("Jan 5, 2027 08:00") + sendAgain,
       twoMarks.entry(refusal("clock")) to marks + notAccepted("clock") + sendAgain,
       twoMarks.entry("""{"code": "unknown_habit", "message": "None", "habits": ["old_habit"]}""") to marks + UNKNOWN_HABIT + sendAgain,
       heldEdit.entry(refusal("later_version")) to listOf("Oat milk", notAccepted("later_version")) + sendAgain,

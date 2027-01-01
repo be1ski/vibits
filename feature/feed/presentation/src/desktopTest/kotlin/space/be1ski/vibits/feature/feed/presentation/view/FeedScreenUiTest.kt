@@ -27,7 +27,6 @@ import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.thought
-import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -35,7 +34,7 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class FeedScreenUiTest {
-  private val systemLocale = Locale.getDefault()
+  private val surroundings = Surroundings()
   private val gymAndRead = habitList("2026-11-02T12:00:00Z", "gym_id" to "Gym", "read_id" to "Read")
   private val withWater = habitList("2026-11-16T12:00:00Z", "gym_id" to "Gym", "read_id" to "Read", "water_id" to "Water")
   private val gymOnTenth = day("2026-11-10", "gym_id")
@@ -50,10 +49,10 @@ class FeedScreenUiTest {
   private var demoMode = false
 
   @BeforeTest
-  fun useEnglish() = Locale.setDefault(Locale.ENGLISH)
+  fun setSurroundings() = surroundings.set(language = "en")
 
   @AfterTest
-  fun restoreLocale() = Locale.setDefault(systemLocale)
+  fun restoreSurroundings() = surroundings.restore()
 
   @Test
   fun `when a new list arrives then each card of a day shows the list valid on its day`() =

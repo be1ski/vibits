@@ -22,7 +22,6 @@ import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.Unsent
 import space.be1ski.vibits.feature.journal.domain.unreadView
-import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -30,17 +29,17 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class SyncDotUiTest {
-  private val systemLocale = Locale.getDefault()
+  private val surroundings = Surroundings()
   private val waitingEdit = heldEdit.entry(error = null)
   private val waitingMarks = heldMarks.entry(error = null)
   private val refusedEdit = heldEdit.entry(TOO_LONG)
   private var state by mutableStateOf(FeedState())
 
   @BeforeTest
-  fun useEnglish() = Locale.setDefault(Locale.ENGLISH)
+  fun setSurroundings() = surroundings.set(language = "en")
 
   @AfterTest
-  fun restoreLocale() = Locale.setDefault(systemLocale)
+  fun restoreSurroundings() = surroundings.restore()
 
   @Test
   fun `when a pass takes the changes then the dot counts what waits before it, after it and after a refusal`() =
@@ -51,7 +50,9 @@ class SyncDotUiTest {
       assertName("Syncing...", SyncState.Running, waitingEdit, waitingMarks)
       assertName("1 pending change", SyncState.Idle, waitingMarks)
       assertName("Synced", SyncState.Idle)
-      assertName("Sync failed", SyncState.Idle, refusedEdit, waitingMarks)
+      assertName("Sync failed, Changes not accepted: 1, 1 pending change", SyncState.Idle, refusedEdit, waitingMarks)
+      assertName("Sync failed, Changes not accepted: 1", SyncState.Idle, refusedEdit)
+      assertName("Sync failed, Changes not accepted: 2", SyncState.Idle, refusedEdit, heldMarks.entry(TOO_LONG))
       assertName("1 pending change", SyncState.Idle, waitingMarks)
     }
 
@@ -61,7 +62,7 @@ class SyncDotUiTest {
       setThemedContent { SyncDot(state, onClick = {}) }
 
       listOf(SyncState.NoConnection, SyncState.Key, SyncState.Storage("busy"), SyncState.OtherData, SyncState.Unreadable).forEach {
-        assertName("Sync failed", it, waitingEdit)
+        assertName("Sync failed, 1 pending change", it, waitingEdit)
         assertName("Sync failed", it)
       }
       assertName("Syncing...", SyncState.Running, refusedEdit)

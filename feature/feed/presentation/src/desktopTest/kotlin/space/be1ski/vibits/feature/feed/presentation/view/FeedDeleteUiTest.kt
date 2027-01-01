@@ -20,7 +20,6 @@ import space.be1ski.vibits.feature.feed.presentation.PostFilter
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.moment
 import space.be1ski.vibits.feature.journal.domain.test.thought
-import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -30,7 +29,7 @@ private const val QUESTION = "Delete memo?"
 
 @OptIn(ExperimentalTestApi::class)
 class FeedDeleteUiTest {
-  private val systemLocale = Locale.getDefault()
+  private val surroundings = Surroundings()
   private val thoughts = List(60) { thought("Thought $it", "2026-11-30T12:00:${(59 - it).toString().padStart(2, '0')}Z") }
   private val deleted = mutableListOf<Thought>()
 
@@ -40,10 +39,10 @@ class FeedDeleteUiTest {
   private var isTallLayout by mutableStateOf(false)
 
   @BeforeTest
-  fun useEnglish() = Locale.setDefault(Locale.ENGLISH)
+  fun setSurroundings() = surroundings.set(language = "en")
 
   @AfterTest
-  fun restoreLocale() = Locale.setDefault(systemLocale)
+  fun restoreSurroundings() = surroundings.restore()
 
   @Test
   fun `when the question is answered with Delete then the thought is deleted once and the question closes`() =

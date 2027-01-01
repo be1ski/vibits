@@ -28,6 +28,7 @@ import space.be1ski.vibits.core.strings.generated.format_pending_sync
 import space.be1ski.vibits.core.strings.generated.label_sync_failed
 import space.be1ski.vibits.core.strings.generated.label_synced
 import space.be1ski.vibits.core.strings.generated.msg_syncing
+import space.be1ski.vibits.core.strings.generated.title_refused_changes
 import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 
 private val DotSize = 10.dp
@@ -67,10 +68,16 @@ private fun pulse(): Float {
 }
 
 @Composable
-private fun lookOf(state: FeedState): Pair<Color, String> =
-  when {
+private fun lookOf(state: FeedState): Pair<Color, String> {
+  val held = state.held.size
+  val heldText = if (held > 0) "${stringResource(Res.string.title_refused_changes)}: $held" else null
+  val waitingText =
+    if (state.waiting > 0) pluralStringResource(Res.plurals.format_pending_sync, state.waiting, state.waiting) else null
+  return when {
     state.isPassRunning -> Color(GREEN) to stringResource(Res.string.msg_syncing)
-    state.hasSyncError -> Color(RED) to stringResource(Res.string.label_sync_failed)
-    state.waiting > 0 -> Color(ORANGE) to pluralStringResource(Res.plurals.format_pending_sync, state.waiting, state.waiting)
+    state.hasSyncError ->
+      Color(RED) to listOfNotNull(stringResource(Res.string.label_sync_failed), heldText, waitingText).joinToString(", ")
+    waitingText != null -> Color(ORANGE) to waitingText
     else -> Color(GREEN) to stringResource(Res.string.label_synced)
   }
+}

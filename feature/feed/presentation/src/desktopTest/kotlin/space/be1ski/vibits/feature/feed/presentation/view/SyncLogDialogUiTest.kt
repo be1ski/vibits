@@ -8,7 +8,6 @@ import androidx.compose.ui.test.performClick
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.setThemedContent
 import space.be1ski.vibits.core.utils.logging.Log
-import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -16,17 +15,17 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class SyncLogDialogUiTest {
-  private val systemLocale = Locale.getDefault()
+  private val surroundings = Surroundings()
 
   @BeforeTest
-  fun useEnglishAndAnEmptyLog() {
-    Locale.setDefault(Locale.ENGLISH)
+  fun setSurroundingsAndAnEmptyLog() {
+    surroundings.set(language = "en")
     Log.clear()
   }
 
   @AfterTest
-  fun restoreLocaleAndLog() {
-    Locale.setDefault(systemLocale)
+  fun restoreSurroundingsAndLog() {
+    surroundings.restore()
     Log.clear()
   }
 

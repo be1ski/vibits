@@ -41,6 +41,7 @@ class FeedsLookAlikeTest {
         .thenByDescending { it.isConfigPost },
     )
   private val journal = journalOf(memos)
+  private val filtersWithList = setOf(MemosFilter.ALL, MemosFilter.CONFIG)
 
   @Test
   fun `when a year is shown then both feeds look the same in both layouts, with each filter and at each place`() =
@@ -51,6 +52,7 @@ class FeedsLookAlikeTest {
 
         assertEquals(old.map { it.cards }, new.map { it.cards }, "cards with $filter")
         assertEquals(old.map { it.listCard }, new.map { it.listCard }, "places of the list with $filter")
+        assertEquals(filter in filtersWithList, old.last().listCard != null, "a list at the end with $filter")
         old.zip(new).forEachIndexed { place, (before, after) ->
           val different = before.pixels.indices.count { before.pixels[it] != after.pixels[it] }
           assertEquals(0, different, "pixels with $filter at place $place, wide: $wideLayout")
@@ -77,7 +79,7 @@ class FeedsLookAlikeTest {
     return listOf(0, cards / 2, cards - 1).map { index ->
       runOnUiThread { listState.requestScrollToItem(index) }
       waitForIdle()
-      val listCard = onAllNodes(hasText("Active since Jan 1, 2024")).fetchSemanticsNodes().singleOrNull()?.boundsInRoot
+      val listCard = onAllNodes(hasText("Active since", substring = true)).fetchSemanticsNodes().singleOrNull()?.boundsInRoot
       val picture = onRoot().captureToImage().toPixelMap()
       val pixels = picture.buffer
       listCard?.let { card ->
