@@ -43,7 +43,8 @@ class MainTest {
         assertEquals(200, answer.statusCode())
         assertTrue(""""server":"$expected","storage":"unreachable"""" in answer.body(), answer.body())
       } finally {
-        server.stop(0, 0)
+        // Without a time to wait it returns before the port is free, and the next server needs the same one.
+        server.stop(0, 5_000)
       }
     }
   }
