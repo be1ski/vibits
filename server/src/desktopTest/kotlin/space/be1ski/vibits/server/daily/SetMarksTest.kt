@@ -111,6 +111,14 @@ class SetMarksTest {
   }
 
   @Test
+  fun `when a done mark that would not read back is taken away then the command is invalid as the mark would stay`() {
+    val day = day("#habits/\u001C\n#habits/water\n")
+
+    assertRefused<ApiError.Invalid>(plan(listOf(list, day), "" to false, "water" to false))
+    assertEquals(NOTHING, plan(listOf(list, day("- [ ] #habits/\u001C\n")), "" to false))
+  }
+
+  @Test
   fun `when the day has no record then one is made with the id of the command and the time of Memos`() {
     assertEquals(
       listOf(Write.Create(COMMAND, "#habits/daily 2027-01-05\n\n#habits/water\n#habits/reading\n", null)),
