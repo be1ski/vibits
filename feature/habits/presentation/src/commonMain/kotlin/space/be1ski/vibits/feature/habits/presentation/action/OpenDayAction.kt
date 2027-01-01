@@ -14,10 +14,11 @@ import space.be1ski.vibits.feature.journal.domain.Journal
  */
 fun openDayAction(
   journal: Journal,
+  owner: String?,
   date: LocalDate,
   timeZone: TimeZone,
 ): HabitsAction.Editor.OpenEditor? =
   BuildHabitDayUseCase(journal, date, timeZone)?.let { day ->
     val listed = journal.lists.listOn(date, timeZone).toHabitConfigs()
-    HabitsAction.Editor.OpenEditor(day, config = listed.ifEmpty { day.habitStatuses.map { HabitConfig(it.tag, it.label) } })
+    HabitsAction.Editor.OpenEditor(day, config = listed.ifEmpty { day.habitStatuses.map { HabitConfig(it.tag, it.label) } }, owner)
   }

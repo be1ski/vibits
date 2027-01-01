@@ -7,7 +7,6 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
-import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PeriodContent
@@ -122,7 +121,7 @@ class PeriodStatusTest {
     val loading = memos.copy(memosRevision = 5, remoteLoadsInFlight = 1)
     val loaded = memosReducer(MemosAction.Loading.RemoteMemosLoaded(memos.memos, emptyList()), loading).state
     val calculating = HabitsState(isInitialLoading = true, lastStartedPrewarm = inputs, lastSucceededPrewarmRevision = 4)
-    val calculated = habitsReducer(HabitsAction.Cache.PrewarmSucceeded(inputs, emptyList()), calculating).state
+    val calculated = testHabitsReducer(HabitsAction.Cache.PrewarmSucceeded(inputs, emptyList()), calculating).state
 
     assertEquals(StatusLine(refreshing = true, calcFailed = false), status(memosState = loaded, habits = calculating))
     assertEquals(StatusLine(refreshing = false, calcFailed = false), status(memosState = loaded, habits = calculated))

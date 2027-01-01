@@ -8,8 +8,8 @@ import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsActivityEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffectHandler
-import space.be1ski.vibits.feature.habits.presentation.effect.HabitsMemoEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsRefreshEffectHandler
+import space.be1ski.vibits.feature.habits.presentation.effect.HabitsSendEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 
@@ -24,15 +24,10 @@ fun createHabitsFeature(
   FeatureImpl(
     name = "habits",
     initialState = initialState,
-    reducer = habitsReducer,
+    reducer = habitsReducer(dependencies.newId, dependencies.clock),
     effectHandler =
       HabitsEffectHandler(
-        memoHandler =
-          HabitsMemoEffectHandler(
-            memosRepository = dependencies.memosRepository,
-            saveDailyHabitMemo = dependencies.saveDailyHabitMemo,
-            saveHabitsConfigMemo = dependencies.saveHabitsConfigMemo,
-          ),
+        sendHandler = HabitsSendEffectHandler(dependencies.journals),
         refreshHandler =
           HabitsRefreshEffectHandler(
             onRefresh = onRefresh,

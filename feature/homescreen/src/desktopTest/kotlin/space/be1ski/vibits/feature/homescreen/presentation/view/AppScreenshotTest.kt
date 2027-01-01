@@ -53,6 +53,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.homescreen.presentation.testOwners
 import space.be1ski.vibits.feature.memos.domain.model.ExportResult
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.PostFilter
@@ -153,6 +154,7 @@ class AppScreenshotTest {
         habits = RecordingFeature(habitsState),
         settings = RecordingFeature(settingsState),
         loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+        owners = testOwners,
       )
     setContent {
       VibitsTheme(darkTheme = darkTheme, wideLayout = wideLayout) {
@@ -332,6 +334,7 @@ class AppScreenshotTest {
         habits = RecordingFeature(HabitsState()),
         settings = RecordingFeature(SettingsState()),
         loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+        owners = testOwners,
       )
     captureAllVariants(
       "app_loading",
@@ -391,6 +394,7 @@ class AppScreenshotTest {
         habits = RecordingFeature(HabitsState()),
         settings = RecordingFeature(settingsState),
         loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+        owners = testOwners,
       )
     captureAllVariants(
       name,
@@ -723,7 +727,7 @@ class AppScreenshotTest {
           showConfigDialog = true,
           editingHabits =
             allHabits.mapIndexed { i, h ->
-              EditableHabit(id = "$i", tag = h.tag, label = h.label, color = h.color)
+              EditableHabit(rowId = "$i", id = h.tag, label = h.label, color = h.color)
             },
         ),
     )
@@ -771,6 +775,14 @@ class AppScreenshotTest {
       name = "app_feed_edit_warning",
       appState = feedAppState(),
       habitsState = HabitsState(showEditConfigWarning = true),
+    )
+
+  @Test
+  fun `when a new config would take the place of the newest one then captures the line that says so`() =
+    captureAppAllVariants(
+      name = "app_feed_edit_warning_replaces_newest",
+      appState = feedAppState(),
+      habitsState = HabitsState(showEditConfigWarning = true, replacedListDate = today),
     )
 
   @Test
@@ -932,6 +944,7 @@ class AppScreenshotTest {
           habits = RecordingFeature(habitsState),
           settings = RecordingFeature(SettingsState()),
           loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+          owners = testOwners,
         )
       setContent {
         VibitsTheme(darkTheme = darkTheme, wideLayout = wideLayout) {

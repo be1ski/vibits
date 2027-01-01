@@ -11,6 +11,7 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.reducer.appReducer
+import space.be1ski.vibits.feature.homescreen.presentation.testOwners
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
@@ -65,6 +66,7 @@ class AppCoroutineScopeTest {
         habits = RecordingFeature(HabitsState()),
         settings = FeatureImpl("settings", settingsState, settingsReducer, { emptyFlow() }),
         loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+        owners = testOwners,
       )
     SwingUtilities.invokeAndWait {
       features.app.launchIn(scope)

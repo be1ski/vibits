@@ -20,7 +20,6 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.core.utils.date.currentLocalDate
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
 import space.be1ski.vibits.feature.homescreen.di.AppFakes
@@ -105,10 +104,7 @@ class ReloadOnReturnUiTest {
       val newerHabits = habits.copy(content = habits.content + "\nReading | #habits/reading")
       runOnUiThread {
         screen.features.habits.send(
-          HabitsAction.Config.OpenConfigDialog(
-            listOf(HabitConfig("exercise", "Exercise")),
-            todayConfigMemo = habits,
-          ),
+          HabitsAction.Config.OpenConfigDialog(screen.memosState.journal, owner = "online", list = null),
         )
       }
       onNode(textField).performTextReplacement("Running")

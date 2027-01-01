@@ -1,52 +1,20 @@
 package space.be1ski.vibits.feature.habits.presentation.effect
 
-import kotlinx.datetime.LocalDate
-import space.be1ski.vibits.feature.habits.domain.model.HabitTag
-import space.be1ski.vibits.feature.habits.domain.model.IsSelected
+import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.journal.domain.Journal
 
 sealed interface HabitsEffect {
-  /** A write; its answer carries [saveId] back. */
-  sealed interface Memo : HabitsEffect {
-    val saveId: Int
-  }
+  /** A change of the journal of [owner]; its answer carries [saveId] back. */
+  data class Send(
+    val command: Command,
+    val owner: String?,
+    val saveId: Int,
+  ) : HabitsEffect
 
   sealed interface Refresh : HabitsEffect
 
   sealed interface Activity : HabitsEffect
-
-  /**
-   * Sets [marks] of a day and leaves its other marks alone. A memo that would have nothing left is deleted.
-   */
-  data class SaveDailyMarks(
-    val date: LocalDate,
-    val marks: Map<HabitTag, IsSelected>,
-    override val saveId: Int,
-  ) : Memo
-
-  data class CreateMemo(
-    val content: String,
-    override val saveId: Int,
-  ) : Memo
-
-  data class UpdateMemo(
-    val openedMemo: space.be1ski.vibits.feature.memos.domain.model.Memo,
-    val content: String,
-    override val saveId: Int,
-  ) : Memo
-
-  data class DeleteMemo(
-    val memo: space.be1ski.vibits.feature.memos.domain.model.Memo,
-    override val saveId: Int,
-  ) : Memo
-
-  /** [openedMemo] is the config memo of the day when the user opened the settings, null when there was none. */
-  data class SaveConfig(
-    val content: String,
-    val openedMemo: space.be1ski.vibits.feature.memos.domain.model.Memo?,
-    override val saveId: Int,
-  ) : Memo
 
   data object RefreshMemos : Refresh
 

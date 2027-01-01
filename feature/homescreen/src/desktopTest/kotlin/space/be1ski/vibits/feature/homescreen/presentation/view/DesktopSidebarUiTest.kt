@@ -160,5 +160,5 @@ class DesktopSidebarUiTest {
   private val monday = LocalDate(2026, 12, 28)
   private val journal =
     journal(lists = listOf(habitList("2026-12-28T12:00:00Z", "gym" to "Gym")), days = listOf(day("2026-12-28", "gym")))
-  private val todayHabits = buildTodayHabits(journal, memos = emptyList(), monday, TimeZone.UTC)
+  private val todayHabits = buildTodayHabits(journal, monday, TimeZone.UTC)
 }

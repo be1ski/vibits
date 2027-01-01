@@ -13,16 +13,20 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.contract.PutHabitList
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
+import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
+import space.be1ski.vibits.feature.habits.domain.habitListOf
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
@@ -34,11 +38,17 @@ import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
+import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class HabitDialogsUiTest {
@@ -54,17 +64,19 @@ class HabitDialogsUiTest {
       day = null,
       inRange = true,
     )
-  private val configMemo = Memo("memos/config", "#habits/config\n\nGym | #habits/gym\nRead | #habits/read\n")
+  private val configMemo =
+    Memo("memos/config", "#habits/config\n\nGym | #habits/gym\nRead | #habits/read\n", createTime = Instant.parse("2026-12-20T12:00:00Z"))
+  private val list = habitListOf(configMemo)
 
-  private val openDay = HabitsAction.Editor.OpenEditor(day, habits)
+  private val openDay = HabitsAction.Editor.OpenEditor(day, habits, owner = "offline")
   private val daySave = listOf(openDay, HabitsAction.Editor.ToggleHabit("gym", true), HabitsAction.Editor.ConfirmEditor)
-  private val openList = HabitsAction.Config.OpenConfigDialog(habits, todayConfigMemo = null, existingMemo = configMemo)
+  private val openList = HabitsAction.Config.OpenConfigDialog(journal(lists = listOf(list)), owner = "offline", list)
   private val listSave =
     listOf(openList, HabitsAction.Config.SaveConfigDialog, HabitsAction.ConfigWarning.CreateNewConfigInstead)
   private val listDelete = listOf(openList, HabitsAction.ConfigDelete.RequestDeleteConfig, HabitsAction.ConfigDelete.ConfirmDeleteConfig)
   private val mark =
     listOf(
-      HabitsAction.SingleToggle.RequestSingleHabitToggle(day, "gym", "Gym", habits),
+      HabitsAction.SingleToggle.RequestSingleHabitToggle(day, "gym", "Gym", habits, owner = "offline"),
       HabitsAction.SingleToggle.ConfirmSingleHabitToggle,
     )
 
@@ -90,6 +102,7 @@ class HabitDialogsUiTest {
         "gym",
         longName,
         listOf(HabitConfig("gym", longName)),
+        owner = "offline",
       )
     realFeatures("en", height = 400) { graph ->
       graph.fakes.repository.createMemoResult = Result.failure(diskFull)
@@ -138,28 +151,95 @@ class HabitDialogsUiTest {
     realFeatures("en") { graph ->
       graph.fakes.createMemoGate = CompletableDeferred()
       send(graph, listOf(openList))
-      onNodeWithText("Gym").assert(SemanticsMatcher.expectValue(SemanticsProperties.IsEditable, true))
+      val name = hasText("Gym") and hasAnyAncestor(hasTestTag(listDialog))
+      onNode(name).assert(SemanticsMatcher.expectValue(SemanticsProperties.IsEditable, true))
 
       send(graph, listSave.drop(1))
 
-      onNodeWithText("Gym").assert(SemanticsMatcher.expectValue(SemanticsProperties.IsEditable, false))
+      onNode(name).assert(SemanticsMatcher.expectValue(SemanticsProperties.IsEditable, false))
     }
 
   @Test
   fun `when Save is clicked twice while the first save runs then one memo is written`() =
     realFeatures("en") { graph ->
-      graph.fakes.createMemoGate = CompletableDeferred()
-      send(graph, listOf(openList.copy(existingMemo = null), HabitsAction.Config.UpdateHabitLabel("habit_0", "Weights")))
+      val write = CompletableDeferred<Unit>()
+      graph.fakes.createMemoGate = write
+      send(graph, listOf(openList.copy(list = null), HabitsAction.Config.UpdateHabitLabel("habit_0", "Weights")))
 
       repeat(2) { onNodeWithText("Save").performClick() }
       waitForIdle()
+      runOnUiThread { write.complete(Unit) }
+      waitForIdle()
+      onNodeWithTag(listDialog).assertDoesNotExist()
 
       assertEquals(1, graph.fakes.enteredCreateMemoCalls)
+      assertEquals(
+        "#habits/config\n\nWeights | #habits/gym | #4CAF50\nRead | #habits/read | #4CAF50\n",
+        graph.fakes.repository.lastCreatedContent,
+      )
+      val (command, owner) = graph.journal.sent.single()
+      assertEquals("offline", owner)
+      assertEquals(listOf("gym" to "Weights", "read" to "Read"), assertIs<PutHabitList>(command).habits.map { it.id to it.label })
     }
 
   @Test
+  fun `when the account becomes known after the start then a dialog opened later names it`() =
+    unknownAccountTest { graph, answer ->
+      runOnUiThread { answer.complete(Unit) }
+      waitForIdle()
+
+      assertDialogNamesTheAccount(graph)
+    }
+
+  /** As a check of a new token does it that ends before the connection. */
+  @Test
+  fun `when the account becomes known in the settings and they are closed then a dialog opened later names it`() =
+    unknownAccountTest { graph, _ ->
+      runOnUiThread { graph.features.openSettings() }
+      waitForIdle()
+      graph.fakes.accounts.save(OnlineAccount("https://memos.example", graph.fakes.user))
+      runOnUiThread { graph.features.settings.send(SettingsAction.Dialog.Dismiss) }
+      waitForIdle()
+
+      assertDialogNamesTheAccount(graph)
+    }
+
+  /** The app in Online when its first load and its statistics are finished and the server has not said yet whose data it is. */
+  private fun unknownAccountTest(block: ComposeUiTest.(graph: TestFeaturesGraph, answer: CompletableDeferred<Unit>) -> Unit) =
+    withEnglishLocale {
+      runWideUiTest {
+        val answer = CompletableDeferred<Unit>()
+        val fakes = AppFakes(AppMode.ONLINE)
+        fakes.repository.cachedMemosResult = listOf(configMemo)
+        fakes.engine.performSyncResult = SyncResult.Success(listOf(configMemo), conflicts = emptyList())
+        fakes.accounts.clear()
+        fakes.connectionGate = answer
+        val graph = TestFeaturesGraph(fakes)
+        try {
+          setContent { VibitsTheme(wideLayout = true) { TestAppRoot(graph) } }
+          waitUntil(timeoutMillis = 10_000) {
+            graph.features.habits.state.value.lastSucceededPrewarmRevision == graph.features.memos.state.value.memosRevision
+          }
+          waitForIdle()
+          block(graph, answer)
+        } finally {
+          graph.close()
+        }
+      }
+    }
+
+  private fun ComposeUiTest.assertDialogNamesTheAccount(graph: TestFeaturesGraph) {
+    onNodeWithContentDescription("Habits config").performClick()
+    waitForIdle()
+
+    val owner = graph.features.habits.state.value.dialogOwner
+    assertEquals(graph.journal.ownerIn(AppMode.ONLINE), owner)
+    assertTrue(owner.orEmpty().contains("users/alice"), "$owner")
+  }
+
+  @Test
   fun `when the warning about an existing list is shown then it lies above the list and takes the clicks`() =
-    shownState(HabitsState(showConfigDialog = true, showEditConfigWarning = true, editingConfigMemo = configMemo)) { recorded ->
+    shownState(HabitsState(showConfigDialog = true, showEditConfigWarning = true, openedList = list)) { recorded ->
       onNodeWithTag(listDialog).assertExists()
       val inWarning = hasAnyAncestor(hasTestTag(StatsTestTags.EDIT_CONFIG_WARNING_DIALOG))
 
@@ -175,6 +255,16 @@ class HabitDialogsUiTest {
         ),
         recorded().filter { it is HabitsAction.ConfigWarning || it is HabitsAction.Config },
       )
+    }
+
+  @Test
+  fun `when the details do not fit into a low window then the line about the newest list is still visible`() =
+    shownState(HabitsState(showEditConfigWarning = true, replacedListDate = monday), height = 330) {
+      val inWarning = hasAnyAncestor(hasTestTag(StatsTestTags.EDIT_CONFIG_WARNING_DIALOG))
+      onNode(hasText("Details") and inWarning).performClick()
+
+      val line = onNodeWithText("The newest config is from Dec 28, 2026: this one replaces it.").fetchSemanticsNode()
+      assertEquals(line.size.height.toFloat(), line.boundsInRoot.height, "the visible height of the line")
     }
 
   /** Each of [dialogs] shows the line of the language after its actions, over a repository that can neither create nor delete. */
@@ -230,7 +320,7 @@ class HabitDialogsUiTest {
     block: ComposeUiTest.(TestFeaturesGraph) -> Unit,
   ) = withLocale(language) {
     runDesktopComposeUiTest(width = 900, height = height) {
-      val graph = TestFeaturesGraph(AppFakes(AppMode.OFFLINE))
+      val graph = TestFeaturesGraph(AppFakes(AppMode.OFFLINE).apply { repository.cachedMemosResult = listOf(configMemo) })
       try {
         setContent { VibitsTheme(wideLayout = true) { TestAppRoot(graph) } }
         waitForIdle()
@@ -244,9 +334,10 @@ class HabitDialogsUiTest {
   private fun shownState(
     habitsState: HabitsState,
     screen: Screen = Screen.HABITS,
+    height: Int = 700,
     block: ComposeUiTest.(recorded: () -> List<HabitsAction>) -> Unit,
   ) = withEnglishLocale {
-    runWideUiTest {
+    runDesktopComposeUiTest(width = 900, height = height) {
       val appState = AppState(appMode = AppMode.OFFLINE, selectedScreen = screen, periodStartDate = monday)
       val features = testFeatures(appState, MemosState(initialDataLoaded = true), habitsState)
       setVibitsAppForTest(features, today = { monday }, clock = { monday }, wideLayout = true)

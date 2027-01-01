@@ -121,7 +121,7 @@ internal fun StatsInfoCard(
     primaryText = stringResource(Res.string.format_habits_progress, today.count, today.totalHabits),
     actions = {
       IconButton(
-        onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(derived.currentHabitsConfig, state.todayConfigMemo)) },
+        onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(state.journal, state.owner, list = null)) },
         modifier = Modifier.size(36.dp),
       ) {
         Icon(
@@ -155,7 +155,7 @@ internal fun StatsHabitsEmptyState(
         stringResource(Res.string.hint_add_habits_config),
         style = MaterialTheme.typography.bodySmall,
       )
-      Button(onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(emptyList(), state.todayConfigMemo)) }) {
+      Button(onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(state.journal, state.owner, list = null)) }) {
         Text(stringResource(Res.string.action_configure_habits))
       }
     }
@@ -520,7 +520,7 @@ internal fun StatsMainChart(
 }
 
 private fun StatsScreenDerivedState.openDayAction(date: LocalDate): HabitsAction.Editor.OpenEditor? =
-  openDayAction(state.journal, date, timeZone)
+  openDayAction(state.journal, state.owner, date, timeZone)
 
 @Composable
 private fun rememberOnDaySelected(
@@ -549,10 +549,10 @@ private fun StatsMainChartMatrix(
   dispatch: (HabitsAction) -> Unit,
 ) {
   val onHabitClick =
-    remember(dispatch, derived.state.journal, derived.timeZone) {
+    remember(dispatch, derived.state.journal, derived.state.owner, derived.timeZone) {
       { date: LocalDate, habit: HabitConfig ->
-        derived.openDayAction(date)?.let { (day, config) ->
-          dispatch(HabitsAction.SingleToggle.RequestSingleHabitToggle(day, habit.tag, habit.label, config))
+        derived.openDayAction(date)?.let { (day, config, owner) ->
+          dispatch(HabitsAction.SingleToggle.RequestSingleHabitToggle(day, habit.tag, habit.label, config, owner))
         }
         Unit
       }
@@ -592,7 +592,7 @@ private fun StatsMainChartGrid(
   val onClearSelection = remember(dispatch) { { dispatch(HabitsAction.Selection.ClearSelection) } }
   val selectedDay = if (habitsState.activeSelectionId == "main") derived.selectedDay else null
   val openSelectedDay =
-    remember(selectedDay?.date, state.journal, derived.timeZone) { selectedDay?.let { derived.openDayAction(it.date) } }
+    remember(selectedDay?.date, state.journal, state.owner, derived.timeZone) { selectedDay?.let { derived.openDayAction(it.date) } }
   val chartScrollState = rememberScrollState()
   val showTimeline = state.range is ActivityRange.Quarter || state.range is ActivityRange.Year
   val useCalendarLayout = state.range is ActivityRange.Month

@@ -7,21 +7,23 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import space.be1ski.vibits.feature.habits.di.HabitsDependencies
+import space.be1ski.vibits.contract.Mark
+import space.be1ski.vibits.contract.SetMarks
+import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
 import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
-import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
+import space.be1ski.vibits.feature.homescreen.di.RecordingBridge
+import space.be1ski.vibits.feature.homescreen.di.bridgeTo
+import space.be1ski.vibits.feature.homescreen.di.habitsOver
 import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
+import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
 import space.be1ski.vibits.feature.sync.data.LocalWrites
 import space.be1ski.vibits.feature.sync.data.OfflineFirstMemosRepository
 import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
@@ -69,6 +71,10 @@ class DayEditorSavesTest {
 
       assertEquals("#habits/daily 2026-12-30\n\n#habits/gym\n#habits/read\n", repository.getCachedMemos().single().content)
       assertEquals(listOf(mapOf("#habits/gym" to true)), fakeQueue.operations.map { it.dayMarks()?.marks })
+      assertEquals(
+        listOf(false, true).mapIndexed { index, done -> SetMarks("id ${index + 1}", date, listOf(Mark("gym", done))) to "online" },
+        journal.sent.toList(),
+      )
       assertNull(editor.state.value.editorDay)
     }
 
@@ -102,17 +108,9 @@ class DayEditorSavesTest {
       }
     private val stored = Memo(name = "memos/day", content = dayText, createTime = december, updateTime = december)
     val repository = OfflineFirstMemosRepository(FakeMemoCache(listOf(stored)), queue, LocalWrites(transaction))
-    private val otherMemos = FakeMemosRepository()
-    val editor =
-      createHabitsFeature(
-        HabitsDependencies(
-          memosRepository = otherMemos,
-          buildActivityDataUseCase = BuildActivityDataUseCase(BuildDayDataUseCase()),
-          saveDailyHabitMemo = SaveDailyHabitMemoUseCase(otherMemos, repository::queueMarks),
-          saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(otherMemos),
-        ),
-        onRefresh = {},
-      ).also { it.launchIn(scope.backgroundScope) }
+    private val bridge = bridgeTo(FakeMemosRepository(), repository::queueMarks, FakeAppModeRepository(AppMode.ONLINE))
+    val journal = RecordingBridge(bridge)
+    val editor = createHabitsFeature(habitsOver(journal), onRefresh = {}).also { it.launchIn(scope.backgroundScope) }
 
     init {
       open(listOf(stored))
@@ -121,7 +119,7 @@ class DayEditorSavesTest {
     suspend fun open() = open(repository.getCachedMemos())
 
     private fun open(memos: List<Memo>) =
-      editor.send(assertNotNull(openDayAction(journalOf(memos).copy(lists = lists), date, TimeZone.UTC)))
+      editor.send(assertNotNull(openDayAction(journalOf(memos).copy(lists = lists), bridge.ownerIn(AppMode.ONLINE), date, TimeZone.UTC)))
 
     fun clickAndSave(isSelected: Boolean) {
       editor.send(HabitsAction.Editor.ToggleHabit("gym", isSelected))
