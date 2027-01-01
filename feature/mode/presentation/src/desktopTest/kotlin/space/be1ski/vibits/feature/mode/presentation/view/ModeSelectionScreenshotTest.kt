@@ -60,6 +60,16 @@ class ModeSelectionScreenshotTest {
     }
 
   @Test
+  fun `when the offline data of an old version was saved then captures its button and the path`() =
+    captureAllVariants(
+      "mode_selection_old_data",
+      assertions = { onNodeWithTag(ModeSelectionTestTags.OLD_DATA_BUTTON).assertIsDisplayed() },
+    ) {
+      val path = "/Users/alice/Documents/Vibits/vibits_old_2026-12-31T10-00-00.json"
+      ModeSelectionScreen(createFeature(ModeSelectionState(hasOldData = true, oldDataFile = path)))
+    }
+
+  @Test
   fun `when quick online dialog shown then captures dialog`() =
     captureAllVariants(
       "mode_selection_quick_online_dialog",

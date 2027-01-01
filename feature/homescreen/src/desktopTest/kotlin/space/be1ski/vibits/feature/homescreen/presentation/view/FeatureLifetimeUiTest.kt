@@ -439,6 +439,25 @@ class FeatureLifetimeUiTest {
     }
 
   @Test
+  fun `when a mode was chosen and only the settings are reset then the old offline data is offered again`() =
+    lifetimeTest(AppMode.NOT_SELECTED, account = Credentials(baseUrl = "", token = "")) { screen ->
+      screen.fakes.oldOfflineData.look = { true }
+      recreate(screen)
+      onNodeWithTag(ModeSelectionTestTags.OLD_DATA_BUTTON).assertIsDisplayed()
+      chooseMode(screen, AppMode.OFFLINE)
+      onNodeWithTag(ModeSelectionTestTags.OLD_DATA_BUTTON).assertDoesNotExist()
+
+      runOnUiThread {
+        screen.features.settings.send(SettingsAction.Reset.RequestReset)
+        screen.features.settings.send(SettingsAction.Reset.ConfirmReset(everything = false))
+      }
+      waitForIdle()
+
+      assertEquals(1, screen.graph.resetAppCalls)
+      onNodeWithTag(ModeSelectionTestTags.OLD_DATA_BUTTON).assertIsDisplayed()
+    }
+
+  @Test
   fun `when a reset leaves something behind then the mode screen says so and the next one takes it`() =
     lifetimeTest(AppMode.OFFLINE) { screen ->
       screen.fakes.memoStorage.clearAllFailure = IllegalStateException("disk full")

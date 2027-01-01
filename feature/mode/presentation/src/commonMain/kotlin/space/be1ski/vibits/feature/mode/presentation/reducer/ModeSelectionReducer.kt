@@ -12,14 +12,14 @@ val modeSelectionReducer: Reducer<ModeSelectionAction, ModeSelectionState, Comma
   { action, state ->
     when {
       !state.accepts(action) -> ignoringReducer(action, state)
-      state.isBusy || action is ModeSelectionAction.Connection -> groupReducer(action, state)
+      state.isBusy || action is ModeSelectionAction.Connection || action is ModeSelectionAction.OldData -> groupReducer(action, state)
       // The user goes on without an answer to the question.
       else -> groupReducer(action, state.withoutConnection())
     }
   }
 
 /**
- * One check, connect step or save of a mode at a time: a result counts only while its work runs, and nothing else starts until then.
+ * One check, connect step or save at a time: a result counts only while its work runs, and nothing else starts until then.
  * A check can be cancelled. Its request may go on in the background, but only the newest check can bring a result.
  */
 private fun ModeSelectionState.accepts(action: ModeSelectionAction): Boolean =
@@ -28,9 +28,9 @@ private fun ModeSelectionState.accepts(action: ModeSelectionAction): Boolean =
     is ModeSelectionAction.Input,
     -> true
 
-    is ModeSelectionAction.Validation.Succeeded -> isValidating && action.validationId == validationId
+    is ModeSelectionAction.Validation.Succeeded -> waitsFor(action.validationId)
 
-    is ModeSelectionAction.Validation.Failed -> isValidating && action.validationId == validationId
+    is ModeSelectionAction.Validation.Failed -> waitsFor(action.validationId)
 
     is ModeSelectionAction.Connection.Connected,
     is ModeSelectionAction.Connection.OtherDataFound,
@@ -56,6 +56,21 @@ private fun ModeSelectionState.accepts(action: ModeSelectionAction): Boolean =
     is ModeSelectionAction.Dialog.Show,
     is ModeSelectionAction.Selection.SelectMode,
     -> !isBusy
+
+    is ModeSelectionAction.OldData -> acceptsOldData(action)
+  }
+
+private fun ModeSelectionState.waitsFor(check: Int): Boolean = isValidating && check == validationId
+
+private fun ModeSelectionState.acceptsOldData(action: ModeSelectionAction.OldData): Boolean =
+  when (action) {
+    is ModeSelectionAction.OldData.Found -> true
+
+    is ModeSelectionAction.OldData.Save -> hasOldData && !isBusy
+
+    is ModeSelectionAction.OldData.Saved,
+    is ModeSelectionAction.OldData.SaveFailed,
+    -> isSavingOldData
   }
 
 private val ignoringReducer: Reducer<ModeSelectionAction, ModeSelectionState, Command, Notification> =
@@ -70,5 +85,6 @@ private val groupReducer: Reducer<ModeSelectionAction, ModeSelectionState, Comma
       is ModeSelectionAction.Validation -> validationReducer(action, state)
       is ModeSelectionAction.Connection -> connectionReducer(action, state)
       is ModeSelectionAction.Selection -> selectionReducer(action, state)
+      is ModeSelectionAction.OldData -> oldDataReducer(action, state)
     }
   }

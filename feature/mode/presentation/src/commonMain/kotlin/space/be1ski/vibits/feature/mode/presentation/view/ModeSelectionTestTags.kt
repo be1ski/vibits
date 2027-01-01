@@ -7,6 +7,7 @@ object ModeSelectionTestTags {
   const val ONLINE_BUTTON = "mode_online_button"
   const val OFFLINE_BUTTON = "mode_offline_button"
   const val DEMO_BUTTON = "mode_demo_button"
+  const val OLD_DATA_BUTTON = "mode_old_data_button"
   const val QUICK_ONLINE_DIALOG = "mode_quick_online_dialog"
   const val CREDENTIALS_DIALOG = "mode_credentials_dialog"
 }

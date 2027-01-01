@@ -30,7 +30,12 @@ fun createModeSelectionFeature(
           ModeSelectionModeEffectHandler(
             saveAppMode = dependencies.saveAppMode,
           ),
+        oldDataHandler = dependencies.oldDataHandler,
       ),
-    // The offer of a pair that a reset has left would cover what the screen says about that reset.
-    initialCommands = if (initialState.isResetFailed) emptyList() else listOf(ModeSelectionEffect.Command.InitializeFromLocalConfig),
+    initialCommands =
+      listOfNotNull(
+        ModeSelectionEffect.Command.LookForOldData,
+        // The offer of a pair that a reset has left would cover what the screen says about that reset.
+        ModeSelectionEffect.Command.InitializeFromLocalConfig.takeIf { !initialState.isResetFailed },
+      ),
   )

@@ -79,4 +79,17 @@ sealed interface ModeSelectionAction : Action {
       val mode: AppMode,
     ) : Selection
   }
+
+  /** The offline data of versions up to 1.9.0, which the screen hands out as a file. */
+  sealed interface OldData : ModeSelectionAction {
+    data object Found : OldData
+
+    data object Save : OldData
+
+    data class Saved(
+      val file: String,
+    ) : OldData
+
+    data object SaveFailed : OldData
+  }
 }

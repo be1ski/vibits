@@ -112,6 +112,10 @@ fun ModeSelectionScreen(
       } else {
         MobileModeSelection(unsavedMode = state.unsavedMode, dispatch = dispatch)
       }
+      if (state.hasOldData) {
+        Spacer(modifier = Modifier.height(Indent.m))
+        OldDataButton(state = state, onClick = { dispatch(ModeSelectionAction.OldData.Save) })
+      }
     }
   }
 
