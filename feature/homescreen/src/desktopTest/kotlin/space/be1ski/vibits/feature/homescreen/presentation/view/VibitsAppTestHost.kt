@@ -15,6 +15,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.atStartOfDayIn
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.app.AppDetails
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -24,7 +27,6 @@ import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.feature.changelog.domain.test.FakeChangelogRepository
 import space.be1ski.vibits.feature.changelog.domain.test.FakeLastSeenVersionStore
 import space.be1ski.vibits.feature.changelog.domain.usecase.GetChangelogUseCase
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -35,7 +37,9 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
+import space.be1ski.vibits.feature.homescreen.presentation.noon
 import space.be1ski.vibits.feature.homescreen.presentation.testOwners
+import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.memos.domain.model.ExportResult
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
@@ -149,10 +153,40 @@ fun ComposeUiTest.setVibitsAppForTest(
   setContent { VibitsAppForTest(features, today(), clock, wideLayout) }
 }
 
-/** Opens the period of [tab] around [periodStartDate] with its statistics already calculated from [memos]. */
+/** In the zone of the device, in which the screens tell the date. */
+internal fun noon(date: String): String = noon(date, TimeZoneContext.System.currentTimeZone())
+
+/** The feed after a read of [journal] in [mode]. */
+fun loadedFeed(
+  journal: Journal,
+  mode: AppMode,
+): MemosState =
+  MemosState(
+    memos = memosOf(journal),
+    initialDataLoaded = true,
+    isOfflineMode = mode == AppMode.OFFLINE || mode == AppMode.DEMO,
+  )
+
+/** The inverse of `journalOf`, the newest first. */
+private fun memosOf(journal: Journal): List<Memo> {
+  val lists =
+    journal.lists.map { list ->
+      val habits = list.habits.joinToString("") { "${it.label} | #habits/${it.id} | ${it.color}\n" }
+      Memo("memos/${list.id}", "#habits/config\n\n$habits", createTime = list.since.instant)
+    }
+  val days =
+    journal.days.map { day ->
+      val marks = day.marks.joinToString("") { if (it.done) "#habits/${it.habit}\n" else "- [ ] #habits/${it.habit}\n" }
+      Memo("memos/${day.date}", "#habits/daily ${day.date}\n\n$marks", createTime = day.date.atStartOfDayIn(TimeZone.UTC))
+    }
+  val thoughts = journal.thoughts.map { Memo("memos/${it.id}", it.text, createTime = it.writtenAt.instant) }
+  return (lists + days + thoughts).sortedByDescending { it.createTime }
+}
+
+/** Opens the period of [tab] around [periodStartDate] with its statistics already calculated from [journal]. */
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.startStatistics(
-  memos: List<Memo>,
+  journal: Journal,
   today: LocalDate,
   tab: TimeRangeTab,
   periodStartDate: LocalDate,
@@ -169,9 +203,9 @@ fun ComposeUiTest.startStatistics(
       periodStartDate = periodStartDate,
     )
   val range = activityRangeForAppState(appState, today)
-  val calculate = CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(journalOf(memos), today)
+  val calculate = CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(journal, today)
   val cache = ActivityMode.entries.associate { mode -> ActivityCacheKey(range, mode, AppMode.DEMO) to calculate(range, mode) }
-  val features = testFeatures(appState, MemosState(memos = memos, initialDataLoaded = true), HabitsState(activityDataCache = cache))
+  val features = testFeatures(appState, loadedFeed(journal, AppMode.DEMO), HabitsState(activityDataCache = cache))
   setContent {
     CompositionLocalProvider(LocalDensity provides density) {
       VibitsAppForTest(features, today = today, clock = { today }, wideLayout = wideLayout)

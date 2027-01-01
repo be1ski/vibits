@@ -18,7 +18,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
@@ -27,9 +26,10 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
-import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,19 +42,19 @@ class DateChangeUiTest {
 
   @Test
   fun `when the date moves from sunday to monday on an empty account then the period stays`() =
-    assertPeriodStays(memos = emptyList(), periodStartDate = sunday, from = sunday, to = monday)
+    assertPeriodStays(records = journal(), periodStartDate = sunday, from = sunday, to = monday)
 
   @Test
   fun `when the date moves from sunday to monday with records then the period stays`() =
-    assertPeriodStays(memos = records(LocalDate(2026, 11, 2)), periodStartDate = sunday, from = sunday, to = monday)
+    assertPeriodStays(records = records(LocalDate(2026, 11, 2)), periodStartDate = sunday, from = sunday, to = monday)
 
   @Test
   fun `when the date moves from monday to tuesday then the period stays`() =
-    assertPeriodStays(memos = emptyList(), periodStartDate = monday, from = monday, to = LocalDate(2026, 12, 1))
+    assertPeriodStays(records = journal(), periodStartDate = monday, from = monday, to = LocalDate(2026, 12, 1))
 
   @Test
   fun `when the date jumps three weeks then the period stays`() =
-    assertPeriodStays(memos = emptyList(), periodStartDate = sunday, from = sunday, to = LocalDate(2026, 12, 20)) {
+    assertPeriodStays(records = journal(), periodStartDate = sunday, from = sunday, to = LocalDate(2026, 12, 20)) {
       onNodeWithContentDescription("Next").assertIsEnabled()
     }
 
@@ -109,7 +109,7 @@ class DateChangeUiTest {
   fun `when today is in another year than the system clock then the week label follows today`() =
     inBothLayouts { wideLayout ->
       val today = LocalDate(2099, 6, 17)
-      startApp(emptyList(), periodStartDate = today, { today }, wideLayout)
+      startApp(journal(), periodStartDate = today, { today }, wideLayout)
 
       val label = periodLabel()
       assertTrue("2099" !in label, label)
@@ -118,14 +118,9 @@ class DateChangeUiTest {
   @Test
   fun `when a daily memo has a typo in the year then the way back ends at the week of the first written memo`() =
     inBothLayouts { wideLayout ->
-      val typo =
-        noonMemo(
-          "memos/3",
-          "#habits/daily 0226-11-25\n\n#habits/exercise",
-          LocalDate(2026, 11, 25),
-          TimeZoneContext.System.currentTimeZone(),
-        )
-      startApp(records(LocalDate(2026, 11, 9)) + typo, periodStartDate = LocalDate(2026, 11, 9), { sunday }, wideLayout)
+      val records = records(LocalDate(2026, 11, 9))
+      val typo = day("0226-11-25", "exercise")
+      startApp(records.copy(days = listOf(typo) + records.days), periodStartDate = LocalDate(2026, 11, 9), { sunday }, wideLayout)
 
       onNodeWithContentDescription("Previous").assertIsNotEnabled()
     }
@@ -144,7 +139,7 @@ class DateChangeUiTest {
   @Test
   fun `when the app is reopened on a past week then the current week is shown without a range change`() =
     inBothLayouts { wideLayout ->
-      val memosState = MemosState(memos = records(LocalDate(2026, 11, 2)), initialDataLoaded = true)
+      val memosState = loadedFeed(records(LocalDate(2026, 11, 2)), AppMode.OFFLINE)
       var features by mutableStateOf(testFeatures(appState(LocalDate(2026, 11, 9)), memosState, HabitsState()))
       var registry by mutableStateOf(SaveableStateRegistry(restoredValues = null, canBeSaved = { true }))
       var opened by mutableStateOf(true)
@@ -169,14 +164,14 @@ class DateChangeUiTest {
     }
 
   private fun assertPeriodStays(
-    memos: List<Memo>,
+    records: Journal,
     periodStartDate: LocalDate,
     from: LocalDate,
     to: LocalDate,
     afterChange: ComposeUiTest.() -> Unit = {},
   ) = inBothLayouts { wideLayout ->
     var today by mutableStateOf(from)
-    val features = startApp(memos, periodStartDate, { today }, wideLayout)
+    val features = startApp(records, periodStartDate, { today }, wideLayout)
     val label = periodLabel()
 
     today = to
@@ -188,7 +183,7 @@ class DateChangeUiTest {
   }
 
   private fun ComposeUiTest.startApp(
-    memos: List<Memo>,
+    records: Journal,
     periodStartDate: LocalDate,
     today: () -> LocalDate,
     wideLayout: Boolean,
@@ -196,7 +191,7 @@ class DateChangeUiTest {
     val features =
       testFeatures(
         appState = appState(periodStartDate),
-        memosState = MemosState(memos = memos, initialDataLoaded = true),
+        memosState = loadedFeed(records, AppMode.OFFLINE),
         habitsState = HabitsState(),
       )
     setVibitsAppForTest(features, today = today, clock = today, wideLayout = wideLayout)
@@ -212,13 +207,11 @@ class DateChangeUiTest {
       periodStartDate = periodStartDate,
     )
 
-  private fun records(from: LocalDate): List<Memo> {
-    val timeZone = TimeZoneContext.System.currentTimeZone()
-    return listOf(
-      noonMemo("memos/1", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", from, timeZone),
-      noonMemo("memos/2", "#habits/daily $from\n\n#habits/exercise", from, timeZone),
+  private fun records(from: LocalDate): Journal =
+    journal(
+      lists = listOf(habitList(noon("$from"), "exercise" to "Exercise", id = "1")),
+      days = listOf(day("$from", "exercise")),
     )
-  }
 
   private fun ComposeUiTest.periodLabel(): String =
     onNodeWithTag(AppShellTestTags.PERIOD_LABEL).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()

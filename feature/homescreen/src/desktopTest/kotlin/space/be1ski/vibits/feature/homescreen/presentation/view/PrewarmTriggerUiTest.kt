@@ -22,11 +22,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.contract.Habit
+import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
@@ -38,14 +39,14 @@ import space.be1ski.vibits.feature.homescreen.di.habitsOver
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
-import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
 import space.be1ski.vibits.feature.homescreen.presentation.testHabitsReducer
 import space.be1ski.vibits.feature.homescreen.presentation.testOwners
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.moment
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
@@ -67,11 +68,7 @@ class PrewarmTriggerUiTest {
       periodStartDate = sunday,
     )
   private val memosState =
-    MemosState(
-      memos = listOf(Memo(name = "memos/1", content = "#habits/daily 2026-11-29\n\n#habits/exercise")),
-      initialDataLoaded = true,
-      memosRevision = 3,
-    )
+    loadedFeed(journal(days = listOf(day("2026-11-29", "exercise"))), AppMode.OFFLINE).copy(memosRevision = 3)
   private val inputsA = PrewarmInputs(memosRevision = 3, appMode = AppMode.OFFLINE, today = sunday)
   private val inputsB = inputsA.copy(today = monday)
   private val running = HabitsState(isInitialLoading = true, lastStartedPrewarm = inputsA)
@@ -149,7 +146,7 @@ class PrewarmTriggerUiTest {
     runCompactUiTest {
       val features = startShell(running) { sunday }
 
-      (features.memos as RecordingFeature).setState(MemosState(initialDataLoaded = true, memosRevision = 4))
+      (features.memos as RecordingFeature).setState(loadedFeed(journal(), AppMode.OFFLINE).copy(memosRevision = 4))
       waitForIdle()
       (features.habits as RecordingFeature).setState(finished)
       waitForIdle()
@@ -184,7 +181,7 @@ class PrewarmTriggerUiTest {
   private fun assertOnePrewarmAfterAnswer(waiting: HabitsState) =
     runCompactUiTest {
       val features = startShell(waiting) { sunday }
-      val saved = Memo(name = "memos/1", content = "#habits/daily 2026-11-29\n\n#habits/exercise\n#habits/water")
+      val saved = journal(days = listOf(day("2026-11-29", "exercise", "water")))
       onAllNodesWithTag(StatsTestTags.SINGLE_TOGGLE_DIALOG).assertCountEquals(if (waiting.isSaving) 1 else 0)
 
       (features.habits as RecordingFeature).setState(testHabitsReducer(HabitsAction.Response.Saved(saveId = 1), waiting).state)
@@ -194,12 +191,12 @@ class PrewarmTriggerUiTest {
       assertEquals(emptyList(), features.prewarmRequests())
 
       (features.memos as RecordingFeature).setState(
-        memosState.copy(memos = listOf(saved), journal = journalOf(listOf(saved)), memosRevision = 4),
+        loadedFeed(saved, AppMode.OFFLINE).copy(memosRevision = 4),
       )
       waitForIdle()
 
       assertEquals(
-        listOf(HabitsAction.Cache.RequestPrewarmAllRanges(journalOf(listOf(saved)), inputsA.copy(memosRevision = 4))),
+        listOf(HabitsAction.Cache.RequestPrewarmAllRanges(saved, inputsA.copy(memosRevision = 4))),
         features.prewarmRequests(),
       )
     }
@@ -210,9 +207,10 @@ class PrewarmTriggerUiTest {
       val features = startShell(finished) { sunday }
       val memos = features.memos as RecordingFeature
       val habits = features.habits as RecordingFeature
-      val saved = listOf(Memo(name = "memos/1", content = "#habits/daily 2026-11-29\n\n#habits/exercise\n#habits/water"))
+      val saved = loadedFeed(journal(days = listOf(day("2026-11-29", "exercise", "water"))), AppMode.ONLINE).memos
+      val online = memosState.copy(isOfflineMode = false, isSyncing = true)
 
-      memos.setState(memosReducer(MemosAction.Loading.MemosLoaded(saved), memosState).state)
+      memos.setState(memosReducer(MemosAction.Loading.MemosLoaded(saved), online).state)
       waitForIdle()
       val request = features.prewarmRequests().single()
       val started = testHabitsReducer(request, finished).state
@@ -220,6 +218,7 @@ class PrewarmTriggerUiTest {
       waitForIdle()
       memos.setState(memosReducer(MemosAction.Sync.SyncCompleted(saved, emptyList()), memos.state.value).state)
       waitForIdle()
+      assertFalse(memos.state.value.isSyncing)
 
       assertEquals(listOf(request), features.prewarmRequests())
     }
@@ -228,20 +227,21 @@ class PrewarmTriggerUiTest {
   fun `when a mark is saved by the real habits feature then the matrix shows it`() =
     withEnglishLocale {
       runCompactUiTest {
-        val config = noonUtcMemo("memos/1", "#habits/config\n\nExercise | #habits/exercise | #FF00FF", LocalDate(2026, 11, 2))
-        val saved = noonUtcMemo("memos/2", "#habits/daily 2026-11-29\n\n#habits/exercise", sunday)
+        val list = HabitList("1", moment("2026-11-02T12:00:00Z"), listOf(Habit("exercise", "Exercise", "#FF00FF")))
+        val before = loadedFeed(journal(lists = listOf(list)), AppMode.OFFLINE).copy(memosRevision = 1)
+        val savedJournal = journal(lists = listOf(list), days = listOf(day("2026-11-29", "exercise")))
+        val after = loadedFeed(savedJournal, AppMode.OFFLINE).copy(memosRevision = 2)
         val repository =
           FakeMemosRepository().apply {
-            cachedMemosResult = listOf(config)
-            createMemoResult = Result.success(saved)
+            cachedMemosResult = before.memos
+            createMemoResult = Result.success(after.memos.single { it.name == "memos/2026-11-29" })
           }
-        val before = MemosState(memos = listOf(config), initialDataLoaded = true, memosRevision = 1)
         val features = testFeatures(appState, before, HabitsState())
         val memos = features.memos as RecordingFeature
         val habits =
           createHabitsFeature(
             habitsOver(bridgeTo(repository)),
-            onRefresh = { memos.setState(MemosState(memos = listOf(config, saved), initialDataLoaded = true, memosRevision = 2)) },
+            onRefresh = { memos.setState(after) },
           )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         habits.launchIn(scope)
