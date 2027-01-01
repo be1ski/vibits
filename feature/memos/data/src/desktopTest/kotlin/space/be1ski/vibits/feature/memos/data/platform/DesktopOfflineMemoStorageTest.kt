@@ -381,12 +381,12 @@ private fun withEnvironment(
   environment: String,
   block: () -> Unit,
 ) {
-  val original = System.getProperty("memos.env")
-  System.setProperty("memos.env", environment)
+  val original = System.getProperty("vibits.env")
+  System.setProperty("vibits.env", environment)
   try {
     block()
   } finally {
-    if (original == null) System.clearProperty("memos.env") else System.setProperty("memos.env", original)
+    if (original == null) System.clearProperty("vibits.env") else System.setProperty("vibits.env", original)
   }
 }
 
@@ -408,13 +408,13 @@ private fun fileKey(path: Path): Any? = Files.readAttributes(path, BasicFileAttr
 private fun withTemporaryHome(block: (File) -> Unit) {
   val originalHome = System.getProperty("user.home")
   val home = createTempDirectory("vibits-offline-storage").toFile()
-  val originalEnvironment = System.clearProperty("memos.env")
+  val originalEnvironment = System.clearProperty("vibits.env")
   System.setProperty("user.home", home.path)
   try {
     block(home)
   } finally {
     System.setProperty("user.home", originalHome)
-    if (originalEnvironment != null) System.setProperty("memos.env", originalEnvironment)
+    if (originalEnvironment != null) System.setProperty("vibits.env", originalEnvironment)
     home.deleteRecursively()
   }
 }

@@ -1,22 +1,17 @@
 package space.be1ski.vibits.feature.auth.data.platform
 
 import kotlinx.browser.localStorage
-import space.be1ski.vibits.feature.auth.data.LocalCredentials
+import space.be1ski.vibits.feature.auth.data.internal.CredentialsStoreImpl
+import space.be1ski.vibits.feature.auth.data.internal.StoredValue
 
-private const val KEY_BASE_URL = "vibits_base_url"
-private const val KEY_TOKEN = "vibits_token"
+private const val KEY_CONNECTION = "vibits.connection"
 
-internal class WasmCredentialsStore : CredentialsStore {
-  override fun load(): LocalCredentials {
-    val baseUrl = localStorage.getItem(KEY_BASE_URL)?.trim() ?: ""
-    val token = localStorage.getItem(KEY_TOKEN)?.trim() ?: ""
-    return LocalCredentials(baseUrl = baseUrl, token = token)
-  }
+private class WasmConnectionValue : StoredValue {
+  override fun read(): String? = localStorage.getItem(KEY_CONNECTION)
 
-  override fun save(credentials: LocalCredentials) {
-    localStorage.setItem(KEY_BASE_URL, credentials.baseUrl)
-    localStorage.setItem(KEY_TOKEN, credentials.token)
+  override fun write(value: String?) {
+    if (value == null) localStorage.removeItem(KEY_CONNECTION) else localStorage.setItem(KEY_CONNECTION, value)
   }
 }
 
-actual fun createCredentialsStore(): CredentialsStore = WasmCredentialsStore()
+actual fun createCredentialsStore(): CredentialsStore = CredentialsStoreImpl(WasmConnectionValue())

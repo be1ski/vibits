@@ -7,7 +7,7 @@ import space.be1ski.vibits.core.platform.app.AndroidContextHolder
 actual fun createKeyValueStore(): KeyValueStore = AndroidKeyValueStore()
 
 class AndroidKeyValueStore : KeyValueStore {
-  private val prefsName = "memos_prefs"
+  private val prefsName = "vibits_prefs"
 
   override fun getString(
     key: String,

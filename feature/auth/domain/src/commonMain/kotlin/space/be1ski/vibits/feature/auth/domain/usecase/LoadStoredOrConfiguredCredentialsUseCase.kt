@@ -8,8 +8,8 @@ import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.model.isFilled
 
 private const val TAG = "ConfiguredCredentials"
-private const val CONFIG_MEMOS_BASE_URL = "memos.baseUrl"
-private const val CONFIG_MEMOS_TOKEN = "memos.token"
+private const val CONFIG_ADDRESS = "vibits.address"
+private const val CONFIG_KEY = "vibits.key"
 
 /**
  * The pair of the local configuration stands in while nothing is stored. It is never stored here: that would put it
@@ -26,8 +26,8 @@ class LoadStoredOrConfiguredCredentialsUseCase(
 
     val configured =
       Credentials(
-        baseUrl = localConfigProvider.get(CONFIG_MEMOS_BASE_URL).orEmpty(),
-        token = localConfigProvider.get(CONFIG_MEMOS_TOKEN).orEmpty(),
+        baseUrl = localConfigProvider.get(CONFIG_ADDRESS).orEmpty(),
+        token = localConfigProvider.get(CONFIG_KEY).orEmpty(),
       )
     Log.i(TAG, "Nothing stored, configured: baseUrl='${configured.baseUrl.maskUrl()}' isFilled=${configured.isFilled}")
     return if (configured.isFilled) configured else stored

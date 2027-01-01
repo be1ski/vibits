@@ -8,7 +8,7 @@ actual fun createAppModeStore(): AppModeStore = IosAppModeStore()
 
 private class IosAppModeStore : AppModeStore {
   private val defaults = NSUserDefaults.standardUserDefaults
-  private val keyMode = "app_mode"
+  private val keyMode = "vibits.app_mode"
 
   override fun load(): LocalAppMode {
     val modeName = defaults.stringForKey(keyMode)
@@ -17,6 +17,10 @@ private class IosAppModeStore : AppModeStore {
   }
 
   override fun save(mode: LocalAppMode) {
-    defaults.setObject(mode.mode.name, forKey = keyMode)
+    if (mode.mode == AppMode.NOT_SELECTED) {
+      defaults.removeObjectForKey(keyMode)
+    } else {
+      defaults.setObject(mode.mode.name, forKey = keyMode)
+    }
   }
 }

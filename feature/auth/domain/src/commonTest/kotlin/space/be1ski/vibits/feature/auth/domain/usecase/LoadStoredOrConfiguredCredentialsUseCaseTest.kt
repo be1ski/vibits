@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LoadStoredOrConfiguredCredentialsUseCaseTest {
-  private val config = mapOf("memos.baseUrl" to "https://config.com", "memos.token" to "config-token")
+  private val config = mapOf("vibits.address" to "https://config.com", "vibits.key" to "config-token")
 
   @Test
   fun `when any part is stored then the stored pair is returned`() =
@@ -30,10 +30,10 @@ class LoadStoredOrConfiguredCredentialsUseCaseTest {
   fun `when nothing is stored and the configured pair is not complete then the stored pair is returned`() =
     listOf(
       emptyMap(),
-      config - "memos.token",
-      config - "memos.baseUrl",
-      config + ("memos.token" to " "),
-      config + ("memos.baseUrl" to " "),
+      config - "vibits.key",
+      config - "vibits.address",
+      config + ("vibits.key" to " "),
+      config + ("vibits.address" to " "),
     ).forEach { incomplete ->
       val empty = Credentials(baseUrl = "", token = "")
       assertLoaded(expected = empty, stored = empty, config = incomplete)

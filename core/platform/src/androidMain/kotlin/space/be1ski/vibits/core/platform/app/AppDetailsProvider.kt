@@ -12,7 +12,7 @@ actual class AppDetailsProvider {
       return AppDetails(
         version = "unknown",
         environment = "unknown",
-        credentialsStore = "SharedPreferences(memos_credentials)",
+        credentialsStore = "SharedPreferences(vibits_connection)",
         memosDatabase = "memos.db",
         offlineStorage = "memos.json",
       )
@@ -26,7 +26,7 @@ actual class AppDetailsProvider {
     return AppDetails(
       version = versionName,
       environment = "android",
-      credentialsStore = "SharedPreferences(memos_credentials)",
+      credentialsStore = "SharedPreferences(vibits_connection)",
       memosDatabase = databasePath,
       offlineStorage = offlinePath,
     )

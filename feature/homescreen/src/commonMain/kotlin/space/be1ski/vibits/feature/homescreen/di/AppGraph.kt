@@ -9,6 +9,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import space.be1ski.vibits.core.env.BuildConfig
 import space.be1ski.vibits.core.platform.app.AppDetailsProvider
 import space.be1ski.vibits.core.platform.app.AppUpdater
@@ -49,7 +51,7 @@ abstract class AppGraph {
   companion object {
     private var instance: AppGraph? = null
 
-    private fun getGraph(): AppGraph = instance ?: createGraph<AppGraph>().also { instance = it }
+    internal fun getGraph(): AppGraph = instance ?: createGraph<AppGraph>().also { instance = it }
 
     fun createAppDependencies(): AppDependencies = getGraph().appDependencies
 
@@ -60,6 +62,17 @@ abstract class AppGraph {
       instance = null
       // The saved state of the activity can be older than the reset, and its drafts must not come back
       getFeaturesHolder().release()
+    }
+
+    /** Ends the app of this process. Returns once all work it had begun is over, and unlike [resetGraph] makes no new graph. */
+    suspend fun endGraph() {
+      val graph = instance
+      instance = null
+      graph
+        ?.appCoroutineScope
+        ?.coroutineContext
+        ?.job
+        ?.cancelAndJoin()
     }
   }
 

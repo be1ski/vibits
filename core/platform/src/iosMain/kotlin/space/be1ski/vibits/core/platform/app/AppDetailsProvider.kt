@@ -22,7 +22,7 @@ actual class AppDetailsProvider {
     return AppDetails(
       version = version,
       environment = "ios",
-      credentialsStore = "NSUserDefaults(base_url, token)",
+      credentialsStore = "NSUserDefaults(vibits.connection)",
       memosDatabase = "$documentsPath/memos.db",
       offlineStorage = "$documentsPath/memos.json",
     )
