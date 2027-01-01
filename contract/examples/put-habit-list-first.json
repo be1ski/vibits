@@ -1,0 +1,66 @@
+{
+  "command": {
+    "type": "put_habit_list",
+    "id": "3b9c7e50-d1a6-4f28-8c4b-e07d5f2a6193",
+    "list": "c5a0f6d2-3b1e-4e57-b0f4-2a9d7c6e1835",
+    "since": "2027-01-05T06:30:00Z",
+    "habits": [
+      {
+        "id": "reading",
+        "label": "Reading",
+        "color": "#4CAF50"
+      },
+      {
+        "id": "water",
+        "label": "Drink water",
+        "color": "#2196F3"
+      }
+    ],
+    "base": null
+  },
+  "status": 200,
+  "answer": {
+    "changed": true,
+    "list": {
+      "id": "c5a0f6d2-3b1e-4e57-b0f4-2a9d7c6e1835",
+      "since": "2027-01-05T06:30:00Z",
+      "habits": [
+        {
+          "id": "reading",
+          "label": "Reading",
+          "color": "#4CAF50"
+        },
+        {
+          "id": "water",
+          "label": "Drink water",
+          "color": "#2196F3"
+        }
+      ]
+    }
+  },
+  "before": {
+    "lists": [],
+    "days": []
+  },
+  "after": {
+    "lists": [
+      {
+        "id": "c5a0f6d2-3b1e-4e57-b0f4-2a9d7c6e1835",
+        "since": "2027-01-05T06:30:00Z",
+        "habits": [
+          {
+            "id": "reading",
+            "label": "Reading",
+            "color": "#4CAF50"
+          },
+          {
+            "id": "water",
+            "label": "Drink water",
+            "color": "#2196F3"
+          }
+        ]
+      }
+    ],
+    "days": []
+  }
+}
