@@ -1,0 +1,86 @@
+package space.be1ski.vibits.feature.feed.presentation.action
+
+import space.be1ski.vibits.contract.Thought
+import space.be1ski.vibits.core.elm.Action
+import space.be1ski.vibits.feature.feed.presentation.PostFilter
+import space.be1ski.vibits.feature.feed.presentation.state.WriteFailure
+import space.be1ski.vibits.feature.journal.domain.JournalView
+
+sealed interface FeedAction : Action {
+  sealed interface Loading : FeedAction {
+    /** From the button on a failure and from the pull of the feed. */
+    data object Retry : Loading
+
+    data class ChangePostFilter(
+      val filter: PostFilter,
+    ) : Loading
+
+    data class ViewChanged(
+      val view: JournalView,
+    ) : Loading
+  }
+
+  sealed interface Crud : FeedAction {
+    /** [thought] as the question showed it. */
+    data class DeleteThought(
+      val thought: Thought,
+    ) : Crud
+
+    data class ThoughtSaved(
+      val attemptId: Int,
+    ) : Crud
+
+    data class ThoughtDeleted(
+      val thoughtId: String,
+    ) : Crud
+
+    /** Without [attemptId] no dialog waits for the end of the write. */
+    data class OperationFailed(
+      val failure: WriteFailure,
+      val attemptId: Int?,
+    ) : Crud
+  }
+
+  sealed interface CreateDialog : FeedAction {
+    data object ShowCreateDialog : CreateDialog
+
+    data class UpdateCreateContent(
+      val content: String,
+    ) : CreateDialog
+
+    /** Closed without a decision (tap outside, Back): the text stays as a draft. */
+    data object CloseCreateDialog : CreateDialog
+
+    /** Cancel: the text is discarded. */
+    data object DismissCreateDialog : CreateDialog
+
+    data object ConfirmCreateDialog : CreateDialog
+  }
+
+  sealed interface EditDialog : FeedAction {
+    data class ShowEditDialog(
+      val thought: Thought,
+    ) : EditDialog
+
+    data class UpdateEditContent(
+      val content: String,
+    ) : EditDialog
+
+    /** Closed without a decision (tap outside, Back): a changed text stays as a draft. */
+    data object CloseEditDialog : EditDialog
+
+    /** Cancel: the text is discarded. */
+    data object DismissEditDialog : EditDialog
+
+    data object ConfirmEditDialog : EditDialog
+  }
+
+  sealed interface Sync : FeedAction {
+    /** The app came back to the front: another device can have changed something meanwhile. */
+    data object AppResumed : Sync
+
+    data object StatusClicked : Sync
+
+    data object DismissSyncLogDialog : Sync
+  }
+}

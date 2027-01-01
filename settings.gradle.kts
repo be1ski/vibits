@@ -55,6 +55,8 @@ include(
   ":feature:changelog:domain:testing",
   ":feature:changelog:data",
 
+  ":feature:feed:presentation",
+
   ":feature:memos:domain",
   ":feature:memos:domain:testing",
   ":feature:memos:data",
