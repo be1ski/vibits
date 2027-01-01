@@ -25,24 +25,22 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
-import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
 import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
-import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
-import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
+import space.be1ski.vibits.feature.homescreen.di.bridgeTo
+import space.be1ski.vibits.feature.homescreen.di.habitsOver
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
+import space.be1ski.vibits.feature.homescreen.presentation.testHabitsReducer
+import space.be1ski.vibits.feature.homescreen.presentation.testOwners
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
@@ -189,7 +187,7 @@ class PrewarmTriggerUiTest {
       val saved = Memo(name = "memos/1", content = "#habits/daily 2026-11-29\n\n#habits/exercise\n#habits/water")
       onAllNodesWithTag(StatsTestTags.SINGLE_TOGGLE_DIALOG).assertCountEquals(if (waiting.isSaving) 1 else 0)
 
-      (features.habits as RecordingFeature).setState(habitsReducer(HabitsAction.Response.MemoSaved(saveId = 1), waiting).state)
+      (features.habits as RecordingFeature).setState(testHabitsReducer(HabitsAction.Response.Saved(saveId = 1), waiting).state)
       waitForIdle()
 
       onNodeWithTag(StatsTestTags.SINGLE_TOGGLE_DIALOG).assertDoesNotExist()
@@ -217,8 +215,8 @@ class PrewarmTriggerUiTest {
       memos.setState(memosReducer(MemosAction.Loading.MemosLoaded(saved), memosState).state)
       waitForIdle()
       val request = features.prewarmRequests().single()
-      val started = habitsReducer(request, finished).state
-      habits.setState(habitsReducer(HabitsAction.Cache.PrewarmSucceeded(request.inputs, emptyList()), started).state)
+      val started = testHabitsReducer(request, finished).state
+      habits.setState(testHabitsReducer(HabitsAction.Cache.PrewarmSucceeded(request.inputs, emptyList()), started).state)
       waitForIdle()
       memos.setState(memosReducer(MemosAction.Sync.SyncCompleted(saved, emptyList()), memos.state.value).state)
       waitForIdle()
@@ -242,12 +240,7 @@ class PrewarmTriggerUiTest {
         val memos = features.memos as RecordingFeature
         val habits =
           createHabitsFeature(
-            HabitsDependencies(
-              memosRepository = repository,
-              buildActivityDataUseCase = BuildActivityDataUseCase(BuildDayDataUseCase()),
-              saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository) { _, _, _ -> null },
-              saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(repository),
-            ),
+            habitsOver(bridgeTo(repository)),
             onRefresh = { memos.setState(MemosState(memos = listOf(config, saved), initialDataLoaded = true, memosRevision = 2)) },
           )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -260,6 +253,7 @@ class PrewarmTriggerUiTest {
               habits = habits,
               settings = RecordingFeature(SettingsState()),
               loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+              owners = testOwners,
             ),
             today = { sunday },
             clock = { sunday },

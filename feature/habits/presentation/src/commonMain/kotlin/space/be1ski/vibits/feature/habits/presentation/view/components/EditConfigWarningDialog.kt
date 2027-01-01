@@ -3,6 +3,8 @@ package space.be1ski.vibits.feature.habits.presentation.view.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -20,9 +22,11 @@ import space.be1ski.vibits.core.strings.generated.action_details
 import space.be1ski.vibits.core.strings.generated.action_edit_anyway
 import space.be1ski.vibits.core.strings.generated.msg_edit_config_warning
 import space.be1ski.vibits.core.strings.generated.msg_edit_config_warning_detail
+import space.be1ski.vibits.core.strings.generated.msg_new_config_replaces_newest
 import space.be1ski.vibits.core.strings.generated.title_edit_config_warning
 import space.be1ski.vibits.core.ui.ExpandableDetails
 import space.be1ski.vibits.core.ui.Indent
+import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
@@ -30,6 +34,7 @@ import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
 @Composable
 fun EditConfigWarningDialog(
   habitsState: HabitsState,
+  dateFormatter: DateFormatter,
   dispatch: (HabitsAction) -> Unit,
 ) {
   if (!habitsState.showEditConfigWarning) return
@@ -40,16 +45,28 @@ fun EditConfigWarningDialog(
     title = { Text(stringResource(Res.string.title_edit_config_warning), style = MaterialTheme.typography.headlineSmall) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(Indent.s)) {
-        Text(
-          text = stringResource(Res.string.msg_edit_config_warning),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurface,
-        )
-        ExpandableDetails(toggleLabel = stringResource(Res.string.action_details)) {
+        Column(
+          modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(Indent.s),
+        ) {
           Text(
-            text = stringResource(Res.string.msg_edit_config_warning_detail),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = stringResource(Res.string.msg_edit_config_warning),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          ExpandableDetails(toggleLabel = stringResource(Res.string.action_details)) {
+            Text(
+              text = stringResource(Res.string.msg_edit_config_warning_detail),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+        habitsState.replacedListDate?.let { date ->
+          Text(
+            text = stringResource(Res.string.msg_new_config_replaces_newest, dateFormatter.monthDayYear(date)),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
           )
         }
       }

@@ -1,4 +1,5 @@
 package space.be1ski.vibits.feature.habits.presentation
+
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
@@ -23,7 +24,7 @@ import kotlin.test.assertTrue
  * Tests for TEA cache functionality (TC-01..TC-10).
  */
 class HabitsCacheTest {
-  private val reducer = habitsReducer
+  private val reducer = habitsReducer(newId = { "id" }, clock = clockAt("2027-01-05T08:00:00Z"))
 
   @Test
   fun `TC-10 switching app mode should invalidate cache and trigger prewarm`() {
@@ -59,15 +60,11 @@ class HabitsCacheTest {
 
   @Test
   fun `TC-06 memo operations should close editor and trigger refresh`() {
-    val initialState = savingEditor
-    val actions = listOf(HabitsAction.Response.MemoSaved(saveId = 1), HabitsAction.Response.MemoUnchanged(saveId = 1))
+    val (newState, effects) = reducer.invoke(HabitsAction.Response.Saved(saveId = 1), savingEditor)
 
-    actions.forEach { action ->
-      val (newState, effects) = reducer.invoke(action, initialState)
-      assertEquals(false, newState.isSaving, "Action $action should end the save")
-      assertEquals(false, newState.isEditorOpen, "Action $action should close the editor")
-      assertTrue(effects.commands.any { it is HabitsEffect.RefreshMemos }, "Action $action should trigger RefreshMemos")
-    }
+    assertEquals(false, newState.isSaving)
+    assertEquals(false, newState.isEditorOpen)
+    assertTrue(effects.commands.any { it is HabitsEffect.RefreshMemos })
   }
 
   @Test
@@ -92,7 +89,7 @@ class HabitsCacheTest {
     // When: the running save is answered, or a late answer arrives
     mapOf(savingEditor.runningSaveId to false, null to true).forEach { (runningSaveId, isEditorOpen) ->
       val (newState, effects) =
-        reducer.invoke(HabitsAction.Response.MemoSaved(saveId = 1), initialState.copy(runningSaveId = runningSaveId))
+        reducer.invoke(HabitsAction.Response.Saved(saveId = 1), initialState.copy(runningSaveId = runningSaveId))
 
       // Then: only the running save closes the editor, and the cache is never cleared
       assertEquals(isEditorOpen, newState.isEditorOpen, "Running save: $runningSaveId")

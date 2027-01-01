@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.habits.presentation.action
 
+import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.core.elm.Action
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
@@ -9,7 +10,6 @@ import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsDialogError
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.journal.domain.Journal
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 sealed interface HabitsAction : Action {
   /**
@@ -19,6 +19,7 @@ sealed interface HabitsAction : Action {
     data class OpenEditor(
       val day: ContributionDay,
       val config: List<HabitConfig>,
+      val owner: String?,
     ) : Editor
 
     data object CloseEditor : Editor
@@ -35,11 +36,11 @@ sealed interface HabitsAction : Action {
    * Config dialog management.
    */
   sealed interface Config : HabitsAction {
-    /** [todayConfigMemo] is the memo that saving changes, null when today has none. An [existingMemo] was opened itself. */
+    /** Opens [list], or without one the newest list of [journal]. */
     data class OpenConfigDialog(
-      val currentConfig: List<HabitConfig>,
-      val todayConfigMemo: Memo?,
-      val existingMemo: Memo? = null,
+      val journal: Journal,
+      val owner: String?,
+      val list: HabitList?,
     ) : Config
 
     data object CloseConfigDialog : Config
@@ -47,17 +48,17 @@ sealed interface HabitsAction : Action {
     data object AddHabit : Config
 
     data class UpdateHabitLabel(
-      val id: String,
+      val rowId: String,
       val label: String,
     ) : Config
 
     data class UpdateHabitColor(
-      val id: String,
+      val rowId: String,
       val color: HabitColor,
     ) : Config
 
     data class DeleteHabit(
-      val id: String,
+      val rowId: String,
     ) : Config
 
     data object SaveConfigDialog : Config
@@ -94,6 +95,7 @@ sealed interface HabitsAction : Action {
       val habitTag: String,
       val habitLabel: String,
       val config: List<HabitConfig>,
+      val owner: String?,
     ) : SingleToggle
 
     data object ConfirmSingleHabitToggle : SingleToggle
@@ -121,22 +123,14 @@ sealed interface HabitsAction : Action {
    * One answer for each save, with the id of its effect.
    */
   sealed interface Response : HabitsAction {
-    /** Everything is written, a delete included. */
-    data class MemoSaved(
-      val saveId: Int,
+    val saveId: Int
+
+    data class Saved(
+      override val saveId: Int,
     ) : Response
 
-    data class MemoUnchanged(
-      val saveId: Int,
-    ) : Response
-
-    /**
-     * A part of the day is written, and the answer [MemoOperationFailed] follows: the dialog stays open to show it.
-     */
-    data object DayPartlySaved : Response
-
-    data class MemoOperationFailed(
-      val saveId: Int,
+    data class NotSaved(
+      override val saveId: Int,
       val error: HabitsDialogError,
     ) : Response
   }

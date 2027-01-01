@@ -1,6 +1,8 @@
 package space.be1ski.vibits.feature.habits.presentation.state
 
 import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.contract.Habit
+import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
@@ -8,45 +10,25 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
-import space.be1ski.vibits.feature.habits.domain.normalizeHabitTag
-import space.be1ski.vibits.feature.habits.domain.singleLineLabel
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.PostTags
 
 /**
  * Editable habit entry for the config dialog.
  */
 data class EditableHabit(
-  val id: String,
-  /** Null for a new habit, which gets the tag of its name when it is saved. */
-  val tag: HabitTag?,
+  /** Names the row: a new habit has no [id] yet. */
+  val rowId: String,
+  /** Null for a new habit, which gets the id of its name when it is saved. */
+  val id: String?,
   val label: String,
   val color: HabitColor,
-) {
-  fun toHabitConfig(): HabitConfig {
-    val finalLabel = singleLineLabel(label)
-    val finalTag = tag ?: normalizeHabitTag(finalLabel).removePrefix(PostTags.HABITS_PREFIX)
-    return HabitConfig(tag = finalTag, label = finalLabel, color = color)
-  }
-
-  companion object {
-    fun fromHabitConfig(
-      config: HabitConfig,
-      id: String,
-    ): EditableHabit =
-      EditableHabit(
-        id = id,
-        tag = config.tag,
-        label = config.label,
-        color = config.color,
-      )
-  }
-}
+)
 
 /**
  * Immutable state for the Habits feature.
  */
 data class HabitsState(
+  /** Whose journal the open dialog shows. Its changes go to no other one. */
+  val dialogOwner: String? = null,
   // Editor state
   val editorDay: ContributionDay? = null,
   val editorConfig: List<HabitConfig> = emptyList(),
@@ -61,13 +43,19 @@ data class HabitsState(
   // Config dialog state
   val showConfigDialog: Boolean = false,
   val editingHabits: List<EditableHabit> = emptyList(),
-  /** What Save would have written at the opening. Null once the dialog has sent a save: that one can have been stored. */
-  val openedHabits: List<HabitConfig>? = null,
-  val editingConfigMemo: Memo? = null,
-  val todayConfigMemo: Memo? = null,
+  /** What Save would have sent at the opening. Null once the dialog has sent a save: that one can have been stored. */
+  val openedHabits: List<Habit>? = null,
+  /** The list that was opened itself, as it stood then. Null when the dialog shows the newest one to change what is valid now. */
+  val openedList: HabitList? = null,
+  /** The newest list at the opening, null when there was none. */
+  val newestList: HabitList? = null,
+  /** The ids that a new habit cannot get. */
+  val takenHabitIds: Set<String> = emptySet(),
   val showDeleteConfigConfirm: Boolean = false,
   // Edit existing config warning
   val showEditConfigWarning: Boolean = false,
+  /** The date of the newest list when a new config would take its place, as the question says then. */
+  val replacedListDate: LocalDate? = null,
   // Save of the open dialog: the editor, the config dialog and the dialog of the matrix are modal, so one is open at a time
   val lastSaveId: Int = 0,
   /** Null when nothing is being saved, and after the dialog that saves was closed: the answer then touches no dialog. */

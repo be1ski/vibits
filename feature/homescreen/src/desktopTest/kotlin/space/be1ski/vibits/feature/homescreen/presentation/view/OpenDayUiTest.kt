@@ -31,10 +31,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
+import space.be1ski.vibits.contract.Command
+import space.be1ski.vibits.contract.Mark
+import space.be1ski.vibits.contract.SetMarks
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.elm.test.test
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
+import space.be1ski.vibits.feature.habits.domain.journalId
 import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -43,17 +47,21 @@ import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityDataUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
-import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
 import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGridTestTags
+import space.be1ski.vibits.feature.homescreen.di.RecordingBridge
+import space.be1ski.vibits.feature.homescreen.di.after
+import space.be1ski.vibits.feature.homescreen.di.bridgeTo
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
 import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
+import space.be1ski.vibits.feature.homescreen.presentation.testHabitsReducer
 import space.be1ski.vibits.feature.journal.domain.emptyJournal
 import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
@@ -100,6 +108,7 @@ class OpenDayUiTest {
       assertEquals("read", request.habitTag)
       assertEquals(listOf("gym" to true, "read" to false), request.day.habitStatuses.map { it.tag to it.done })
       assertEquals(listOf("gym", "read"), request.config.map { it.tag })
+      assertEquals("offline", request.owner)
     }
 
   @Test
@@ -127,10 +136,10 @@ class OpenDayUiTest {
       applyHabitsActions()
 
       onNodeWithText("Mark as not done?").assertExists()
-      habitsReducer.test(habitsState) {
+      testHabitsReducer.test(habitsState) {
         send(HabitsAction.SingleToggle.ConfirmSingleHabitToggle)
         assertCommands(
-          HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/read" to false), saveId = 1),
+          HabitsEffect.Send(SetMarks("id", LocalDate(2026, 11, 19), listOf(Mark("read", done = false))), "offline", saveId = 1),
         )
       }
     }
@@ -155,10 +164,10 @@ class OpenDayUiTest {
       applyHabitsActions()
 
       onNodeWithText("Mark as done?").assertExists()
-      habitsReducer.test(habitsState) {
+      testHabitsReducer.test(habitsState) {
         send(HabitsAction.SingleToggle.ConfirmSingleHabitToggle)
         assertCommands(
-          HabitsEffect.SaveDailyMarks(LocalDate(2026, 11, 19), mapOf("#habits/water" to true), saveId = 1),
+          HabitsEffect.Send(SetMarks("id", LocalDate(2026, 11, 19), listOf(Mark("water", done = true))), "offline", saveId = 1),
         )
       }
     }
@@ -354,10 +363,11 @@ class OpenDayUiTest {
       onNode(hasText("Update") and inEditor).performClick()
       applyHabitsActions()
 
-      val saved = gymOnTuesday.copy(content = "#habits/daily 2026-11-17\n\n#habits/gym\n#habits/read\n")
-      showMemos(listOf(gymAndRead, readAndWater, saved))
-      habits.send(HabitsAction.Response.MemoSaved(saveId = 1))
-      applyHabitsActions()
+      assertEquals(
+        listOf<Pair<Command, String?>>(SetMarks("id", LocalDate(2026, 11, 17), listOf(Mark("read", done = true))) to "offline"),
+        journal.sent,
+      )
+      showMemos(stored.memos)
       onNodeWithTag(AppShellTestTags.HABIT_EDITOR_DIALOG).assertDoesNotExist()
       onNodeWithText("Edit day").performClick()
       applyHabitsActions()
@@ -578,18 +588,24 @@ class OpenDayUiTest {
     val undated = gymAndRead.copy(createTime = null, updateTime = null)
     val opened = mutableListOf<HabitsAction>()
 
-    handleMemoClick(undated, journalOf(listOf(undated, readAndWater)), onMemosAction = {}, onHabitsAction = { opened += it })
+    handleMemoClick(undated, journalOf(listOf(undated, readAndWater)), "offline", onMemosAction = {}, onHabitsAction = { opened += it })
 
     val dialog = opened.single() as HabitsAction.Config.OpenConfigDialog
-    assertEquals(listOf("gym", "read"), dialog.currentConfig.map { it.tag })
-    assertEquals(undated, dialog.existingMemo)
+    assertEquals("c1", dialog.list?.id)
+    assertEquals(listOf("gym", "read"), dialog.list?.habits?.map { it.id })
+    assertEquals(
+      "c2",
+      dialog.journal.lists
+        .single()
+        .id,
+    )
   }
 
   @Test
   fun `when the clicked memo is no longer in the list then no day opens`() {
     val opened = mutableListOf<HabitsAction>()
 
-    handleMemoClick(gymOnTuesday, emptyJournal, onMemosAction = {}, onHabitsAction = { opened += it })
+    handleMemoClick(gymOnTuesday, emptyJournal, "offline", onMemosAction = {}, onHabitsAction = { opened += it })
 
     assertEquals(emptyList(), opened.toList())
   }
@@ -629,13 +645,14 @@ class OpenDayUiTest {
       onNodeWithContentDescription("Habits config").performClick()
 
       val opened = habits.actions.filterIsInstance<HabitsAction.Config.OpenConfigDialog>().single()
-      assertEquals(listOf("read", "water", "sleep"), opened.currentConfig.map { it.tag })
-      assertEquals(null, opened.todayConfigMemo, "the list is of the 18th")
+      assertEquals("offline", opened.owner)
+      applyHabitsActions()
+      assertEquals(listOf("read", "water", "sleep"), habitsState.editingHabits.map { it.id })
     }
   }
 
   @Test
-  fun `when the last config is dated after today then the list valid today is shown and opened`() {
+  fun `when the last config is dated after today then the list valid today is shown and the last one opened`() {
     val readToday = memo("memos/c20", "#habits/config\n\nRead | #habits/read", friday)
     val emptyTomorrow = memo("memos/c21", "#habits/config\n\n", LocalDate(2026, 11, 21))
     runApp(app(Screen.HABITS, TimeRangeTab.WEEKS), listOf(readToday, emptyTomorrow)) {
@@ -645,40 +662,33 @@ class OpenDayUiTest {
       onNodeWithContentDescription("Habits config").performClick()
 
       val opened = habits.actions.filterIsInstance<HabitsAction.Config.OpenConfigDialog>().single()
-      assertEquals(listOf("read"), opened.currentConfig.map { it.tag })
-      assertEquals(readToday, opened.todayConfigMemo)
+      assertEquals(null, opened.list)
+      applyHabitsActions()
+      assertEquals(emptyTomorrow.journalId, habitsState.newestList?.id)
+      assertEquals(emptyList(), habitsState.editingHabits)
     }
   }
 
   @Test
-  fun `when the settings open from the sidebar then they have the config memo of today`() {
+  fun `when the settings open from the sidebar then they have the newest list`() {
     val readToday = memo("memos/c20", "#habits/config\n\nRead | #habits/read", friday)
     runApp(app(Screen.HABITS, TimeRangeTab.WEEKS), listOf(readAndWater, readToday), wideLayout = true) {
       onNodeWithContentDescription("Habits config").performClick()
 
-      assertEquals(
-        readToday,
-        habits.actions
-          .filterIsInstance<HabitsAction.Config.OpenConfigDialog>()
-          .single()
-          .todayConfigMemo,
-      )
+      applyHabitsActions()
+      assertEquals(readToday.journalId, habitsState.newestList?.id)
+      assertEquals("offline", habitsState.dialogOwner)
     }
   }
 
   @Test
-  fun `when all habits were removed today then the settings have the empty config memo of today`() {
+  fun `when all habits were removed today then the settings have the empty list of today`() {
     val emptyToday = memo("memos/c20", "#habits/config\n\n", friday)
     runApp(app(Screen.HABITS, TimeRangeTab.WEEKS), listOf(readAndWater, emptyToday)) {
       onNodeWithText("Configure habits").performClick()
 
-      assertEquals(
-        emptyToday,
-        habits.actions
-          .filterIsInstance<HabitsAction.Config.OpenConfigDialog>()
-          .single()
-          .todayConfigMemo,
-      )
+      applyHabitsActions()
+      assertEquals(emptyToday.journalId, habitsState.newestList?.id)
     }
   }
 
@@ -712,7 +722,7 @@ class OpenDayUiTest {
     }
   }
 
-  /** The app on recording features; [applyHabitsActions] runs the sent actions through the reducer, as the feature queue does later. */
+  /** The app on recording features; [applyHabitsActions] runs the sent actions through the reducer, as the feature queue does later, and their writes through the bridge. */
   private inner class AppRobot(
     ui: ComposeUiTest,
     private val appState: AppState,
@@ -727,6 +737,8 @@ class OpenDayUiTest {
         habitsState = HabitsState(activityDataCache = mapOf(statistics(statisticsMemos))),
       )
     private var appliedActions = 0
+    val stored = FakeStatefulMemosRepository(*memos.toTypedArray())
+    val journal = RecordingBridge(bridgeTo(stored))
     val habits = features.habits as RecordingFeature
     val habitsState get() = habits.state.value
     val memosFeature = features.memos as RecordingFeature
@@ -739,7 +751,7 @@ class OpenDayUiTest {
     fun applyHabitsActions() {
       val pending = habits.actions.drop(appliedActions)
       appliedActions += pending.size
-      habits.setState(pending.fold(habitsState) { state, action -> habitsReducer(action, state).state })
+      habits.setState(habitsState.after(pending, journal))
       waitForIdle()
     }
 

@@ -1,6 +1,8 @@
 package space.be1ski.vibits.feature.homescreen.presentation
 
+import kotlinx.coroutines.flow.StateFlow
 import space.be1ski.vibits.core.elm.Feature
+import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
@@ -22,6 +24,7 @@ class AppFeatures internal constructor(
   val habits: Feature<HabitsAction, HabitsState, HabitsEffect, Nothing>,
   val settings: Feature<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>,
   private val loadPreferences: LoadPreferencesUseCase,
+  val owners: JournalOwners,
 ) {
   fun openSettings() {
     val memosState = memos.state.value
@@ -45,3 +48,10 @@ class AppFeatures internal constructor(
     app.send(AppAction.Navigation.SelectScreen(screen))
   }
 }
+
+/** Whose journal the screens show. */
+class JournalOwners(
+  val ownerIn: (AppMode) -> String?,
+  /** Turns true when the start has asked the server for an unknown account: [ownerIn] can give another answer from then on. */
+  val isAccountAsked: StateFlow<Boolean>,
+)

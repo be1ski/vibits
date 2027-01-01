@@ -40,6 +40,7 @@ internal fun rememberScaffoldCallbacks(
   feedListState: LazyListState,
   scope: CoroutineScope,
   journal: Journal,
+  owner: String?,
   timeZone: TimeZone,
   clock: () -> LocalDate,
 ): ScaffoldCallbacks {
@@ -59,9 +60,9 @@ internal fun rememberScaffoldCallbacks(
       { onMemosAction(MemosAction.CreateDialog.ShowCreateDialog) }
     }
   val onOpenTodayEditor =
-    remember(onHabitsAction, journal, timeZone, clock) {
+    remember(onHabitsAction, journal, owner, timeZone, clock) {
       {
-        openDayAction(journal, clock(), timeZone)?.let(onHabitsAction)
+        openDayAction(journal, owner, clock(), timeZone)?.let(onHabitsAction)
         Unit
       }
     }

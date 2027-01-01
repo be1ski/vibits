@@ -35,6 +35,7 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
+import space.be1ski.vibits.feature.homescreen.presentation.testOwners
 import space.be1ski.vibits.feature.memos.domain.model.ExportResult
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
@@ -135,6 +136,7 @@ fun testFeatures(
     habits = RecordingFeature(habitsState),
     settings = RecordingFeature(settingsState),
     loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
+    owners = testOwners,
   )
 
 @OptIn(ExperimentalTestApi::class)

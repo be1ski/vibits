@@ -63,11 +63,3 @@ fun normalizeHabitTag(raw: String): String =
  * and the marks of those habits have such tags.
  */
 private fun readHabitTag(field: String): String = PostTags.HABITS_PREFIX + field.trim().stripHabitPrefixes().replace(WHITESPACE_REGEX, "_")
-
-/** A label is one line of a config memo, but a name can be pasted with line breaks. */
-fun singleLineLabel(name: String): String =
-  name
-    .lineSequence()
-    .map { it.trim() }
-    .filter { it.isNotEmpty() }
-    .joinToString(" ")

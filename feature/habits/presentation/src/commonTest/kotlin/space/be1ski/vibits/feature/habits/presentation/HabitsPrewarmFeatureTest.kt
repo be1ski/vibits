@@ -8,21 +8,20 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.FeatureImpl
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsActivityEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffectHandler
-import space.be1ski.vibits.feature.habits.presentation.effect.HabitsMemoEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsRefreshEffectHandler
+import space.be1ski.vibits.feature.habits.presentation.effect.HabitsSendEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
 import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournals
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.thought
-import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -45,7 +44,7 @@ class HabitsPrewarmFeatureTest {
       assertEquals(PrewarmOutcome(inputs, failed = true), feature.state.value.lastFinishedPrewarm)
       assertFalse(feature.state.value.isInitialLoading)
 
-      feature.send(HabitsAction.Response.MemoSaved(saveId = 1))
+      feature.send(HabitsAction.Response.Saved(saveId = 1))
       runCurrent()
 
       assertEquals(1, refreshes)
@@ -90,23 +89,16 @@ class HabitsPrewarmFeatureTest {
   private fun habitsFeature(
     prewarm: suspend (Journal, AppMode, LocalDate) -> List<PrewarmResult>,
     onRefresh: () -> Unit = {},
-  ): FeatureImpl<HabitsAction, HabitsState, *, Nothing> {
-    val repository = FakeMemosRepository()
-    return FeatureImpl(
+  ): FeatureImpl<HabitsAction, HabitsState, *, Nothing> =
+    FeatureImpl(
       name = "habits",
       initialState = HabitsState(),
-      reducer = habitsReducer,
+      reducer = habitsReducer(newId = { "id" }, clock = clockAt("2027-01-05T08:00:00Z")),
       effectHandler =
         HabitsEffectHandler(
-          memoHandler =
-            HabitsMemoEffectHandler(
-              memosRepository = repository,
-              saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository) { _, _, _ -> null },
-              saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(repository),
-            ),
+          sendHandler = HabitsSendEffectHandler(FakeJournals(of = { FakeJournalRepository() })),
           refreshHandler = HabitsRefreshEffectHandler(onRefresh = onRefresh),
           activityHandler = HabitsActivityEffectHandler(prewarm = prewarm),
         ),
     )
-  }
 }
