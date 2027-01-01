@@ -110,11 +110,13 @@ class SetMarksTest {
   }
 
   @Test
-  fun `when a done mark that would not read back is taken away then the command is invalid as the mark would stay`() {
+  fun `when a day has a tag without an id then it is no mark and stays as text`() {
     val day = day("#habits/\u001C\n#habits/water\n")
+    val steps = steps("" to false, "water" to false)
+    val left = day("#habits/\u001C\n")
 
-    assertRefused<ApiError.Invalid>(plan(listOf(list, day), "" to false, "water" to false))
-    assertEquals(NOTHING, plan(listOf(list, day("- [ ] #habits/\u001C\n")), "" to false))
+    assertEquals(Plan.Carry(listOf(Write.Edit(day, left.content))), steps.plan(listOf(list, day)))
+    assertEquals(DayAnswer(true, null), steps.answer(listOf(list, left), true))
   }
 
   @Test

@@ -1,10 +1,13 @@
 package space.be1ski.vibits.server.daily
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.contract.DailyHabits
 import space.be1ski.vibits.contract.Day
 import space.be1ski.vibits.contract.Habit
 import space.be1ski.vibits.contract.Mark
+import space.be1ski.vibits.server.Query
+import space.be1ski.vibits.server.Read
 import space.be1ski.vibits.server.Record
 import space.be1ski.vibits.server.play
 import space.be1ski.vibits.server.record
@@ -26,6 +29,22 @@ class DailyTest {
 
   @Test
   fun `when the example of the read is played then the answer is that of the file`() = play("daily")
+
+  @Test
+  fun `when daily habits are read then records with either marker are asked for`() {
+    val query = Query.Own("content.contains(\"#habits\") || content.contains(\"#daily\")")
+    val date = LocalDate(2027, 1, 5)
+
+    assertEquals(query, readDaily("elapsed").query)
+    assertEquals(query, readSummary(Read.Summary(date, date, TimeZone.UTC), "elapsed", MORNING).query)
+  }
+
+  @Test
+  fun `when a tag in a day has no id then it is no mark`() {
+    val answer = read(record("day", "#habits/daily 2027-01-05\n\n#habits/\u001C\n#habits/\n#habits/water\n", MORNING))
+
+    assertEquals(done("water"), answer.days.single().marks)
+  }
 
   @Test
   fun `when a date has several records then its day is their union in the order of the older one first`() {
