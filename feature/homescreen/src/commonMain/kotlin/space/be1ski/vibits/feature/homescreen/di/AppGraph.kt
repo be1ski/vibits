@@ -36,10 +36,16 @@ import space.be1ski.vibits.feature.memos.data.platform.createOfflineMemoStorage
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.mode.data.platform.AppModeStore
 import space.be1ski.vibits.feature.mode.data.platform.createAppModeStore
+import space.be1ski.vibits.feature.mode.domain.repository.CountUnsent
+import space.be1ski.vibits.feature.mode.domain.usecase.CheckConnectionUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.CheckServer
+import space.be1ski.vibits.feature.mode.domain.usecase.ConnectOnlineUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.ConnectServer
 import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
 import space.be1ski.vibits.feature.sync.data.platform.SyncOperationStore
 import space.be1ski.vibits.feature.sync.data.platform.createLocalTransaction
 import space.be1ski.vibits.feature.sync.data.platform.createSyncOperationStore
+import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
 import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -131,6 +137,16 @@ abstract class AppGraph {
   @Provides
   @SingleIn(AppScope::class)
   fun journals(bridge: MemosJournal): Journals = BridgeJournals(bridge)
+
+  @Provides
+  fun checkServer(old: CheckConnectionUseCase): CheckServer = old
+
+  @Provides
+  fun connectServer(old: ConnectOnlineUseCase): ConnectServer = old
+
+  // The old queue tells that something waits, but not how much.
+  @Provides
+  fun countUnsent(operations: OfflineFirstMemoOperations): CountUnsent = CountUnsent { if (operations.hasUnsentChanges()) 1 else 0 }
 
   @OptIn(ExperimentalUuidApi::class)
   @Provides

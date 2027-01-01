@@ -50,6 +50,8 @@ class AppFeaturesTest {
         language = AppLanguage.RUSSIAN,
         theme = AppTheme.DARK,
         syncDebounceSeconds = 25,
+        meta = null,
+        isOtherData = false,
       )
     assertEquals(listOf<SettingsAction>(open), settings.actions)
   }

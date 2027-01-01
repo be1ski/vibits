@@ -26,7 +26,7 @@ sealed interface ModeSelectionEffect {
 
     data class Connect(
       val checked: CheckedCredentials,
-      val discardUnsent: Boolean,
+      val dropCopy: Boolean,
     ) : Credentials
 
     data class SaveMode(

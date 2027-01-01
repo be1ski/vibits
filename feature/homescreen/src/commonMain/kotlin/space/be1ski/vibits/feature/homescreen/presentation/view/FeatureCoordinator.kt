@@ -90,7 +90,8 @@ private fun handleNotification(
 ) {
   when (effect) {
     is SettingsEffect.Notification.ModeChanged -> dispatchers.enterMode(effect.newMode)
-    is SettingsEffect.Notification.ResetCompleted -> callbacks.onResetApp()
+    is SettingsEffect.Notification.ResetCompleted -> callbacks.onResetApp(true)
+    is SettingsEffect.Notification.ResetIncomplete -> callbacks.onResetApp(false)
     is SettingsEffect.Notification.OnlineConnected -> {
       dispatchers.dispatchMemos(MemosAction.Credentials.UpdateBaseUrl(effect.credentials.baseUrl))
       dispatchers.dispatchMemos(MemosAction.Credentials.UpdateToken(effect.credentials.token))

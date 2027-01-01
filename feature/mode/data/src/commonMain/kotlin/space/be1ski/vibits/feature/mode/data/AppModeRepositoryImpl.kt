@@ -19,4 +19,28 @@ internal class AppModeRepositoryImpl(
   override fun saveMode(mode: AppMode) {
     store.save(LocalAppMode(mode = mode))
   }
+
+  override suspend fun saveModeOnDisk(mode: AppMode) {
+    val kept = store.load()
+    try {
+      store.saveOnDisk(LocalAppMode(mode = mode))
+    } catch (expected: Throwable) {
+      // The memory of some platforms has changed although the disk has not.
+      putBack(kept, expected)
+      throw expected
+    }
+  }
+
+  override suspend fun forgetMode() = saveModeOnDisk(AppMode.NOT_SELECTED)
+
+  private fun putBack(
+    mode: LocalAppMode,
+    reason: Throwable,
+  ) {
+    try {
+      store.saveOnDisk(mode)
+    } catch (expected: Throwable) {
+      reason.addSuppressed(expected)
+    }
+  }
 }

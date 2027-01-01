@@ -4,6 +4,5 @@ data class AppDetails(
   val version: String,
   val environment: String,
   val credentialsStore: String,
-  val memosDatabase: String,
   val offlineStorage: String,
 )

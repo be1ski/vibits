@@ -33,13 +33,13 @@ private fun ModeSelectionState.accepts(action: ModeSelectionAction): Boolean =
     is ModeSelectionAction.Validation.Failed -> isValidating && action.validationId == validationId
 
     is ModeSelectionAction.Connection.Connected,
-    is ModeSelectionAction.Connection.UnsentChangesFound,
+    is ModeSelectionAction.Connection.OtherDataFound,
     is ModeSelectionAction.Connection.Failed,
     -> isConnecting
 
     is ModeSelectionAction.Connection.ConfirmDiscard,
     is ModeSelectionAction.Connection.CancelDiscard,
-    -> showDiscardQuestion && !isConnecting
+    -> unsentToDrop != null && !isConnecting
 
     is ModeSelectionAction.QuickOnline.UseStoredCredentials,
     -> showQuickOnlineDialog && !isBusy

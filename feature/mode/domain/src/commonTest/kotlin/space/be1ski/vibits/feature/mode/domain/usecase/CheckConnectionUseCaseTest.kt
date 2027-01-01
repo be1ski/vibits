@@ -2,12 +2,14 @@ package space.be1ski.vibits.feature.mode.domain.usecase
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
 import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.memos.domain.repository.ConnectionTester
+import space.be1ski.vibits.feature.mode.domain.model.CheckResult
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,7 +30,7 @@ class CheckConnectionUseCaseTest {
     runTest {
       val result = check(Credentials(" https://b.example ", " token-b ")) { Result.success(bob) }
 
-      assertEquals(Result.success(CheckedCredentials(Credentials("https://b.example", "token-b"), bob)), result)
+      assertEquals(ready(Credentials("https://b.example", "token-b"), bob), result)
       assertEquals(listOf(Credentials("https://b.example", "token-b")), asked)
     }
 
@@ -37,17 +39,24 @@ class CheckConnectionUseCaseTest {
     runTest {
       val result = check(newToken) { Result.success(null) }
 
-      assertEquals(Result.success(CheckedCredentials(newToken, user = null)), result)
+      assertEquals(ready(newToken, null), result)
     }
 
   @Test
-  fun `when the check fails then the failure is returned and the stored pair is not asked about and nothing is stored`() =
+  fun `when the check fails then the person hears of no server and the stored pair is not asked about and nothing is stored`() =
     runTest {
-      val refused = IllegalStateException("refused")
+      val result =
+        check(newToken) { pair ->
+          if (pair ==
+            newToken
+          ) {
+            Result.failure(IllegalStateException("refused"))
+          } else {
+            Result.success(alice)
+          }
+        }
 
-      val result = check(newToken) { pair -> if (pair == newToken) Result.failure(refused) else Result.success(alice) }
-
-      assertEquals(Result.failure(refused), result)
+      assertEquals(noServer, result)
       assertEquals(listOf(newToken), asked)
       assertNull(accountStore.stored)
       assertEquals(0, credentialsRepository.saveCount)
@@ -60,7 +69,7 @@ class CheckConnectionUseCaseTest {
 
       val result = check(typed) { pair -> Result.success(if (pair == storedPair) alice else bob) }
 
-      assertEquals(Result.success(CheckedCredentials(typed, bob)), result)
+      assertEquals(ready(typed, bob), result)
       assertEquals(listOf(typed, storedPair), asked)
       assertEquals(OnlineAccount("https://a.example", alice), accountStore.stored)
       assertEquals(0, credentialsRepository.saveCount)
@@ -71,7 +80,7 @@ class CheckConnectionUseCaseTest {
     runTest {
       val result = check(newToken) { pair -> if (pair == newToken) Result.success(alice) else Result.failure(IllegalStateException("401")) }
 
-      assertEquals(Result.success(CheckedCredentials(newToken, alice)), result)
+      assertEquals(ready(newToken, alice), result)
       assertEquals(listOf(newToken, storedPair), asked)
       assertNull(accountStore.stored)
     }
@@ -79,27 +88,25 @@ class CheckConnectionUseCaseTest {
   @Test
   fun `when the account of the stored pair cannot be stored then the check fails and the next one learns it`() =
     runTest {
-      val failure = IllegalStateException("disk full")
-      accountStore.saveFailure = failure
+      accountStore.saveFailure = IllegalStateException("disk full")
 
-      assertEquals(Result.failure(failure), check(newToken) { Result.success(alice) })
+      assertEquals(noServer, check(newToken) { Result.success(alice) })
 
       assertNull(accountStore.stored)
       assertEquals(0, credentialsRepository.saveCount)
 
       accountStore.saveFailure = null
 
-      assertEquals(Result.success(CheckedCredentials(newToken, alice)), check(newToken) { Result.success(alice) })
+      assertEquals(ready(newToken, alice), check(newToken) { Result.success(alice) })
       assertEquals(OnlineAccount("https://a.example", alice), accountStore.stored)
     }
 
   @Test
   fun `when the stored pair cannot be read then the check fails`() =
     runTest {
-      val failure = IllegalStateException("keychain locked")
-      credentialsRepository.loadFailure = failure
+      credentialsRepository.loadFailure = IllegalStateException("keychain locked")
 
-      assertEquals(Result.failure(failure), check(newToken) { Result.success(alice) })
+      assertEquals(noServer, check(newToken) { Result.success(alice) })
     }
 
   @Test
@@ -144,10 +151,17 @@ class CheckConnectionUseCaseTest {
       }
     }
 
+  private val noServer = CheckResult.Failed(CredentialValidationError.NoServer)
+
+  private fun ready(
+    credentials: Credentials,
+    user: ServerUser?,
+  ): CheckResult = CheckResult.Ready(CheckedCredentials(credentials, account = null, user = user))
+
   private suspend fun check(
     credentials: Credentials,
     answer: (Credentials) -> Result<ServerUser?>,
-  ): Result<CheckedCredentials> {
+  ): CheckResult {
     val connectionTester =
       ConnectionTester { baseUrl, token ->
         val pair = Credentials(baseUrl, token)

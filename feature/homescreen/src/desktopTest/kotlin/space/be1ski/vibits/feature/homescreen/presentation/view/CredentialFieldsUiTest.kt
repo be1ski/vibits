@@ -63,7 +63,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private const val SERVER_ADDRESS = "Server address"
-private const val ACCESS_TOKEN = "Access token"
+private const val SERVER_KEY = "Key"
 private const val SAVE = "Save"
 private const val ONE_FRAME_MS = 16L
 private const val THREE_FRAMES_MS = 48L
@@ -139,7 +139,7 @@ class CredentialFieldsUiTest {
   @Test
   fun `when a token is typed one key per frame and the answers come a frame late then it arrives whole`() =
     credentialsTest(roundTripMs = ONE_FRAME_MS) { host ->
-      typeOneKeyPerFrame(ACCESS_TOKEN, "abcdef")
+      typeOneKeyPerFrame(SERVER_KEY, "abcdef")
 
       assertEquals("abcdef", host.token)
     }
@@ -147,7 +147,7 @@ class CredentialFieldsUiTest {
   @Test
   fun `when a token is typed one key per frame and the answers come three frames late then it arrives whole`() =
     credentialsTest(roundTripMs = THREE_FRAMES_MS) { host ->
-      typeOneKeyPerFrame(ACCESS_TOKEN, "abcdef")
+      typeOneKeyPerFrame(SERVER_KEY, "abcdef")
 
       assertEquals("abcdef", host.token)
     }
@@ -155,7 +155,7 @@ class CredentialFieldsUiTest {
   @Test
   fun `when a typed letter is deleted before its answer comes then the credentials end up empty`() =
     credentialsTest(roundTripMs = THREE_FRAMES_MS) { host ->
-      for (label in listOf(SERVER_ADDRESS, ACCESS_TOKEN)) {
+      for (label in listOf(SERVER_ADDRESS, SERVER_KEY)) {
         mainClock.autoAdvance = false
         field(label).performTextInput("a")
         mainClock.advanceTimeByFrame()
@@ -170,28 +170,28 @@ class CredentialFieldsUiTest {
   fun `when saved credentials are filled in then they replace the typed text and are not reported as typed`() =
     credentialsTest(roundTripMs = ONE_FRAME_MS) { host ->
       typeOneKeyPerFrame(SERVER_ADDRESS, "abc")
-      typeOneKeyPerFrame(ACCESS_TOKEN, "abc")
+      typeOneKeyPerFrame(SERVER_KEY, "abc")
       host.reported.clear()
 
       host.fill(SERVER_ADDRESS, "https://memos.example")
-      host.fill(ACCESS_TOKEN, "saved")
+      host.fill(SERVER_KEY, "saved")
       finishRoundTrips()
       assertEquals(emptyList(), host.reported)
 
       typeOneKeyPerFrame(SERVER_ADDRESS, "/")
-      typeOneKeyPerFrame(ACCESS_TOKEN, "+")
+      typeOneKeyPerFrame(SERVER_KEY, "+")
       assertEquals(listOf("https://memos.example/", "saved+"), host.reported)
     }
 
   @Test
   fun `when the filled in token was typed before then it still replaces the text`() =
     credentialsTest(roundTripMs = ONE_FRAME_MS) { host ->
-      typeOneKeyPerFrame(ACCESS_TOKEN, "savedx")
+      typeOneKeyPerFrame(SERVER_KEY, "savedx")
 
-      host.fill(ACCESS_TOKEN, "saved")
+      host.fill(SERVER_KEY, "saved")
       finishRoundTrips()
 
-      typeOneKeyPerFrame(ACCESS_TOKEN, "+")
+      typeOneKeyPerFrame(SERVER_KEY, "+")
       assertEquals("saved+", host.token)
     }
 
@@ -199,22 +199,22 @@ class CredentialFieldsUiTest {
   fun `when the state skips answers and one of the skipped texts is filled in then it replaces the text`() =
     credentialsTest(roundTripMs = ONE_FRAME_MS) { host ->
       mainClock.autoAdvance = false
-      field(ACCESS_TOKEN).performTextInput("saved")
-      field(ACCESS_TOKEN).performTextInput("x")
+      field(SERVER_KEY).performTextInput("saved")
+      field(SERVER_KEY).performTextInput("x")
       finishRoundTrips()
       assertEquals(listOf("saved", "savedx"), host.reported)
 
-      host.fill(ACCESS_TOKEN, "saved")
+      host.fill(SERVER_KEY, "saved")
       finishRoundTrips()
 
-      typeOneKeyPerFrame(ACCESS_TOKEN, "+")
+      typeOneKeyPerFrame(SERVER_KEY, "+")
       assertEquals("saved+", host.token)
     }
 
   @Test
   fun `when a text typed on the way to the current one is filled in then it replaces the text`() =
     credentialsTest(roundTripMs = null) { host ->
-      for (label in listOf(SERVER_ADDRESS, ACCESS_TOKEN)) {
+      for (label in listOf(SERVER_ADDRESS, SERVER_KEY)) {
         mainClock.autoAdvance = false
         for (typed in listOf("a", "ab", "a")) {
           field(label).performTextReplacement(typed)
@@ -235,7 +235,7 @@ class CredentialFieldsUiTest {
   @Test
   fun `when a letter is typed and removed before the state answers and that text is filled in then it replaces the text`() =
     credentialsTest(roundTripMs = null) { host ->
-      for (label in listOf(SERVER_ADDRESS, ACCESS_TOKEN)) {
+      for (label in listOf(SERVER_ADDRESS, SERVER_KEY)) {
         host.fill(label, "a")
         finishRoundTrips()
         mainClock.autoAdvance = false
@@ -258,7 +258,7 @@ class CredentialFieldsUiTest {
   @Test
   fun `when a letter is typed and removed within one frame and that text is filled in then it replaces the text`() =
     credentialsTest(roundTripMs = null) { host ->
-      for (label in listOf(SERVER_ADDRESS, ACCESS_TOKEN)) {
+      for (label in listOf(SERVER_ADDRESS, SERVER_KEY)) {
         host.fill(label, "a")
         finishRoundTrips()
         mainClock.autoAdvance = false
@@ -287,7 +287,7 @@ class CredentialFieldsUiTest {
   @Test
   fun `when Save is pressed right after typing the token then it is reported once and before Save`() =
     credentialsTest(roundTripMs = ONE_FRAME_MS) { host ->
-      typeAndPressSaveInOneCall(ACCESS_TOKEN, "abc")
+      typeAndPressSaveInOneCall(SERVER_KEY, "abc")
       finishRoundTrips()
 
       assertEquals(listOf("abc", SAVE), host.reported)
@@ -296,7 +296,7 @@ class CredentialFieldsUiTest {
   @Test
   fun `when typing is undone and redone with the keyboard then each text is reported once`() =
     credentialsTest(roundTripMs = ONE_FRAME_MS) { host ->
-      for (label in listOf(SERVER_ADDRESS, ACCESS_TOKEN)) {
+      for (label in listOf(SERVER_ADDRESS, SERVER_KEY)) {
         host.reported.clear()
         field(label).performTextInput("abc")
         finishRoundTrips()
@@ -317,7 +317,7 @@ class CredentialFieldsUiTest {
       runWideUiTest {
         val feature = modeSelection()
         setThemedContent { ModeSelectionScreen(feature) }
-        val sent = listOf(SERVER_ADDRESS, ACCESS_TOKEN).map { label -> undoAndSave(label) { feature.actions } }
+        val sent = listOf(SERVER_ADDRESS, SERVER_KEY).map { label -> undoAndSave(label) { feature.actions } }
 
         assertEquals(
           listOf(
@@ -351,7 +351,7 @@ class CredentialFieldsUiTest {
           val actions = mutableListOf<SettingsAction>()
           runDesktopComposeUiTest(width = 900, height = 1200) {
             setThemedContent { screen(actions::add) }
-            for (label in listOf(SERVER_ADDRESS, ACCESS_TOKEN)) undoAndSave(label) { actions }
+            for (label in listOf(SERVER_ADDRESS, SERVER_KEY)) undoAndSave(label) { actions }
           }
           actions
         }
@@ -371,7 +371,7 @@ class CredentialFieldsUiTest {
   @Test
   fun `when a letter is typed and undone before the next notification then the text on the screen is reported`() =
     credentialsTest(roundTripMs = ONE_FRAME_MS) { host ->
-      for (label in listOf(SERVER_ADDRESS, ACCESS_TOKEN)) {
+      for (label in listOf(SERVER_ADDRESS, SERVER_KEY)) {
         field(label).performTextInput("a")
         finishRoundTrips()
         val replaceText = field(label).preparedTextAction(SemanticsActions.SetText)
@@ -388,9 +388,9 @@ class CredentialFieldsUiTest {
   @Test
   fun `when the same letter is typed and undone twice then the text on the screen is reported both times`() =
     credentialsTest(roundTripMs = ONE_FRAME_MS) { host ->
-      field(ACCESS_TOKEN).performTextInput("a")
+      field(SERVER_KEY).performTextInput("a")
       finishRoundTrips()
-      val replaceText = field(ACCESS_TOKEN).preparedTextAction(SemanticsActions.SetText)
+      val replaceText = field(SERVER_KEY).preparedTextAction(SemanticsActions.SetText)
       repeat(2) {
         inOneCall {
           replaceText("ab")
@@ -423,7 +423,7 @@ class CredentialFieldsUiTest {
             }
           }
         }
-        for (label in listOf(SERVER_ADDRESS, ACCESS_TOKEN)) {
+        for (label in listOf(SERVER_ADDRESS, SERVER_KEY)) {
           field(label).performTextInput("abc")
           waitForIdle()
           field(label).performTextClearance()
@@ -514,6 +514,8 @@ class CredentialFieldsUiTest {
         language = AppLanguage.ENGLISH,
         theme = AppTheme.SYSTEM,
         syncDebounceSeconds = 30,
+        meta = null,
+        isOtherData = false,
       ),
       state,
     ).state

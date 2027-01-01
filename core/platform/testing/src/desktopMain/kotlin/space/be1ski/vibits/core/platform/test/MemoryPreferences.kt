@@ -35,6 +35,10 @@ class MemoryPreferences(
   /** Set on the root, it holds for every node. */
   var failsToFlush = false
 
+  /** What the last flush has written: a process that ends leaves no more than this. */
+  var onDisk: Map<String, String> = emptyMap()
+    private set
+
   private val values = mutableMapOf<String, String>()
   private val children = mutableMapOf<String, MemoryPreferences>()
 
@@ -64,7 +68,10 @@ class MemoryPreferences(
 
   override fun syncSpi() = failIfAsked()
 
-  override fun flushSpi() = failIfAsked()
+  override fun flushSpi() {
+    failIfAsked()
+    onDisk = values.toMap()
+  }
 
   private fun failIfAsked() {
     if (MemoryPreferencesFactory.root.failsToFlush) throw BackingStoreException("disk full")

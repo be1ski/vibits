@@ -18,6 +18,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
+import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.logging.LogLevel
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -378,7 +379,7 @@ class AppScreenshotTest {
   fun `when settings open over the failed first load then captures the settings dialog`() =
     captureFirstLoadFailure(
       "app_first_load_failure_settings",
-      SettingsState(isOpen = true, appMode = AppMode.ONLINE, editBaseUrl = "https://memos.example.com", editToken = "token"),
+      SettingsState(isOpen = true, appMode = AppMode.ONLINE, editBaseUrl = "https://vibits.example.com", editToken = "token"),
       SettingsTestTags.SETTINGS_DIALOG,
     )
 
@@ -578,8 +579,10 @@ class AppScreenshotTest {
         SettingsState(
           isOpen = true,
           appMode = AppMode.ONLINE,
-          editBaseUrl = "https://memos.example.com",
+          editBaseUrl = "https://vibits.example.com",
           editToken = "test-token-123",
+          appDetails = androidAppDetails,
+          meta = Meta(api = 1, server = "1.0.0", storage = "ok", account = "account-1", memos = "0.30.0"),
         ),
     )
 
@@ -642,17 +645,17 @@ class AppScreenshotTest {
     )
 
   @Test
-  fun `when connecting would lose unsent changes then captures the question`() =
+  fun `when the address leads to other data then captures the question`() =
     captureSettingsVariants(
       name = "app_settings_discard_question",
-      settingsState = editedConnection.copy(showDiscardQuestion = true),
+      settingsState = editedConnection.copy(unsentToDrop = 3),
     )
 
   @Test
   fun `when connecting failed then captures the save error`() =
     captureSettingsVariants(
       name = "app_settings_save_failed",
-      settingsState = editedConnection.copy(validationError = CredentialValidationError.SAVE_FAILED),
+      settingsState = editedConnection.copy(validationError = CredentialValidationError.SaveFailed),
     )
 
   @Test
@@ -661,8 +664,8 @@ class AppScreenshotTest {
       name = "app_settings_https_required",
       settingsState =
         editedConnection.copy(
-          editBaseUrl = "http://memos.example.com",
-          validationError = CredentialValidationError.HTTPS_REQUIRED,
+          editBaseUrl = "http://vibits.example.com",
+          validationError = CredentialValidationError.HttpsRequired,
         ),
     )
 
@@ -670,7 +673,7 @@ class AppScreenshotTest {
     SettingsState(
       isOpen = true,
       appMode = AppMode.ONLINE,
-      editBaseUrl = "https://memos.example.com",
+      editBaseUrl = "https://vibits.example.com",
       editToken = "test-token-123",
     )
 

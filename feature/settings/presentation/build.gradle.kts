@@ -6,16 +6,17 @@ kotlin {
   sourceSets {
     commonMain {
       dependencies {
+        implementation(projects.contract)
         implementation(projects.feature.auth.domain)
         implementation(projects.feature.memos.domain)
         implementation(projects.feature.mode.domain)
         implementation(projects.feature.settings.domain)
-        implementation(projects.feature.sync.domain)
       }
     }
     commonTest {
       dependencies {
         implementation(projects.feature.auth.domain.testing)
+        implementation(projects.feature.journal.domain.testing)
         implementation(projects.feature.memos.domain.testing)
         implementation(projects.feature.mode.domain.testing)
         implementation(projects.feature.onboarding.domain)

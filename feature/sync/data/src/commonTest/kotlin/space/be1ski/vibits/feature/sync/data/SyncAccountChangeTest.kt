@@ -14,7 +14,9 @@ import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
+import space.be1ski.vibits.feature.memos.domain.test.FakeMemoStorageManager
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
+import space.be1ski.vibits.feature.mode.domain.usecase.ForgetConnectionUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
 import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
@@ -349,13 +351,12 @@ class SyncAccountChangeTest {
       val resetApp =
         ResetAppUseCase(
           appModeRepository = FakeAppModeRepository(initial = AppMode.ONLINE),
-          credentialsRepository = device.credentials,
+          memoStorageManager = FakeMemoStorageManager(),
+          forgetConnection = ForgetConnectionUseCase(device.offlineFirst, device.credentials, FakeOnlineAccountStore()),
           preferencesRepository = FakePreferencesRepository(),
           onboardingStore = FakeOnboardingStore(),
-          offlineFirstMemoOperations = device.offlineFirst,
-          onlineAccountStore = FakeOnlineAccountStore(),
         )
-      server.beforeListReturns = { resetApp() }
+      server.beforeListReturns = { resetApp(everything = false) }
 
       assertIs<SyncResult.Error>(device.engine.performSync())
 

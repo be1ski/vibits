@@ -71,6 +71,10 @@ internal class RecordingDevice(
         failAt(Step.SAVE_MODE)
         write(stored.copy(mode = mode))
       }
+
+      override suspend fun saveModeOnDisk(mode: AppMode) = error("The old way does not wait for the disk")
+
+      override suspend fun forgetMode() = error("No part of the way into Online")
     }
 
   val offlineFirstMemoOperations =

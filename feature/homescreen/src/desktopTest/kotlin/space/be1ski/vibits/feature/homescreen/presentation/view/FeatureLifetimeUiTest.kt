@@ -25,7 +25,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
 import space.be1ski.vibits.core.platform.mode.AppMode
-import space.be1ski.vibits.core.ui.form.DISCARD_UNSENT_CHANGES_TEST_TAG
+import space.be1ski.vibits.core.ui.form.OTHER_DATA_TEST_TAG
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.core.utils.date.currentLocalDate
@@ -57,6 +57,8 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 private const val FRAMES_AFTER_RETURN = 20
+
+private const val RESET_FAILED = "Couldn't reset. Try again."
 
 @OptIn(ExperimentalTestApi::class)
 class FeatureLifetimeUiTest {
@@ -118,7 +120,7 @@ class FeatureLifetimeUiTest {
         screen.features.settings.send(SettingsAction.Input.SelectMode(AppMode.ONLINE))
       }
       credentialField("Server address").performTextReplacement("https://typed.example")
-      credentialField("Access token").performTextReplacement("typed-token")
+      credentialField("Key").performTextReplacement("typed-token")
       waitForIdle()
 
       // A phone that rotates crosses the border between the layouts, and each shows Settings in its own way.
@@ -282,7 +284,7 @@ class FeatureLifetimeUiTest {
       waitForIdle()
       onNodeWithText("an old note").assertExists()
       remove(screen)
-      runOnUiThread { old.settings.send(SettingsAction.Reset.ConfirmReset) }
+      runOnUiThread { old.settings.send(SettingsAction.Reset.ConfirmReset(everything = false)) }
       assertEquals(AppMode.NOT_SELECTED, screen.fakes.modes.storedMode)
 
       showWithoutOldNote(screen)
@@ -364,7 +366,7 @@ class FeatureLifetimeUiTest {
 
       recreate(screen)
 
-      onNodeWithTag(DISCARD_UNSENT_CHANGES_TEST_TAG).assertIsDisplayed()
+      onNodeWithTag(OTHER_DATA_TEST_TAG).assertIsDisplayed()
     }
 
   @Test
@@ -375,7 +377,7 @@ class FeatureLifetimeUiTest {
       runOnUiThread {
         old.openSettings()
         old.settings.send(SettingsAction.Reset.RequestReset)
-        old.settings.send(SettingsAction.Reset.ConfirmReset)
+        old.settings.send(SettingsAction.Reset.ConfirmReset(everything = false))
       }
       waitForIdle()
 
@@ -383,6 +385,69 @@ class FeatureLifetimeUiTest {
       onNodeWithTag(ModeSelectionTestTags.OFFLINE_CARD).assertExists()
       assertReplaced(old, screen)
       assertEquals(AppMode.NOT_SELECTED, screen.features.app.state.value.appMode)
+    }
+
+  @Test
+  fun `when a reset leaves something behind then the mode screen says so and the next one takes it`() =
+    lifetimeTest(AppMode.OFFLINE) { screen ->
+      screen.fakes.memoStorage.clearAllFailure = IllegalStateException("disk full")
+      val old = screen.features
+
+      resetEverything(screen)
+
+      assertEquals(AppMode.NOT_SELECTED, screen.fakes.modes.storedMode)
+      onNodeWithTag(ModeSelectionTestTags.OFFLINE_CARD).assertExists()
+      onNodeWithText(RESET_FAILED).assertIsDisplayed()
+      onNodeWithText("an old note").assertDoesNotExist()
+      assertReplaced(old, screen)
+      assertEquals("token-1", screen.fakes.credentials.stored.token)
+      onNodeWithTag(ModeSelectionTestTags.QUICK_ONLINE_DIALOG).assertDoesNotExist()
+
+      recreate(screen)
+      onNodeWithText(RESET_FAILED).assertIsDisplayed()
+      onNodeWithTag(ModeSelectionTestTags.QUICK_ONLINE_DIALOG).assertDoesNotExist()
+
+      screen.fakes.memoStorage.clearAllFailure = null
+      onNodeWithTag(ModeSelectionTestTags.OFFLINE_BUTTON).performClick()
+      waitForIdle()
+      onNodeWithText(RESET_FAILED).assertDoesNotExist()
+      resetEverything(screen)
+
+      assertEquals(2, screen.graph.resetAppCalls)
+      onNodeWithTag(ModeSelectionTestTags.OFFLINE_CARD).assertExists()
+      onNodeWithText(RESET_FAILED).assertDoesNotExist()
+    }
+
+  @Test
+  fun `when the reset cannot take the mode away then Settings say so and the app stays as it was`() =
+    lifetimeTest(AppMode.OFFLINE) { screen ->
+      screen.fakes.modes.forgetFailure = IllegalStateException("disk full")
+      val old = screen.features
+
+      resetEverything(screen)
+
+      assertSame(old, screen.features)
+      assertEquals(AppMode.OFFLINE, screen.fakes.modes.storedMode)
+      assertEquals(0, screen.fakes.memoStorage.clearAllCalls)
+      assertEquals(0, screen.graph.resetAppCalls)
+      onNodeWithText(RESET_FAILED).assertExists()
+      onNodeWithTag(ModeSelectionTestTags.OFFLINE_CARD).assertDoesNotExist()
+    }
+
+  @Test
+  fun `when the screen is recreated while a reset runs then no mode can be chosen until it has ended`() =
+    lifetimeTest(AppMode.ONLINE) { screen ->
+      screen.fakes.resetGate = CompletableDeferred()
+      resetEverything(screen)
+      assertEquals(AppMode.NOT_SELECTED, screen.fakes.modes.storedMode)
+      remove(screen)
+
+      assertEquals(emptyList(), framesWith(screen, hasTestTag(ModeSelectionTestTags.OFFLINE_CARD)))
+
+      runOnUiThread { screen.fakes.resetGate.complete(Unit) }
+      waitForIdle()
+      assertEquals(1, screen.graph.resetAppCalls)
+      onNodeWithTag(ModeSelectionTestTags.OFFLINE_CARD).assertExists()
     }
 
   @Test
@@ -407,6 +472,15 @@ class FeatureLifetimeUiTest {
       assertEquals(listOf("read", "read"), screen.fakes.calls)
       assertEquals(0, screen.fakes.repository.listMemosCalls)
     }
+
+  private fun ComposeUiTest.resetEverything(screen: TestScreen) {
+    runOnUiThread {
+      screen.features.openSettings()
+      screen.features.settings.send(SettingsAction.Reset.RequestReset)
+      screen.features.settings.send(SettingsAction.Reset.ConfirmReset(everything = true))
+    }
+    waitForIdle()
+  }
 
   /** Ends on the last step of the onboarding. The store has [habits] from the moment of the write, not before. */
   private fun ComposeUiTest.createHabitInOnboarding(screen: TestScreen) {

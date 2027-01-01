@@ -37,6 +37,8 @@ class AppFeatures internal constructor(
         language = preferences.language,
         theme = preferences.theme,
         syncDebounceSeconds = preferences.memosAutoSyncDebounceDuration.inWholeSeconds.toInt(),
+        meta = null,
+        isOtherData = false,
       ),
     )
   }

@@ -31,7 +31,7 @@ internal fun ModeDescription(
     )
     if (isUnsaved) {
       Text(
-        text = credentialValidationErrorMessage(CredentialValidationError.SAVE_FAILED),
+        text = credentialValidationErrorMessage(CredentialValidationError.SaveFailed),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
         textAlign = textAlign,

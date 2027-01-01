@@ -210,6 +210,8 @@ class FirstLoadFailureUiTest {
           language = AppLanguage.RUSSIAN,
           theme = AppTheme.DARK,
           syncDebounceSeconds = 25,
+          meta = null,
+          isOtherData = false,
         )
       assertEquals(listOf<SettingsAction>(open), (features.settings as RecordingFeature).actions)
     }
@@ -237,7 +239,7 @@ class FirstLoadFailureUiTest {
       runDesktopComposeUiTest(width = 960, height = 480) {
         startApp(failedFirstLoad, settingsState = SettingsState(isOpen = true, appMode = AppMode.ONLINE), wideLayout = true)
 
-        onNode(hasSetTextAction() and hasText("Access token")).performScrollTo().assertIsDisplayed()
+        onNode(hasSetTextAction() and hasText("Key")).performScrollTo().assertIsDisplayed()
       }
     }
 
@@ -248,7 +250,7 @@ class FirstLoadFailureUiTest {
         val settingsState = SettingsState(isOpen = true, appMode = AppMode.ONLINE, editToken = "token-1")
         val features = startApp(failedFirstLoad, settingsState = settingsState, wideLayout = true)
 
-        onNode(hasSetTextAction() and hasText("Access token")).performScrollTo().performTextReplacement("token-2")
+        onNode(hasSetTextAction() and hasText("Key")).performScrollTo().performTextReplacement("token-2")
         waitForIdle()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.Input.UpdateToken("token-2")), features.settingsActions())

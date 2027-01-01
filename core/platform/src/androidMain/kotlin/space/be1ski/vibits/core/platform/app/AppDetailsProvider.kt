@@ -13,21 +13,18 @@ actual class AppDetailsProvider {
         version = "unknown",
         environment = "unknown",
         credentialsStore = "SharedPreferences(vibits_connection)",
-        memosDatabase = "memos.db",
         offlineStorage = "memos.json",
       )
     }
     val context = AndroidContextHolder.context
     val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
     val versionName = packageInfo.versionName ?: "unknown"
-    val databasePath = context.getDatabasePath("memos.db").absolutePath
     val documentsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
     val offlinePath = documentsDir?.let { File(it, "memos.json").absolutePath } ?: "memos.json"
     return AppDetails(
       version = versionName,
       environment = "android",
       credentialsStore = "SharedPreferences(vibits_connection)",
-      memosDatabase = databasePath,
       offlineStorage = offlinePath,
     )
   }

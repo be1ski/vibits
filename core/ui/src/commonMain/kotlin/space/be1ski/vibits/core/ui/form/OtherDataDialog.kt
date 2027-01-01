@@ -14,24 +14,23 @@ import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_cancel
-import space.be1ski.vibits.core.strings.generated.action_discard_and_switch
-import space.be1ski.vibits.core.strings.generated.msg_discard_unsent_changes
-import space.be1ski.vibits.core.strings.generated.title_discard_unsent_changes
+import space.be1ski.vibits.core.strings.generated.action_drop_copy
+import space.be1ski.vibits.core.strings.generated.msg_other_data
 
-/** Asks before the unsent changes of the previous account are lost for good. */
+/** Asks before this device loses what it holds of another account, [unsent] changes for good. */
 @Composable
-fun DiscardUnsentChangesDialog(
+fun OtherDataDialog(
+  unsent: Int,
   enabled: Boolean,
   onConfirm: () -> Unit,
   onCancel: () -> Unit,
 ) {
   AlertDialog(
     onDismissRequest = { if (enabled) onCancel() },
-    modifier = Modifier.testTag(DISCARD_UNSENT_CHANGES_TEST_TAG),
-    title = { Text(stringResource(Res.string.title_discard_unsent_changes)) },
+    modifier = Modifier.testTag(OTHER_DATA_TEST_TAG),
     text = {
       Text(
-        text = stringResource(Res.string.msg_discard_unsent_changes),
+        text = stringResource(Res.string.msg_other_data, unsent),
         modifier = Modifier.verticalScroll(rememberScrollState()),
       )
     },
@@ -45,7 +44,7 @@ fun DiscardUnsentChangesDialog(
             contentColor = MaterialTheme.colorScheme.onError,
           ),
       ) {
-        Text(stringResource(Res.string.action_discard_and_switch))
+        Text(stringResource(Res.string.action_drop_copy))
       }
     },
     dismissButton = {
@@ -56,4 +55,4 @@ fun DiscardUnsentChangesDialog(
   )
 }
 
-const val DISCARD_UNSENT_CHANGES_TEST_TAG = "discard_unsent_changes_dialog"
+const val OTHER_DATA_TEST_TAG = "other_data_dialog"

@@ -46,7 +46,7 @@ internal fun rememberFeaturesState(
 ): FeaturesState {
   val modeSelectionFeature =
     key(featuresVersion) {
-      rememberModeSelectionFeature(modeSelectionDependencies) { mode ->
+      rememberModeSelectionFeature(modeSelectionDependencies, featuresHolder) { mode ->
         featuresHolder().release()
         onModeSelected(mode)
       }
@@ -85,11 +85,12 @@ private fun rememberAppFeatures(
 @Composable
 private fun rememberModeSelectionFeature(
   dependencies: ModeSelectionDependencies,
+  featuresHolder: () -> AppFeaturesHolder,
   onModeSelected: (AppMode) -> Unit,
 ): Feature<ModeSelectionAction, ModeSelectionState, ModeSelectionEffect.Command, ModeSelectionEffect.Notification> {
   val feature =
     remember {
-      createModeSelectionFeature(dependencies)
+      createModeSelectionFeature(dependencies, ModeSelectionState(isResetFailed = featuresHolder().isResetFailed))
     }
   val scope = rememberCoroutineScope()
   LaunchedEffect(feature) { feature.launchIn(scope) }

@@ -6,28 +6,27 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.platform.test.createFakeLocalConfigProvider
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
-import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
-import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadStoredOrConfiguredCredentialsUseCase
-import space.be1ski.vibits.feature.memos.domain.repository.ConnectionTester
+import space.be1ski.vibits.feature.journal.domain.Checked
+import space.be1ski.vibits.feature.journal.domain.Kept
+import space.be1ski.vibits.feature.journal.domain.ServerCheck
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
 import space.be1ski.vibits.feature.mode.di.ModeSelectionDependencies
 import space.be1ski.vibits.feature.mode.di.createModeSelectionFeature
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
-import space.be1ski.vibits.feature.mode.domain.usecase.CheckConnectionUseCase
-import space.be1ski.vibits.feature.mode.domain.usecase.ConnectOnlineUseCase
-import space.be1ski.vibits.feature.mode.domain.usecase.LearnOnlineAccountUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.CheckServerUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.ConnectServerUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.SaveAppModeUseCase
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
-import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,10 +38,11 @@ private enum class WayIn { CREDENTIALS_DIALOG, QUICK_ENTRY }
 class ModeSelectionConnectFeatureTest {
   private val pair = Credentials("https://a.example", "token")
   private val pairWithSpaces = Credentials(" https://a.example ", " token ")
-  private val alice = ServerUser("users/alice", createTime = null)
-  private val bob = ServerUser("users/bob", createTime = null)
-  private val accountOfAlice = OnlineAccount("https://a.example", alice)
-  private val timeout: Result<ServerUser?> = Result.failure(IllegalStateException("timeout"))
+  private val alice = accepted("alice")
+  private val bob = accepted("bob")
+
+  private fun accepted(account: String) =
+    Checked.Ready(Meta(api = 1, server = "1.0.0", storage = "ok", account = account, memos = "0.30.0"))
 
   @Test
   fun `when a pair is configured then it is offered and checked trimmed and stored only after the connect step`() =
@@ -52,17 +52,17 @@ class ModeSelectionConnectFeatureTest {
       device.assertNothingStored()
 
       device.send(ModeSelectionAction.QuickOnline.UseStoredCredentials)
-      device.answerCheck(timeout)
+      device.answerCheck(Checked.NoServer)
 
       assertTrue(device.state.showQuickOnlineDialog)
-      assertEquals(CredentialValidationError.CONNECTION_FAILED, device.state.error)
+      assertEquals(CredentialValidationError.NoServer, device.state.error)
       device.assertNothingStored()
 
       device.send(ModeSelectionAction.QuickOnline.UseStoredCredentials)
-      device.answerCheck(Result.success(alice))
+      device.answerCheck(alice)
 
       assertEquals(listOf(pair, pair), device.askedPairs)
-      device.assertConnected(accountOfAlice)
+      device.assertConnected()
     }
 
   @Test
@@ -75,98 +75,132 @@ class ModeSelectionConnectFeatureTest {
       device.assertNothingStored()
 
       device.send(ModeSelectionAction.Validation.Submit)
-      device.answerCheck(timeout)
+      device.answerCheck(Checked.NoServer)
       device.assertNothingStored()
 
       device.send(ModeSelectionAction.Validation.Submit)
-      device.answerCheck(Result.success(alice))
+      device.answerCheck(alice)
 
       assertEquals(listOf(pair, pair), device.askedPairs)
-      device.assertConnected(accountOfAlice)
+      device.assertConnected()
     }
 
   @Test
-  fun `when the pair is missing and the owner of the unsent changes signs in then they stay without a question`() =
+  fun `when this device holds the data of the account or none then its owner signs in without a question and nothing is dropped`() =
     throughBothDialogs { wayIn ->
-      val device = Device(this, configured = pair, account = accountOfAlice, hasUnsentChanges = true)
-
-      device.signIn(wayIn)
-      device.answerCheck(Result.success(alice))
-
-      device.assertConnected(accountOfAlice)
-      assertEquals(listOf("unsent"), device.memos())
-      assertEquals(0, device.memoOperations.clearOnlineDataCalls)
-    }
-
-  @Test
-  fun `when the pair is missing and another user signs in then the unsent changes are lost only with permission`() =
-    throughBothDialogs { wayIn ->
-      val device = Device(this, configured = pair, account = accountOfAlice, hasUnsentChanges = true)
-      device.signIn(wayIn)
-      device.answerCheck(Result.success(bob))
-      device.assertAsksAndKeeps(accountOfAlice)
-
-      device.send(ModeSelectionAction.Connection.CancelDiscard)
-      assertFalse(device.state.showDiscardQuestion)
-      device.assertDialogOpen(wayIn)
-
-      device.press(wayIn)
-      device.answerCheck(Result.success(bob))
-      device.assertAsksAndKeeps(accountOfAlice)
-
-      device.send(ModeSelectionAction.Connection.ConfirmDiscard)
-
-      device.assertConnected(OnlineAccount("https://a.example", bob))
-      assertEquals(emptyList(), device.memos())
-      assertEquals(1, device.memoOperations.clearOnlineDataCalls)
-    }
-
-  @Test
-  fun `when neither pair nor account is stored then unsent changes are asked about whoever signs in`() =
-    throughBothDialogs { wayIn ->
-      listOf(alice, null).forEach { user ->
-        val device = Device(this, configured = pair, account = null, hasUnsentChanges = true)
+      listOf(Kept(account = "alice", unsent = 2), Kept(account = null, unsent = 0)).forEach { kept ->
+        val device = Device(this, configured = pair, kept = kept)
 
         device.signIn(wayIn)
-        device.answerCheck(Result.success(user))
+        device.answerCheck(alice)
 
-        device.assertAsksAndKeeps(account = null)
+        device.assertConnected()
+        assertEquals(listOf("endPass"), device.journal.calls)
       }
     }
 
   @Test
-  fun `when the connect step fails then the dialog shows it and nothing is stored or announced`() =
+  fun `when this device holds the data of another account then it is dropped only with permission`() =
+    throughBothDialogs { wayIn ->
+      listOf(0, 2).forEach { unsent ->
+        val device = Device(this, configured = pair, kept = Kept(account = "alice", unsent = unsent))
+        device.signIn(wayIn)
+        device.answerCheck(bob)
+        device.assertAsksAndKeeps(unsent)
+
+        device.send(ModeSelectionAction.Connection.CancelDiscard)
+        assertEquals(null, device.state.unsentToDrop)
+        device.assertDialogOpen(wayIn)
+
+        device.press(wayIn)
+        device.answerCheck(bob)
+        device.assertAsksAndKeeps(unsent)
+
+        device.send(ModeSelectionAction.Connection.ConfirmDiscard)
+
+        device.assertConnected()
+        assertEquals(listOf("dropCopy"), device.journal.calls)
+      }
+    }
+
+  @Test
+  fun `when the server does not take the pair then the dialog says why and the same button asks again`() =
+    throughBothDialogs { wayIn ->
+      mapOf(
+        Checked.NoServer to CredentialValidationError.NoServer,
+        Checked.UnknownKey to CredentialValidationError.UnknownKey,
+        Checked.StorageDown("busy") to CredentialValidationError.StorageDown("busy"),
+        Checked.HttpsRequired to CredentialValidationError.HttpsRequired,
+      ).forEach { (answer, error) ->
+        val device = Device(this, configured = pair)
+        device.signIn(wayIn)
+        device.answerCheck(answer)
+
+        assertEquals(error, device.state.error)
+        device.assertDialogOpen(wayIn)
+        device.assertNothingStored()
+
+        device.press(wayIn)
+        device.answerCheck(alice)
+        device.assertConnected()
+      }
+    }
+
+  @Test
+  fun `when the queue does not read then the dialog says so and nothing is stored or announced`() =
     throughBothDialogs { wayIn ->
       val device = Device(this, configured = pair)
-      device.memoOperations.clearOnlineDataFailure = IllegalStateException("database locked")
+      device.journal.keptResult = { error("The queue does not read") }
 
       device.signIn(wayIn)
-      device.answerCheck(Result.success(alice))
+      device.answerCheck(alice)
 
-      assertEquals(CredentialValidationError.SAVE_FAILED, device.state.error)
+      assertEquals(CredentialValidationError.Unreadable, device.state.error)
       device.assertDialogOpen(wayIn)
       device.assertNothingStored()
     }
 
   @Test
-  fun `when the stored pair cannot be read then the dialog shows an error and can be used again`() =
+  fun `when the copy cannot be dropped then the dialog says so and the same button asks the question again`() =
     throughBothDialogs { wayIn ->
+      val device = Device(this, configured = pair, kept = Kept(account = "alice", unsent = 2))
+      device.journal.isWritten = false
+      device.signIn(wayIn)
+      device.answerCheck(bob)
+      device.send(ModeSelectionAction.Connection.ConfirmDiscard)
+
+      assertEquals(CredentialValidationError.SaveFailed, device.state.error)
+      device.assertDialogOpen(wayIn)
+      device.assertNoMode()
+
+      device.journal.calls.clear()
+      device.journal.isWritten = true
+      device.press(wayIn)
+      device.answerCheck(bob)
+      assertEquals(2, device.state.unsentToDrop)
+      device.send(ModeSelectionAction.Connection.ConfirmDiscard)
+
+      device.assertConnected()
+    }
+
+  @Test
+  fun `when the stored pair cannot be read then the quick entry says so and can be used again`() =
+    runTest {
       val device = Device(this, configured = pair)
       device.credentialsRepository.loadFailure = IllegalStateException("keychain locked")
 
-      device.signIn(wayIn)
-      // The quick entry reads the pair before it asks the server.
-      if (wayIn == WayIn.CREDENTIALS_DIALOG) device.answerCheck(Result.success(alice))
+      device.press(WayIn.QUICK_ENTRY)
 
-      assertEquals(CredentialValidationError.CONNECTION_FAILED, device.state.error)
-      device.assertDialogOpen(wayIn)
+      assertEquals(CredentialValidationError.Unreadable, device.state.error)
+      assertEquals(emptyList(), device.askedPairs)
+      device.assertDialogOpen(WayIn.QUICK_ENTRY)
       device.assertNothingStored()
 
       device.credentialsRepository.loadFailure = null
-      device.press(wayIn)
-      device.answerCheck(Result.success(alice))
+      device.press(WayIn.QUICK_ENTRY)
+      device.answerCheck(alice)
 
-      device.assertConnected(accountOfAlice)
+      device.assertConnected()
     }
 
   @Test
@@ -178,14 +212,14 @@ class ModeSelectionConnectFeatureTest {
       device.press(wayIn)
       assertEquals(listOf(pair), device.askedPairs)
 
-      device.answerCheck(Result.success(alice))
-      device.assertConnected(accountOfAlice)
+      device.answerCheck(alice)
+      device.assertConnected()
     }
 
   @Test
   fun `when a hanging check is cancelled and Offline is chosen then Offline stays whatever the check answers`() =
     throughBothDialogs { wayIn ->
-      listOf(Result.success(alice), timeout).forEach { lateAnswer ->
+      listOf(alice, Checked.NoServer).forEach { lateAnswer ->
         val device = Device(this, configured = pair)
         device.signIn(wayIn)
 
@@ -201,7 +235,7 @@ class ModeSelectionConnectFeatureTest {
   @Test
   fun `when a new check runs after a cancelled one then only the new one decides who is connected`() =
     throughBothDialogs { wayIn ->
-      listOf(Result.success(bob), timeout).forEach { lateAnswer ->
+      listOf(bob, Checked.NoServer).forEach { lateAnswer ->
         val device = Device(this, configured = pair)
         device.signIn(wayIn)
         device.cancel(wayIn)
@@ -211,8 +245,8 @@ class ModeSelectionConnectFeatureTest {
         assertTrue(device.state.isValidating)
         device.assertNothingStored()
 
-        device.answerCheck(Result.success(alice))
-        device.assertConnected(accountOfAlice)
+        device.answerCheck(alice)
+        device.assertConnected()
       }
     }
 
@@ -263,8 +297,8 @@ class ModeSelectionConnectFeatureTest {
       assertTrue(device.state.isValidating)
       assertEquals(null, device.state.unsavedMode)
 
-      device.answerCheck(Result.success(alice))
-      assertEquals(CredentialValidationError.SAVE_FAILED, device.state.error)
+      device.answerCheck(alice)
+      assertEquals(CredentialValidationError.SaveFailed, device.state.error)
       assertEquals(null, device.state.unsavedMode)
 
       device.cancel(WayIn.QUICK_ENTRY)
@@ -294,17 +328,15 @@ class ModeSelectionConnectFeatureTest {
   private inner class Device(
     private val testScope: TestScope,
     configured: Credentials? = null,
-    account: OnlineAccount? = null,
-    private val hasUnsentChanges: Boolean = false,
+    kept: Kept = Kept(account = null, unsent = 0),
   ) {
-    val memoOperations = FakeOfflineFirstMemoOperations().apply { hasUnsentChangesResult = Result.success(hasUnsentChanges) }
+    val journal = FakeJournalRepository().apply { keptResult = { if (isDropped()) Kept(account = null, unsent = 0) else kept } }
     val credentialsRepository = FakeCredentialsRepository()
     val appModeRepository = FakeAppModeRepository()
     val askedPairs = mutableListOf<Credentials>()
     val state: ModeSelectionState get() = feature.state.value
 
-    private val onlineAccountStore = FakeOnlineAccountStore(initial = account)
-    private val pendingChecks = mutableListOf<CompletableDeferred<Result<ServerUser?>>>()
+    private val pendingChecks = mutableListOf<CompletableDeferred<Checked>>()
     private val notifications = mutableListOf<ModeSelectionEffect.Notification>()
     private val config = configured?.let { mapOf("vibits.address" to it.baseUrl, "vibits.key" to it.token) }.orEmpty()
     private val feature = createModeSelectionFeature(dependencies())
@@ -320,8 +352,7 @@ class ModeSelectionConnectFeatureTest {
       testScope.runCurrent()
     }
 
-    suspend fun signIn(wayIn: WayIn) {
-      if (hasUnsentChanges) memoOperations.createMemoLocally("unsent")
+    fun signIn(wayIn: WayIn) {
       if (wayIn == WayIn.CREDENTIALS_DIALOG) {
         send(ModeSelectionAction.QuickOnline.Dismiss)
         send(ModeSelectionAction.Dialog.Show)
@@ -343,19 +374,19 @@ class ModeSelectionConnectFeatureTest {
         WayIn.QUICK_ENTRY -> send(ModeSelectionAction.QuickOnline.Dismiss)
       }
 
-    fun answerCheck(result: Result<ServerUser?>) = answer(pendingChecks.last(), result)
+    fun answerCheck(answer: Checked) = answer(pendingChecks.last(), answer)
 
-    fun answerFirstCheck(result: Result<ServerUser?>) = answer(pendingChecks.first(), result)
+    fun answerFirstCheck(answer: Checked) = answer(pendingChecks.first(), answer)
 
     private fun answer(
-      check: CompletableDeferred<Result<ServerUser?>>,
-      result: Result<ServerUser?>,
+      check: CompletableDeferred<Checked>,
+      answer: Checked,
     ) {
-      check.complete(result)
+      check.complete(answer)
       testScope.runCurrent()
     }
 
-    suspend fun memos(): List<String> = memoOperations.getCachedMemos().map { it.content }
+    private fun FakeJournalRepository.isDropped() = isWritten && "dropCopy" in calls
 
     fun assertDialogOpen(wayIn: WayIn) {
       assertEquals(wayIn == WayIn.CREDENTIALS_DIALOG, state.showCredentialsDialog)
@@ -364,30 +395,31 @@ class ModeSelectionConnectFeatureTest {
 
     fun assertNothingStored() {
       assertEquals(0, credentialsRepository.saveCount)
+      assertEquals(emptyList(), journal.calls)
+      assertNoMode()
+    }
+
+    fun assertNoMode() {
       assertEquals(0, appModeRepository.saveCalls)
       assertEquals(emptyList(), notifications)
     }
 
     fun assertOffline() {
       assertEquals(0, credentialsRepository.saveCount)
-      assertEquals(null, onlineAccountStore.stored)
       assertLeftFor(AppMode.OFFLINE)
       assertFalse(state.showQuickOnlineDialog || state.showCredentialsDialog || state.isValidating || state.isConnecting)
       assertEquals(null, state.error)
     }
 
-    suspend fun assertAsksAndKeeps(account: OnlineAccount?) {
-      assertTrue(state.showDiscardQuestion)
+    fun assertAsksAndKeeps(unsent: Int) {
+      assertEquals(unsent, state.unsentToDrop)
       assertNothingStored()
-      assertEquals(account, onlineAccountStore.stored)
-      assertEquals(listOf("unsent"), memos())
     }
 
-    fun assertConnected(account: OnlineAccount) {
+    fun assertConnected() {
       assertEquals(pair, credentialsRepository.stored)
-      assertEquals(account, onlineAccountStore.stored)
       assertLeftFor(AppMode.ONLINE)
-      assertFalse(state.showQuickOnlineDialog || state.showCredentialsDialog || state.showDiscardQuestion)
+      assertFalse(state.showQuickOnlineDialog || state.showCredentialsDialog || state.unsentToDrop != null)
     }
 
     fun assertLeftFor(mode: AppMode) {
@@ -397,22 +429,16 @@ class ModeSelectionConnectFeatureTest {
     }
 
     private fun dependencies(): ModeSelectionDependencies {
-      val connectionTester =
-        ConnectionTester { baseUrl, token ->
-          askedPairs += Credentials(baseUrl, token)
-          CompletableDeferred<Result<ServerUser?>>().also { pendingChecks += it }.await()
+      val serverCheck =
+        ServerCheck { address, key ->
+          askedPairs += Credentials(address, key)
+          CompletableDeferred<Checked>().also { pendingChecks += it }.await()
         }
-      val loadCredentials = LoadCredentialsUseCase(credentialsRepository)
       return ModeSelectionDependencies(
-        checkConnection =
-          CheckConnectionUseCase(
-            connectionTester,
-            credentialsRepository,
-            LearnOnlineAccountUseCase(connectionTester, credentialsRepository, onlineAccountStore),
-          ),
-        connectOnline = ConnectOnlineUseCase(credentialsRepository, onlineAccountStore, appModeRepository, memoOperations),
+        checkServer = CheckServerUseCase(serverCheck),
+        connectServer = ConnectServerUseCase(journal, credentialsRepository, appModeRepository),
         loadStoredOrConfiguredCredentials =
-          LoadStoredOrConfiguredCredentialsUseCase(loadCredentials, createFakeLocalConfigProvider(config)),
+          LoadStoredOrConfiguredCredentialsUseCase(LoadCredentialsUseCase(credentialsRepository), createFakeLocalConfigProvider(config)),
         saveAppMode = SaveAppModeUseCase(appModeRepository),
       )
     }
