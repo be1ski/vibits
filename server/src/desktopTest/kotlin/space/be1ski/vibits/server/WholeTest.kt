@@ -5,9 +5,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import space.be1ski.vibits.contract.Moment
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,14 +41,11 @@ class WholeTest {
     get("/api/v1/habits/daily")
       .body
       .jsonObject
-      .getValue("days")
-      .jsonArray
-      .map { it.jsonObject }
-      .filter { it.text("date") == DATE }
-      .flatMap { it.getValue("marks").jsonArray }
-      .map { it.jsonObject }
-      .filter { it.getValue("done").jsonPrimitive.content == "true" }
-      .map { it.getValue("habit").jsonPrimitive.content }
+      .objects("days")
+      .filter { it.string("date") == DATE }
+      .flatMap { it.objects("marks") }
+      .filter { it.string("done") == "true" }
+      .map { it.string("habit") }
       .toSet()
 
   @Test

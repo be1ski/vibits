@@ -7,12 +7,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.addJsonObject
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 import space.be1ski.vibits.feature.habits.domain.extractDoneHabitTags
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -51,37 +46,20 @@ class ExchangeTest {
 
   private suspend fun SyncDevice.shown(id: String): Memo = memos.cachedMemos().single { it.name == "memos/$id" }
 
-  private suspend fun SyncDevice.doneOn(date: LocalDate) =
-    ExtractDailyMemosUseCase.forDate(memos.cachedMemos(), date).flatMap { extractDoneHabitTags(it.content) }.toSet()
+  private suspend fun SyncDevice.recordsOfDay() = ExtractDailyMemosUseCase.forDate(memos.cachedMemos(), DATE)
 
   private suspend fun SyncDevice.set(
     habit: String,
     isDone: Boolean,
   ) = habits(DATE, mapOf("#habits/$habit" to isDone), isDeleteConfirmed = true)
 
-  private fun set(vararg marks: Pair<String, Boolean>) =
-    server.send("set_marks") {
-      put("date", DATE.toString())
-      putJsonArray("marks") {
-        marks.forEach { (habit, isDone) ->
-          addJsonObject {
-            put("habit", habit)
-            put("done", isDone)
-          }
-        }
-      }
-    }
+  private fun set(
+    habit: String,
+    isDone: Boolean,
+  ) = server.setMarks(DATE, listOf(ReadMark(habit, isDone)))
 
   private fun habits(vararg idsAndLabels: Pair<String, String>): JsonArray =
-    buildJsonArray {
-      idsAndLabels.forEach { (id, label) ->
-        addJsonObject {
-          put("id", id)
-          put("label", label)
-          put("color", "#4CAF50")
-        }
-      }
-    }
+    idsAndLabels.map { (id, label) -> ReadHabit(id, label, "#4CAF50") }.toJson()
 
   private fun editList(
     base: JsonArray,
@@ -141,10 +119,10 @@ class ExchangeTest {
       assertSame(device)
       device.set("reading", false)
 
-      assertEquals(OK, set("stretching" to true).status)
+      assertEquals(OK, set("stretching", true).status)
       assertSame(device)
 
-      assertEquals(setOf("#habits/stretching"), device.doneOn(DATE))
+      assertEquals(setOf("#habits/stretching"), device.recordsOfDay().flatMap { extractDoneHabitTags(it.content) }.toSet())
       assertEquals(listOf("stretching"), doneOnServer())
     }
 
@@ -154,11 +132,11 @@ class ExchangeTest {
       val device = device()
       device.set("reading", true)
 
-      assertEquals(OK, set("stretching" to true).status)
+      assertEquals(OK, set("stretching", true).status)
       assertSame(device)
 
       assertEquals(listOf("stretching", "reading"), doneOnServer())
-      assertEquals(1, ExtractDailyMemosUseCase.forDate(device.memos.cachedMemos(), DATE).size)
+      assertEquals(1, device.recordsOfDay().size)
     }
 
   @Test
@@ -169,7 +147,7 @@ class ExchangeTest {
       assertSame(device)
       device.set("stretching", true)
 
-      assertEquals(OK, set("reading" to false).status)
+      assertEquals(OK, set("reading", false).status)
       assertEquals(emptyList(), doneOnServer())
       assertSame(device)
 
@@ -182,8 +160,8 @@ class ExchangeTest {
       val device = device()
       device.set("reading", true)
       assertSame(device)
-      device.memos.deleteMemo(ExtractDailyMemosUseCase.forDate(device.memos.cachedMemos(), DATE).single())
-      assertEquals(OK, set("stretching" to true).status)
+      device.memos.deleteMemo(device.recordsOfDay().single())
+      assertEquals(OK, set("stretching", true).status)
 
       device.keepServer(device.questions()).settledMemos()
 

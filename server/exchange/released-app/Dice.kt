@@ -5,7 +5,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
-import kotlinx.datetime.toLocalDateTime
+import space.be1ski.vibits.core.utils.date.currentLocalDate
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
@@ -19,29 +19,22 @@ private val STEP = 50.milliseconds
 /** What Memos takes for one memo. */
 internal const val MOST_BYTES = 8192
 
-internal val HABITS = listOf("reading", "water", "stretching", "running", "piano", "sleep_early")
+private val HABITS = listOf("reading", "water", "stretching", "running", "piano", "sleep_early")
 
 /** What the seed decides, for the devices and for the client of the server alike. */
 internal class Dice(
   private val random: Random,
 ) {
   val zone = TimeZoneContext.System.currentTimeZone()
-  val dates = (0 until DAYS).map { today().minus(DatePeriod(days = it)) }
-
-  /** How often something happened that the random test is made for. */
-  val outcomes = mutableMapOf<String, Int>()
+  private val dates = (0 until DAYS).map { currentLocalDate().minus(DatePeriod(days = it)) }
   private var counter = 0
   private var lastListSecond = 0L
-
-  fun today(): LocalDate =
-    Clock.System
-      .now()
-      .toLocalDateTime(zone)
-      .date
 
   fun upTo(limit: Int) = random.nextInt(limit)
 
   fun chance(percent: Int) = random.nextInt(PERCENT) < percent
+
+  fun date(): LocalDate = dates.random(random)
 
   fun <T> oneOf(things: List<T>): T? = things.randomOrNull(random)
 
@@ -68,10 +61,6 @@ internal class Dice(
   fun newHabits(): List<ReadHabit> {
     if (chance(10)) return emptyList()
     return someHabits().mapIndexed { index, id -> ReadHabit(id, if (index == 0) "Habit ${nextNumber()}" else id, "#4CAF50") }
-  }
-
-  fun count(outcome: String) {
-    outcomes[outcome] = outcomes.getOrElse(outcome) { 0 } + 1
   }
 
   /** The two sides order lists of one second differently. A list gets its time a little after this. */

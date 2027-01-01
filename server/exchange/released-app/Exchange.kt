@@ -156,6 +156,9 @@ internal class Exchange {
   val server = Http(environment("EXCHANGE_SERVER"), secretIn(environment("EXCHANGE_KEY_FILE")))
   private val memos = Http(memosUrl, token)
 
+  /** Reads Memos past the devices, also while one of them is offline. */
+  val observer = remote()
+
   /** One more installation of the released app. */
   fun device(remote: RealMemos = remote()) = SyncDevice(remote, FakeCredentialsRepository(remote.credentials))
 
@@ -165,7 +168,7 @@ internal class Exchange {
   suspend fun clear() {
     val user = memos.get("/api/auth/me").getValue("user").jsonObject
     check(user.text("name") == EXCHANGE_USER) { "This is not the throwaway Memos of run.sh" }
-    remote().all().forEach { assertEquals(OK, memos.ask("DELETE", "/api/${it.name}").status) }
+    observer.all().forEach { assertEquals(OK, memos.ask("DELETE", "/api/${it.name}").status) }
   }
 
   fun put(

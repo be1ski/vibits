@@ -10,7 +10,6 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
-import io.ktor.http.encodeURLParameter
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -58,26 +57,10 @@ internal class AskedMemos(
 
 /** The throwaway Memos that `exchange/run.sh` starts. Without it the test that wants it is skipped. */
 internal class RealMemos {
-  val url: String
-  val token: String
-
-  init {
-    val url = System.getenv("EXCHANGE_MEMOS")
-    val tokenFile = System.getenv("EXCHANGE_TOKEN_FILE")
-    assumeTrue("Only exchange/run.sh starts a Memos", url != null && tokenFile != null)
-    this.url = url
-    token = File(tokenFile).readText().trim()
-  }
-
+  val url = wanted("EXCHANGE_MEMOS")
+  val token = File(wanted("EXCHANGE_TOKEN_FILE")).readText().trim()
   val engine = CIO.create()
-  private val asked = AskedMemos(engine, url, token)
-
-  suspend fun ask(
-    method: HttpMethod,
-    path: String,
-    body: JsonObject? = null,
-    token: String = this.token,
-  ): Answered = asked.ask(method, path, body, token)
+  val asked = AskedMemos(engine, url, token)
 
   /** Deletes every memo, and refuses to do so for any other account than that of the script. */
   suspend fun clear() {
@@ -112,46 +95,38 @@ internal class RealMemos {
       )
     }
 
-  suspend fun memos(filter: String? = null): List<JsonObject> =
+  private suspend fun memos(): List<JsonObject> =
     STATES.flatMap { state ->
-      val page =
-        done(
-          HttpMethod.Get,
-          "/api/memos?pageSize=1000&state=$state" + filter?.let { "&filter=${it.encodeURLParameter()}" }.orEmpty(),
-        )
+      val page = done(HttpMethod.Get, "/api/memos?pageSize=1000&state=$state")
       check(page.string("nextPageToken").isEmpty())
-      page.getValue("memos").jsonArray.map { it.jsonObject }
+      page.objects("memos")
     }
 
   private suspend fun create(
     id: String,
     content: String,
     more: JsonObjectBuilder.() -> Unit,
-  ) = done(
-    HttpMethod.Post,
-    "/api/memos?memoId=$id",
-    buildJsonObject {
-      put("content", content)
-      put("visibility", "PRIVATE")
-      more()
-    },
-  )
+  ) = done(HttpMethod.Post, "/api/memos?memoId=$id", memoBody(content, more))
 
   private suspend fun done(
     method: HttpMethod,
     path: String,
     body: JsonObject? = null,
   ): JsonObject {
-    val answered = ask(method, path, body)
+    val answered = asked.ask(method, path, body)
     check(answered.status == 200) { "$method $path: ${answered.status} ${answered.body}" }
     return answered.body.jsonObject
   }
 }
 
+private fun wanted(name: String): String = System.getenv(name).also { assumeTrue("Only exchange/run.sh starts a Memos", it != null) }
+
 /** An id has 36 characters at most. */
 private const val TAIL = 12
 
 private fun JsonObject.hasHiddenContent() =
-  getValue("commentCount").jsonPrimitive.int > 0 || listOf("attachments", "relations").any { getValue(it).jsonArray.isNotEmpty() }
+  getValue("commentCount").jsonPrimitive.int > 0 || listOf("attachments", "relations").any { objects(it).isNotEmpty() }
 
 internal fun JsonObject.string(field: String): String = getValue(field).jsonPrimitive.content
+
+internal fun JsonObject.objects(field: String) = getValue(field).jsonArray.map { it.jsonObject }

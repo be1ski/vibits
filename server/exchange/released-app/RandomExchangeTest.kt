@@ -3,6 +3,7 @@ package space.be1ski.vibits.exchange
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.minus
+import space.be1ski.vibits.core.utils.date.currentLocalDate
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,7 +19,6 @@ private const val ROUNDS = 10
 class RandomExchangeTest {
   private val seed = environment("EXCHANGE_SEED").toInt()
   private val exchange = Exchange()
-  private val memos = exchange.remote()
   private val dice = Dice(Random(seed))
   private val ledger = Ledger()
   private val devices = List(1 + dice.upTo(2)) { Device(exchange, dice, ledger) }
@@ -41,12 +41,11 @@ class RandomExchangeTest {
         }
       }
       settle()
-      println("seed $seed: ${devices.size} devices, ${dice.outcomes}")
     }
 
   private suspend fun actOnServer(client: ServerClient) {
     client.act()
-    ledger.assertHolds(readByServer(exchange.server), memos.all(), where)
+    ledger.assertHolds(readByServer(exchange.server), exchange.observer.all(), where)
   }
 
   /** @return whether nothing is left to send; then the two sides are compared */
@@ -58,7 +57,7 @@ class RandomExchangeTest {
   private suspend fun compare(device: Device) {
     val new = readByServer(exchange.server)
     assertEquals(emptyList(), differences(device.reading(), new, dice.zone), "$where: the app and the server read the same")
-    ledger.assertHolds(new, memos.all(), where)
+    ledger.assertHolds(new, exchange.observer.all(), where)
   }
 
   private suspend fun settle() {
@@ -89,7 +88,7 @@ class RandomExchangeTest {
     daysAgo: Int,
     vararg done: String,
   ): String {
-    val date = dice.today().minus(DatePeriod(days = daysAgo))
+    val date = currentLocalDate().minus(DatePeriod(days = daysAgo))
     val text = content.replace("DATE", date.toString())
     val number = dice.nextNumber()
     exchange.put("filled-$number", text, "${date}T08:00:0${number}Z")

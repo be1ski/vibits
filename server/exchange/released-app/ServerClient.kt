@@ -1,5 +1,6 @@
 package space.be1ski.vibits.exchange
 
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -8,6 +9,8 @@ import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import space.be1ski.vibits.core.utils.date.currentLocalDate
 import kotlin.test.assertEquals
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -42,7 +45,7 @@ internal class ServerClient(
   }
 
   private fun setMarks(): Reading {
-    val date = requireNotNull(dice.oneOf(dice.dates))
+    val date = dice.date()
     val seenHabits =
       seen.lists
         .flatMap { it.habits }
@@ -50,11 +53,7 @@ internal class ServerClient(
         .distinct()
     val habits = dice.some(seenHabits) + if (seenHabits.isEmpty() || dice.chance(5)) listOf("nobody_knows") else emptyList()
     val marks = habits.map { ReadMark(it, isDone = it == "nobody_knows" || dice.chance(50)) }
-    val answer =
-      server.send("set_marks") {
-        put("date", date.toString())
-        put("marks", marks.toJson())
-      }
+    val answer = server.setMarks(date, marks)
 
     val inLists = there.lists.flatMap { it.habits }.map { it.id }
     val inDay =
@@ -132,7 +131,7 @@ internal class ServerClient(
   private suspend fun putList(): Reading {
     val newest = seen.lists.lastOrNull()
     dice.waitForNextList()
-    return if (newest == null || newest.since.toLocalDateTime(dice.zone).date < dice.today()) {
+    return if (newest == null || newest.since.toLocalDateTime(dice.zone).date < currentLocalDate()) {
       putList(newId(), since = now(), base = newest?.habits)
     } else {
       putList(newest.id, since = null, base = newest.habits)
@@ -207,26 +206,26 @@ internal class ServerClient(
     assertEquals(hasChanged, body.text("changed").toBoolean(), body.toString())
   }
 
-  private fun Answer.assertConflict() {
-    assertEquals(CONFLICT to "conflict", status to code, body.toString())
-    dice.count("conflicts of the server")
-  }
+  private fun Answer.assertConflict() = assertEquals(CONFLICT to "conflict", status to code, body.toString())
 
-  private fun Answer.assertRefused(code: String) {
-    assertEquals(UNPROCESSABLE to code, status to this.code, body.toString())
-    dice.count("refusals of the server")
-  }
+  private fun Answer.assertRefused(code: String) = assertEquals(UNPROCESSABLE to code, status to this.code, body.toString())
+}
 
-  private fun List<ReadMark>.toJson(): JsonArray =
-    buildJsonArray {
-      forEach {
+internal fun Http.setMarks(
+  date: LocalDate,
+  marks: List<ReadMark>,
+): Answer =
+  send("set_marks") {
+    put("date", date.toString())
+    putJsonArray("marks") {
+      marks.forEach {
         addJsonObject {
           put("habit", it.habit)
           put("done", it.isDone)
         }
       }
     }
-}
+  }
 
 internal fun List<ReadHabit>.toJson(): JsonArray =
   buildJsonArray {

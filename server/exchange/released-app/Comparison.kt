@@ -3,7 +3,6 @@ package space.be1ski.vibits.exchange
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
@@ -112,10 +111,14 @@ internal fun readByServer(server: Http): Reading {
   )
 }
 
-internal fun JsonObject.toReadList() = ReadList(text("id"), Instant.parse(text("since")), habitsIn(getValue("habits")))
-
-private fun habitsIn(habits: JsonElement): List<ReadHabit> =
-  habits.jsonArray.map { it.jsonObject }.map { ReadHabit(it.text("id"), it.text("label"), it.text("color")) }
+internal fun JsonObject.toReadList() =
+  ReadList(
+    text("id"),
+    Instant.parse(text("since")),
+    objects("habits").map {
+      ReadHabit(it.text("id"), it.text("label"), it.text("color"))
+    },
+  )
 
 internal fun JsonObject.objects(field: String): List<JsonObject> = getValue(field).jsonArray.map { it.jsonObject }
 

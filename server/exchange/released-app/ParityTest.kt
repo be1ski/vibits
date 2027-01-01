@@ -6,7 +6,6 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
-import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -15,14 +14,15 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import space.be1ski.vibits.core.utils.date.startOfWeek
+import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
+import space.be1ski.vibits.feature.habits.domain.model.findDayByDate
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.GenerateActivityRangesUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.GetRangeBoundsUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -34,7 +34,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Memos takes 600 requests a minute from all clients of an account together. This leaves them half, the calls at the start counted. */
@@ -156,16 +155,13 @@ class ParityTest {
 
     val total = summary.getValue("total").jsonObject
     val percent = if (total.getValue("percent") == JsonNull) null else total.number("percent")
-    return between(
-      "total until $last from",
-      listOf(app.total(activity)),
-      listOf(ShownTotal(total.number("done"), total.number("of"), percent)),
-      keyOf = {},
-      dateOf = { bounds.start },
-    ) +
+    val oldTotal = app.total(activity)
+    val newTotal = ShownTotal(total.number("done"), total.number("of"), percent)
+    val totals = if (oldTotal == newTotal) emptyList() else listOf(Difference("total until $last from", bounds.start, oldTotal, newTotal))
+    return totals +
       between(
         "shown day",
-        bounds.start.until(last).map { app.shownDay(activity, it) },
+        (bounds.start..last).map { app.shownDay(activity, it) },
         summary.objects("days").map { it.toShownDay() },
         keyOf = { it.date },
         dateOf = { it.date },
@@ -212,24 +208,15 @@ private class ReleasedApp(
   private val memos: List<Memo>,
 ) {
   val zone = TimeZoneContext.System.currentTimeZone()
-  val today =
-    Clock.System
-      .now()
-      .toLocalDateTime(zone)
-      .date
-  private val timeline = ExtractHabitsConfigUseCase(memos, zone)
+  val today = currentLocalDate()
   private val activityOf = CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, today)
 
   /** A date with a typo in its year must not make centuries of periods. */
   val oldest = today.minus(DatePeriod(years = YEARS))
 
   /** The weeks, months and years since then until today. */
-  fun periods(since: LocalDate): List<ActivityRange> {
-    val start = maxOf(since, oldest)
-    val weeks = startOfWeek(start).until(today, DatePeriod(days = 7)).map { ActivityRange.Week(it) }
-    val months = LocalDate(start.year, start.month, 1).until(today, DatePeriod(months = 1)).map { ActivityRange.Month(it.year, it.month) }
-    return weeks + months + (start.year..today.year).map { ActivityRange.Year(it) }
-  }
+  fun periods(since: LocalDate): List<ActivityRange> =
+    GenerateActivityRangesUseCase(maxOf(since, oldest), today).filter { it !is ActivityRange.Quarter }
 
   fun activity(period: ActivityRange): CachedActivity = activityOf(period, ActivityMode.HABITS)
 
@@ -242,8 +229,8 @@ private class ReleasedApp(
     activity: CachedActivity,
     date: LocalDate,
   ): ShownDay {
-    val opened = openDayAction(timeline, date, memos, clickedMemo = null)
-    val counted = activity.weekData.weeks.firstNotNullOf { week -> week.days.firstOrNull { it.date == date } }
+    val opened = openDayAction(activity.configTimeline, date, memos, clickedMemo = null)
+    val counted = requireNotNull(activity.weekData.findDayByDate(date))
     return ShownDay(
       date = date,
       habits =
@@ -257,9 +244,3 @@ private class ReleasedApp(
     )
   }
 }
-
-/** Empty when this is later than [last]. */
-private fun LocalDate.until(
-  last: LocalDate,
-  step: DatePeriod = DatePeriod(days = 1),
-): List<LocalDate> = generateSequence(this) { it.plus(step) }.takeWhile { it <= last }.toList()

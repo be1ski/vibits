@@ -9,18 +9,6 @@ export EXCHANGE_SEED=${2:-$RANDOM}
 cd "$(dirname "$0")/../.."
 source server/exchange/tests.sh
 
-# A Gradle task and a class of it. Each test finds the address of the server in EXCHANGE_SERVER and a file with a key for it
-# in EXCHANGE_KEY_FILE, the Memos behind it in EXCHANGE_MEMOS and a file with its token in EXCHANGE_TOKEN_FILE.
-# A test empties the Memos before it begins, so they run one after the other.
-TESTS=(
-  ":server:desktopTest space.be1ski.vibits.server.RealMemosFactsTest"
-  ":server:desktopTest space.be1ski.vibits.server.RealMemosTest"
-)
-TESTS_IN_RELEASED_APP=(
-  ":feature:sync:data:desktopTest space.be1ski.vibits.exchange.ExchangeTest"
-  ":feature:sync:data:desktopTest space.be1ski.vibits.exchange.RandomExchangeTest"
-)
-
 dir=$(mktemp -d)
 server=
 
@@ -78,20 +66,22 @@ EXCHANGE_SERVER="http://127.0.0.1:$port"
 answer_of --retry 30 --retry-delay 1 --retry-all-errors --header "Authorization: Bearer $(< "$EXCHANGE_KEY_FILE")" \
   "$EXCHANGE_SERVER/api/v1/meta" | jq --exit-status --compact-output 'select(.storage == "ok")'
 
+# Each test finds the address of the server in EXCHANGE_SERVER and a file with a key for it in EXCHANGE_KEY_FILE, the Memos
+# behind it in EXCHANGE_MEMOS and a file with its token in EXCHANGE_TOKEN_FILE.
+# A test empties the Memos before it begins, so they run one after the other.
 export EXCHANGE_MEMOS EXCHANGE_TOKEN_FILE EXCHANGE_SERVER EXCHANGE_KEY_FILE
-for test in "${TESTS[@]}"; do
-  # shellcheck disable=SC2086 # two words on purpose
-  run_test . $test
+for class in RealMemosFactsTest RealMemosTest; do
+  run_test . :server:desktopTest "space.be1ski.vibits.server.$class"
 done
 released_app "$dir/released-app"
-for test in "${TESTS_IN_RELEASED_APP[@]}"; do
-  # shellcheck disable=SC2086
-  run_test "$dir/released-app" $test
+for class in ExchangeTest RandomExchangeTest; do
+  run_test "$dir/released-app" :feature:sync:data:desktopTest "space.be1ski.vibits.exchange.$class"
 done
 # On what the random test has left.
 export PARITY_SETTINGS="$dir/parity.json"
-jq --null-input --arg memos "$EXCHANGE_MEMOS" --arg server "$EXCHANGE_SERVER" --arg dir "$dir" '{
-  memos: {url: $memos, tokenFile: "\($dir)/memos-token"}, server: {url: $server, keyFile: "\($dir)/key"},
+jq --null-input '{
+  memos: {url: $ENV.EXCHANGE_MEMOS, tokenFile: $ENV.EXCHANGE_TOKEN_FILE},
+  server: {url: $ENV.EXCHANGE_SERVER, keyFile: $ENV.EXCHANGE_KEY_FILE},
   zone: "Europe/Berlin", elapsed: {prefix: "elapsed", zone: "UTC"}}' > "$PARITY_SETTINGS"
 run_parity "$dir/released-app"
 echo "== All tests of the exchange have run, seed $EXCHANGE_SEED"

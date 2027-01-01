@@ -4,12 +4,12 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
 import space.be1ski.vibits.feature.habits.domain.usecase.parseDailyDateFromContent
 import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.isConfigPost
+import space.be1ski.vibits.feature.memos.domain.model.isConfigMemo
 import kotlin.test.assertEquals
 
 /** What has to be there in the end, worked out from who did what and not from what either side reads. */
 internal class Ledger {
-  private val marks = mutableMapOf<LocalDate, MutableMap<String, Boolean>>()
+  private val marks = mutableMapOf<LocalDate, MutableSet<String>>()
   private val arrived = mutableSetOf<String>()
   private val settled = mutableSetOf<String>()
   private val notes = mutableMapOf<String, String>()
@@ -19,7 +19,8 @@ internal class Ledger {
     habit: String,
     isDone: Boolean,
   ) {
-    marks.getOrPut(date) { mutableMapOf() }[habit] = isDone
+    val done = marks.getOrPut(date) { mutableSetOf() }
+    if (isDone) done += habit else done -= habit
   }
 
   /** Free text between the marks of a day, in the memo called [name]. */
@@ -37,7 +38,7 @@ internal class Ledger {
     left: Set<String>,
   ) {
     notes -= name
-    marks[date] = left.associateWithTo(mutableMapOf()) { true }
+    marks[date] = left.toMutableSet()
   }
 
   /** This text has reached Memos, so it must not go unnoticed. */
@@ -63,9 +64,8 @@ internal class Ledger {
             .map { it.habit }
             .toSet()
       }
-    val expected = marks.mapValues { (_, habits) -> habits.filterValues { it }.keys.toSet() }
     assertEquals(
-      expected.filterValues { it.isNotEmpty() },
+      marks.filterValues { it.isNotEmpty() },
       done.filterValues { it.isNotEmpty() },
       "$where: each mark is the one that arrived last",
     )
@@ -83,7 +83,7 @@ internal class Ledger {
 internal fun textOf(content: String?): String? =
   when {
     content == null || parseDailyDateFromContent(content) != null -> null
-    Memo(content = content).isConfigPost -> textOf(parseConfigFromContent(content).toRead())
+    content.isConfigMemo() -> textOf(parseConfigFromContent(content).toRead())
     else -> content
   }
 

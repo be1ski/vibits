@@ -3,11 +3,9 @@ package space.be1ski.vibits.server
 import io.ktor.http.HttpMethod
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -33,17 +31,12 @@ private val DROPPED =
   ).split(" ").map { it.toInt(16) }
 private const val COMBINING_ACUTE = 0x301
 
-private fun charOf(code: Int) = String(Character.toChars(code))
+private fun charOf(code: Int) = Character.toString(code)
 
 internal class RealMemosFactsTest : MemosFacts() {
   private val memos = RealMemos()
 
-  override suspend fun ask(
-    method: HttpMethod,
-    path: String,
-    body: JsonObject?,
-    token: String?,
-  ) = memos.ask(method, path, body, token ?: memos.token)
+  override val asked = memos.asked
 
   override suspend fun put(record: StoredRecord) = memos.put(record)
 
@@ -52,13 +45,13 @@ internal class RealMemosFactsTest : MemosFacts() {
 
   private suspend fun openTo(mode: String) {
     val setting = buildJsonObject { putJsonObject("accessSetting") { put("accessMode", mode) } }
-    assertStatus(200, ask(HttpMethod.Patch, "/api/instance/settings/ACCESS?updateMask=accessSetting", setting))
+    assertStatus(200, asked.ask(HttpMethod.Patch, "/api/instance/settings/ACCESS?updateMask=accessSetting", setting))
   }
 
   private suspend fun rename(
     from: String,
     to: String,
-  ) = ask(HttpMethod.Patch, "/api/users/$from?updateMask=username", buildJsonObject { put("username", to) })
+  ) = asked.ask(HttpMethod.Patch, "/api/users/$from?updateMask=username", buildJsonObject { put("username", to) })
 
   @Test
   fun `when Memos is open to the public then a wrong token still gets a list`() =
@@ -66,10 +59,10 @@ internal class RealMemosFactsTest : MemosFacts() {
       put(storedAt("water-1", "Water"))
       try {
         openTo(OPEN)
-        val listed = ask(HttpMethod.Get, "/api/memos", token = WRONG_TOKEN)
+        val listed = asked.ask(HttpMethod.Get, "/api/memos", token = WRONG_TOKEN)
         assertStatus(200, listed)
         assertEquals(emptyList(), listed.ids)
-        assertRefused(401, UNAUTHENTICATED_CODE, ask(HttpMethod.Get, "/api/auth/me", token = WRONG_TOKEN))
+        assertRefused(401, UNAUTHENTICATED_CODE, asked.ask(HttpMethod.Get, "/api/auth/me", token = WRONG_TOKEN))
       } finally {
         openTo(CLOSED)
       }
@@ -116,7 +109,7 @@ internal class RealMemosFactsTest : MemosFacts() {
   private suspend fun link(
     from: String,
     to: String,
-  ) = ask(
+  ) = asked.ask(
     HttpMethod.Patch,
     "/api/memos/$from/relations",
     buildJsonObject {
@@ -131,7 +124,7 @@ internal class RealMemosFactsTest : MemosFacts() {
   )
 
   private suspend fun attach(id: String) =
-    ask(
+    asked.ask(
       HttpMethod.Post,
       "/api/attachments",
       buildJsonObject {
@@ -179,12 +172,12 @@ internal class RealMemosFactsTest : MemosFacts() {
   fun `when Memos drops a character from a tag then the server sees the tag too`() =
     runBlocking {
       val texts =
-        DROPPED.associateWith { "#elap${charOf(it)}sed/x" } + (COMBINING_ACUTE to "#${charOf(COMBINING_ACUTE)}elapsed/x")
-      texts.forEach { (code, text) -> put(storedAt(idOf(code), text)) }
+        DROPPED.associate { idOf(it) to "#elap${charOf(it)}sed/x" } +
+          (idOf(COMBINING_ACUTE) to "#${charOf(COMBINING_ACUTE)}elapsed/x")
+      texts.forEach { (id, text) -> put(storedAt(id, text)) }
       val found = list(TAGGED, "&pageSize=1000").ids.toSet()
-      val missed = texts.keys.filterNot { idOf(it) in found }
-      texts.filterKeys { idOf(it) in found }.forEach { (code, text) -> assertTrue(hasElapsedTag(text, "elapsed"), idOf(code)) }
-      assertEquals(emptyList(), missed.map(::idOf), "Memos makes no tag of these")
+      texts.filterKeys { it in found }.forEach { (id, text) -> assertTrue(hasElapsedTag(text, "elapsed"), id) }
+      assertEquals(emptySet(), texts.keys - found, "Memos makes no tag of these")
     }
 
   private fun idOf(code: Int) = "dropped-${code.toString(16)}"

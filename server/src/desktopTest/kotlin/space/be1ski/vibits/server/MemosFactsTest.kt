@@ -9,7 +9,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -37,8 +36,6 @@ internal const val TAGGED = """tags.exists(t, t.startsWith("elapsed/"))"""
 private val LENIENT = Json { ignoreUnknownKeys = true }
 
 internal val Answered.memo get() = body.jsonObject
-
-internal fun JsonObject.objects(field: String) = getValue(field).jsonArray.map { it.jsonObject }
 
 internal val Answered.ids get() = memo.objects("memos").map { it.string("name").removePrefix("memos/") }
 
@@ -79,29 +76,23 @@ internal fun storedAt(
 
 /** What the server relies on, held over the played Memos and over a real one. */
 internal abstract class MemosFacts {
-  /** A null [token] is the right one. */
-  protected abstract suspend fun ask(
-    method: HttpMethod,
-    path: String,
-    body: JsonObject? = null,
-    token: String? = null,
-  ): Answered
+  protected abstract val asked: AskedMemos
 
   protected abstract suspend fun put(record: StoredRecord)
 
-  protected suspend fun get(path: String) = ask(HttpMethod.Get, path)
+  protected suspend fun get(path: String) = asked.ask(HttpMethod.Get, path)
 
   protected suspend fun post(
     id: String,
     body: JsonObject,
-  ) = ask(HttpMethod.Post, "/api/memos?memoId=$id", body)
+  ) = asked.ask(HttpMethod.Post, "/api/memos?memoId=$id", body)
 
   protected suspend fun patch(
     id: String,
     content: String,
-  ) = ask(HttpMethod.Patch, "/api/memos/$id?updateMask=content", buildJsonObject { put("content", content) })
+  ) = asked.ask(HttpMethod.Patch, "/api/memos/$id?updateMask=content", buildJsonObject { put("content", content) })
 
-  protected suspend fun delete(id: String) = ask(HttpMethod.Delete, "/api/memos/$id")
+  protected suspend fun delete(id: String) = asked.ask(HttpMethod.Delete, "/api/memos/$id")
 
   protected suspend fun list(
     filter: String? = null,
@@ -242,7 +233,7 @@ internal abstract class MemosFacts {
     runBlocking {
       put(storedAt("water-1", "Water"))
       listOf("/api/memos", "/api/memos/water-1", "/api/auth/me").forEach {
-        assertRefused(401, UNAUTHENTICATED_CODE, ask(HttpMethod.Get, it, token = WRONG_TOKEN))
+        assertRefused(401, UNAUTHENTICATED_CODE, asked.ask(HttpMethod.Get, it, token = WRONG_TOKEN))
       }
     }
 
@@ -280,14 +271,7 @@ internal abstract class MemosFacts {
 
 internal class MemosFactsTest : MemosFacts() {
   private val memos = FakeMemos()
-  private val asked = AskedMemos(memos.engine, "http://memos:5230", TOKEN)
-
-  override suspend fun ask(
-    method: HttpMethod,
-    path: String,
-    body: JsonObject?,
-    token: String?,
-  ) = asked.ask(method, path, body, token ?: TOKEN)
+  override val asked = AskedMemos(memos.engine, "http://memos:5230", TOKEN)
 
   override suspend fun put(record: StoredRecord) {
     memos.records += record

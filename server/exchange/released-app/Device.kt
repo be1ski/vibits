@@ -1,6 +1,6 @@
 package space.be1ski.vibits.exchange
 
-import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.habits.domain.extractDoneHabitTags
 import space.be1ski.vibits.feature.habits.domain.model.SaveConfigMemoResult
 import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
@@ -20,6 +20,7 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import space.be1ski.vibits.feature.sync.domain.model.dayMarks
+import space.be1ski.vibits.feature.sync.domain.model.days
 import space.be1ski.vibits.feature.sync.domain.model.unsentInEffect
 import kotlin.test.assertIs
 import kotlin.test.assertIsNot
@@ -35,7 +36,7 @@ internal class Device(
 ) {
   private val remote = exchange.remote()
   private val app: SyncDevice = exchange.device(remote)
-  private val observer = exchange.remote()
+  private val observer = exchange.observer
 
   /** What an editor shows that was opened a while ago. */
   private var opened: List<Memo> = emptyList()
@@ -55,7 +56,7 @@ internal class Device(
       in 0..5 ->
         app
           .habits(
-            requireNotNull(dice.oneOf(dice.dates)),
+            dice.date(),
             dice.someHabits().associate { "#habits/$it" to dice.chance(50) },
             isDeleteConfirmed = true,
           ).forEach { assertIsNot<SaveDailyMemoResult.Error>(it) }
@@ -73,7 +74,7 @@ internal class Device(
   /** As the settings do it: the list of today is changed, otherwise a new one begins. */
   private suspend fun saveList(shown: List<Memo>) {
     dice.waitForNextList()
-    val ofToday = ExtractHabitsConfigUseCase.memoOf(ExtractHabitsConfigUseCase(shown, dice.zone), dice.today())
+    val ofToday = ExtractHabitsConfigUseCase.memoOf(ExtractHabitsConfigUseCase(shown, dice.zone), currentLocalDate())
     val saved = SaveHabitsConfigMemoUseCase(app.memos)(dice.newHabits().toListContent(), ofToday)
     assertIsNot<SaveConfigMemoResult.Error>(saved)
   }
@@ -81,10 +82,8 @@ internal class Device(
   /** Only while nothing waits for this day, so that the record shown is the one in Memos. */
   private suspend fun deleteDay(memos: List<Memo>) {
     val (date, ofDay) = dice.oneOf(ExtractDailyMemosUseCase(memos).entries.sortedBy { it.key }) ?: return
-    if (app.queue.getAllOperations().none { date in it.dates() }) app.memos.deleteMemo(ofDay.first())
+    if (app.queue.getAllOperations().none { date in it.days() }) app.memos.deleteMemo(ofDay.first())
   }
-
-  private fun SyncOperation.dates(): Set<LocalDate> = setOfNotNull(dayMarks()?.date, baseContent?.let(::parseDailyDateFromContent))
 
   /**
    * Synchronizes and answers what is asked. With [isLast] nothing that was refused is sent once more.
@@ -100,12 +99,10 @@ internal class Device(
     while (true) {
       val conflict = assertIs<SyncResult.Success>(result, result.toString()).conflicts.firstOrNull() ?: break
       assertTrue(++questions < MANY_QUESTIONS, "The questions do not end")
-      dice.count("questions of the app")
       result = answer(conflict)
     }
     val refused = app.queue.getAllOperations().filter { it.isRefused }
     if (refused.isNotEmpty() && (isLast || dice.chance(50))) {
-      dice.count("refusals of Memos")
       val answered =
         if (!isLast && dice.chance(30)) {
           arriving { answerRefused(refused, RefusalChoice.SEND_AGAIN) }
