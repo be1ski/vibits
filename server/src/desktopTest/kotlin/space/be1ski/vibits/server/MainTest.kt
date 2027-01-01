@@ -32,7 +32,7 @@ class MainTest {
     val port = freePort()
     val settings = folder.resolve("config.json")
     settings.writeText(
-      """{"port": $port, "oldTexts": "$folder", "memos": {"url": "http://127.0.0.1:${freePort()}", "tokenFile": "$token"},
+      """{"port": $port, "memos": {"url": "http://127.0.0.1:${freePort()}", "tokenFile": "$token"},
         "webOrigins": [], "elapsed": {"prefix": "elapsed", "zone": "UTC"}, "keys": {"laptop": "$DIGEST"}}""",
     )
     listOf(null to "dev", "1.0.0" to "1.0.0").forEach { (version, expected) ->

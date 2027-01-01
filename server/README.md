@@ -1,6 +1,6 @@
 # Vibits server
 
-An HTTP server between the clients of Vibits and one [Memos](https://github.com/usememos/memos) account. Clients know only the server. The server keeps everything in Memos.
+An HTTP server between the clients of Vibits and one [Memos](https://github.com/usememos/memos) account. Clients know only the server. The server keeps everything in Memos and no copy of its own, so back up the database of Memos.
 The released app does not use it yet.
 
 ## Setup
@@ -8,26 +8,25 @@ The released app does not use it yet.
 ```yaml
 services:
   vibits-server:
-    image: ghcr.io/be1ski/vibits-server:1.0.0
+    image: ghcr.io/be1ski/vibits-server:1.1.0
     restart: unless-stopped
     user: "1000:1000"
     ports: ["127.0.0.1:8080:8080"]
     volumes:
       - ./config.json:/config/config.json:ro
       - ./memos-token:/config/memos-token:ro
-      - ./old-texts:/old-texts
 ```
 
 - Name an exact version, never `latest`. Otherwise you do not know what to roll back to.
 - The server speaks plain HTTP. The port is bound to `127.0.0.1`, and a proxy with HTTPS stands in front of it. The web and Android apps do not talk to a plain address.
-- `user` is not root. It must own `old-texts` on the host and be able to read the other two files.
+- `user` is not root. It must be able to read both files.
 
 ## Settings
 
 `config.json`:
 
 ```json
-{"port": 8080, "oldTexts": "/old-texts",
+{"port": 8080,
  "memos": {"url": "http://memos:5230", "tokenFile": "/config/memos-token"},
  "webOrigins": ["https://vibits.example.org"],
  "elapsed": {"prefix": "elapsed", "zone": "UTC"},
@@ -37,7 +36,6 @@ services:
 | Field | Meaning |
 |---|---|
 | `port` | The port the server listens on |
-| `oldTexts` | The folder for old texts (see [Restoring a text](#restoring-a-text)). It must exist and be writable |
 | `memos.url` | The address of Memos as the container reaches it. The name of a service works only in a network that both share |
 | `memos.tokenFile` | The file that holds the Memos access token |
 | `webOrigins` | The origins a browser may call from. Each is exact, without a slash at the end |
@@ -63,7 +61,7 @@ To withdraw a key, delete its line and restart.
 
 ### First start
 
-Write the settings, put the token into its file and make an empty `old-texts` folder that belongs to `user`. Run `docker compose up -d`.
+Write the settings and put the token into its file. Run `docker compose up -d`.
 Then call `GET /api/v1/meta` with `Authorization: Bearer <key>`. It should show `"storage": "ok"`.
 
 | `storage` | Meaning | What to do |
@@ -78,16 +76,7 @@ The server starts even while Memos is down.
 
 Put the new version into the compose file, run `docker compose up -d` and check `meta`. Clients repeat the commands that arrive during the restart.
 To roll back, put the previous version back the same way. There is nothing to convert. A command that the older server does not know is answered with `invalid`, and the client keeps it.
-
-### Restoring a text
-
-Before each write the server appends a line to `old-texts/<year>-<month>.jsonl`.
-A line holds the time (`at`), the name of the key (`key`), the command id (`command`), the memo id (`memo`), its `createTime`, and the text `before` and `after`. `null` stands for no memo.
-A line can stand for a write that did not happen. Changes made by other clients of Memos are not there.
-The server never reads the file and does not delete old months. It holds private texts.
-
-To restore a text, find it in the file, compare it with what is in Memos now, and send it to the server with a command.
-What no command can write, such as free text in a day or a deleted habit list that was not the newest, you put back by hand in Memos.
+The settings of 1.0.0 differ: it needs the field `oldTexts`, a folder it can write to, and later versions refuse the field.
 
 ### A new version of Memos
 

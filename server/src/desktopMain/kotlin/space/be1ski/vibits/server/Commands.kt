@@ -19,23 +19,19 @@ internal val REQUEST_LIMIT = 30.seconds
  */
 internal class Commands(
   private val memos: MemosClient,
-  private val oldTexts: OldTexts,
   private val prefix: String,
   private val clock: Clock,
   private val stepsOf: (Command, Instant) -> CommandSteps,
 ) {
   private val turn = Mutex()
 
-  suspend fun carryOut(
-    keyName: String,
-    command: Command,
-  ): CommandAnswer {
+  suspend fun carryOut(command: Command): CommandAnswer {
     var hasTurn = false
     val answer =
       withTimeoutOrNull(REQUEST_LIMIT) {
         turn.withLock {
           hasTurn = true
-          carryOutNow(keyName, command)
+          carryOutNow(command)
         }
       }
     return answer ?: throw if (hasTurn) {
@@ -45,10 +41,7 @@ internal class Commands(
     }
   }
 
-  private suspend fun carryOutNow(
-    keyName: String,
-    command: Command,
-  ): CommandAnswer {
+  private suspend fun carryOutNow(command: Command): CommandAnswer {
     val steps = stepsOf(command, clock.now())
     val records = memos.records(steps.query)
     val writes =
@@ -56,7 +49,6 @@ internal class Commands(
         is Plan.Refuse -> throw Refusal(plan.error)
         is Plan.Carry -> plan.writes
       }
-    if (writes.isNotEmpty()) oldTexts.keep(keyName, command.id, writes)
     val left = writes.fold(records) { left, write -> left.after(write, send(write)) }
     return steps.answer(left, writes.isNotEmpty())
   }

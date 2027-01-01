@@ -69,7 +69,7 @@ internal class TestedDoor(
   keys: Map<String, String>,
 ) {
   val log = mutableListOf<String>()
-  val commands = mutableListOf<Pair<String, Command>>()
+  val commands = mutableListOf<Command>()
   val reads = mutableListOf<Read>()
   var bodiesRead = 0
   var carryOut: suspend () -> CommandAnswer = { DeletedAnswer(true) }
@@ -89,8 +89,8 @@ internal class TestedDoor(
         Clients(keys, listOf(PAGE, OTHER_PAGE)),
         clock,
         log::add,
-        carryOut = { key, command ->
-          commands += key to command
+        carryOut = {
+          commands += it
           carryOut()
         },
         read = {
@@ -143,7 +143,7 @@ internal suspend inline fun <reified T : ApiError> assertRefused(
 
 class DoorTest {
   @Test
-  fun `when a command comes with a key then it is carried out under the name of the key`() =
+  fun `when a command comes with a key then it is carried out`() =
     testDoor {
       carryOut = { DayAnswer(true, null) }
       val answer = send(SET_MARKS)
@@ -151,10 +151,7 @@ class DoorTest {
       assertEquals(200, answer.status.value)
       assertEquals("application/json", answer.headers[HttpHeaders.ContentType])
       assertEquals("""{"changed":true,"day":null}""", answer.bodyAsText())
-      assertEquals<List<Pair<String, Command>>>(
-        listOf("phone" to SetMarks(COMMAND_ID, LocalDate(2027, 1, 5), listOf(Mark("plants", true)))),
-        commands,
-      )
+      assertEquals<List<Command>>(listOf(SetMarks(COMMAND_ID, LocalDate(2027, 1, 5), listOf(Mark("plants", true)))), commands)
     }
 
   @Test
@@ -402,7 +399,7 @@ class DoorTest {
       }
       assertEquals(
         listOf("\uD83D\uDE00", "\uD83D\uDE00", "null", "FALSE", "a\nb", "\u0438\u0432\u0430"),
-        commands.map { (_, command) -> assertIs<PutThought>(command).text },
+        commands.map { assertIs<PutThought>(it).text },
       )
     }
 
@@ -509,7 +506,7 @@ class DoorTest {
 
   /** A connection to the engine of the server itself, as the client of the tests refuses to send some requests. */
   private fun <T> connected(talk: (Socket) -> T): T {
-    val carryOut = { _: String, command: Command -> DeletedAnswer(carriedOut.add(command)) }
+    val carryOut = { command: Command -> DeletedAnswer(carriedOut.add(command)) }
     val server =
       embeddedServer(CIO, port = 0, host = "127.0.0.1") {
         door(Clients(mapOf(PHONE_DIGEST to "phone"), emptyList()), Clock.System, {}, carryOut, read = { Thoughts(emptyList()) })

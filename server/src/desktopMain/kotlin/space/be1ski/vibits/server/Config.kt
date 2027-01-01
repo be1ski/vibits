@@ -34,7 +34,6 @@ private val DIGEST = Regex("[0-9a-f]{64}")
 
 internal class Settings(
   val port: Int,
-  val oldTexts: Path,
   val memosUrl: String,
   val memosToken: String,
   val elapsed: ElapsedSettings,
@@ -47,12 +46,11 @@ internal class SettingsProblem(
 ) : Exception(message)
 
 internal fun readSettings(file: Path): Settings {
-  val all = Fields("", parse(file), "port", "oldTexts", "memos", "webOrigins", "elapsed", "keys")
+  val all = Fields("", parse(file), "port", "memos", "webOrigins", "elapsed", "keys")
   val memos = Fields("memos", all["memos"], "url", "tokenFile")
   val elapsed = Fields("elapsed", all["elapsed"], "prefix", "zone")
   return Settings(
     port = port(all["port"]),
-    oldTexts = all.text("oldTexts", "a folder that can be read and written to", ::folder),
     memosUrl = memos.text("url", "http(s)://host[:port][/path] without a slash at the end") { it.takeIf(MEMOS_URL::isAddress) },
     memosToken = memos.text("tokenFile", "a file with one word of printable ASCII", ::token),
     elapsed =
@@ -91,8 +89,6 @@ private fun Regex.isAddress(text: String): Boolean {
   // Whether what stands in brackets is an address at all.
   return isPortInRange && runCatching { URI(text) }.isSuccess
 }
-
-private fun folder(path: String): Path? = File(path).takeIf { it.isDirectory && it.canRead() && it.canWrite() && it.canExecute() }?.toPath()
 
 private fun token(path: String): String? =
   try {
