@@ -139,8 +139,8 @@ class DateChangeUiTest {
   @Test
   fun `when the app is reopened on a past week then the current week is shown without a range change`() =
     inBothLayouts { wideLayout ->
-      val memosState = loadedFeed(records(LocalDate(2026, 11, 2)), AppMode.OFFLINE)
-      var features by mutableStateOf(testFeatures(appState(LocalDate(2026, 11, 9)), memosState, HabitsState()))
+      val feedState = loadedFeed(records(LocalDate(2026, 11, 2)), AppMode.OFFLINE)
+      var features by mutableStateOf(testFeatures(appState(LocalDate(2026, 11, 9)), feedState, HabitsState()))
       var registry by mutableStateOf(SaveableStateRegistry(restoredValues = null, canBeSaved = { true }))
       var opened by mutableStateOf(true)
       setContent {
@@ -153,7 +153,7 @@ class DateChangeUiTest {
       val savedState = runOnIdle { registry.performSave() }
       opened = false
       waitForIdle()
-      val reopenedFeatures = testFeatures(appState(sunday), memosState, HabitsState())
+      val reopenedFeatures = testFeatures(appState(sunday), feedState, HabitsState())
       features = reopenedFeatures
       registry = SaveableStateRegistry(restoredValues = savedState, canBeSaved = { true })
       opened = true
@@ -191,7 +191,7 @@ class DateChangeUiTest {
     val features =
       testFeatures(
         appState = appState(periodStartDate),
-        memosState = loadedFeed(records, AppMode.OFFLINE),
+        feedState = loadedFeed(records, AppMode.OFFLINE),
         habitsState = HabitsState(),
       )
     setVibitsAppForTest(features, today = today, clock = today, wideLayout = wideLayout)

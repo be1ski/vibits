@@ -19,13 +19,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.update
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.contract.PutHabitList
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
-import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
@@ -37,15 +37,12 @@ import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
 import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
-import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
-import space.be1ski.vibits.feature.sync.domain.model.SyncResult
-import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class HabitDialogsUiTest {
@@ -63,7 +60,6 @@ class HabitDialogsUiTest {
     )
   private val list = habitList("2026-12-20T12:00:00Z", "gym" to "Gym", "read" to "Read", id = "config")
   private val records = journal(lists = listOf(list))
-  private val listMemos = loadedFeed(records, AppMode.OFFLINE).memos
 
   private val openDay = HabitsAction.Editor.OpenEditor(day, habits, owner = "offline")
   private val daySave = listOf(openDay, HabitsAction.Editor.ToggleHabit("gym", true), HabitsAction.Editor.ConfirmEditor)
@@ -81,10 +77,9 @@ class HabitDialogsUiTest {
   private val listDialog = StatsTestTags.HABITS_CONFIG_DIALOG
   private val markDialog = StatsTestTags.SINGLE_TOGGLE_DIALOG
   private val saves = mapOf(editor to daySave, listDialog to listSave, markDialog to mark)
-  private val diskFull = IOException("No space left on device")
 
   @Test
-  fun `when a save fails then its dialog says it in the language of the app and does not show the exception`() =
+  fun `when a save fails then its dialog says it in the language of the app`() =
     assertErrorInEach(
       saves,
       mapOf("en" to "Couldn't save. Try again.", "ru" to "Не удалось сохранить. Попробуйте ещё раз."),
@@ -101,8 +96,8 @@ class HabitDialogsUiTest {
         listOf(HabitConfig("gym", longName)),
         owner = "offline",
       )
-    realFeatures("en", height = 400) { graph ->
-      graph.fakes.repository.createMemoResult = Result.failure(diskFull)
+    realFeatures("en", height = 400) { graph, offline ->
+      offline.isWritten = false
 
       send(graph, listOf(request, HabitsAction.SingleToggle.ConfirmSingleHabitToggle))
 
@@ -112,7 +107,7 @@ class HabitDialogsUiTest {
   }
 
   @Test
-  fun `when a delete fails then its dialog says it in the language of the app and does not show the exception`() =
+  fun `when a delete fails then its dialog says it in the language of the app`() =
     assertErrorInEach(
       mapOf(listDialog to listDelete),
       mapOf("en" to "Couldn't delete the memo. Try again.", "ru" to "Не удалось удалить воспоминание. Попробуйте ещё раз."),
@@ -128,9 +123,9 @@ class HabitDialogsUiTest {
   @Test
   fun `when a save runs then only Cancel can be clicked in its dialog`() =
     saves.forEach { (dialog, actions) ->
-      realFeatures("en") { graph ->
+      realFeatures("en") { graph, offline ->
         val write = CompletableDeferred<Unit>()
-        graph.fakes.createMemoGate = write
+        offline.gate = write
 
         send(graph, actions)
 
@@ -145,8 +140,8 @@ class HabitDialogsUiTest {
 
   @Test
   fun `when the list of habits is being saved then its names cannot be edited`() =
-    realFeatures("en") { graph ->
-      graph.fakes.createMemoGate = CompletableDeferred()
+    realFeatures("en") { graph, offline ->
+      offline.gate = CompletableDeferred()
       send(graph, listOf(openList))
       val name = hasText("Gym") and hasAnyAncestor(hasTestTag(listDialog))
       onNode(name).assert(SemanticsMatcher.expectValue(SemanticsProperties.IsEditable, true))
@@ -157,10 +152,10 @@ class HabitDialogsUiTest {
     }
 
   @Test
-  fun `when Save is clicked twice while the first save runs then one memo is written`() =
-    realFeatures("en") { graph ->
+  fun `when Save is clicked twice while the first save runs then one list is written`() =
+    realFeatures("en") { graph, offline ->
       val write = CompletableDeferred<Unit>()
-      graph.fakes.createMemoGate = write
+      offline.gate = write
       send(graph, listOf(openList.copy(list = null), HabitsAction.Config.UpdateHabitLabel("habit_0", "Weights")))
 
       repeat(2) { onNodeWithText("Save").performClick() }
@@ -169,70 +164,59 @@ class HabitDialogsUiTest {
       waitForIdle()
       onNodeWithTag(listDialog).assertDoesNotExist()
 
-      assertEquals(1, graph.fakes.enteredCreateMemoCalls)
-      assertEquals(
-        "#habits/config\n\nWeights | #habits/gym | #4CAF50\nRead | #habits/read | #4CAF50\n",
-        graph.fakes.repository.lastCreatedContent,
-      )
-      val (command, owner) = graph.journal.sent.single()
+      val (command, owner) = offline.sent.single()
       assertEquals("offline", owner)
       assertEquals(listOf("gym" to "Weights", "read" to "Read"), assertIs<PutHabitList>(command).habits.map { it.id to it.label })
     }
 
   @Test
-  fun `when the account becomes known after the start then a dialog opened later names it`() =
-    unknownAccountTest { graph, answer ->
-      runOnUiThread { answer.complete(Unit) }
-      waitForIdle()
+  fun `when the mode changes under an open editor then its mark goes to the new journal as one of the old, and the refusal is shown`() =
+    realFeatures("en") { graph, offline ->
+      val online = graph.fakes.journals.of(AppMode.ONLINE)
+      online.isWritten = false
+      send(graph, daySave.take(2))
 
-      assertDialogNamesTheAccount(graph)
+      runOnUiThread { graph.features.enterMode(AppMode.ONLINE) }
+      waitForIdle()
+      send(graph, daySave.drop(2))
+
+      assertEquals(listOf("offline"), online.sent.map { (_, owner) -> owner })
+      assertEquals(emptyList(), offline.sent)
+      assertOnlyErrorOf(editor, "Couldn't save. Try again.")
     }
 
-  /** As a check of a new token does it that ends before the connection. */
   @Test
-  fun `when the account becomes known in the settings and they are closed then a dialog opened later names it`() =
-    unknownAccountTest { graph, _ ->
-      runOnUiThread { graph.features.openSettings() }
-      waitForIdle()
-      graph.fakes.accounts.save(OnlineAccount("https://memos.example", graph.fakes.user))
-      runOnUiThread { graph.features.settings.send(SettingsAction.Dialog.Dismiss) }
-      waitForIdle()
-
-      assertDialogNamesTheAccount(graph)
-    }
-
-  /** The app in Online when its first load and its statistics are finished and the server has not said yet whose data it is. */
-  private fun unknownAccountTest(block: ComposeUiTest.(graph: TestFeaturesGraph, answer: CompletableDeferred<Unit>) -> Unit) =
+  fun `when the account becomes known after the start then the dialogs opened later name it and their changes are written`() =
     withEnglishLocale {
       runWideUiTest {
-        val answer = CompletableDeferred<Unit>()
-        val fakes = AppFakes(AppMode.ONLINE)
-        fakes.repository.cachedMemosResult = listMemos
-        fakes.engine.performSyncResult = SyncResult.Success(listMemos, conflicts = emptyList())
-        fakes.accounts.clear()
-        fakes.connectionGate = answer
+        val fakes = AppFakes(AppMode.ONLINE).apply { show(AppMode.ONLINE, records) }
+        val online = fakes.journals.of(AppMode.ONLINE)
+        online.view.update { it.copy(owner = "online") }
         val graph = TestFeaturesGraph(fakes)
         try {
           setContent { VibitsTheme(wideLayout = true) { TestAppRoot(graph) } }
-          waitUntil(timeoutMillis = 10_000) {
-            graph.features.habits.state.value.lastSucceededPrewarmRevision == graph.features.memos.state.value.memosRevision
-          }
           waitForIdle()
-          block(graph, answer)
+
+          runOnUiThread { online.view.update { it.copy(owner = "alice") } }
+          waitForIdle()
+          onNodeWithContentDescription("Habits config").performClick()
+          send(graph, listOf(HabitsAction.Config.UpdateHabitLabel("habit_0", "Weights")))
+          onNodeWithText("Save").performClick()
+          waitForIdle()
+          onNodeWithTag(listDialog).assertDoesNotExist()
+
+          onNodeWithTag(AppShellTestTags.SIDEBAR_TRACK_TODAY).performClick()
+          onNode(hasText("Read") and hasAnyAncestor(hasTestTag(editor))).performClick()
+          onNodeWithText("Create").performClick()
+          waitForIdle()
+          onNodeWithTag(editor).assertDoesNotExist()
+
+          assertEquals(listOf("alice", "alice"), online.sent.map { (_, owner) -> owner })
         } finally {
           graph.close()
         }
       }
     }
-
-  private fun ComposeUiTest.assertDialogNamesTheAccount(graph: TestFeaturesGraph) {
-    onNodeWithContentDescription("Habits config").performClick()
-    waitForIdle()
-
-    val owner = graph.features.habits.state.value.dialogOwner
-    assertEquals(graph.journal.ownerIn(AppMode.ONLINE), owner)
-    assertTrue(owner.orEmpty().contains("users/alice"), "$owner")
-  }
 
   @Test
   fun `when the warning about an existing list is shown then it lies above the list and takes the clicks`() =
@@ -264,15 +248,14 @@ class HabitDialogsUiTest {
       assertEquals(line.size.height.toFloat(), line.boundsInRoot.height, "the visible height of the line")
     }
 
-  /** Each of [dialogs] shows the line of the language after its actions, over a repository that can neither create nor delete. */
+  /** Each of [dialogs] shows the line of the language after its actions, over a journal that writes nothing. */
   private fun assertErrorInEach(
     dialogs: Map<String, List<HabitsAction>>,
     lines: Map<String, String>,
   ) = lines.forEach { (language, line) ->
     dialogs.forEach { (dialog, actions) ->
-      realFeatures(language) { graph ->
-        graph.fakes.repository.createMemoResult = Result.failure(diskFull)
-        graph.fakes.repository.deleteMemoResult = Result.failure(diskFull)
+      realFeatures(language) { graph, offline ->
+        offline.isWritten = false
 
         send(graph, actions)
 
@@ -287,7 +270,6 @@ class HabitDialogsUiTest {
   ) {
     onNode(hasText(line) and hasAnyAncestor(hasTestTag(dialog))).assertIsDisplayed()
     onAllNodesWithText(line).assertCountEquals(1)
-    onNode(hasText("No space left on device", substring = true)).assertDoesNotExist()
   }
 
   /** A read-only text field can still be clicked to select its text. */
@@ -314,14 +296,14 @@ class HabitDialogsUiTest {
   private fun realFeatures(
     language: String,
     height: Int = 700,
-    block: ComposeUiTest.(TestFeaturesGraph) -> Unit,
+    block: ComposeUiTest.(TestFeaturesGraph, offline: FakeJournalRepository) -> Unit,
   ) = withLocale(language) {
     runDesktopComposeUiTest(width = 900, height = height) {
-      val graph = TestFeaturesGraph(AppFakes(AppMode.OFFLINE).apply { repository.cachedMemosResult = listMemos })
+      val graph = TestFeaturesGraph(AppFakes(AppMode.OFFLINE).apply { show(AppMode.OFFLINE, records) })
       try {
         setContent { VibitsTheme(wideLayout = true) { TestAppRoot(graph) } }
         waitForIdle()
-        block(graph)
+        block(graph, graph.fakes.journals.of(AppMode.OFFLINE))
       } finally {
         graph.close()
       }

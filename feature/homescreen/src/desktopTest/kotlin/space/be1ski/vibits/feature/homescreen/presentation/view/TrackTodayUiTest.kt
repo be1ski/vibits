@@ -18,6 +18,8 @@ import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -37,8 +39,8 @@ import space.be1ski.vibits.feature.homescreen.presentation.clickDateRecords
 import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
 import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
@@ -68,7 +70,7 @@ class TrackTodayUiTest {
   fun `when a mark is set after midnight then it is sent and written for the new date`() =
     withEnglishLocale {
       runCompactUiTest {
-        val stored = FakeStatefulMemosRepository(*loadedFeed(clickDateRecords, AppMode.DEMO).memos.toTypedArray())
+        val stored = FakeStatefulMemosRepository(*storedMemos().toTypedArray())
         val journal = RecordingBridge(bridgeTo(stored, modes = FakeAppModeRepository(AppMode.DEMO)))
         val features = startApp(wideLayout = false)
         val habits = features.habits as RecordingFeature
@@ -123,8 +125,8 @@ class TrackTodayUiTest {
     withEnglishLocale {
       runCompactUiTest {
         val water = noonMemo("memos/d30-2", "#habits/daily 2026-11-30\n\n#habits/water", LocalDate(2026, 12, 1), timeZone)
-        val memos = listOf(water) + loadedFeed(clickDateRecords, AppMode.DEMO).memos
-        val features = startApp(wideLayout = false, feed = MemosState(memos = memos, initialDataLoaded = true))
+        val memos = listOf(water) + storedMemos()
+        val features = startApp(wideLayout = false, feed = loadedFeed(journalOf(memos), AppMode.DEMO))
 
         onNodeWithContentDescription("Track today").performClick()
 
@@ -148,9 +150,22 @@ class TrackTodayUiTest {
       }
     }
 
+  /** [clickDateRecords] as the memos of the store. */
+  private fun storedMemos(): List<Memo> =
+    listOf(
+      noonMemo("memos/c1", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", LocalDate(2026, 11, 1), timeZone),
+      noonMemo(
+        "memos/c30",
+        "#habits/config\n\nExercise | #habits/exercise | #4CAF50\nWater | #habits/water | #2196F3",
+        LocalDate(2026, 11, 30),
+        timeZone,
+      ),
+      noonMemo("memos/d30", "#habits/daily 2026-11-30\n\n#habits/exercise", LocalDate(2026, 11, 30), timeZone),
+    )
+
   private fun ComposeUiTest.startApp(
     wideLayout: Boolean,
-    feed: MemosState = loadedFeed(clickDateRecords, AppMode.DEMO),
+    feed: FeedState = loadedFeed(clickDateRecords, AppMode.DEMO),
   ): AppFeatures {
     val features =
       testFeatures(
@@ -161,7 +176,7 @@ class TrackTodayUiTest {
             habitsTimeRangeTab = TimeRangeTab.WEEKS,
             periodStartDate = week.startDate,
           ),
-        memosState = feed,
+        feedState = feed,
         habitsState = HabitsState(activityDataCache = mapOf(weekCache())),
       )
     setVibitsAppForTest(features, today = { sunday }, clock = { monday }, wideLayout = wideLayout)

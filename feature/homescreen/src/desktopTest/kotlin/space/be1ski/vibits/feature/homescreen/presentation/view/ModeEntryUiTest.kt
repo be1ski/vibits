@@ -1,16 +1,16 @@
 package space.be1ski.vibits.feature.homescreen.presentation.view
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.update
+import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.contract.Mark
+import space.be1ski.vibits.contract.SetMarks
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
@@ -20,110 +20,75 @@ import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.MemosHttpException
-import space.be1ski.vibits.feature.memos.presentation.view.FeedTestTags
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.Unsent
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.moment
+import space.be1ski.vibits.feature.journal.domain.test.thought
+import space.be1ski.vibits.feature.journal.domain.unreadView
 import space.be1ski.vibits.feature.onboarding.presentation.action.OnboardingAction
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
-import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
-import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
-import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
-import space.be1ski.vibits.feature.sync.domain.model.SyncResult
-import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+
+private const val FRAMES_AFTER_SAVE = 20
 
 @OptIn(ExperimentalTestApi::class)
 class ModeEntryUiTest {
-  private val note = Memo(name = "memos/1", content = "a note to see")
+  private val records = journal(thoughts = listOf(thought("a note to see", "2026-11-30T12:00:00Z")))
 
   @Test
-  fun `when credentials are stored but no mode is chosen then a sync runs only after the choice of Online`() =
+  fun `when credentials are stored but no mode is chosen then Online is entered only after its choice`() =
     liveAppTest(AppMode.NOT_SELECTED) { app ->
-      assertEquals(emptyList(), app.fakes.calls)
+      assertEquals(listOf(AppMode.NOT_SELECTED), app.fakes.journals.entered)
 
       onNodeWithText("Use saved").performClick()
       waitForIdle()
 
-      assertEquals(listOf("read", "sync token-1"), app.fakes.calls)
+      assertEquals(listOf(AppMode.NOT_SELECTED, AppMode.ONLINE), app.fakes.journals.entered)
     }
 
   @Test
-  fun `when the first load finds a conflict then the conflict dialog opens over its memos`() {
-    val conflict =
-      SyncConflict(
-        operation = SyncOperation(id = "op-1", type = SyncOperationType.UPDATE, memoName = "memos/1", content = "local"),
-        operationIds = setOf("op-1"),
-        localMemo = null,
-        serverMemo = null,
-      )
-    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Success(listOf(note), listOf(conflict)) }) { app ->
+  fun `when Offline is switched to Online then Online is entered once with the saved credentials`() =
+    listOf("token-1", "token-2").forEach { token ->
+      liveAppTest(AppMode.OFFLINE) { app ->
+        saveSettings(app, AppMode.ONLINE, token)
+
+        assertEquals(listOf(AppMode.OFFLINE, AppMode.ONLINE), app.fakes.journals.entered)
+        assertEquals(token, app.fakes.credentials.stored.token)
+      }
+    }
+
+  @Test
+  fun `when the same account takes a new token in Online then the journal is entered again and its data stays on the screen`() =
+    liveAppTest(AppMode.ONLINE, prepare = { show(AppMode.ONLINE, records) }) { app ->
       openFeed(app)
-
-      onNodeWithTag(FeedTestTags.SYNC_CONFLICT_DIALOG).assertIsDisplayed()
-      onNodeWithText("a note to see").assertExists()
-    }
-  }
-
-  @Test
-  fun `when Offline is switched to Online with the same credentials then one sync runs after the read`() =
-    liveAppTest(AppMode.OFFLINE) { app ->
-      assertEquals(listOf("read"), app.fakes.calls)
-
-      saveSettings(app, AppMode.ONLINE, token = "token-1")
-
-      assertEquals(listOf("read", "read", "sync token-1"), app.fakes.calls)
-    }
-
-  @Test
-  fun `when Offline is switched to Online with new credentials then one sync runs with them`() =
-    liveAppTest(AppMode.OFFLINE) { app ->
-      saveSettings(app, AppMode.ONLINE, token = "token-2")
-
-      assertEquals(listOf("read", "read", "sync token-2"), app.fakes.calls)
-    }
-
-  @Test
-  fun `when the same account takes a new token in Online then its memos stay on the screen during the one sync`() =
-    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Success(listOf(note), conflicts = emptyList()) }) { app ->
-      openFeed(app)
-      val sync = CompletableDeferred<Unit>()
-      app.fakes.syncGate = sync
 
       saveSettings(app, AppMode.ONLINE, token = "token-2")
 
-      assertEquals(listOf("read", "sync token-1", "sync token-2"), app.fakes.calls)
-      onNodeWithText("a note to see").assertExists()
-
-      runOnUiThread { sync.complete(Unit) }
-      waitForIdle()
-
-      assertEquals(listOf("read", "sync token-1", "sync token-2"), app.fakes.calls)
+      assertEquals(listOf(AppMode.ONLINE, AppMode.ONLINE), app.fakes.journals.entered)
       onNodeWithText("a note to see").assertExists()
     }
 
   @Test
-  fun `when another account connects in Online then the old memos leave the screen before its one sync ends`() =
-    liveAppTest(AppMode.ONLINE, prepare = { engine.performSyncResult = SyncResult.Success(listOf(note), conflicts = emptyList()) }) { app ->
+  fun `when another account connects in Online then the old data leaves the screen before the new comes`() =
+    liveAppTest(AppMode.ONLINE, prepare = { show(AppMode.ONLINE, records) }) { app ->
       openFeed(app)
       onNodeWithText("a note to see").assertExists()
       app.fakes.user = ServerUser("users/bob", createTime = null)
-      app.fakes.engine.performSyncResult =
-        SyncResult.Success(listOf(Memo(name = "memos/2", content = "a note of the new account")), conflicts = emptyList())
-      val sync = CompletableDeferred<Unit>()
-      app.fakes.syncGate = sync
+      val online = app.fakes.journals.of(AppMode.ONLINE)
+      app.fakes.journals.onEnter = { online.view.value = unreadView.copy(owner = "bob") }
 
       saveSettings(app, AppMode.ONLINE, token = "token-2")
 
-      assertEquals(listOf("read", "sync token-1", "read", "sync token-2"), app.fakes.calls)
+      assertEquals(listOf(AppMode.ONLINE, AppMode.ONLINE), app.fakes.journals.entered)
       onNodeWithText("a note to see").assertDoesNotExist()
+      onNodeWithTag(AppShellTestTags.LOADING_SCREEN).assertExists()
 
-      runOnUiThread { sync.complete(Unit) }
+      val recordsOfBob = journal(thoughts = listOf(thought("a note of the new account", "2026-11-30T12:00:00Z")))
+      runOnUiThread { online.view.value = loadedView(recordsOfBob, AppMode.ONLINE).copy(owner = "bob") }
       waitForIdle()
 
-      assertEquals(listOf("read", "sync token-1", "read", "sync token-2"), app.fakes.calls)
       onNodeWithText("a note to see").assertDoesNotExist()
       onNodeWithText("a note of the new account").assertExists()
     }
@@ -132,7 +97,7 @@ class ModeEntryUiTest {
   fun `when the app starts in Online with data of an unknown account then it asks the server whose they are`() =
     liveAppTest(AppMode.ONLINE, prepare = { accounts.clear() }) { app ->
       assertEquals(OnlineAccount("https://memos.example", app.fakes.user), app.fakes.accounts.stored)
-      assertEquals(listOf("read", "sync token-1"), app.fakes.calls)
+      assertEquals(listOf(AppMode.ONLINE), app.fakes.journals.entered)
     }
 
   @Test
@@ -145,62 +110,97 @@ class ModeEntryUiTest {
     }
 
   @Test
-  fun `when Online is switched to Offline with edited credentials then no sync runs`() =
+  fun `when Online is switched to Offline with edited credentials then Offline is entered`() =
     liveAppTest(AppMode.ONLINE) { app ->
       saveSettings(app, AppMode.OFFLINE, token = "token-2")
 
       assertEquals(AppMode.OFFLINE, app.fakes.modes.storedMode)
-      assertEquals(listOf("read", "sync token-1", "read"), app.fakes.calls)
+      assertEquals(listOf(AppMode.ONLINE, AppMode.OFFLINE), app.fakes.journals.entered)
     }
 
   @Test
-  fun `when Offline is switched to Online with operations in the queue then the dot shows them without a new write`() =
-    liveAppTest(AppMode.OFFLINE, prepare = { syncStatus.value = SyncStatus(pendingCount = 1) }) { app ->
-      assertFalse(isPendingDotShown())
+  fun `when Offline is switched to Online with unsent changes then the dot shows them without a new write`() {
+    val marks = SetMarks("marks", LocalDate(2026, 11, 30), listOf(Mark("gym", done = true)))
+    val waiting = Unsent(marks, madeAt = moment("2026-11-30T12:00:00Z"), error = null)
+    liveAppTest(AppMode.OFFLINE, prepare = { journals.of(AppMode.ONLINE).view.update { it.copy(unsent = listOf(waiting)) } }) { app ->
+      onNodeWithContentDescription("1 pending change").assertDoesNotExist()
 
       saveSettings(app, AppMode.ONLINE, token = "token-1")
 
-      assertTrue(isPendingDotShown())
+      onNodeWithContentDescription("1 pending change").assertExists()
     }
-
-  private fun ComposeUiTest.isPendingDotShown(): Boolean {
-    val pixels = onRoot().captureToImage().toPixelMap()
-    val pendingColor = Color(0xFFFF9800)
-    return (0 until pixels.width).any { x -> (0 until pixels.height).any { y -> pixels[x, y] == pendingColor } }
   }
 
   @Test
-  fun `when the onboarding is completed or skipped then the memos it wrote are loaded once and shown`() =
+  fun `when the journal of the new mode is held back then nothing of the one that was left is shown, a failure included`() =
+    liveAppTest(
+      AppMode.ONLINE,
+      prepare = {
+        show(AppMode.ONLINE, records)
+        journals.of(AppMode.ONLINE).view.update { it.copy(state = SyncState.NoConnection) }
+        show(AppMode.OFFLINE, journal(thoughts = listOf(thought("a note of this device", "2026-11-30T12:00:00Z"))))
+      },
+    ) { app ->
+      openFeed(app)
+      onNodeWithText("a note to see").assertExists()
+      onNodeWithText("Couldn't refresh data from the server").assertExists()
+      app.fakes.journals.onEnter = {}
+
+      mainClock.autoAdvance = false
+      sendSettings(app, AppMode.OFFLINE, token = "token-1")
+      val old = hasText("a note to see") or hasText("Couldn't refresh data from the server")
+      val framesInOffline =
+        (0 until FRAMES_AFTER_SAVE).mapNotNull {
+          mainClock.advanceTimeByFrame()
+          onAllNodes(old)
+            .fetchSemanticsNodes()
+            .size
+            .takeIf { app.features.app.state.value.appMode == AppMode.OFFLINE }
+        }
+      assertEquals(setOf(0), framesInOffline.toSet())
+      mainClock.autoAdvance = true
+      waitForIdle()
+
+      onNodeWithTag(AppShellTestTags.LOADING_SCREEN).assertExists()
+      onNodeWithTag(AppShellTestTags.FIRST_LOAD_FAILURE).assertDoesNotExist()
+
+      runOnUiThread { app.fakes.journals.run { current.value = of(AppMode.OFFLINE) } }
+      waitForIdle()
+
+      onNodeWithText("a note of this device").assertExists()
+    }
+
+  @Test
+  fun `when the onboarding is completed or skipped then the journal reads what it wrote once`() =
     listOf(OnboardingAction.Completion.GoToDashboard, OnboardingAction.Navigation.Skip).forEach { end ->
       liveAppTest(AppMode.OFFLINE, onboardingCompleted = false) { app ->
-        assertEquals(listOf("read"), app.fakes.calls)
-        app.fakes.repository.listMemosResult = Result.success(listOf(note))
+        val offline = app.fakes.journals.of(AppMode.OFFLINE)
+        assertEquals(emptyList(), offline.calls)
 
         runOnUiThread { app.shown.onboarding.send(end) }
-        openFeed(app)
+        waitForIdle()
 
-        assertEquals(1, app.fakes.repository.listMemosCalls, "$end")
-        onNodeWithText("a note to see").assertExists()
+        assertEquals(listOf("synchronize"), offline.calls, "$end")
       }
     }
 
   @Test
-  fun `when the stored memos cannot be read in Online then the load runs and its failure offers Retry`() =
+  fun `when nothing could be read in Online then the failure offers Retry, which starts a pass`() =
     liveAppTest(
       AppMode.ONLINE,
       prepare = {
-        repository.cachedMemosError = IllegalStateException("the database cannot be read")
-        engine.performSyncResult = SyncResult.Error(MemosHttpException(503), memos = null, conflicts = null)
+        journals.of(AppMode.ONLINE).view.value = unreadView.copy(state = SyncState.NoConnection, passEndedAt = clock.now())
       },
     ) { app ->
-      assertEquals(listOf("read", "sync token-1"), app.fakes.calls)
+      val online = app.fakes.journals.of(AppMode.ONLINE)
       onNodeWithTag(AppShellTestTags.FIRST_LOAD_FAILURE).assertExists()
 
-      app.fakes.engine.performSyncResult = SyncResult.Success(listOf(note), emptyList())
       onNodeWithText("Retry").performClick()
-      openFeed(app)
+      waitForIdle()
+      assertEquals(listOf("synchronize"), online.calls)
 
-      assertEquals(listOf("read", "sync token-1", "sync token-1"), app.fakes.calls)
+      runOnUiThread { app.fakes.show(AppMode.ONLINE, records) }
+      openFeed(app)
       onNodeWithText("a note to see").assertExists()
     }
 
@@ -214,15 +214,21 @@ class ModeEntryUiTest {
     mode: AppMode,
     token: String,
   ) {
-    runOnUiThread {
-      app.features.openSettings()
-      listOf(
-        SettingsAction.Input.UpdateToken(token),
-        SettingsAction.Input.SelectMode(mode),
-        SettingsAction.SaveAndLogs.Save,
-      ).forEach(app.features.settings::send)
-    }
+    sendSettings(app, mode, token)
     waitForIdle()
+  }
+
+  private fun ComposeUiTest.sendSettings(
+    app: TestFeaturesGraph,
+    mode: AppMode,
+    token: String,
+  ) = runOnUiThread {
+    app.features.openSettings()
+    listOf(
+      SettingsAction.Input.UpdateToken(token),
+      SettingsAction.Input.SelectMode(mode),
+      SettingsAction.SaveAndLogs.Save,
+    ).forEach(app.features.settings::send)
   }
 
   private fun liveAppTest(

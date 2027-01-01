@@ -15,7 +15,6 @@ import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsActivityEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffectHandler
-import space.be1ski.vibits.feature.habits.presentation.effect.HabitsRefreshEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsSendEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.journal.domain.Journal
@@ -25,20 +24,8 @@ import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.thought
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class HabitsEffectHandlerTest {
-  @Test
-  fun `when RefreshMemos effect then calls onRefresh callback`() =
-    runTest {
-      var refreshCalled = false
-      val handler = createHandler(onRefresh = { refreshCalled = true })
-
-      handler(HabitsEffect.RefreshMemos).toList()
-
-      assertTrue(refreshCalled)
-    }
-
   @Test
   fun `when Send effect then the journal gets the change with its owner`() =
     runTest {
@@ -74,15 +61,10 @@ class HabitsEffectHandlerTest {
 
   private fun createHandler(
     journal: FakeJournalRepository = FakeJournalRepository(),
-    onRefresh: () -> Unit = {},
     prewarm: suspend (Journal, AppMode, LocalDate) -> List<PrewarmResult> = { _, _, _ -> emptyList() },
   ): HabitsEffectHandler =
     HabitsEffectHandler(
       sendHandler = HabitsSendEffectHandler(FakeJournals(of = { journal })),
-      refreshHandler =
-        HabitsRefreshEffectHandler(
-          onRefresh = onRefresh,
-        ),
       activityHandler = HabitsActivityEffectHandler(prewarm = prewarm),
     )
 }

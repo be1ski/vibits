@@ -33,41 +33,64 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import space.be1ski.vibits.contract.Command
+import space.be1ski.vibits.contract.PutThought
+import space.be1ski.vibits.contract.Thought
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.test.setThemedContent
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
-import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
+import space.be1ski.vibits.feature.feed.di.FeedDependencies
+import space.be1ski.vibits.feature.feed.di.createFeedFeature
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.state.EditDraft
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
+import space.be1ski.vibits.feature.journal.domain.JournalRepository
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournals
+import space.be1ski.vibits.feature.journal.domain.test.thought
+import space.be1ski.vibits.feature.journal.domain.unreadView
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
+private const val OWNER = "alice"
 private const val SAVE_FAILED = "Couldn't save the memo. Try again."
 private const val SHORT_WINDOW_WIDTH = 600
 private const val SHORT_WINDOW_HEIGHT = 360
 
 @OptIn(ExperimentalTestApi::class)
 class MemoDialogsUiTest {
-  private val memo = Memo(name = "memos/1", content = "Buy milk")
+  private val milk = thought("Buy milk", "2026-11-30T12:00:00Z", id = "1")
+  private val mom = thought("Call mom", "2026-11-30T13:00:00Z", id = "2")
+  private val scope = CoroutineScope(Dispatchers.Unconfined)
   private val longDraft = (1..40).joinToString("\n") { "Line $it" }
   private val isReadOnly = SemanticsMatcher.expectValue(SemanticsProperties.IsEditable, false)
+
+  @AfterTest
+  fun cancelScope() = scope.cancel()
 
   @Test
   fun `when creating a memo fails then the draft and the error stay and Create sends a new write`() =
     withEnglishLocale {
       runWideUiTest {
-        val host = MemoDialogHost(MemosState(showCreateDialog = true, createDialogContent = "Buy milk"))
+        val host = createHost("Buy milk")
         setThemedContent { MemoCreateDialog(host.state, host::dispatch) }
 
         onNodeWithText("Create").performClick()
-        host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+        host.fail()
 
         onNodeWithText("Buy milk").assertIsDisplayed()
         onNodeWithText(SAVE_FAILED).assertIsDisplayed()
         onNodeWithText("Create").assertIsEnabled().performClick()
-        assertEquals(listOf<MemosEffect.Write>(MemosEffect.CreateMemo("Buy milk", 1), MemosEffect.CreateMemo("Buy milk", 2)), host.writes)
+        assertEquals(listOf(created("Buy milk"), created("Buy milk")), host.writes)
       }
     }
 
@@ -75,22 +98,20 @@ class MemoDialogsUiTest {
   fun `when editing a memo fails then the draft and the error stay and Save sends a new write`() =
     withEnglishLocale {
       runWideUiTest {
-        val host =
-          MemoDialogHost(
-            MemosState(memos = listOf(memo), showEditDialog = true, editDialogContent = "Buy oat milk", editDialogMemo = memo),
-          )
+        val host = editHost()
+        host.dispatch(FeedAction.EditDialog.UpdateEditContent("Buy oat milk"))
         setThemedContent { MemoEditDialog(host.state, host::dispatch) }
 
         onNodeWithText("Save").performClick()
-        host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+        host.fail()
 
         onNodeWithText("Buy oat milk").assertIsDisplayed()
         onNodeWithText(SAVE_FAILED).assertIsDisplayed()
         onNodeWithText("Save").assertIsEnabled().performClick()
         assertEquals(
-          listOf<MemosEffect.Write>(
-            MemosEffect.UpdateMemo(memo, "Buy oat milk", 1),
-            MemosEffect.UpdateMemo(memo, "Buy oat milk", 2),
+          listOf(
+            updated(milk, "Buy oat milk"),
+            updated(milk, "Buy oat milk"),
           ),
           host.writes,
         )
@@ -101,14 +122,14 @@ class MemoDialogsUiTest {
   fun `when the create dialog is saving then the draft is read-only until the write fails`() =
     withEnglishLocale {
       runWideUiTest {
-        val host = MemoDialogHost(MemosState(showCreateDialog = true, createDialogContent = "Buy milk"))
+        val host = createHost("Buy milk")
         setThemedContent { MemoCreateDialog(host.state, host::dispatch) }
 
         onNodeWithText("Create").performClick()
         onNodeWithText("Buy milk").assertIsEnabled().assert(isReadOnly)
         onNodeWithText("Create").assertIsNotEnabled()
 
-        host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+        host.fail()
         onNodeWithText("Buy milk").performTextReplacement("Call mom")
         assertEquals("Call mom", host.state.createDialogContent)
       }
@@ -118,17 +139,15 @@ class MemoDialogsUiTest {
   fun `when the edit dialog is saving then the draft is read-only until the write fails`() =
     withEnglishLocale {
       runWideUiTest {
-        val host =
-          MemoDialogHost(
-            MemosState(memos = listOf(memo), showEditDialog = true, editDialogContent = "Buy oat milk", editDialogMemo = memo),
-          )
+        val host = editHost()
+        host.dispatch(FeedAction.EditDialog.UpdateEditContent("Buy oat milk"))
         setThemedContent { MemoEditDialog(host.state, host::dispatch) }
 
         onNodeWithText("Save").performClick()
         onNodeWithText("Buy oat milk").assertIsEnabled().assert(isReadOnly)
         onNodeWithText("Save").assertIsNotEnabled()
 
-        host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+        host.fail()
         onNodeWithText("Buy oat milk").performTextReplacement("Buy eggs")
         assertEquals("Buy eggs", host.state.editDialogContent)
       }
@@ -138,7 +157,7 @@ class MemoDialogsUiTest {
   fun `when a long draft fails to create in a short window then the error is visible`() =
     withEnglishLocale {
       runDesktopComposeUiTest(width = SHORT_WINDOW_WIDTH, height = SHORT_WINDOW_HEIGHT) {
-        val state = MemosState(showCreateDialog = true, createDialogContent = longDraft, createDialogFailed = true)
+        val state = FeedState(showCreateDialog = true, createDialogContent = longDraft, createDialogFailed = true)
         setThemedContent { MemoCreateDialog(state) {} }
 
         onNodeWithText(SAVE_FAILED).assertIsDisplayed()
@@ -150,7 +169,7 @@ class MemoDialogsUiTest {
   fun `when a long draft fails to save in a short window then the error is visible`() =
     withEnglishLocale {
       runDesktopComposeUiTest(width = SHORT_WINDOW_WIDTH, height = SHORT_WINDOW_HEIGHT) {
-        val state = MemosState(showEditDialog = true, editDialogContent = longDraft, editDialogMemo = memo, editDialogFailed = true)
+        val state = FeedState(editDialog = EditDraft(milk, longDraft, heldCommand = null), editDialogFailed = true)
         setThemedContent { MemoEditDialog(state) {} }
 
         onNodeWithText(SAVE_FAILED).assertIsDisplayed()
@@ -165,7 +184,7 @@ class MemoDialogsUiTest {
       tapOutsideDialog()
       onNodeWithText("Create").assertDoesNotExist()
 
-      host.dispatch(MemosAction.CreateDialog.ShowCreateDialog)
+      host.dispatch(FeedAction.CreateDialog.ShowCreateDialog)
       onNodeWithText("Buy milk").assertIsDisplayed()
     }
 
@@ -176,7 +195,7 @@ class MemoDialogsUiTest {
       tapOutsideDialog()
       onNodeWithText("Save").assertDoesNotExist()
 
-      host.dispatch(MemosAction.EditDialog.ShowEditDialog(memo))
+      host.dispatch(FeedAction.EditDialog.ShowEditDialog(milk, OWNER))
       onNodeWithText("Buy oat milk").assertIsDisplayed()
     }
 
@@ -187,7 +206,7 @@ class MemoDialogsUiTest {
       onNodeWithText("Cancel").performClick()
       onNodeWithText("Create").assertDoesNotExist()
 
-      host.dispatch(MemosAction.CreateDialog.ShowCreateDialog)
+      host.dispatch(FeedAction.CreateDialog.ShowCreateDialog)
       onNode(hasSetTextAction()).assert(hasEditableText(""))
     }
 
@@ -198,7 +217,7 @@ class MemoDialogsUiTest {
       onNodeWithText("Cancel").performClick()
       onNodeWithText("Save").assertDoesNotExist()
 
-      host.dispatch(MemosAction.EditDialog.ShowEditDialog(memo))
+      host.dispatch(FeedAction.EditDialog.ShowEditDialog(milk, OWNER))
       onNode(hasSetTextAction()).assert(hasEditableText("Buy milk"))
     }
 
@@ -211,7 +230,7 @@ class MemoDialogsUiTest {
       onNodeWithText("Create").assertIsEnabled().performClick()
       host.releaseActions()
 
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.CreateMemo("abc", 1)), host.writes)
+      assertEquals(listOf(created("abc")), host.writes)
     }
 
   @Test
@@ -224,7 +243,7 @@ class MemoDialogsUiTest {
       onNodeWithText("Save").assertIsEnabled().performClick()
       host.releaseActions()
 
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(memo, "abc", 1)), host.writes)
+      assertEquals(listOf(updated(milk, "abc")), host.writes)
     }
 
   @Test
@@ -235,12 +254,12 @@ class MemoDialogsUiTest {
       onNode(hasEditableText("abc")).assert(isReadOnly)
 
       host.releaseActions()
-      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      host.fail()
       onNode(hasSetTextAction()).performTextInput("d")
       onNodeWithText("Create").performClick()
 
       assertEquals(
-        listOf<MemosEffect.Write>(MemosEffect.CreateMemo("abc", 1), MemosEffect.CreateMemo("abcd", 2)),
+        listOf(created("abc"), created("abcd")),
         host.writes,
       )
     }
@@ -254,14 +273,14 @@ class MemoDialogsUiTest {
       onNode(hasEditableText("abc")).assert(isReadOnly)
 
       host.releaseActions()
-      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      host.fail()
       onNode(hasSetTextAction()).performTextInput("d")
       onNodeWithText("Save").performClick()
 
       assertEquals(
-        listOf<MemosEffect.Write>(
-          MemosEffect.UpdateMemo(memo, "abc", 1),
-          MemosEffect.UpdateMemo(memo, "abcd", 2),
+        listOf(
+          updated(milk, "abc"),
+          updated(milk, "abcd"),
         ),
         host.writes,
       )
@@ -272,7 +291,7 @@ class MemoDialogsUiTest {
     createDialogTest { host ->
       confirmAndTypeAtOnce(host, "Create")
       host.releaseActions()
-      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      host.fail()
       showNextFrame()
       onNode(hasSetTextAction()).assert(hasEditableText("abc")).performTextInput("d")
 
@@ -286,7 +305,7 @@ class MemoDialogsUiTest {
       onNode(hasSetTextAction()).performTextClearance()
       confirmAndTypeAtOnce(host, "Save")
       host.releaseActions()
-      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      host.fail()
       showNextFrame()
       onNode(hasSetTextAction()).assert(hasEditableText("abc")).performTextInput("d")
 
@@ -303,9 +322,9 @@ class MemoDialogsUiTest {
       onNodeWithText("abc").assertIsDisplayed()
 
       host.releaseActions()
-      host.dispatch(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "abc"), 1))
+      host.succeed()
       onNodeWithText("Create").assertDoesNotExist()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.CreateMemo("abc", 1)), host.writes)
+      assertEquals(listOf(created("abc")), host.writes)
     }
 
   @Test
@@ -318,9 +337,9 @@ class MemoDialogsUiTest {
       onNodeWithText("abc").assertIsDisplayed()
 
       host.releaseActions()
-      host.dispatch(MemosAction.Crud.MemoUpdated(memo.copy(content = "abc"), "memos/1", 1))
+      host.succeed()
       onNodeWithText("Save").assertDoesNotExist()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(memo, "abc", 1)), host.writes)
+      assertEquals(listOf(updated(milk, "abc")), host.writes)
     }
 
   @Test
@@ -330,7 +349,7 @@ class MemoDialogsUiTest {
       waitForIdle()
       mainClock.autoAdvance = false
       onNodeWithText("Cancel").performClick()
-      host.dispatch(MemosAction.CreateDialog.ShowCreateDialog)
+      host.dispatch(FeedAction.CreateDialog.ShowCreateDialog)
       showNextFrame()
 
       onNode(hasSetTextAction()).assert(hasEditableText(""))
@@ -344,8 +363,8 @@ class MemoDialogsUiTest {
       waitForIdle()
       mainClock.autoAdvance = false
       onNodeWithText("Create").performClick()
-      host.dispatch(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "Buy milk"), 1))
-      host.dispatch(MemosAction.CreateDialog.ShowCreateDialog)
+      host.succeed()
+      host.dispatch(FeedAction.CreateDialog.ShowCreateDialog)
       showNextFrame()
 
       onNode(hasSetTextAction()).assert(hasEditableText("")).performTextInput("Call mom")
@@ -359,7 +378,7 @@ class MemoDialogsUiTest {
       waitForIdle()
       mainClock.autoAdvance = false
       onNodeWithText("Cancel").performClick()
-      host.dispatch(MemosAction.EditDialog.ShowEditDialog(memo))
+      host.dispatch(FeedAction.EditDialog.ShowEditDialog(milk, OWNER))
       showNextFrame()
 
       onNode(hasSetTextAction()).assert(hasEditableText("Buy milk"))
@@ -372,14 +391,14 @@ class MemoDialogsUiTest {
       waitForIdle()
       mainClock.autoAdvance = false
       onNodeWithText("Cancel").performClick()
-      host.dispatch(MemosAction.EditDialog.ShowEditDialog(Memo(name = "memos/2", content = "Call mom")))
+      host.dispatch(FeedAction.EditDialog.ShowEditDialog(mom, OWNER))
       showNextFrame()
 
       onNode(hasSetTextAction()).assert(hasEditableText("Call mom"))
       onNode(hasSetTextAction()).performTextReplacement("Call dad")
       onNodeWithText("Save").performClick()
       assertEquals(
-        listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(Memo(name = "memos/2", content = "Call mom"), "Call dad", 1)),
+        listOf(updated(mom, "Call dad")),
         host.writes,
       )
     }
@@ -394,7 +413,7 @@ class MemoDialogsUiTest {
         press()
       }
 
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.CreateMemo("a", 1)), host.writes)
+      assertEquals(listOf(created("a")), host.writes)
     }
 
   @Test
@@ -407,7 +426,7 @@ class MemoDialogsUiTest {
         press()
       }
 
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(memo, "a", 1)), host.writes)
+      assertEquals(listOf(updated(milk, "a")), host.writes)
     }
 
   @Test
@@ -441,7 +460,7 @@ class MemoDialogsUiTest {
       typeInTwoSteps("Buy bread", "Buy oat milk")
       mainClock.autoAdvance = false
       onNodeWithText("Cancel").performClick()
-      host.dispatch(MemosAction.EditDialog.ShowEditDialog(Memo(name = "memos/2", content = "Call mom")))
+      host.dispatch(FeedAction.EditDialog.ShowEditDialog(mom, OWNER))
       showNextFrame()
       onNode(hasSetTextAction()).requestFocus()
       inOneFrame { pressUndo() }
@@ -450,7 +469,7 @@ class MemoDialogsUiTest {
       onNode(hasSetTextAction()).performTextReplacement("Call dad")
       onNodeWithText("Save").performClick()
       assertEquals(
-        listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(Memo(name = "memos/2", content = "Call mom"), "Call dad", 1)),
+        listOf(updated(mom, "Call dad")),
         host.writes,
       )
     }
@@ -461,7 +480,7 @@ class MemoDialogsUiTest {
       typeInTwoSteps("Buy bread", "Buy oat milk")
       mainClock.autoAdvance = false
       onNodeWithText("Cancel").performClick()
-      host.dispatch(MemosAction.CreateDialog.ShowCreateDialog)
+      host.dispatch(FeedAction.CreateDialog.ShowCreateDialog)
       showNextFrame()
       onNode(hasSetTextAction()).requestFocus()
       inOneFrame { pressUndo() }
@@ -481,11 +500,11 @@ class MemoDialogsUiTest {
       }
       onNode(isReadOnly).assert(hasEditableText("ab"))
 
-      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      host.fail()
       onNodeWithText("Create").performClick()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.CreateMemo("ab", 1), MemosEffect.CreateMemo("ab", 2)), host.writes)
+      assertEquals(listOf(created("ab"), created("ab")), host.writes)
 
-      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 2))
+      host.fail()
       onNode(hasSetTextAction()).performTextInput("c")
       assertEquals("abc", host.state.createDialogContent)
     }
@@ -496,9 +515,9 @@ class MemoDialogsUiTest {
       confirmAndRedoAtOnce("Create")
       onNode(isReadOnly).assert(hasEditableText("a"))
 
-      host.dispatch(MemosAction.Crud.MemoCreated(Memo(name = "memos/2", content = "a"), 1))
+      host.succeed()
       onNodeWithText("Create").assertDoesNotExist()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.CreateMemo("a", 1)), host.writes)
+      assertEquals(listOf(created("a")), host.writes)
     }
 
   @Test
@@ -507,9 +526,9 @@ class MemoDialogsUiTest {
       confirmAndRedoAtOnce("Save")
       onNode(isReadOnly).assert(hasEditableText("a"))
 
-      host.dispatch(MemosAction.Crud.MemoUpdated(memo.copy(content = "a"), "memos/1", 1))
+      host.succeed()
       onNodeWithText("Save").assertDoesNotExist()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(memo, "a", 1)), host.writes)
+      assertEquals(listOf(updated(milk, "a")), host.writes)
     }
 
   @Test
@@ -519,11 +538,11 @@ class MemoDialogsUiTest {
       onNode(isReadOnly).assert(hasEditableText("a"))
       assertEquals("a", host.state.createDialogContent)
 
-      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      host.fail()
       tapOutsideDialog()
       onNodeWithText("Create").assertDoesNotExist()
       assertEquals("a", host.state.createDialogContent)
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.CreateMemo("a", 1)), host.writes)
+      assertEquals(listOf(created("a")), host.writes)
     }
 
   @Test
@@ -534,7 +553,7 @@ class MemoDialogsUiTest {
       assertEquals("ab", host.state.createDialogContent)
 
       onNodeWithText("Create").performClick()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.CreateMemo("ab", 1), MemosEffect.CreateMemo("ab", 2)), host.writes)
+      assertEquals(listOf(created("ab"), created("ab")), host.writes)
     }
 
   @Test
@@ -546,9 +565,9 @@ class MemoDialogsUiTest {
 
       onNodeWithText("Save").performClick()
       assertEquals(
-        listOf<MemosEffect.Write>(
-          MemosEffect.UpdateMemo(memo, "ab", 1),
-          MemosEffect.UpdateMemo(memo, "ab", 2),
+        listOf(
+          updated(milk, "ab"),
+          updated(milk, "ab"),
         ),
         host.writes,
       )
@@ -558,7 +577,7 @@ class MemoDialogsUiTest {
   fun `when typing is redone right after Create and the write fails then undo does not bring the refused text back`() =
     createDialogTest { host ->
       confirmAndRedoAtOnce("Create")
-      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      host.fail()
       onNode(hasSetTextAction()).assert(hasEditableText("a"))
       inOneFrame { pressUndo() }
 
@@ -570,7 +589,7 @@ class MemoDialogsUiTest {
   fun `when typing is redone right after Save and the write fails then undo does not bring the refused text back`() =
     editDialogTest { host ->
       confirmAndRedoAtOnce("Save")
-      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      host.fail()
       onNode(hasSetTextAction()).assert(hasEditableText("a"))
       inOneFrame { pressUndo() }
 
@@ -583,7 +602,7 @@ class MemoDialogsUiTest {
     createDialogTest { host ->
       onNode(hasSetTextAction()).performTextInput("ab")
       onNodeWithText("Create").performClick()
-      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      host.fail()
       onNode(hasSetTextAction()).performTextInput("c")
       waitForIdle()
       inOneFrame { pressUndo() }
@@ -609,7 +628,7 @@ class MemoDialogsUiTest {
 
       onNode(hasSetTextAction()).assert(hasEditableText("a"))
       onNodeWithText("Create").performClick()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.CreateMemo("a", 1)), host.writes)
+      assertEquals(listOf(created("a")), host.writes)
     }
 
   @Test
@@ -620,7 +639,7 @@ class MemoDialogsUiTest {
 
       onNode(hasSetTextAction()).assert(hasEditableText("a"))
       onNodeWithText("Save").performClick()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(memo, "a", 1)), host.writes)
+      assertEquals(listOf(updated(milk, "a")), host.writes)
     }
 
   @Test
@@ -631,7 +650,7 @@ class MemoDialogsUiTest {
 
       onNode(hasSetTextAction()).performTextInput("b")
       onNodeWithText("Create").performClick()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.CreateMemo("b", 1)), host.writes)
+      assertEquals(listOf(created("b")), host.writes)
     }
 
   @Test
@@ -643,7 +662,7 @@ class MemoDialogsUiTest {
 
       onNode(hasSetTextAction()).performTextInput("b")
       onNodeWithText("Save").performClick()
-      assertEquals(listOf<MemosEffect.Write>(MemosEffect.UpdateMemo(memo, "b", 1)), host.writes)
+      assertEquals(listOf(updated(milk, "b")), host.writes)
     }
 
   @Test
@@ -665,8 +684,8 @@ class MemoDialogsUiTest {
   private fun createDialogTest(block: DesktopComposeUiTest.(MemoDialogHost) -> Unit) =
     withEnglishLocale {
       runWideUiTest {
-        val host = MemoDialogHost(MemosState())
-        host.dispatch(MemosAction.CreateDialog.ShowCreateDialog)
+        val host = MemoDialogHost(scope)
+        host.dispatch(FeedAction.CreateDialog.ShowCreateDialog)
         setThemedContent { MemoCreateDialog(host.state, host::dispatch) }
         block(host)
       }
@@ -675,12 +694,26 @@ class MemoDialogsUiTest {
   private fun editDialogTest(block: DesktopComposeUiTest.(MemoDialogHost) -> Unit) =
     withEnglishLocale {
       runWideUiTest {
-        val host = MemoDialogHost(MemosState(memos = listOf(memo)))
-        host.dispatch(MemosAction.EditDialog.ShowEditDialog(memo))
+        val host = editHost()
         setThemedContent { MemoEditDialog(host.state, host::dispatch) }
         block(host)
       }
     }
+
+  private fun createHost(text: String) =
+    MemoDialogHost(scope).also {
+      it.dispatch(FeedAction.CreateDialog.ShowCreateDialog)
+      it.dispatch(FeedAction.CreateDialog.UpdateCreateContent(text))
+    }
+
+  private fun editHost() = MemoDialogHost(scope).also { it.dispatch(FeedAction.EditDialog.ShowEditDialog(milk, OWNER)) }
+
+  private fun created(text: String) = Write(thought = null, base = null, text = text)
+
+  private fun updated(
+    thought: Thought,
+    text: String,
+  ) = Write(thought.id, thought.text, text)
 
   /** Leaves the clock stopped and the actions held, so neither a frame nor the state has seen the confirmation. */
   private fun ComposeUiTest.confirmAndTypeAtOnce(
@@ -745,7 +778,7 @@ class MemoDialogsUiTest {
     inOneFrame {
       press()
       pressUndo()
-      host.dispatch(MemosAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      host.fail()
     }
   }
 
@@ -793,17 +826,55 @@ class MemoDialogsUiTest {
   private fun hasEditableText(text: String) = SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(text))
 }
 
+/** A change of a thought as it came to the journal. [thought] and [base] are null for a new one. */
+private data class Write(
+  val thought: String?,
+  val base: String?,
+  val text: String,
+)
+
+/** Records every write and keeps it unanswered until the test answers. */
+private class HeldWrites(
+  private val journal: FakeJournalRepository,
+) : JournalRepository by journal {
+  val writes = mutableListOf<Write>()
+  private var answer: CompletableDeferred<Boolean>? = null
+
+  override suspend fun send(
+    command: Command,
+    owner: String?,
+  ): Boolean {
+    val put = assertIs<PutThought>(command)
+    writes += Write(put.thought.takeIf { put.base != null }, put.base, put.text)
+    return CompletableDeferred<Boolean>().also { answer = it }.await()
+  }
+
+  fun answer(isWritten: Boolean) {
+    assertTrue(answer?.complete(isWritten) == true, "no write waits for an answer")
+  }
+}
+
+/** The real feed feature, whose state the dialogs see at once and whose actions from them can be held back. */
 private class MemoDialogHost(
-  initialState: MemosState,
+  scope: CoroutineScope,
 ) {
-  var state by mutableStateOf(initialState)
+  private val journal = HeldWrites(FakeJournalRepository(unreadView.copy(owner = OWNER, state = SyncState.Idle, loaded = true)))
+  private var ids = 0
+  private val feature =
+    createFeedFeature(FeedDependencies(FakeJournals(of = { journal }), { "id ${++ids}" }, FakeClock()), savedDrafts = null)
+  var state by mutableStateOf(feature.state.value)
     private set
-  val writes = mutableListOf<MemosEffect.Write>()
-  private val heldActions = mutableListOf<MemosAction>()
+  val writes: List<Write> get() = journal.writes
+  private val heldActions = mutableListOf<FeedAction>()
   private var holding = false
 
-  fun dispatch(action: MemosAction) {
-    if (holding) heldActions += action else reduce(action)
+  init {
+    feature.launchIn(scope)
+    scope.launch { feature.state.collect { state = it } }
+  }
+
+  fun dispatch(action: FeedAction) {
+    if (holding) heldActions += action else feature.send(action)
   }
 
   fun holdActions() {
@@ -812,13 +883,11 @@ private class MemoDialogHost(
 
   fun releaseActions() {
     holding = false
-    heldActions.forEach(::reduce)
+    heldActions.forEach(feature::send)
     heldActions.clear()
   }
 
-  private fun reduce(action: MemosAction) {
-    val result = memosReducer(action, state)
-    state = result.state
-    writes += result.commands.filterIsInstance<MemosEffect.Write>()
-  }
+  fun fail() = journal.answer(isWritten = false)
+
+  fun succeed() = journal.answer(isWritten = true)
 }

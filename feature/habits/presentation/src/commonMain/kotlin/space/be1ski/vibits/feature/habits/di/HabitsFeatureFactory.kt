@@ -8,7 +8,6 @@ import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsActivityEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffectHandler
-import space.be1ski.vibits.feature.habits.presentation.effect.HabitsRefreshEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsSendEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
@@ -18,7 +17,6 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
  */
 fun createHabitsFeature(
   dependencies: HabitsDependencies,
-  onRefresh: () -> Unit,
   initialState: HabitsState = HabitsState(),
 ): Feature<HabitsAction, HabitsState, HabitsEffect, Nothing> =
   FeatureImpl(
@@ -28,10 +26,6 @@ fun createHabitsFeature(
     effectHandler =
       HabitsEffectHandler(
         sendHandler = HabitsSendEffectHandler(dependencies.journals),
-        refreshHandler =
-          HabitsRefreshEffectHandler(
-            onRefresh = onRefresh,
-          ),
         activityHandler =
           HabitsActivityEffectHandler(
             prewarm = PrewarmActivityDataUseCase(CalculateActivityDataUseCase(dependencies.buildActivityDataUseCase))::invoke,

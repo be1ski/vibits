@@ -11,15 +11,15 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
+import space.be1ski.vibits.feature.feed.presentation.PostFilter
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.view.FeedTestTags
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.thought
-import space.be1ski.vibits.feature.memos.domain.model.PostFilter
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.view.FeedTestTags
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -45,19 +45,18 @@ class FeedPullToRefreshUiTest {
     assertBefore: ComposeUiTest.() -> Unit = {},
   ) = withEnglishLocale {
     runCompactUiTest {
-      val memosState =
-        loadedFeed(records, AppMode.ONLINE).copy(activePostFilter = filter, baseUrl = "https://memos.example", token = "token")
+      val feedState = loadedFeed(records, AppMode.ONLINE).copy(activePostFilter = filter)
       val features =
-        testFeatures(AppState(appMode = AppMode.ONLINE, periodStartDate = today, selectedScreen = Screen.FEED), memosState, HabitsState())
+        testFeatures(AppState(appMode = AppMode.ONLINE, periodStartDate = today, selectedScreen = Screen.FEED), feedState, HabitsState())
       setVibitsAppForTest(features, { today }, { today }, wideLayout = false)
       assertBefore()
-      val memosFeature = features.memos as RecordingFeature
-      val actionsBefore = memosFeature.actions.size
+      val feedFeature = features.feed as RecordingFeature
+      val actionsBefore = feedFeature.actions.size
 
       onNodeWithTag(FeedTestTags.FEED_SCREEN).performTouchInput { swipe(Offset(centerX, height * 0.5f), Offset(centerX, height * 0.95f)) }
       waitForIdle()
 
-      assertEquals(listOf<MemosAction>(MemosAction.Loading.LoadMemos), memosFeature.actions.drop(actionsBefore))
+      assertEquals(listOf<FeedAction>(FeedAction.Loading.Retry), feedFeature.actions.drop(actionsBefore))
     }
   }
 }

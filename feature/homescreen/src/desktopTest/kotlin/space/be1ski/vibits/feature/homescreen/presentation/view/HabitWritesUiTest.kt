@@ -20,7 +20,11 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
+import space.be1ski.vibits.feature.feed.di.FeedDependencies
+import space.be1ski.vibits.feature.feed.di.createFeedFeature
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
 import space.be1ski.vibits.feature.habits.domain.extractDoneHabitTags
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
@@ -28,18 +32,16 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
+import space.be1ski.vibits.feature.homescreen.di.BridgeJournals
 import space.be1ski.vibits.feature.homescreen.di.bridgeTo
 import space.be1ski.vibits.feature.homescreen.di.habitsOver
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
-import space.be1ski.vibits.feature.homescreen.presentation.testOwners
+import space.be1ski.vibits.feature.homescreen.presentation.testStoredSettings
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
-import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -116,23 +118,23 @@ class HabitWritesUiTest {
     withEnglishLocale {
       runCompactUiTest {
         val repository = FakeStatefulMemosRepository(list, day)
-        val recorded = testFeatures(appState, stateOf(repository), HabitsState())
-        val memos = recorded.memos as RecordingFeature
-        val habits =
-          createHabitsFeature(
-            habitsOver(bridgeTo(repository)),
-            onRefresh = { memos.setState(stateOf(repository)) },
-          )
+        val recorded = testFeatures(appState, FeedState(), HabitsState())
+        val bridge = bridgeTo(repository)
+        val journals = BridgeJournals(bridge)
+        val feed = createFeedFeature(FeedDependencies(journals, { "id" }, FakeClock()), savedDrafts = null)
+        val habits = createHabitsFeature(habitsOver(bridge))
         val features =
           AppFeatures(
             app = recorded.app,
-            memos = memos,
+            feed = feed,
             habits = habits,
             settings = RecordingFeature(SettingsState()),
-            loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
-            owners = testOwners,
+            storedSettings = testStoredSettings(),
+            journals = journals,
           )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        bridge.enter(AppMode.OFFLINE)
+        feed.launchIn(scope)
         habits.launchIn(scope)
         try {
           setVibitsAppForTest(features, today = { today }, clock = { today }, wideLayout = false)
@@ -147,9 +149,6 @@ class HabitWritesUiTest {
         }
       }
     }
-
-  private fun stateOf(repository: FakeStatefulMemosRepository) =
-    MemosState(memos = repository.memos, initialDataLoaded = true, memosRevision = repository.updateMemoCalls + 1)
 
   private val appState = AppState(appMode = AppMode.OFFLINE, selectedScreen = Screen.HABITS, periodStartDate = today)
 

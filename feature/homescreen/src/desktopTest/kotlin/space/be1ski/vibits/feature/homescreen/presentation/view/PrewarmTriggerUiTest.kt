@@ -22,11 +22,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.datetime.LocalDate
-import space.be1ski.vibits.contract.Habit
-import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
+import space.be1ski.vibits.feature.feed.di.FeedDependencies
+import space.be1ski.vibits.feature.feed.di.createFeedFeature
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
@@ -34,22 +36,20 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
+import space.be1ski.vibits.feature.homescreen.di.BridgeJournals
 import space.be1ski.vibits.feature.homescreen.di.bridgeTo
 import space.be1ski.vibits.feature.homescreen.di.habitsOver
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
 import space.be1ski.vibits.feature.homescreen.presentation.testHabitsReducer
-import space.be1ski.vibits.feature.homescreen.presentation.testOwners
+import space.be1ski.vibits.feature.homescreen.presentation.testStoredSettings
+import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.journal
-import space.be1ski.vibits.feature.journal.domain.test.moment
-import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
+import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
-import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
-import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,8 +67,8 @@ class PrewarmTriggerUiTest {
       habitsTimeRangeTab = TimeRangeTab.WEEKS,
       periodStartDate = sunday,
     )
-  private val memosState =
-    loadedFeed(journal(days = listOf(day("2026-11-29", "exercise"))), AppMode.OFFLINE).copy(memosRevision = 3)
+  private val feedState =
+    loadedFeed(journal(days = listOf(day("2026-11-29", "exercise"))), AppMode.OFFLINE).copy(journalRevision = 3)
   private val inputsA = PrewarmInputs(memosRevision = 3, appMode = AppMode.OFFLINE, today = sunday)
   private val inputsB = inputsA.copy(today = monday)
   private val running = HabitsState(isInitialLoading = true, lastStartedPrewarm = inputsA)
@@ -122,7 +122,7 @@ class PrewarmTriggerUiTest {
       (features.habits as RecordingFeature).setState(finished)
       waitForIdle()
 
-      assertEquals(HabitsAction.Cache.RequestPrewarmAllRanges(memosState.journal, inputsB), features.prewarmRequests().last())
+      assertEquals(HabitsAction.Cache.RequestPrewarmAllRanges(feedState.journal, inputsB), features.prewarmRequests().last())
     }
 
   @Test
@@ -146,7 +146,7 @@ class PrewarmTriggerUiTest {
     runCompactUiTest {
       val features = startShell(running) { sunday }
 
-      (features.memos as RecordingFeature).setState(loadedFeed(journal(), AppMode.OFFLINE).copy(memosRevision = 4))
+      (features.feed as RecordingFeature).setState(loadedFeed(journal(), AppMode.OFFLINE).copy(journalRevision = 4))
       waitForIdle()
       (features.habits as RecordingFeature).setState(finished)
       waitForIdle()
@@ -190,9 +190,7 @@ class PrewarmTriggerUiTest {
       onNodeWithTag(StatsTestTags.SINGLE_TOGGLE_DIALOG).assertDoesNotExist()
       assertEquals(emptyList(), features.prewarmRequests())
 
-      (features.memos as RecordingFeature).setState(
-        loadedFeed(saved, AppMode.OFFLINE).copy(memosRevision = 4),
-      )
+      (features.feed as RecordingFeature).setState(loadedFeed(saved, AppMode.OFFLINE).copy(journalRevision = 4))
       waitForIdle()
 
       assertEquals(
@@ -204,21 +202,26 @@ class PrewarmTriggerUiTest {
   @Test
   fun `when the sync of a saved mark brings the same memos then one prewarm is requested`() =
     runCompactUiTest {
-      val features = startShell(finished) { sunday }
-      val memos = features.memos as RecordingFeature
+      val onlineInputs = inputsA.copy(appMode = AppMode.ONLINE)
+      val onlineFinished = finished.copy(lastStartedPrewarm = onlineInputs, lastFinishedPrewarm = PrewarmOutcome(onlineInputs, false))
+      val syncing = feedState.copy(view = loadedView(feedState.journal, AppMode.ONLINE).copy(state = SyncState.Running))
+      val features = testFeatures(appState.copy(appMode = AppMode.ONLINE), syncing, onlineFinished)
+      setVibitsAppForTest(features, today = { sunday }, clock = { sunday }, wideLayout = false)
+      waitForIdle()
+      assertEquals(emptyList(), features.prewarmRequests())
+      val feed = features.feed as RecordingFeature
       val habits = features.habits as RecordingFeature
-      val saved = loadedFeed(journal(days = listOf(day("2026-11-29", "exercise", "water"))), AppMode.ONLINE).memos
-      val online = memosState.copy(isOfflineMode = false, isSyncing = true)
+      val saved = journal(days = listOf(day("2026-11-29", "exercise", "water")))
+      val written = syncing.copy(view = syncing.view.copy(journal = saved), journalRevision = 4)
 
-      memos.setState(memosReducer(MemosAction.Loading.MemosLoaded(saved), online).state)
+      feed.setState(written)
       waitForIdle()
       val request = features.prewarmRequests().single()
-      val started = testHabitsReducer(request, finished).state
+      val started = testHabitsReducer(request, onlineFinished).state
       habits.setState(testHabitsReducer(HabitsAction.Cache.PrewarmSucceeded(request.inputs, emptyList()), started).state)
       waitForIdle()
-      memos.setState(memosReducer(MemosAction.Sync.SyncCompleted(saved, emptyList()), memos.state.value).state)
+      feed.setState(written.copy(view = written.view.copy(state = SyncState.Idle), lastReadRevision = 4))
       waitForIdle()
-      assertFalse(memos.state.value.isSyncing)
 
       assertEquals(listOf(request), features.prewarmRequests())
     }
@@ -227,33 +230,26 @@ class PrewarmTriggerUiTest {
   fun `when a mark is saved by the real habits feature then the matrix shows it`() =
     withEnglishLocale {
       runCompactUiTest {
-        val list = HabitList("1", moment("2026-11-02T12:00:00Z"), listOf(Habit("exercise", "Exercise", "#FF00FF")))
-        val before = loadedFeed(journal(lists = listOf(list)), AppMode.OFFLINE).copy(memosRevision = 1)
-        val savedJournal = journal(lists = listOf(list), days = listOf(day("2026-11-29", "exercise")))
-        val after = loadedFeed(savedJournal, AppMode.OFFLINE).copy(memosRevision = 2)
-        val repository =
-          FakeMemosRepository().apply {
-            cachedMemosResult = before.memos
-            createMemoResult = Result.success(after.memos.single { it.name == "memos/2026-11-29" })
-          }
-        val features = testFeatures(appState, before, HabitsState())
-        val memos = features.memos as RecordingFeature
-        val habits =
-          createHabitsFeature(
-            habitsOver(bridgeTo(repository)),
-            onRefresh = { memos.setState(after) },
-          )
+        val list = noonUtcMemo("memos/1", "#habits/config\n\nExercise | #habits/exercise | #FF00FF", LocalDate(2026, 11, 2))
+        val repository = FakeStatefulMemosRepository(list)
+        val bridge = bridgeTo(repository)
+        val journals = BridgeJournals(bridge)
+        val feed = createFeedFeature(FeedDependencies(journals, { "id" }, FakeClock()), savedDrafts = null)
+        val habits = createHabitsFeature(habitsOver(bridge))
+        val features = testFeatures(appState, FeedState(), HabitsState())
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        bridge.enter(AppMode.OFFLINE)
+        feed.launchIn(scope)
         habits.launchIn(scope)
         try {
           setVibitsAppForTest(
             AppFeatures(
               app = features.app,
-              memos = memos,
+              feed = feed,
               habits = habits,
               settings = RecordingFeature(SettingsState()),
-              loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
-              owners = testOwners,
+              storedSettings = testStoredSettings(),
+              journals = journals,
             ),
             today = { sunday },
             clock = { sunday },
@@ -268,7 +264,7 @@ class PrewarmTriggerUiTest {
           waitUntil(timeoutMillis = 10_000) { habits.state.value.lastSucceededPrewarmRevision == 2 }
           waitForIdle()
 
-          assertEquals("#habits/daily 2026-11-29\n\n#habits/exercise\n", repository.lastCreatedContent)
+          assertEquals("#habits/daily 2026-11-29\n\n#habits/exercise\n", repository.memos.single { it.name != list.name }.content)
           assertTrue(isMarkShown())
         } finally {
           scope.cancel()
@@ -286,7 +282,7 @@ class PrewarmTriggerUiTest {
     habitsState: HabitsState,
     today: () -> LocalDate,
   ): AppFeatures {
-    val features = testFeatures(appState, memosState, habitsState)
+    val features = testFeatures(appState, feedState, habitsState)
     setVibitsAppForTest(features, today = today, clock = today, wideLayout = false)
     waitForIdle()
     return features

@@ -30,7 +30,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.atStartOfDayIn
 import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.Mark
 import space.be1ski.vibits.contract.SetMarks
@@ -38,6 +40,8 @@ import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.elm.test.test
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -59,7 +63,6 @@ import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppSt
 import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
 import space.be1ski.vibits.feature.homescreen.presentation.testHabitsReducer
 import space.be1ski.vibits.feature.journal.domain.Journal
-import space.be1ski.vibits.feature.journal.domain.emptyJournal
 import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
@@ -67,8 +70,6 @@ import space.be1ski.vibits.feature.journal.domain.test.moment
 import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -88,7 +89,7 @@ class OpenDayUiTest {
   private val gymOnTuesday = day("2026-11-17", "gym")
   private val records = journal(lists = listOf(gymAndRead, readAndWater), days = listOf(gymOnTuesday))
   private val oneList = journal(lists = listOf(gymAndRead), days = listOf(gymOnTuesday))
-  private val recordMemos = loadedFeed(records, AppMode.OFFLINE).memos
+  private val recordMemos = memosOf(records)
   private val readOnTuesday = memo("memos/d17-2", "#habits/daily 2026-11-17\n\n#habits/read\n", LocalDate(2026, 11, 18))
   private val beforeFirstConfig =
     memo("memos/d1020", "#habits/daily 2026-10-20\n\n#habits/morning_run\n- [ ] #habits/gym\n", LocalDate(2026, 10, 20))
@@ -392,7 +393,7 @@ class OpenDayUiTest {
       onNodeWithText("Nov 17, 2026: 1/2 habits").assertExists()
 
       val saved = records.copy(days = listOf(day("2026-11-17", "gym", "read")))
-      showMemos(loadedFeed(saved, AppMode.OFFLINE).memos)
+      showMemos(memosOf(saved))
       habits.setState(habitsState.copy(activityDataCache = mapOf(statistics(saved))))
       waitForIdle()
 
@@ -509,7 +510,7 @@ class OpenDayUiTest {
     val noHabits = habitList(noon("2026-11-16"), id = "c16")
     val lists = journal(lists = listOf(gymAndRead, noHabits, readAndWater))
     val marks = memo("memos/d17", "#habits/daily 2026-11-17\n\n#habits/morning_run\n- [ ] #habits/gym\n", LocalDate(2026, 11, 17))
-    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), loadedFeed(lists, AppMode.OFFLINE).memos + marks) {
+    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), memosOf(lists) + marks) {
       selectDay("17")
 
       onNodeWithText("\u2713 morning run").assertExists()
@@ -572,16 +573,12 @@ class OpenDayUiTest {
     }
 
   @Test
-  fun `when either of two memos of a date is clicked then the marks of both open`() =
+  fun `when the card of a day with two memos is clicked then the marks of both open`() =
     runApp(app(Screen.FEED), recordMemos + readOnTuesday) {
-      listOf("Gym", "Read").forEach { card ->
-        onNode(hasClickAction() and hasText("1/2") and hasText(card)).performClick()
-        applyHabitsActions()
+      onNode(hasClickAction() and hasText("2/2") and hasText("Gym") and hasText("Read")).performClick()
+      applyHabitsActions()
 
-        assertEquals(mapOf("gym" to true, "read" to true), habitsState.editorSelections)
-        habits.send(HabitsAction.Editor.CloseEditor)
-        applyHabitsActions()
-      }
+      assertEquals(mapOf("gym" to true, "read" to true), habitsState.editorSelections)
     }
 
   @Test
@@ -596,39 +593,21 @@ class OpenDayUiTest {
     }
 
   @Test
-  fun `when a list without any time is clicked in the feed then the dialog opens with its habits`() {
-    val undated = recordMemos.single { it.name == "memos/c1" }.copy(createTime = null)
-    val later = recordMemos.single { it.name == "memos/c2" }
-    val opened = mutableListOf<HabitsAction>()
+  fun `when an older list is clicked in the feed then the dialog opens with its habits`() =
+    runApp(app(Screen.FEED), journal(lists = listOf(gymAndRead, readAndWater))) {
+      onNode(hasClickAction() and hasText("Gym", substring = true)).performClick()
 
-    handleMemoClick(undated, journalOf(listOf(undated, later)), "offline", onMemosAction = {}, onHabitsAction = { opened += it })
-
-    val dialog = opened.single() as HabitsAction.Config.OpenConfigDialog
-    assertEquals("c1", dialog.list?.id)
-    assertEquals(listOf("gym", "read"), dialog.list?.habits?.map { it.id })
-    assertEquals(
-      "c2",
-      dialog.journal.lists
-        .single()
-        .id,
-    )
-  }
-
-  @Test
-  fun `when the clicked memo is no longer in the list then no day opens`() {
-    val opened = mutableListOf<HabitsAction>()
-
-    val clicked = recordMemos.single { it.name == "memos/2026-11-17" }
-
-    handleMemoClick(clicked, emptyJournal, "offline", onMemosAction = {}, onHabitsAction = { opened += it })
-
-    assertEquals(emptyList(), opened.toList())
-  }
+      val dialog = habits.actions.filterIsInstance<HabitsAction.Config.OpenConfigDialog>().single()
+      assertEquals("c1", dialog.list?.id)
+      assertEquals(listOf("gym", "read"), dialog.list?.habits?.map { it.id })
+      assertEquals(listOf("c1", "c2"), dialog.journal.lists.map { it.id })
+      assertEquals("offline", dialog.owner)
+    }
 
   @Test
   fun `when a feed day before the first config is clicked then it opens with the tags of its memo`() =
     runApp(app(Screen.FEED), listOf(beforeFirstConfig)) {
-      onNode(hasClickAction() and hasText("#habits/morning_run", substring = true)).performClick()
+      onNode(hasClickAction() and hasText("morning run")).performClick()
       applyHabitsActions()
 
       assertEquals(listOf("morning run", "gym"), habitsState.editorConfig.map { it.label })
@@ -641,10 +620,7 @@ class OpenDayUiTest {
     runApp(app(Screen.FEED), journal(lists = listOf(gymAndRead), thoughts = listOf(note))) {
       onNode(hasClickAction() and hasText("#daily Met Ann, long talk")).performClick()
 
-      val shown =
-        memosFeature.state.value.memos
-          .single { it.name == "memos/note" }
-      assertEquals(MemosAction.EditDialog.ShowEditDialog(shown), memosFeature.actions.last())
+      assertEquals(FeedAction.EditDialog.ShowEditDialog(note, "offline"), feedFeature.actions.last())
       assertTrue(habits.actions.none { it is HabitsAction.Editor }, "recorded: ${habits.actions}")
     }
   }
@@ -734,23 +710,24 @@ class OpenDayUiTest {
     statisticsJournal: Journal = journal,
     wideLayout: Boolean = false,
     block: AppRobot.() -> Unit,
-  ) = runApp(appState, loadedFeed(journal, appState.appMode), statisticsJournal, wideLayout, block)
+  ) = runApp(appState, journal, memosOf(journal), statisticsJournal, wideLayout, block)
 
   private fun runApp(
     appState: AppState,
     memos: List<Memo>,
     block: AppRobot.() -> Unit,
-  ) = runApp(appState, MemosState(memos = memos, initialDataLoaded = true), journalOf(memos), wideLayout = false, block)
+  ) = runApp(appState, journalOf(memos), memos, journalOf(memos), wideLayout = false, block)
 
   private fun runApp(
     appState: AppState,
-    feed: MemosState,
+    journal: Journal,
+    memos: List<Memo>,
     statisticsJournal: Journal,
     wideLayout: Boolean,
     block: AppRobot.() -> Unit,
   ) = withEnglishLocale {
     runCompactUiTest {
-      AppRobot(this, appState, feed, statisticsJournal, wideLayout).block()
+      AppRobot(this, appState, loadedFeed(journal, appState.appMode), memos, statisticsJournal, wideLayout).block()
     }
   }
 
@@ -758,22 +735,23 @@ class OpenDayUiTest {
   private inner class AppRobot(
     ui: ComposeUiTest,
     private val appState: AppState,
-    feed: MemosState,
+    feed: FeedState,
+    memos: List<Memo>,
     statisticsJournal: Journal,
     wideLayout: Boolean,
   ) : ComposeUiTest by ui {
     private val features =
       testFeatures(
         appState = appState,
-        memosState = feed,
+        feedState = feed,
         habitsState = HabitsState(activityDataCache = mapOf(statistics(statisticsJournal))),
       )
     private var appliedActions = 0
-    val stored = FakeStatefulMemosRepository(*feed.memos.toTypedArray())
+    val stored = FakeStatefulMemosRepository(*memos.toTypedArray())
     val journal = RecordingBridge(bridgeTo(stored))
     val habits = features.habits as RecordingFeature
     val habitsState get() = habits.state.value
-    val memosFeature = features.memos as RecordingFeature
+    val feedFeature = features.feed as RecordingFeature
 
     init {
       setVibitsAppForTest(features, today = { friday }, clock = { friday }, wideLayout = wideLayout)
@@ -787,7 +765,10 @@ class OpenDayUiTest {
       waitForIdle()
     }
 
-    fun showMemos(memos: List<Memo>) = memosFeature.setState(memosFeature.state.value.copy(memos = memos, journal = journalOf(memos)))
+    fun showMemos(memos: List<Memo>) {
+      val state = feedFeature.state.value
+      feedFeature.setState(state.copy(view = state.view.copy(journal = journalOf(memos))))
+    }
 
     fun statistics(journal: Journal): Pair<ActivityCacheKey, CachedActivity> {
       val range = activityRangeForAppState(appState, friday)
@@ -814,4 +795,20 @@ class OpenDayUiTest {
       return if (index >= 0) cells[index] else null
     }
   }
+}
+
+/** The inverse of `journalOf`, the newest first. */
+private fun memosOf(journal: Journal): List<Memo> {
+  val lists =
+    journal.lists.map { list ->
+      val habits = list.habits.joinToString("") { "${it.label} | #habits/${it.id} | ${it.color}\n" }
+      Memo("memos/${list.id}", "#habits/config\n\n$habits", createTime = list.since.instant)
+    }
+  val days =
+    journal.days.map { day ->
+      val marks = day.marks.joinToString("") { if (it.done) "#habits/${it.habit}\n" else "- [ ] #habits/${it.habit}\n" }
+      Memo("memos/${day.date}", "#habits/daily ${day.date}\n\n$marks", createTime = day.date.atStartOfDayIn(TimeZone.UTC))
+    }
+  val thoughts = journal.thoughts.map { Memo("memos/${it.id}", it.text, createTime = it.writtenAt.instant) }
+  return (lists + days + thoughts).sortedByDescending { it.createTime }
 }

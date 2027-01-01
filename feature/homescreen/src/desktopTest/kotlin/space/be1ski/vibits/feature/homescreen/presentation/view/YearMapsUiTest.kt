@@ -26,6 +26,7 @@ import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -43,11 +44,11 @@ import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppSt
 import space.be1ski.vibits.feature.homescreen.presentation.reducer.appReducer
 import space.be1ski.vibits.feature.homescreen.presentation.testHabitsReducer
 import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.thought
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -211,7 +212,7 @@ class YearMapsUiTest {
   fun `when wide years with habits refresh then the status line sits above usable maps`() =
     withEnglishLocale {
       runWideUiTest {
-        val features = startWideYears(loadedFeed(yearRecords(sixHabits), AppMode.ONLINE).copy(remoteLoadsInFlight = 1))
+        val features = startWideYears(FeedState(view = loadedView(yearRecords(sixHabits), AppMode.ONLINE).copy(state = SyncState.Running)))
 
         assertAbove(AppShellTestTags.STATUS_REFRESHING, StatsTestTags.SUMMARY_MAP)
         assertMapsInOrder(sixHabits)
@@ -226,7 +227,7 @@ class YearMapsUiTest {
   fun `when wide years without habits refresh then the status line sits above the summary`() =
     withEnglishLocale {
       runWideUiTest {
-        startWideYears(loadedFeed(postRecords, AppMode.ONLINE).copy(remoteLoadsInFlight = 1))
+        startWideYears(FeedState(view = loadedView(postRecords, AppMode.ONLINE).copy(state = SyncState.Running)))
 
         assertAbove(AppShellTestTags.STATUS_REFRESHING, StatsTestTags.SUMMARY_MAP)
         assertDataWithoutHabits()
@@ -407,13 +408,13 @@ class YearMapsUiTest {
     app.setState(appReducer(expected, app.state.value).state)
     val habits = features.habits as RecordingFeature
     val habitsState = habits.state.value
-    val cache = cacheFor(app.state.value, features.memos.state.value.journal)
+    val cache = cacheFor(app.state.value, features.feed.state.value.journal)
     habits.setState(habitsState.copy(activityDataCache = habitsState.activityDataCache + cache))
     waitForIdle()
   }
 
-  private fun ComposeUiTest.startWideYears(memosState: MemosState): AppFeatures =
-    startApp(habitsApp(TimeRangeTab.YEARS, AppMode.ONLINE), memosState, wideLayout = true)
+  private fun ComposeUiTest.startWideYears(feedState: FeedState): AppFeatures =
+    startApp(habitsApp(TimeRangeTab.YEARS, AppMode.ONLINE), feedState, wideLayout = true)
 
   private fun ComposeUiTest.startApp(
     tab: TimeRangeTab,
@@ -424,11 +425,11 @@ class YearMapsUiTest {
 
   private fun ComposeUiTest.startApp(
     appState: AppState,
-    memosState: MemosState,
+    feedState: FeedState,
     wideLayout: Boolean,
   ): AppFeatures {
-    val habitsState = HabitsState(activityDataCache = mapOf(cacheFor(appState, memosState.journal)))
-    val features = testFeatures(appState = appState, memosState = memosState, habitsState = habitsState)
+    val habitsState = HabitsState(activityDataCache = mapOf(cacheFor(appState, feedState.journal)))
+    val features = testFeatures(appState = appState, feedState = feedState, habitsState = habitsState)
     setVibitsAppForTest(features, today = { today }, clock = { today }, wideLayout = wideLayout)
     waitForIdle()
     return features

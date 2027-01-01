@@ -38,21 +38,29 @@ internal val cacheReducer: Reducer<HabitsAction.Cache, HabitsState, HabitsEffect
             ActivityCacheKey(it.range, it.mode, it.appMode) to CachedActivity(it.weekData, it.lists, it.successRate)
           }
         state {
-          state.copy(
-            activityDataCache = otherModes + fresh,
-            lastFinishedPrewarm = PrewarmOutcome(action.inputs, failed = false),
-            lastSucceededPrewarmRevision = action.inputs.memosRevision,
-            isInitialLoading = false,
-          )
+          if (state.lastStartedPrewarm == action.inputs) {
+            state.copy(
+              activityDataCache = otherModes + fresh,
+              lastFinishedPrewarm = PrewarmOutcome(action.inputs, failed = false),
+              lastSucceededPrewarmRevision = action.inputs.memosRevision,
+              isInitialLoading = false,
+            )
+          } else {
+            state.withoutRun()
+          }
         }
       }
 
       is HabitsAction.Cache.PrewarmFailed -> {
         state {
-          state.copy(
-            lastFinishedPrewarm = PrewarmOutcome(action.inputs, failed = true),
-            isInitialLoading = false,
-          )
+          if (state.lastStartedPrewarm == action.inputs) {
+            state.copy(
+              lastFinishedPrewarm = PrewarmOutcome(action.inputs, failed = true),
+              isInitialLoading = false,
+            )
+          } else {
+            state.withoutRun()
+          }
         }
       }
 
@@ -67,3 +75,6 @@ internal val cacheReducer: Reducer<HabitsAction.Cache, HabitsState, HabitsEffect
       }
     }
   }
+
+/** The cache was invalidated during the run: what came of it is about a journal that is no longer shown. */
+private fun HabitsState.withoutRun(): HabitsState = copy(isInitialLoading = false)

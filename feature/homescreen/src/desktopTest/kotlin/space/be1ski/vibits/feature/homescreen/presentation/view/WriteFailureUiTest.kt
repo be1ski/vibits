@@ -2,51 +2,50 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import kotlinx.coroutines.CompletableDeferred
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
 import space.be1ski.vibits.feature.homescreen.di.AppFakes
 import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import java.io.IOException
+import space.be1ski.vibits.feature.journal.domain.OFFLINE_OWNER
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
 class WriteFailureUiTest {
-  private val memo = Memo(name = "memos/1", content = "Buy milk")
-  private val diskFull = IOException("No space left on device")
+  private val milk = thought("Buy milk", "2026-11-30T12:00:00Z")
 
   @Test
-  fun `when a delete fails then the line is translated and the text of the exception is not shown`() =
+  fun `when a delete fails then the line is translated`() =
     mapOf(
       "en" to "Couldn't delete the memo. Try again.",
       "ru" to "Не удалось удалить воспоминание. Попробуйте ещё раз.",
     ).forEach { (language, line) ->
-      writeTest(language) { graph ->
-        graph.fakes.repository.deleteMemoResult = Result.failure(diskFull)
+      writeTest(language) { graph, journal ->
+        journal.isWritten = false
 
-        send(graph, MemosAction.Crud.DeleteMemo(memo))
+        send(graph, FeedAction.Crud.DeleteThought(milk, OFFLINE_OWNER))
 
         onNodeWithText(line).assertExists()
-        onNode(hasText("No space left on device", substring = true)).assertDoesNotExist()
       }
     }
 
   @Test
-  fun `when a save fails after its dialog was closed then the line is translated and the text of the exception is not shown`() =
-    writeTest("en") { graph ->
+  fun `when a save fails after its dialog was closed then the line says so`() =
+    writeTest("en") { graph, journal ->
       val gate = CompletableDeferred<Unit>()
-      graph.fakes.createMemoGate = gate
-      graph.fakes.repository.createMemoResult = Result.failure(diskFull)
-      send(graph, MemosAction.CreateDialog.ShowCreateDialog)
-      send(graph, MemosAction.CreateDialog.UpdateCreateContent("Call mom"))
-      send(graph, MemosAction.CreateDialog.ConfirmCreateDialog)
-      send(graph, MemosAction.CreateDialog.DismissCreateDialog)
+      journal.gate = gate
+      journal.isWritten = false
+      send(graph, FeedAction.CreateDialog.ShowCreateDialog)
+      send(graph, FeedAction.CreateDialog.UpdateCreateContent("Call mom"))
+      send(graph, FeedAction.CreateDialog.ConfirmCreateDialog)
+      send(graph, FeedAction.CreateDialog.DismissCreateDialog)
       onNodeWithText("Create").assertDoesNotExist()
 
       runOnUiThread { gate.complete(Unit) }
@@ -54,40 +53,41 @@ class WriteFailureUiTest {
 
       onNodeWithText("Create").assertDoesNotExist()
       onNodeWithText("Couldn't save the memo. Try again.").assertExists()
-      onNode(hasText("No space left on device", substring = true)).assertDoesNotExist()
     }
 
   @Test
   fun `when a failed delete is repeated without a server and works then the line is gone`() =
-    writeTest("en") { graph ->
-      graph.fakes.repository.deleteMemoResult = Result.failure(diskFull)
-      send(graph, MemosAction.Crud.DeleteMemo(memo))
+    writeTest("en") { graph, journal ->
+      journal.isWritten = false
+      send(graph, FeedAction.Crud.DeleteThought(milk, OFFLINE_OWNER))
       onNodeWithText("Couldn't delete the memo. Try again.").assertExists()
 
-      graph.fakes.repository.deleteMemoResult = null
-      send(graph, MemosAction.Crud.DeleteMemo(memo))
+      journal.isWritten = true
+      send(graph, FeedAction.Crud.DeleteThought(milk, OFFLINE_OWNER))
 
       onNodeWithText("Couldn't delete the memo. Try again.").assertDoesNotExist()
     }
 
   private fun ComposeUiTest.send(
     graph: TestFeaturesGraph,
-    action: MemosAction,
+    action: FeedAction,
   ) {
-    runOnUiThread { graph.features.memos.send(action) }
+    runOnUiThread { graph.features.feed.send(action) }
     waitForIdle()
   }
 
   private fun writeTest(
     language: String,
-    block: ComposeUiTest.(TestFeaturesGraph) -> Unit,
+    block: ComposeUiTest.(TestFeaturesGraph, FakeJournalRepository) -> Unit,
   ) = withLocale(language) {
     runWideUiTest {
-      val graph = TestFeaturesGraph(AppFakes(AppMode.OFFLINE).apply { repository.cachedMemosResult = listOf(memo) })
+      val graph = TestFeaturesGraph(AppFakes(AppMode.OFFLINE))
+      val journal = graph.fakes.journals.of(AppMode.OFFLINE)
+      graph.fakes.show(AppMode.OFFLINE, journal(thoughts = listOf(milk)))
       try {
         setContent { VibitsTheme(wideLayout = true) { TestAppRoot(graph) } }
         waitForIdle()
-        block(graph)
+        block(graph, journal)
       } finally {
         graph.close()
       }

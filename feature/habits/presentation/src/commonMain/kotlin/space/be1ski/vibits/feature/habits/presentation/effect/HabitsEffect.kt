@@ -12,11 +12,7 @@ sealed interface HabitsEffect {
     val saveId: Int,
   ) : HabitsEffect
 
-  sealed interface Refresh : HabitsEffect
-
   sealed interface Activity : HabitsEffect
-
-  data object RefreshMemos : Refresh
 
   data class RunPrewarmAllRanges(
     val journal: Journal,

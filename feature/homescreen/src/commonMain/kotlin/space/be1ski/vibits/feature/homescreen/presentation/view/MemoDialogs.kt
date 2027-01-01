@@ -27,13 +27,13 @@ import space.be1ski.vibits.core.strings.generated.title_edit_memo
 import space.be1ski.vibits.core.strings.generated.title_new_memo
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.form.rememberFormField
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 
 @Composable
 internal fun MemoCreateDialog(
-  state: MemosState,
-  dispatch: (MemosAction) -> Unit,
+  state: FeedState,
+  dispatch: (FeedAction) -> Unit,
 ) {
   if (!state.showCreateDialog) {
     return
@@ -47,17 +47,17 @@ internal fun MemoCreateDialog(
     lastWriteAttemptId = state.lastWriteAttemptId,
     saving = state.createDialogSaving,
     failed = state.createDialogFailed,
-    onTextChange = { dispatch(MemosAction.CreateDialog.UpdateCreateContent(it)) },
-    onConfirm = { dispatch(MemosAction.CreateDialog.ConfirmCreateDialog) },
-    onClose = { dispatch(MemosAction.CreateDialog.CloseCreateDialog) },
-    onCancel = { dispatch(MemosAction.CreateDialog.DismissCreateDialog) },
+    onTextChange = { dispatch(FeedAction.CreateDialog.UpdateCreateContent(it)) },
+    onConfirm = { dispatch(FeedAction.CreateDialog.ConfirmCreateDialog) },
+    onClose = { dispatch(FeedAction.CreateDialog.CloseCreateDialog) },
+    onCancel = { dispatch(FeedAction.CreateDialog.DismissCreateDialog) },
   )
 }
 
 @Composable
 internal fun MemoEditDialog(
-  state: MemosState,
-  dispatch: (MemosAction) -> Unit,
+  state: FeedState,
+  dispatch: (FeedAction) -> Unit,
 ) {
   if (!state.showEditDialog) {
     return
@@ -71,10 +71,10 @@ internal fun MemoEditDialog(
     lastWriteAttemptId = state.lastWriteAttemptId,
     saving = state.editDialogSaving,
     failed = state.editDialogFailed,
-    onTextChange = { dispatch(MemosAction.EditDialog.UpdateEditContent(it)) },
-    onConfirm = { dispatch(MemosAction.EditDialog.ConfirmEditDialog) },
-    onClose = { dispatch(MemosAction.EditDialog.CloseEditDialog) },
-    onCancel = { dispatch(MemosAction.EditDialog.DismissEditDialog) },
+    onTextChange = { dispatch(FeedAction.EditDialog.UpdateEditContent(it)) },
+    onConfirm = { dispatch(FeedAction.EditDialog.ConfirmEditDialog) },
+    onClose = { dispatch(FeedAction.EditDialog.CloseEditDialog) },
+    onCancel = { dispatch(FeedAction.EditDialog.DismissEditDialog) },
   )
 }
 

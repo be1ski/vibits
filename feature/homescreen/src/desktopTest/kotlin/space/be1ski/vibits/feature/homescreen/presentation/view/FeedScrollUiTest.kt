@@ -22,7 +22,8 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class FeedScrollUiTest {
   private val today = LocalDate(2026, 11, 30)
-  private val records = journal(thoughts = List(60) { thought("Memo $it", "${today}T12:00:00Z", id = "$it") })
+  private val records =
+    journal(thoughts = List(60) { thought("Memo $it", "${today}T12:${(59 - it).toString().padStart(2, '0')}:00Z", id = "$it") })
 
   @Test
   fun `when the window narrows then the first visible memo of the feed stays`() = assertFirstMemoStays(startWide = true)

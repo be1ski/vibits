@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.homescreen.presentation
 
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
@@ -12,15 +13,13 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PeriodContent
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.emptyJournal
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.thought
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.journal.domain.unreadView
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Instant
 
 class PeriodStatusTest {
   private val today = LocalDate(2026, 11, 30)
@@ -28,22 +27,25 @@ class PeriodStatusTest {
   private val key = ActivityCacheKey(ActivityRange.Week(today), ActivityMode.HABITS, AppMode.ONLINE)
   private val cached = CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null)
   private val records = journal(thoughts = listOf(thought("", "2026-11-30T12:00:00Z", id = "1")))
-  private val memos = MemosState(journal = records, initialDataLoaded = true)
+  private val readView = unreadView.copy(journal = records, owner = "alice", state = SyncState.Idle, loaded = true)
+  private val feed = FeedState(view = readView)
+  private val runningFeed = FeedState(view = readView.copy(state = SyncState.Running))
+  private val emptyFeed = FeedState(view = readView.copy(journal = emptyJournal))
   private val success = PrewarmOutcome(inputs, failed = false)
   private val failure = PrewarmOutcome(inputs, failed = true)
 
   private fun content(
-    memosState: MemosState = memos,
+    feedState: FeedState = feed,
     habits: HabitsState = HabitsState(),
     forInputs: PrewarmInputs = inputs,
     forKey: ActivityCacheKey = key,
-  ) = resolvePeriodContent(forKey, memosState, habits, forInputs)
+  ) = resolvePeriodContent(forKey, feedState, habits, forInputs)
 
   private fun status(
-    memosState: MemosState = memos,
+    feedState: FeedState = feed,
     habits: HabitsState = HabitsState(),
     forInputs: PrewarmInputs = inputs,
-  ) = resolveStatusLine(memosState, habits, forInputs)
+  ) = resolveStatusLine(feedState, habits, forInputs)
 
   @Test
   fun `when the key is cached then data`() {
@@ -94,86 +96,84 @@ class PeriodStatusTest {
   @Test
   fun `when memos are empty after loading then empty even with a stale cache`() {
     val habits = HabitsState(activityDataCache = mapOf(key to cached))
-    assertEquals(PeriodContent.EMPTY, content(memosState = MemosState(initialDataLoaded = true), habits = habits))
+    assertEquals(PeriodContent.EMPTY, content(feedState = emptyFeed, habits = habits))
   }
 
   @Test
   fun `when memos are empty before the first load then loading`() {
-    assertEquals(PeriodContent.LOADING, content(memosState = MemosState(initialDataLoaded = false)))
+    assertEquals(PeriodContent.LOADING, content(feedState = FeedState()))
   }
 
   @Test
   fun `when an online load is in flight then refreshing`() {
-    val loading = memos.copy(remoteLoadsInFlight = 1)
-    assertEquals(StatusLine(refreshing = true, calcFailed = false), status(memosState = loading))
+    assertEquals(StatusLine(refreshing = true, calcFailed = false), status(feedState = runningFeed))
     val settled = HabitsState(lastFinishedPrewarm = success, lastSucceededPrewarmRevision = 5)
-    assertEquals(PeriodContent.EMPTY, content(memosState = loading, habits = settled))
-    assertEquals(StatusLine(refreshing = true, calcFailed = false), status(memosState = loading, habits = settled))
+    assertEquals(PeriodContent.EMPTY, content(feedState = runningFeed, habits = settled))
+    assertEquals(StatusLine(refreshing = true, calcFailed = false), status(feedState = runningFeed, habits = settled))
   }
 
   @Test
   fun `when the response revision is not prewarmed yet then refreshing`() {
-    val state = memos.copy(lastRemoteRevision = 5)
+    val state = feed.copy(lastReadRevision = 5)
     val habits = HabitsState(lastSucceededPrewarmRevision = 4)
-    assertEquals(StatusLine(refreshing = true, calcFailed = false), status(memosState = state, habits = habits))
+    assertEquals(StatusLine(refreshing = true, calcFailed = false), status(feedState = state, habits = habits))
   }
 
   @Test
   fun `when a load brings the shown memos while they are calculated then refreshing ends with the calculation`() {
-    val shown = listOf(Memo(name = "memos/1", createTime = Instant.parse("2026-11-30T12:00:00Z")))
-    val loading = MemosState(memos = shown, initialDataLoaded = true, memosRevision = 5, remoteLoadsInFlight = 1)
-    val loaded = memosReducer(MemosAction.Loading.RemoteMemosLoaded(shown, emptyList()), loading).state
+    val loading = runningFeed.copy(journalRevision = 5)
+    val loaded = loading.copy(view = readView, lastReadRevision = 5)
     val calculating = HabitsState(isInitialLoading = true, lastStartedPrewarm = inputs, lastSucceededPrewarmRevision = 4)
     val calculated = testHabitsReducer(HabitsAction.Cache.PrewarmSucceeded(inputs, emptyList()), calculating).state
 
-    assertEquals(StatusLine(refreshing = true, calcFailed = false), status(memosState = loaded, habits = calculating))
-    assertEquals(StatusLine(refreshing = false, calcFailed = false), status(memosState = loaded, habits = calculated))
+    assertEquals(StatusLine(refreshing = true, calcFailed = false), status(feedState = loaded, habits = calculating))
+    assertEquals(StatusLine(refreshing = false, calcFailed = false), status(feedState = loaded, habits = calculated))
   }
 
   @Test
   fun `when the server returned no memos and nothing is in flight then no refreshing`() {
-    val state = MemosState(initialDataLoaded = true, lastRemoteRevision = 3)
-    assertEquals(StatusLine(false, false), status(memosState = state, habits = HabitsState(lastSucceededPrewarmRevision = 0)))
+    val state = emptyFeed.copy(lastReadRevision = 3)
+    assertEquals(StatusLine(false, false), status(feedState = state, habits = HabitsState(lastSucceededPrewarmRevision = 0)))
   }
 
   @Test
   fun `when the prewarm of the response revision failed then only calc failed`() {
-    val state = memos.copy(lastRemoteRevision = 5)
+    val state = feed.copy(lastReadRevision = 5)
     val habits = HabitsState(lastSucceededPrewarmRevision = 4, lastFinishedPrewarm = failure)
-    assertEquals(StatusLine(refreshing = false, calcFailed = true), status(memosState = state, habits = habits))
+    assertEquals(StatusLine(refreshing = false, calcFailed = true), status(feedState = state, habits = habits))
   }
 
   @Test
   fun `when rev 4 arrived then rev 5 edit failed to prewarm then only calc failed`() {
-    val state = memos.copy(lastRemoteRevision = 4)
+    val state = feed.copy(lastReadRevision = 4)
     val habits = HabitsState(lastSucceededPrewarmRevision = 3, lastFinishedPrewarm = failure)
-    assertEquals(StatusLine(refreshing = false, calcFailed = true), status(memosState = state, habits = habits))
+    assertEquals(StatusLine(refreshing = false, calcFailed = true), status(feedState = state, habits = habits))
   }
 
   @Test
   fun `when the prewarm failed and a new load is in flight then both lines`() {
-    val state = memos.copy(remoteLoadsInFlight = 1)
+    val state = runningFeed
     assertEquals(
       StatusLine(refreshing = true, calcFailed = true),
-      status(memosState = state, habits = HabitsState(lastFinishedPrewarm = failure)),
+      status(feedState = state, habits = HabitsState(lastFinishedPrewarm = failure)),
     )
   }
 
   @Test
   fun `when offline or demo with a load in flight then no refreshing`() {
-    val state = memos.copy(remoteLoadsInFlight = 1)
+    val state = runningFeed
     AppMode.entries.filter { it != AppMode.ONLINE }.forEach { mode ->
       val modeInputs = inputs.copy(appMode = mode)
-      assertEquals(StatusLine(false, false), status(memosState = state, forInputs = modeInputs))
+      assertEquals(StatusLine(false, false), status(feedState = state, forInputs = modeInputs))
       val failed = HabitsState(lastFinishedPrewarm = PrewarmOutcome(modeInputs, failed = true))
-      assertEquals(StatusLine(false, true), status(memosState = state, habits = failed, forInputs = modeInputs))
+      assertEquals(StatusLine(false, true), status(feedState = state, habits = failed, forInputs = modeInputs))
     }
   }
 
   @Test
   fun `when everything settled then no lines`() {
-    val state = memos.copy(lastRemoteRevision = 5)
+    val state = feed.copy(lastReadRevision = 5)
     val habits = HabitsState(lastSucceededPrewarmRevision = 5, lastFinishedPrewarm = success)
-    assertEquals(StatusLine(false, false), status(memosState = state, habits = habits))
+    assertEquals(StatusLine(false, false), status(feedState = state, habits = habits))
   }
 }

@@ -21,9 +21,13 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.update
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import space.be1ski.vibits.contract.PutThought
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.OTHER_DATA_TEST_TAG
 import space.be1ski.vibits.core.ui.test.runWideUiTest
@@ -32,29 +36,36 @@ import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.core.utils.date.startOfWeek
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.model.ServerUser
+import space.be1ski.vibits.feature.feed.presentation.PostFilter
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
+import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
+import space.be1ski.vibits.feature.habits.domain.model.SuccessRate
 import space.be1ski.vibits.feature.homescreen.di.AppFakes
 import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
-import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
+import space.be1ski.vibits.feature.journal.domain.OFFLINE_OWNER
+import space.be1ski.vibits.feature.journal.domain.Unsent
+import space.be1ski.vibits.feature.journal.domain.emptyJournal
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.PostFilter
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.view.ModeSelectionTestTags
 import space.be1ski.vibits.feature.onboarding.presentation.action.OnboardingAction
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingStep
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
-import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
 private const val FRAMES_AFTER_RETURN = 20
 
@@ -64,8 +75,14 @@ private const val RESET_FAILED = "Couldn't reset. Try again."
 class FeatureLifetimeUiTest {
   private val today = currentLocalDate()
   private val timeZone = TimeZoneContext.System.currentTimeZone()
-  private val note = noonMemo("memos/1", "an old note", today, timeZone)
-  private val habits = noonMemo("memos/config", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", today, timeZone)
+  private val note = thought("an old note", noon("$today"))
+  private val exercise = habitList(noon("$today"), "exercise" to "Exercise")
+  private val newAccount =
+    journal(
+      lists = listOf(habitList(noon("$today"), "reading" to "Reading", "writing" to "Writing")),
+      days = listOf(day("$today", "reading")),
+      thoughts = listOf(thought("a note of the new account", noon("$today"))),
+    )
 
   @Test
   fun `when the screen is recreated then the tab, period, filter and open editor with its text stay and nothing is loaded again`() =
@@ -75,20 +92,20 @@ class FeatureLifetimeUiTest {
       runOnUiThread {
         features.app.send(AppAction.TimeRange.SetActivityRange(ActivityRange.Week(pastWeek)))
         features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED))
-        features.memos.send(MemosAction.Loading.ChangePostFilter(PostFilter.REGULAR))
-        features.memos.send(MemosAction.CreateDialog.ShowCreateDialog)
+        features.feed.send(FeedAction.Loading.ChangePostFilter(PostFilter.REGULAR))
+        features.feed.send(FeedAction.CreateDialog.ShowCreateDialog)
       }
       onNode(hasSetTextAction()).performTextInput("a half written memo")
       waitForIdle()
-      val loadsBefore = screen.fakes.loads()
+      val loadsBefore = screen.fakes.journals.told()
 
       recreate(screen)
 
       onNode(hasSetTextAction()).assertTextContains("a half written memo")
       assertEquals(Screen.FEED, screen.features.app.state.value.selectedScreen)
       assertEquals(pastWeek, screen.features.app.state.value.periodStartDate)
-      assertEquals(PostFilter.REGULAR, screen.features.memos.state.value.activePostFilter)
-      assertEquals(loadsBefore, screen.fakes.loads())
+      assertEquals(PostFilter.REGULAR, screen.features.feed.state.value.activePostFilter)
+      assertEquals(loadsBefore, screen.fakes.journals.told())
       assertSame(features, screen.features)
     }
 
@@ -97,7 +114,7 @@ class FeatureLifetimeUiTest {
     lifetimeTest(AppMode.OFFLINE) { screen ->
       onNodeWithContentDescription("Track today").performClick()
       onNode(hasText("Exercise") and hasAnyAncestor(hasTestTag(AppShellTestTags.HABIT_EDITOR_DIALOG))).performClick()
-      runOnUiThread { screen.features.memos.send(MemosAction.EditDialog.ShowEditDialog(note)) }
+      runOnUiThread { screen.features.feed.send(FeedAction.EditDialog.ShowEditDialog(note, screen.features.feed.state.value.owner)) }
       onNode(hasSetTextAction()).performTextReplacement("a changed note")
       waitForIdle()
 
@@ -105,11 +122,11 @@ class FeatureLifetimeUiTest {
 
       onNodeWithTag(AppShellTestTags.HABIT_EDITOR_DIALOG).assertExists()
       assertEquals(
-        mapOf("exercise" to true),
+        mapOf("exercise" to false),
         screen.features.habits.state.value.editorSelections,
       )
       onNode(hasSetTextAction()).assertTextContains("a changed note")
-      assertEquals(note, screen.features.memos.state.value.editDialogMemo)
+      assertEquals(note, screen.features.feed.state.value.editDialogThought)
     }
 
   @Test
@@ -133,16 +150,40 @@ class FeatureLifetimeUiTest {
     }
 
   @Test
+  fun `when the window changes its width or the screen is recreated then the editor of a held text stays over the held changes`() =
+    lifetimeTest(AppMode.ONLINE) { screen ->
+      val online = screen.fakes.journals.of(AppMode.ONLINE)
+      val change = PutThought("change", note.id, "a long text", note.writtenAt, base = note.text)
+      val tooLong = Unsent(change, madeAt = note.writtenAt, error = buildJsonObject { put("code", "too_long") })
+      runOnUiThread { online.view.update { it.copy(unsent = listOf(tooLong)) } }
+      onNodeWithText("Show").performClick()
+      onNodeWithText("Edit").performClick()
+      onNode(hasSetTextAction()).performTextReplacement("a shorter text")
+      online.isWritten = false
+
+      screen.wideLayout = true
+      waitForIdle()
+      onNodeWithText("Save").performClick()
+      waitForIdle()
+      assertEquals(listOf("replace change"), online.calls)
+
+      recreate(screen)
+      onNodeWithText("Save").performClick()
+      waitForIdle()
+      assertEquals(listOf("replace change", "replace change"), online.calls)
+    }
+
+  @Test
   fun `when a mode was chosen and the screen is recreated then the features stay and nothing is loaded again`() =
     lifetimeTest(AppMode.NOT_SELECTED) { screen ->
       chooseMode(screen, AppMode.OFFLINE)
       val features = screen.features
-      val loadsBefore = screen.fakes.loads()
-      assertEquals(1, loadsBefore.first())
+      val loadsBefore = screen.fakes.journals.told()
+      assertEquals(listOf("enter NOT_SELECTED", "enter OFFLINE"), loadsBefore)
 
       recreate(screen)
 
-      assertEquals(loadsBefore, screen.fakes.loads())
+      assertEquals(loadsBefore, screen.fakes.journals.told())
       assertSame(features, screen.features)
     }
 
@@ -150,13 +191,12 @@ class FeatureLifetimeUiTest {
   fun `when the screen is recreated during a save then one memo is created and the editor closes`() =
     lifetimeTest(AppMode.OFFLINE) { screen ->
       val gate = CompletableDeferred<Unit>()
-      screen.fakes.createMemoGate = gate
-      screen.fakes.repository.createMemoResult = Result.success(noonMemo("memos/2", "a new memo", today, timeZone))
-      runOnUiThread { screen.features.memos.send(MemosAction.CreateDialog.ShowCreateDialog) }
+      val offline = screen.fakes.journals.of(AppMode.OFFLINE)
+      offline.gate = gate
+      runOnUiThread { screen.features.feed.send(FeedAction.CreateDialog.ShowCreateDialog) }
       onNode(hasSetTextAction()).performTextInput("a new memo")
       onNodeWithText("Create").performClick()
       waitForIdle()
-      assertEquals(1, screen.fakes.enteredCreateMemoCalls)
 
       recreate(screen)
       onNodeWithText("Create").assertIsDisplayed()
@@ -165,9 +205,7 @@ class FeatureLifetimeUiTest {
       waitForIdle()
 
       onNodeWithText("Create").assertDoesNotExist()
-      assertEquals(1, screen.fakes.enteredCreateMemoCalls)
-      val memos = screen.features.memos.state.value.memos
-      assertEquals(1, memos.count { it.content == "a new memo" })
+      assertEquals(listOf("a new memo"), offline.sent.map { (command, _) -> assertIs<PutThought>(command).text })
     }
 
   @Test
@@ -187,12 +225,29 @@ class FeatureLifetimeUiTest {
 
       assertSame(features, screen.features)
       assertEquals(AppMode.OFFLINE, features.app.state.value.appMode)
-      assertTrue(features.memos.state.value.isOfflineMode)
+      assertEquals(OFFLINE_OWNER, features.feed.state.value.owner)
+    }
+
+  @Test
+  fun `when another account connects then its habits and numbers take the place of the old ones`() =
+    lifetimeTest(AppMode.ONLINE) { screen ->
+      // The statistics are calculated on another thread, and `waitForIdle` does not wait for it.
+      val allDone = SuccessRate(completed = 1, total = 1)
+      val halfDone = SuccessRate(completed = 1, total = 2)
+      waitUntil(timeoutMillis = 5_000) { allDone in numbersOf(screen).map { it.successRate } }
+
+      connectAnotherAccountInSettings(screen)
+
+      onNodeWithText("Exercise").assertDoesNotExist()
+      waitUntil(timeoutMillis = 5_000) { halfDone in numbersOf(screen).map { it.successRate } }
+      assertFalse(allDone in numbersOf(screen).map { it.successRate })
+      assertEquals(setOf(newAccount.lists), numbersOf(screen).map { it.lists }.toSet())
+      onNodeWithText("Reading").assertExists()
     }
 
   @Test
   fun `when Settings connect another account while no screen is shown then no frame shows an old memo and only the new text stays`() =
-    lifetimeTest(AppMode.ONLINE, storedMemos = emptyList(), serverMemos = listOf(note)) { screen ->
+    lifetimeTest(AppMode.ONLINE) { screen ->
       val features = screen.features
       leaveTextsAndOpenFeed(screen)
 
@@ -207,22 +262,22 @@ class FeatureLifetimeUiTest {
 
   @Test
   fun `when Settings renew the token of the same user while no screen is shown then a closed edit opens with its memo`() =
-    lifetimeTest(AppMode.ONLINE, storedMemos = emptyList(), serverMemos = listOf(note)) { screen ->
+    lifetimeTest(AppMode.ONLINE) { screen ->
       leaveTextsAndOpenFeed(screen)
 
       finishWithoutScreen(screen) { connectInSettings(screen) }
       assertEquals("token-2", screen.fakes.credentials.stored.token)
       show(screen)
 
-      assertEquals("token-2", screen.features.memos.state.value.token)
-      runOnUiThread { screen.features.memos.send(MemosAction.EditDialog.ShowEditDialog(note)) }
+      assertEquals(listOf("enter ONLINE", "enter ONLINE"), screen.fakes.journals.told())
+      runOnUiThread { screen.features.feed.send(FeedAction.EditDialog.ShowEditDialog(note, screen.features.feed.state.value.owner)) }
       waitForIdle()
       onNode(hasSetTextAction()).assertTextContains("a changed note")
     }
 
   @Test
   fun `when the stored pair cannot be read then the next screen shows the loading state for one frame and then the feed`() =
-    lifetimeTest(AppMode.ONLINE, storedMemos = emptyList(), serverMemos = listOf(note)) { screen ->
+    lifetimeTest(AppMode.ONLINE) { screen ->
       val features = screen.features
       runOnUiThread { features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED)) }
       remove(screen)
@@ -242,8 +297,6 @@ class FeatureLifetimeUiTest {
 
       finishWithoutScreen(screen) { connectAnotherAccountInSettings(screen) }
       assertEquals(AppMode.ONLINE, screen.fakes.modes.storedMode)
-      // Online reads a store of its own.
-      screen.fakes.repository.cachedMemosResult = emptyList()
 
       showWithoutOldNote(screen)
 
@@ -263,13 +316,13 @@ class FeatureLifetimeUiTest {
       }
       waitForIdle()
       assertEquals(Credentials("https://memos.example/", "token-2"), screen.fakes.credentials.stored)
-      val loadsBefore = screen.fakes.loads()
+      val loadsBefore = screen.fakes.journals.told()
       remove(screen)
 
       assertEquals(emptyList(), framesWith(screen, hasTestTag(AppShellTestTags.LOADING_SCREEN)))
 
       assertSame(features, screen.features)
-      assertEquals(loadsBefore, screen.fakes.loads())
+      assertEquals(loadsBefore, screen.fakes.journals.told())
     }
 
   @Test
@@ -298,20 +351,18 @@ class FeatureLifetimeUiTest {
   fun `when Demo is chosen on empty stores then the new features run in Demo and load the list`() =
     lifetimeTest(AppMode.NOT_SELECTED, account = Credentials(baseUrl = "", token = "")) { screen ->
       val old = screen.features
-      assertEquals(emptyList(), screen.fakes.calls)
 
       chooseMode(screen, AppMode.DEMO)
 
       assertReplaced(old, screen)
       assertEquals(AppMode.DEMO, screen.features.app.state.value.appMode)
-      assertTrue(screen.features.memos.state.value.isOfflineMode)
-      assertEquals(listOf("read"), screen.fakes.calls)
-      assertTrue(note in screen.features.memos.state.value.memos)
+      assertEquals(listOf("enter NOT_SELECTED", "enter DEMO"), screen.fakes.journals.told())
+      assertEquals(listOf(note), screen.features.feed.state.value.journal.thoughts)
     }
 
   @Test
   fun `when Online is chosen after a checked login then the new features have the new account and load the list`() =
-    lifetimeTest(AppMode.NOT_SELECTED, account = Credentials(baseUrl = "", token = ""), serverMemos = listOf(note)) { screen ->
+    lifetimeTest(AppMode.NOT_SELECTED, account = Credentials(baseUrl = "", token = "")) { screen ->
       val old = screen.features
 
       connectOnStartScreen(screen)
@@ -322,7 +373,7 @@ class FeatureLifetimeUiTest {
 
   @Test
   fun `when the screen goes after Online was stored but before the choice arrived then the next one has new features in Online`() =
-    lifetimeTest(AppMode.NOT_SELECTED, account = Credentials(baseUrl = "", token = ""), serverMemos = listOf(note)) { screen ->
+    lifetimeTest(AppMode.NOT_SELECTED, account = Credentials(baseUrl = "", token = "")) { screen ->
       val old = screen.features
       screen.fakes.connectedGate = CompletableDeferred()
       connectOnStartScreen(screen)
@@ -337,7 +388,7 @@ class FeatureLifetimeUiTest {
 
   @Test
   fun `when the screen is recreated while Settings check another account then the new screen shows the memos of that account only`() =
-    lifetimeTest(AppMode.ONLINE, storedMemos = emptyList(), serverMemos = listOf(note)) { screen ->
+    lifetimeTest(AppMode.ONLINE) { screen ->
       val features = screen.features
       runOnUiThread { features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED)) }
       waitForIdle()
@@ -452,7 +503,7 @@ class FeatureLifetimeUiTest {
 
   @Test
   fun `when the screen is recreated on the last step of the onboarding then the new habit is on the home screen`() =
-    lifetimeTest(AppMode.OFFLINE, storedMemos = emptyList(), onboardingCompleted = false) { screen ->
+    lifetimeTest(AppMode.OFFLINE, onboardingCompleted = false) { screen ->
       createHabitInOnboarding(screen)
 
       recreate(screen)
@@ -461,17 +512,23 @@ class FeatureLifetimeUiTest {
       waitUntilAtLeastOneExists(hasText("Exercise"), timeoutMillis = 5_000)
       onNodeWithText("No habits configured yet.").assertDoesNotExist()
       onNodeWithText("Exercise").assertExists()
-      assertEquals(listOf(habits), screen.features.memos.state.value.memos)
+      assertEquals(listOf(exercise), screen.features.feed.state.value.journal.lists)
     }
 
   @Test
-  fun `when the onboarding has written the habit then the stored memos are read once more while it is still open`() =
-    lifetimeTest(AppMode.OFFLINE, storedMemos = emptyList(), onboardingCompleted = false) { screen ->
+  fun `when the onboarding has written the habit then the journal reads it once while it is still open`() =
+    lifetimeTest(AppMode.OFFLINE, onboardingCompleted = false) { screen ->
       createHabitInOnboarding(screen)
 
-      assertEquals(listOf("read", "read"), screen.fakes.calls)
-      assertEquals(0, screen.fakes.repository.listMemosCalls)
+      assertEquals(
+        listOf("synchronize"),
+        screen.fakes.journals
+          .of(AppMode.OFFLINE)
+          .calls,
+      )
     }
+
+  private fun numbersOf(screen: TestScreen): Collection<CachedActivity> = screen.features.habits.state.value.activityDataCache.values
 
   private fun ComposeUiTest.resetEverything(screen: TestScreen) {
     runOnUiThread {
@@ -482,7 +539,7 @@ class FeatureLifetimeUiTest {
     waitForIdle()
   }
 
-  /** Ends on the last step of the onboarding. The store has [habits] from the moment of the write, not before. */
+  /** Ends on the last step of the onboarding. The journal has [exercise] from the moment of the write, not before. */
   private fun ComposeUiTest.createHabitInOnboarding(screen: TestScreen) {
     onNodeWithText("Maybe later").assertExists()
     val write = CompletableDeferred<Unit>()
@@ -497,15 +554,22 @@ class FeatureLifetimeUiTest {
     }
     waitForIdle()
     assertEquals(1, screen.fakes.enteredCreateMemoCalls)
-    assertEquals(listOf("read"), screen.fakes.calls)
+    assertEquals(
+      emptyList(),
+      screen.fakes.journals
+        .of(AppMode.OFFLINE)
+        .calls,
+    )
 
-    runOnUiThread {
-      screen.fakes.repository.cachedMemosResult = listOf(habits)
-      write.complete(Unit)
-    }
+    runOnUiThread { write.complete(Unit) }
     waitForIdle()
     val written = screen.fakes.repository.lastCreatedContent
-    assertEquals(habits.content, written.trim())
+    assertEquals("#habits/config\n\nExercise | #habits/exercise | #4CAF50", written.trim())
+    runOnUiThread {
+      screen.fakes.repository.cachedMemosResult = listOf(Memo(content = written))
+      screen.fakes.show(AppMode.OFFLINE, journal(lists = listOf(exercise)))
+    }
+    waitForIdle()
     assertEquals(OnboardingStep.Success, onboarding.state.value.currentStep)
   }
 
@@ -523,16 +587,18 @@ class FeatureLifetimeUiTest {
 
   private fun assertOnlineWithNewAccount(screen: TestScreen) {
     assertEquals(AppMode.ONLINE, screen.features.app.state.value.appMode)
-    assertEquals("https://new.example", screen.features.memos.state.value.baseUrl)
-    assertEquals("token-2", screen.features.memos.state.value.token)
-    assertEquals(listOf("read", "sync token-2"), screen.fakes.calls)
-    assertEquals(listOf(note), screen.features.memos.state.value.memos)
+    assertEquals(Credentials("https://new.example", "token-2"), screen.features.knownCredentials)
+    assertEquals(listOf("enter NOT_SELECTED", "enter ONLINE"), screen.fakes.journals.told())
+    assertEquals(listOf(note), screen.features.feed.state.value.journal.thoughts)
   }
 
   private fun ComposeUiTest.connectAnotherAccountInSettings(screen: TestScreen) {
     screen.fakes.user = ServerUser("users/bob", createTime = null)
-    screen.fakes.engine.performSyncResult =
-      SyncResult.Success(listOf(noonMemo("memos/2", "a note of the new account", today, timeZone)), conflicts = emptyList())
+    val journals = screen.fakes.journals
+    journals.onEnter = { mode ->
+      journals.of(AppMode.ONLINE).view.update { it.copy(journal = newAccount, owner = "bob") }
+      journals.current.value = journals.of(mode)
+    }
     connectInSettings(screen)
   }
 
@@ -550,15 +616,15 @@ class FeatureLifetimeUiTest {
   private fun ComposeUiTest.leaveTextsAndOpenFeed(screen: TestScreen) {
     runOnUiThread {
       screen.features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED))
-      screen.features.memos.send(MemosAction.EditDialog.ShowEditDialog(note))
+      screen.features.feed.send(FeedAction.EditDialog.ShowEditDialog(note, screen.features.feed.state.value.owner))
     }
     onNode(hasSetTextAction()).performTextReplacement("a changed note")
     runOnUiThread {
-      screen.features.memos.send(MemosAction.EditDialog.CloseEditDialog)
-      screen.features.memos.send(MemosAction.CreateDialog.ShowCreateDialog)
+      screen.features.feed.send(FeedAction.EditDialog.CloseEditDialog)
+      screen.features.feed.send(FeedAction.CreateDialog.ShowCreateDialog)
     }
     onNode(hasSetTextAction()).performTextInput("a half written memo")
-    runOnUiThread { screen.features.memos.send(MemosAction.CreateDialog.CloseCreateDialog) }
+    runOnUiThread { screen.features.feed.send(FeedAction.CreateDialog.CloseCreateDialog) }
     waitForIdle()
     onNodeWithText("an old note").assertExists()
   }
@@ -596,10 +662,10 @@ class FeatureLifetimeUiTest {
   }
 
   private fun ComposeUiTest.assertNewMemoTextAndServerMemo(screen: TestScreen) {
-    val state = screen.features.memos.state.value
-    assertEquals(listOf("a note of the new account"), state.memos.map { it.content })
+    val state = screen.features.feed.state.value
+    assertEquals(newAccount, state.journal)
     assertEquals(emptyMap(), state.editDrafts)
-    runOnUiThread { screen.features.memos.send(MemosAction.CreateDialog.ShowCreateDialog) }
+    runOnUiThread { screen.features.feed.send(FeedAction.CreateDialog.ShowCreateDialog) }
     waitForIdle()
     onNode(hasSetTextAction()).assertTextContains("a half written memo")
   }
@@ -607,15 +673,13 @@ class FeatureLifetimeUiTest {
   private fun lifetimeTest(
     mode: AppMode,
     account: Credentials = Credentials(baseUrl = "https://memos.example", token = "token-1"),
-    storedMemos: List<Memo> = listOf(habits, note),
-    serverMemos: List<Memo> = emptyList(),
     onboardingCompleted: Boolean = true,
     block: ComposeUiTest.(TestScreen) -> Unit,
   ) = withEnglishLocale {
     runWideUiTest {
       val fakes = AppFakes(mode, account, onboardingCompleted)
-      fakes.repository.cachedMemosResult = storedMemos
-      fakes.engine.performSyncResult = SyncResult.Success(serverMemos, conflicts = emptyList())
+      val records = journal(lists = listOf(exercise), days = listOf(day("$today", "exercise")), thoughts = listOf(note))
+      AppMode.entries.forEach { fakes.show(it, if (onboardingCompleted) records else emptyJournal) }
       val screen = TestScreen(TestFeaturesGraph(fakes))
       try {
         setContent {
@@ -662,9 +726,9 @@ class FeatureLifetimeUiTest {
     screen: TestScreen,
   ) {
     assertNotSame(old, screen.features)
-    assertEquals(1, screen.fakes.runningMemosFeatures)
-    runOnUiThread { old.memos.send(MemosAction.CreateDialog.ShowCreateDialog) }
-    assertFalse(old.memos.state.value.showCreateDialog)
+    assertEquals(1, screen.fakes.journals.runningFeeds)
+    runOnUiThread { old.feed.send(FeedAction.CreateDialog.ShowCreateDialog) }
+    assertFalse(old.feed.state.value.showCreateDialog)
   }
 
   private class TestScreen(
