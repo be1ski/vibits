@@ -1,10 +1,8 @@
 package space.be1ski.vibits.feature.homescreen.di
 
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -19,7 +17,6 @@ import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.journal.domain.SyncState
-import space.be1ski.vibits.feature.onboarding.di.OnboardingDependencies
 import space.be1ski.vibits.feature.settings.domain.model.ExportResult
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
@@ -105,27 +102,20 @@ class LocalModesTest {
     }
 
   @Test
-  fun `when Offline is entered after a reset while the change before it is still written then it is read after that`() =
+  fun `when Offline is entered after a reset while the first habit is still written then the next change keeps it`() =
     onMainThread {
-      start(AppMode.OFFLINE)
+      start(AppMode.OFFLINE).journal()
       val onboarding = dependencies.onboardingDependencies
-      val diskAnswers = CompletableDeferred<Unit>()
-      AppGraph.getGraph().appCoroutineScope.launch {
-        withContext(NonCancellable) {
-          diskAnswers.await()
-          makeFirstHabitAndCheckIn(onboarding)
-        }
-      }
+      // The screen is gone before the disk has answered, and the work of its graph knows nothing of this write
+      launch(start = CoroutineStart.UNDISPATCHED) { onboarding.createFirstHabit("Gym", DefaultHabitColor) }.cancel()
 
-      // Twice: the second graph is left before it has read anything
-      repeat(2) { AppGraph.resetGraph() }
-      val offline = start(AppMode.OFFLINE)
-      delay(200)
-      val isReadEarly = offline.feed.state.value.initialDataLoaded
-      diskAnswers.complete(Unit)
+      AppGraph.resetGraph()
+      start(AppMode.OFFLINE).writeThought("a thought after the reset")
+      AppGraph.endGraph()
 
-      assertFalse(isReadEarly)
-      assertEquals(listOf("Gym"), offline.journal().lists.flatMap { list -> list.habits.map { it.label } })
+      val written = start(AppMode.OFFLINE).journal()
+      assertEquals(listOf("Gym"), written.lists.flatMap { list -> list.habits.map { it.label } })
+      assertEquals(listOf("a thought after the reset"), written.thoughts.map { it.text })
     }
 
   @Test
@@ -195,11 +185,11 @@ class LocalModesTest {
     enterMode(mode)
   }
 
-  private suspend fun makeFirstHabitAndCheckIn(onboarding: OnboardingDependencies = dependencies.onboardingDependencies) {
-    onboarding
+  private suspend fun makeFirstHabitAndCheckIn() {
+    dependencies.onboardingDependencies
       .createFirstHabit("Gym", DefaultHabitColor)
       .getOrThrow()
-    onboarding
+    dependencies.onboardingDependencies
       .createFirstCheckIn(currentLocalDate())
       .getOrThrow()
   }

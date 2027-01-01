@@ -7,10 +7,10 @@ import dev.zacsweers.metro.createGraph
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
-import kotlinx.coroutines.joinAll
 import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.env.BuildConfig
 import space.be1ski.vibits.core.platform.app.AppDetailsProvider
@@ -33,8 +33,6 @@ import space.be1ski.vibits.feature.auth.data.platform.createCredentialsStore
 import space.be1ski.vibits.feature.changelog.data.GitHubReleasesApi
 import space.be1ski.vibits.feature.changelog.data.platform.createInstallationSource
 import space.be1ski.vibits.feature.changelog.domain.repository.InstallationSource
-import space.be1ski.vibits.feature.journal.data.DocumentName
-import space.be1ski.vibits.feature.journal.data.Documents
 import space.be1ski.vibits.feature.journal.data.JournalsImpl
 import space.be1ski.vibits.feature.journal.data.LocalJournal
 import space.be1ski.vibits.feature.journal.data.demoDocuments
@@ -73,8 +71,8 @@ abstract class AppGraph {
   companion object {
     private var instance: AppGraph? = null
 
-    /** Of the graphs that were left and can still be writing. */
-    private var workOfLeft: List<Job> = emptyList()
+    /** Outlives a reset: what a screen has begun to write is in it, and another one would read the document from before. */
+    private var offline: LocalJournal? = null
 
     internal fun getGraph(): AppGraph = instance ?: createGraph<AppGraph>().also { instance = it }
 
@@ -83,26 +81,26 @@ abstract class AppGraph {
     fun getFeaturesHolder(): AppFeaturesHolder = getGraph().featuresHolder
 
     fun resetGraph() {
-      leaveGraph()
+      instance?.appCoroutineScope?.cancel()
+      instance = null
       // The saved state of the activity can be older than the reset, and its drafts must not come back
       getFeaturesHolder().release()
     }
 
     /** Ends the app of this process. Returns once all work it had begun is over, and unlike [resetGraph] makes no new graph. */
     suspend fun endGraph() {
-      leaveGraph()
-      workOfLeft.joinAll()
-    }
-
-    private fun leaveGraph() {
-      val work = instance?.appCoroutineScope?.coroutineContext?.job
+      val graph = instance
       instance = null
-      work?.cancel()
-      workOfLeft = workOfLeft.filterNot { it.isCompleted } + listOfNotNull(work)
+      graph
+        ?.appCoroutineScope
+        ?.coroutineContext
+        ?.job
+        ?.cancelAndJoin()
+      // A screen writes outside that work. This waits behind it
+      offline?.synchronize()
+      offline = null
     }
   }
-
-  private val workBefore = workOfLeft
 
   @Provides
   @SingleIn(AppScope::class)
@@ -154,11 +152,7 @@ abstract class AppGraph {
 
   @Provides
   @SingleIn(AppScope::class)
-  fun documents(): Documents = DocumentsAfter(workBefore, createDocuments())
-
-  @Provides
-  @SingleIn(AppScope::class)
-  fun offlineJournal(documents: Documents): LocalJournal = LocalJournal(documents, OFFLINE_OWNER, asksConflicts = true)
+  fun offlineJournal(): LocalJournal = offline ?: LocalJournal(createDocuments(), OFFLINE_OWNER, asksConflicts = true).also { offline = it }
 
   @Provides
   fun offlineData(offlineJournal: LocalJournal): OfflineData = offlineJournal
@@ -206,30 +200,6 @@ abstract class AppGraph {
   @Provides
   @SingleIn(AppScope::class)
   fun appUpdater(): AppUpdater = AppUpdater()
-}
-
-/** [documents] once [work] is over: a change that is still being written would come behind the first reading and be lost. */
-private class DocumentsAfter(
-  private val work: List<Job>,
-  private val documents: Documents,
-) : Documents {
-  override suspend fun read(name: DocumentName): String? {
-    work.joinAll()
-    return documents.read(name)
-  }
-
-  override suspend fun write(
-    name: DocumentName,
-    text: String,
-  ) {
-    work.joinAll()
-    documents.write(name, text)
-  }
-
-  override suspend fun delete(name: DocumentName) {
-    work.joinAll()
-    documents.delete(name)
-  }
 }
 
 /** In Demo nothing can be lost, so an edit whose thought is gone makes it anew. */
