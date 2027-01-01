@@ -22,12 +22,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -42,10 +40,13 @@ import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
-import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
 import space.be1ski.vibits.feature.homescreen.presentation.reducer.appReducer
 import space.be1ski.vibits.feature.homescreen.presentation.testHabitsReducer
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
@@ -56,23 +57,17 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class YearMapsUiTest {
   private val today = LocalDate(2026, 11, 29)
-  private val timeZone = TimeZoneContext.System.currentTimeZone()
-  private val habitMemos =
-    listOf(
-      noonMemo(
-        "memos/c1",
-        "#habits/config\n\nExercise | #habits/exercise | #4CAF50\nWater | #habits/water | #2196F3",
-        LocalDate(2025, 12, 1),
-        timeZone,
-      ),
-      noonMemo("memos/d20", "#habits/daily 2026-11-20\n\n#habits/exercise", LocalDate(2026, 11, 20), timeZone),
+  private val habitRecords =
+    journal(
+      lists = listOf(habitList(noon("2025-12-01"), "exercise" to "Exercise", "water" to "Water", id = "c1")),
+      days = listOf(day("2026-11-20", "exercise")),
     )
   private val sixHabits = (1..6).map { FixtureHabit("h$it", "h$it") }
   private val h1 = sixHabits[0]
   private val h2 = sixHabits[1]
   private val h5 = sixHabits[4]
   private val h6 = sixHabits[5]
-  private val postMemo = noonMemo("memos/p1", "Morning walk notes", LocalDate(2026, 11, 20), timeZone)
+  private val postRecords = journal(thoughts = listOf(thought("Morning walk notes", noon("2026-11-20"), id = "p1")))
   private val june10 = LocalDate(2026, 6, 10)
   private val june11 = LocalDate(2026, 6, 11)
   private val firstWeekOfYear = LocalDate(2025, 12, 29)
@@ -97,7 +92,7 @@ class YearMapsUiTest {
   fun `when compact years without habits then no summary title`() =
     withEnglishLocale {
       runCompactUiTest {
-        startApp(TimeRangeTab.YEARS, listOf(postMemo))
+        startApp(TimeRangeTab.YEARS, postRecords)
 
         onNodeWithTag(StatsTestTags.SUMMARY_MAP).assertExists()
         onNode(summaryTitle).assertDoesNotExist()
@@ -117,12 +112,12 @@ class YearMapsUiTest {
       runWideUiTest {
         val kept = sixHabits.take(2)
         val dropped = sixHabits[2]
-        val configs =
+        val lists =
           listOf(
-            configMemo("memos/c1", kept + dropped, LocalDate(2026, 1, 5)),
-            configMemo("memos/c2", kept, LocalDate(2026, 6, 1)),
+            listOfHabits("c1", kept + dropped, noon("2026-01-05")),
+            listOfHabits("c2", kept, noon("2026-06-01")),
           )
-        startWideYears(loadedMemos(configs))
+        startWideYears(loadedFeed(journal(lists = lists), AppMode.ONLINE))
 
         assertMapsInOrder(kept)
         onNodeWithTag(StatsTestTags.habitMap(dropped.tag)).assertDoesNotExist()
@@ -133,7 +128,7 @@ class YearMapsUiTest {
   fun `when the last map's day is clicked after scrolling then its tooltip shows only that habit`() =
     withEnglishLocale {
       runWideUiTest {
-        val features = startWideYears(loadedMemos(yearMemos(sixHabits)))
+        val features = startWideYears(loadedFeed(yearRecords(sixHabits), AppMode.ONLINE))
 
         onNodeWithTag(StatsTestTags.habitMap(h6.tag)).performScrollTo()
         clickDay(StatsTestTags.habitMap(h6.tag), "Jun 10, 2026")
@@ -157,7 +152,7 @@ class YearMapsUiTest {
   fun `when the summary day is clicked then edit or create is offered`() =
     withEnglishLocale {
       runWideUiTest {
-        val features = startWideYears(loadedMemos(yearMemos(sixHabits)))
+        val features = startWideYears(loadedFeed(yearRecords(sixHabits), AppMode.ONLINE))
 
         // Thursday first: a tooltip opens under its cell and would cover the day below it.
         clickDay(StatsTestTags.SUMMARY_MAP, "Jun 11, 2026")
@@ -174,7 +169,7 @@ class YearMapsUiTest {
   fun `when the same date is selected in another map then the previous tooltip closes`() =
     withEnglishLocale {
       runWideUiTest {
-        val features = startWideYears(loadedMemos(yearMemos(sixHabits)))
+        val features = startWideYears(loadedFeed(yearRecords(sixHabits), AppMode.ONLINE))
         onNodeWithTag(StatsTestTags.habitMap(h6.tag)).performScrollTo()
 
         clickDay(StatsTestTags.habitMap(h5.tag), "Jun 10, 2026")
@@ -193,7 +188,7 @@ class YearMapsUiTest {
   fun `when wide years are empty then the setup prompt shows without maps`() =
     withEnglishLocale {
       runWideUiTest {
-        startWideYears(MemosState(initialDataLoaded = true))
+        startWideYears(loadedFeed(journal(), AppMode.ONLINE))
 
         onNode(hasText("No habits configured yet.") and inStats).assertExists()
         onNode(hasText("Configure habits") and inStats).assertExists()
@@ -206,7 +201,7 @@ class YearMapsUiTest {
   fun `when wide years have data without habits then the hint shows without maps`() =
     withEnglishLocale {
       runWideUiTest {
-        startWideYears(loadedMemos(listOf(postMemo)))
+        startWideYears(loadedFeed(postRecords, AppMode.ONLINE))
 
         assertDataWithoutHabits()
       }
@@ -216,7 +211,7 @@ class YearMapsUiTest {
   fun `when wide years with habits refresh then the status line sits above usable maps`() =
     withEnglishLocale {
       runWideUiTest {
-        val features = startWideYears(loadedMemos(yearMemos(sixHabits), remoteLoadsInFlight = 1))
+        val features = startWideYears(loadedFeed(yearRecords(sixHabits), AppMode.ONLINE).copy(remoteLoadsInFlight = 1))
 
         assertAbove(AppShellTestTags.STATUS_REFRESHING, StatsTestTags.SUMMARY_MAP)
         assertMapsInOrder(sixHabits)
@@ -231,7 +226,7 @@ class YearMapsUiTest {
   fun `when wide years without habits refresh then the status line sits above the summary`() =
     withEnglishLocale {
       runWideUiTest {
-        startWideYears(loadedMemos(listOf(postMemo), remoteLoadsInFlight = 1))
+        startWideYears(loadedFeed(postRecords, AppMode.ONLINE).copy(remoteLoadsInFlight = 1))
 
         assertAbove(AppShellTestTags.STATUS_REFRESHING, StatsTestTags.SUMMARY_MAP)
         assertDataWithoutHabits()
@@ -242,7 +237,8 @@ class YearMapsUiTest {
   fun `when wide months with a selected habit then chips filter and survive a trip to years`() =
     withEnglishLocale {
       runWideUiTest {
-        val features = startApp(habitsApp(TimeRangeTab.MONTHS, AppMode.ONLINE), loadedMemos(yearMemos(sixHabits)), wideLayout = true)
+        val features =
+          startApp(habitsApp(TimeRangeTab.MONTHS, AppMode.ONLINE), loadedFeed(yearRecords(sixHabits), AppMode.ONLINE), wideLayout = true)
         val chip = onNode(hasText(h2.name) and hasAnyAncestor(hasTestTag(StatsTestTags.HABIT_PICKER)))
 
         onNodeWithTag(StatsTestTags.HABIT_PICKER).assertExists()
@@ -280,7 +276,7 @@ class YearMapsUiTest {
             postsTimeRangeTab = TimeRangeTab.YEARS,
             periodStartDate = today,
           )
-        startApp(postsYears, loadedMemos(yearMemos(sixHabits) + postMemo), wideLayout = true)
+        startApp(postsYears, loadedFeed(yearRecords(sixHabits).copy(thoughts = postRecords.thoughts), AppMode.ONLINE), wideLayout = true)
 
         onNode(hasTestTag(ContributionGridTestTags.week(firstWeekOfYear)) and inSummary).assertExists()
         onNode(hasTestTag(ContributionGridTestTags.label(0)) and inSummary).assertTextEquals("Jan")
@@ -291,7 +287,7 @@ class YearMapsUiTest {
   private fun assertWideYearMaps(habits: List<FixtureHabit>) =
     withEnglishLocale {
       runWideUiTest {
-        startWideYears(loadedMemos(yearMemos(habits)))
+        startWideYears(loadedFeed(yearRecords(habits), AppMode.ONLINE))
 
         assertMapsInOrder(habits)
       }
@@ -300,7 +296,7 @@ class YearMapsUiTest {
   private fun assertSummaryThenMaps(tab: TimeRangeTab) =
     withEnglishLocale {
       runCompactUiTest {
-        startApp(tab, habitMemos)
+        startApp(tab, habitRecords)
 
         val summary = onNodeWithTag(StatsTestTags.SUMMARY_MAP).getUnclippedBoundsInRoot()
         val title = onNode(summaryTitle).getUnclippedBoundsInRoot()
@@ -411,7 +407,7 @@ class YearMapsUiTest {
     app.setState(appReducer(expected, app.state.value).state)
     val habits = features.habits as RecordingFeature
     val habitsState = habits.state.value
-    val cache = cacheFor(app.state.value, features.memos.state.value.memos)
+    val cache = cacheFor(app.state.value, features.memos.state.value.journal)
     habits.setState(habitsState.copy(activityDataCache = habitsState.activityDataCache + cache))
     waitForIdle()
   }
@@ -421,9 +417,9 @@ class YearMapsUiTest {
 
   private fun ComposeUiTest.startApp(
     tab: TimeRangeTab,
-    memos: List<Memo>,
+    records: Journal,
   ) {
-    startApp(habitsApp(tab, AppMode.OFFLINE), loadedMemos(memos), wideLayout = false)
+    startApp(habitsApp(tab, AppMode.OFFLINE), loadedFeed(records, AppMode.OFFLINE), wideLayout = false)
   }
 
   private fun ComposeUiTest.startApp(
@@ -431,7 +427,7 @@ class YearMapsUiTest {
     memosState: MemosState,
     wideLayout: Boolean,
   ): AppFeatures {
-    val habitsState = HabitsState(activityDataCache = mapOf(cacheFor(appState, memosState.memos)))
+    val habitsState = HabitsState(activityDataCache = mapOf(cacheFor(appState, memosState.journal)))
     val features = testFeatures(appState = appState, memosState = memosState, habitsState = habitsState)
     setVibitsAppForTest(features, today = { today }, clock = { today }, wideLayout = wideLayout)
     waitForIdle()
@@ -448,30 +444,25 @@ class YearMapsUiTest {
     periodStartDate = today,
   )
 
-  private fun loadedMemos(
-    memos: List<Memo>,
-    remoteLoadsInFlight: Int = 0,
-  ) = MemosState(memos = memos, initialDataLoaded = true, remoteLoadsInFlight = remoteLoadsInFlight)
-
-  private fun yearMemos(habits: List<FixtureHabit>) =
-    listOf(
-      configMemo("memos/c1", habits, LocalDate(2025, 12, 1)),
-      noonMemo("memos/d0610", "#habits/daily 2026-06-10\n\n#habits/${h6.tag}", june10, timeZone),
+  private fun yearRecords(habits: List<FixtureHabit>) =
+    journal(
+      lists = listOf(listOfHabits("c1", habits, noon("2025-12-01"))),
+      days = listOf(day("2026-06-10", h6.tag)),
     )
 
-  private fun configMemo(
-    name: String,
+  private fun listOfHabits(
+    id: String,
     habits: List<FixtureHabit>,
-    date: LocalDate,
-  ) = noonMemo(name, "#habits/config\n\n" + habits.joinToString("\n") { "${it.name} | #habits/${it.tag}" }, date, timeZone)
+    since: String,
+  ) = habitList(since, *habits.map { it.tag to it.name }.toTypedArray(), id = id)
 
   private fun cacheFor(
     appState: AppState,
-    memos: List<Memo>,
+    journal: Journal,
   ) = activityRangeForAppState(appState, today).let { range ->
     val mode = if (appState.selectedScreen == Screen.STATS) ActivityMode.POSTS else ActivityMode.HABITS
     ActivityCacheKey(range, mode, appState.appMode) to
-      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(journalOf(memos), today)(range, mode)
+      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(journal, today)(range, mode)
   }
 
   private class FixtureHabit(

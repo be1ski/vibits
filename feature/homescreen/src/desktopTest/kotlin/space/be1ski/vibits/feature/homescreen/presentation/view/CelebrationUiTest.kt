@@ -7,10 +7,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.homescreen.presentation.buildTodayHabits
-import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,7 +21,7 @@ import kotlin.test.assertTrue
 class CelebrationUiTest {
   private val sunday = LocalDate(2026, 11, 29)
   private val monday = LocalDate(2026, 11, 30)
-  private val config = noonUtcMemo("memos/c1", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", LocalDate(2026, 11, 1))
+  private val list = habitList("2026-11-01T12:00:00Z", "exercise" to "Exercise", id = "c1")
 
   @Test
   fun `when the date changes to a completed day then no celebration`() {
@@ -58,9 +59,8 @@ class CelebrationUiTest {
     date: LocalDate,
     done: Boolean,
   ): Day {
-    val daily = noonUtcMemo("memos/d", "#habits/daily $date\n\n#habits/exercise", date)
-    val memos = if (done) listOf(config, daily) else listOf(config)
-    return Day(date, buildTodayHabits(journalOf(memos), date, TimeZone.UTC))
+    val days = if (done) listOf(day("$date", "exercise")) else emptyList()
+    return Day(date, buildTodayHabits(journal(lists = listOf(list), days = days), date, TimeZone.UTC))
   }
 
   private fun justCompletedValues(

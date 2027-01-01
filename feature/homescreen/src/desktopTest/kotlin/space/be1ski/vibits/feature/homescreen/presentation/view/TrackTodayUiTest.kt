@@ -18,7 +18,6 @@ import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -34,9 +33,10 @@ import space.be1ski.vibits.feature.homescreen.di.bridgeTo
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
-import space.be1ski.vibits.feature.homescreen.presentation.ClickDateFixture
+import space.be1ski.vibits.feature.homescreen.presentation.clickDateRecords
 import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
@@ -46,11 +46,11 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class TrackTodayUiTest {
+  private val clickDateRecords = clickDateRecords(TimeZoneContext.System.currentTimeZone())
   private val sunday = LocalDate(2026, 11, 29)
   private val monday = LocalDate(2026, 11, 30)
   private val week = ActivityRange.Week(LocalDate(2026, 11, 23))
   private val timeZone = TimeZoneContext.System.currentTimeZone()
-  private val fixture = ClickDateFixture(timeZone)
 
   @Test
   fun `when the FAB is tapped after midnight then the editor opens on the new date`() =
@@ -68,7 +68,7 @@ class TrackTodayUiTest {
   fun `when a mark is set after midnight then it is sent and written for the new date`() =
     withEnglishLocale {
       runCompactUiTest {
-        val stored = FakeStatefulMemosRepository(*fixture.memos.toTypedArray())
+        val stored = FakeStatefulMemosRepository(*loadedFeed(clickDateRecords, AppMode.DEMO).memos.toTypedArray())
         val journal = RecordingBridge(bridgeTo(stored, modes = FakeAppModeRepository(AppMode.DEMO)))
         val features = startApp(wideLayout = false)
         val habits = features.habits as RecordingFeature
@@ -123,7 +123,8 @@ class TrackTodayUiTest {
     withEnglishLocale {
       runCompactUiTest {
         val water = noonMemo("memos/d30-2", "#habits/daily 2026-11-30\n\n#habits/water", LocalDate(2026, 12, 1), timeZone)
-        val features = startApp(wideLayout = false, memos = listOf(water) + fixture.memos)
+        val memos = listOf(water) + loadedFeed(clickDateRecords, AppMode.DEMO).memos
+        val features = startApp(wideLayout = false, feed = MemosState(memos = memos, initialDataLoaded = true))
 
         onNodeWithContentDescription("Track today").performClick()
 
@@ -136,8 +137,9 @@ class TrackTodayUiTest {
   fun `when the FAB is tapped after midnight and the new date has neither habits nor a memo then nothing opens`() =
     withEnglishLocale {
       runCompactUiTest {
-        val noHabits = noonMemo("memos/c30-2", "#habits/config\n\n", monday, timeZone)
-        val features = startApp(wideLayout = false, memos = fixture.memos.filter { it.name == "memos/c1" } + noHabits)
+        val noHabits = habitList(noon("2026-11-30"), id = "c30-2")
+        val records = journal(lists = listOf(clickDateRecords.lists.first(), noHabits))
+        val features = startApp(wideLayout = false, feed = loadedFeed(records, AppMode.DEMO))
 
         onNodeWithContentDescription("Track today").performClick()
 
@@ -148,7 +150,7 @@ class TrackTodayUiTest {
 
   private fun ComposeUiTest.startApp(
     wideLayout: Boolean,
-    memos: List<Memo> = fixture.memos,
+    feed: MemosState = loadedFeed(clickDateRecords, AppMode.DEMO),
   ): AppFeatures {
     val features =
       testFeatures(
@@ -159,7 +161,7 @@ class TrackTodayUiTest {
             habitsTimeRangeTab = TimeRangeTab.WEEKS,
             periodStartDate = week.startDate,
           ),
-        memosState = MemosState(memos = memos, initialDataLoaded = true),
+        memosState = feed,
         habitsState = HabitsState(activityDataCache = mapOf(weekCache())),
       )
     setVibitsAppForTest(features, today = { sunday }, clock = { monday }, wideLayout = wideLayout)
@@ -171,7 +173,7 @@ class TrackTodayUiTest {
     ActivityCacheKey(week, ActivityMode.HABITS, AppMode.DEMO) to
       CalculateActivityDataUseCase(
         BuildActivityDataUseCase(BuildDayDataUseCase()),
-      )(journalOf(fixture.memos), sunday)(week, ActivityMode.HABITS)
+      )(clickDateRecords, sunday)(week, ActivityMode.HABITS)
 
   private fun assertEditorOpensOnMonday(features: AppFeatures) {
     val editor = (features.habits as RecordingFeature).actions.filterIsInstance<HabitsAction.Editor.OpenEditor>().last()

@@ -14,15 +14,15 @@ import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
-import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class FeedScrollUiTest {
   private val today = LocalDate(2026, 11, 30)
-  private val memos = List(60) { noonUtcMemo("memos/$it", "Memo $it", today) }
+  private val records = journal(thoughts = List(60) { thought("Memo $it", "${today}T12:00:00Z", id = "$it") })
 
   @Test
   fun `when the window narrows then the first visible memo of the feed stays`() = assertFirstMemoStays(startWide = true)
@@ -36,7 +36,7 @@ class FeedScrollUiTest {
         val features =
           testFeatures(
             AppState(appMode = AppMode.OFFLINE, selectedScreen = Screen.FEED, periodStartDate = today),
-            MemosState(memos = memos, initialDataLoaded = true),
+            loadedFeed(records, AppMode.OFFLINE),
             HabitsState(),
           )
         var wideLayout by mutableStateOf(startWide)
@@ -52,7 +52,7 @@ class FeedScrollUiTest {
     }
 
   private fun ComposeUiTest.firstVisibleMemo(): Int =
-    memos.indices.first { index ->
+    records.thoughts.indices.first { index ->
       onAllNodesWithText("Memo $index").fetchSemanticsNodes().isNotEmpty()
     }
 }

@@ -25,10 +25,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
-import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.date.DateFormatter
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -43,8 +41,8 @@ import space.be1ski.vibits.feature.habits.presentation.view.components.Contribut
 import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGridTestTags
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
-import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import java.util.Locale
 import kotlin.test.Test
@@ -56,9 +54,7 @@ import kotlin.test.assertTrue
 class YearTimelineUiTest {
   private val today = LocalDate(2026, 11, 29)
   private val year = ActivityRange.Year(2026)
-  private val timeZone = TimeZoneContext.System.currentTimeZone()
-  private val memos =
-    listOf(noonMemo("memos/c1", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", LocalDate(2025, 12, 1), timeZone))
+  private val records = journal(lists = listOf(habitList(noon("2025-12-01"), "exercise" to "Exercise", id = "c1")))
   private val inSummary = hasAnyAncestor(hasTestTag(StatsTestTags.SUMMARY_MAP))
   private val firstWeek = LocalDate(2025, 12, 29)
   private val lastWeek = LocalDate(2026, 12, 28)
@@ -233,7 +229,7 @@ class YearTimelineUiTest {
             habitsTimeRangeTab = TimeRangeTab.YEARS,
             periodStartDate = LocalDate(2026, 1, 1),
           ),
-        memosState = MemosState(memos = memos, initialDataLoaded = true),
+        memosState = loadedFeed(records, AppMode.DEMO),
         habitsState = HabitsState(activityDataCache = mapOf(yearCache())),
       )
     setContent {
@@ -246,7 +242,7 @@ class YearTimelineUiTest {
 
   private fun yearCache(): Pair<ActivityCacheKey, CachedActivity> =
     ActivityCacheKey(year, ActivityMode.HABITS, AppMode.DEMO) to
-      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(journalOf(memos), today)(year, ActivityMode.HABITS)
+      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(records, today)(year, ActivityMode.HABITS)
 
   private fun ComposeUiTest.summary(tag: String): SemanticsNodeInteraction = onNode(hasTestTag(tag) and inSummary)
 

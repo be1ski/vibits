@@ -24,7 +24,7 @@ import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsTestTags
 import kotlin.test.Test
@@ -136,7 +136,7 @@ class WideLayoutInsetsUiTest {
     val features =
       testFeatures(
         appState = AppState(appMode = AppMode.OFFLINE, periodStartDate = today, selectedScreen = Screen.HABITS),
-        memosState = MemosState(initialDataLoaded = true, isOfflineMode = true),
+        memosState = loadedFeed(journal(), AppMode.OFFLINE),
         habitsState = HabitsState(),
         settingsState = settingsState,
       )

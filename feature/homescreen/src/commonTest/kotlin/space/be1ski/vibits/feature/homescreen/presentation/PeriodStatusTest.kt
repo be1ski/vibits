@@ -12,6 +12,8 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PeriodContent
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
@@ -25,8 +27,8 @@ class PeriodStatusTest {
   private val inputs = PrewarmInputs(5, AppMode.ONLINE, today)
   private val key = ActivityCacheKey(ActivityRange.Week(today), ActivityMode.HABITS, AppMode.ONLINE)
   private val cached = CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null)
-  private val memos =
-    MemosState(memos = listOf(Memo(name = "memos/1", createTime = Instant.parse("2026-11-30T12:00:00Z"))), initialDataLoaded = true)
+  private val records = journal(thoughts = listOf(thought("", "2026-11-30T12:00:00Z", id = "1")))
+  private val memos = MemosState(journal = records, initialDataLoaded = true)
   private val success = PrewarmOutcome(inputs, failed = false)
   private val failure = PrewarmOutcome(inputs, failed = true)
 
@@ -118,8 +120,9 @@ class PeriodStatusTest {
 
   @Test
   fun `when a load brings the shown memos while they are calculated then refreshing ends with the calculation`() {
-    val loading = memos.copy(memosRevision = 5, remoteLoadsInFlight = 1)
-    val loaded = memosReducer(MemosAction.Loading.RemoteMemosLoaded(memos.memos, emptyList()), loading).state
+    val shown = listOf(Memo(name = "memos/1", createTime = Instant.parse("2026-11-30T12:00:00Z")))
+    val loading = MemosState(memos = shown, initialDataLoaded = true, memosRevision = 5, remoteLoadsInFlight = 1)
+    val loaded = memosReducer(MemosAction.Loading.RemoteMemosLoaded(shown, emptyList()), loading).state
     val calculating = HabitsState(isInitialLoading = true, lastStartedPrewarm = inputs, lastSucceededPrewarmRevision = 4)
     val calculated = testHabitsReducer(HabitsAction.Cache.PrewarmSucceeded(inputs, emptyList()), calculating).state
 

@@ -17,11 +17,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
-import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,11 +31,11 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class WeekOnAPhoneUiTest {
   private val today = LocalDate(2026, 11, 29)
-  private val timeZone = TimeZoneContext.System.currentTimeZone()
-  private val config =
-    noonMemo("memos/c1", "#habits/config\n\n$LONG_NAME | #habits/read\nGym | #habits/gym", LocalDate(2026, 11, 2), timeZone)
-  private val twelveNotes = (1..12).map { noonMemo("memos/n$it", "Note $it", LocalDate(2026, 11, 24), timeZone) }
-  private val memos = twelveNotes + config
+  private val records =
+    journal(
+      lists = listOf(habitList(noon("2026-11-02"), "read" to LONG_NAME, "gym" to "Gym", id = "c1")),
+      thoughts = (1..12).map { thought("Note $it", noon("2026-11-24"), id = "n$it") },
+    )
   private val week = (23..29).map { LocalDate(2026, 11, it) }
   private val inStats = hasAnyAncestor(hasTestTag(StatsTestTags.STATS_SCREEN))
   private val isText = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
@@ -134,7 +135,7 @@ class WeekOnAPhoneUiTest {
     screen: Screen,
     wideLayout: Boolean,
     density: Density,
-  ) = startStatistics(memos, today, TimeRangeTab.WEEKS, periodStartDate = today, screen, wideLayout, density)
+  ) = startStatistics(records, today, TimeRangeTab.WEEKS, periodStartDate = today, screen, wideLayout, density)
 
   private companion object {
     const val LONG_NAME = "Read twenty pages of a novel before bed without any screens"
