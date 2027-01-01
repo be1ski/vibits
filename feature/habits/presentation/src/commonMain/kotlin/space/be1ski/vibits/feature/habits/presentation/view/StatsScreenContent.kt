@@ -90,7 +90,6 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.findDayByDate
 import space.be1ski.vibits.feature.habits.domain.model.forHabit
 import space.be1ski.vibits.feature.habits.domain.model.lastSevenDays
-import space.be1ski.vibits.feature.habits.domain.toHabitConfigs
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildHabitDayUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CountDailyPostsUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
@@ -565,8 +564,9 @@ private fun StatsMainChartMatrix(
         val habits =
           derived.state.journal.lists
             .listOn(day.date, derived.timeZone)
-            .toHabitConfigs()
-        day.date to habits.map { it.tag }.toSet()
+            ?.habits
+            .orEmpty()
+        day.date to habits.map { it.id }.toSet()
       }
     }
   LastSevenDaysMatrix(

@@ -2,23 +2,10 @@ package space.be1ski.vibits.feature.habits.domain
 
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.habits.domain.model.DailyMemoChange
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
-
-/**
- * Statuses of a day: a habit is done when any of its [dailyMemos] has it done.
- */
-fun buildDayStatuses(
-  dailyMemos: List<Memo>,
-  habits: List<HabitConfig>,
-): List<HabitStatus> {
-  val done = doneHabitTags(dailyMemos)
-  return habits.map { HabitStatus(tag = it.tag, label = it.label, done = it.tag in done) }
-}
 
 /**
  * The writes that set [marks] on [date], whatever else is in [memos].

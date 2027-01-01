@@ -1,10 +1,12 @@
 package space.be1ski.vibits.feature.habits.domain
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.feature.habits.domain.model.DailyMemoChange
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
+import space.be1ski.vibits.feature.habits.domain.usecase.BuildHabitDayUseCase
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,6 +26,10 @@ class DailyMemosTest {
   private val gymInMain = main("#habits/daily 2026-12-30\n\n#habits/gym\n")
   private val readInExtra = extra("#habits/daily 2026-12-30\n\n#habits/read\n")
 
+  private fun list(content: String) = Memo("memos/list", content, createTime = Instant.parse("2026-12-29T08:00:00Z"))
+
+  private fun statuses(vararg memos: Memo) = BuildHabitDayUseCase(journalOf(memos.toList()), date, TimeZone.UTC)?.habitStatuses
+
   private fun changes(
     vararg memos: Memo,
     marks: Map<String, Boolean>,
@@ -33,26 +39,19 @@ class DailyMemosTest {
 
   @Test
   fun `when habit was renamed to a name with a bar then its old marks are done`() {
-    val habits = parseConfigFromContent("#habits/config\n\nGym | evening | #habits/gym | #4CAF50\n")
+    val list = list("#habits/config\n\nGym | evening | #habits/gym | #4CAF50\n")
 
-    val result = buildDayStatuses(listOf(gymInMain), habits)
-
-    assertEquals(listOf(HabitStatus("#habits/gym", "Gym | evening", done = true)), result)
+    assertEquals(listOf(HabitStatus("gym", "Gym | evening", done = true)), statuses(list, gymInMain))
   }
 
   @Test
   fun `when old app wrote marks with bars in the tag then they are still done`() {
-    val habits = parseConfigFromContent("#habits/config\n\nGym | | #habits/Gym_| | #4CAF50\n| Run | #habits/|_Run | #4CAF50\n")
+    val list = list("#habits/config\n\nGym | | #habits/Gym_| | #4CAF50\n| Run | #habits/|_Run | #4CAF50\n")
     val main = main("#habits/daily 2026-12-30\n\n#habits/Gym_|_|_#4CAF50\n#habits/|_Run_|_#4CAF50\n")
 
-    val result = buildDayStatuses(listOf(main), habits)
-
     assertEquals(
-      listOf(
-        HabitStatus("#habits/Gym_|_|_#4CAF50", "Gym", done = true),
-        HabitStatus("#habits/|_Run_|_#4CAF50", "Run", done = true),
-      ),
-      result,
+      listOf(HabitStatus("Gym_|_|_#4CAF50", "Gym", done = true), HabitStatus("|_Run_|_#4CAF50", "Run", done = true)),
+      statuses(list, main),
     )
   }
 
