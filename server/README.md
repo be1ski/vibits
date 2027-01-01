@@ -91,9 +91,23 @@ What no command can write, such as free text in a day or a deleted habit list th
 
 ### A new version of Memos
 
-There is no list of supported versions. Before you update, try the new version with a throwaway Memos and a server of its own.
-`"storage": "ok"` is not enough, because `meta` only reads: send every type of command and read the result back.
-Then connect each other client of the same records to that Memos, the released app among them: change a record there and another one through the server, synchronize, and check that both sides show both changes.
+There is no list of supported versions. Before you update, run the tests below with the new version: `"storage": "ok"` is not enough, because `meta` only reads.
+Then connect each other client of the same records to a throwaway Memos of that version: change a record there and another one through the server, synchronize, and check that both sides show both changes.
+
+## Tests with a real Memos and the released app
+
+```sh
+server/exchange/run.sh 26.11.3
+```
+
+starts a throwaway Memos of that version in Docker with the server in front of it. It plays the examples of the contract over them, and then the last app that talks to Memos itself and the server work on the same records, at the end at random. The seed is printed; give it as the second argument to repeat the run.
+It needs what the build of the app needs, and Docker, `jq` and `python3`. CI runs it with every change of the server.
+
+```sh
+server/exchange/parity.sh settings.json
+```
+
+compares what that app and a running server make of the same records, real ones too. It only reads, prints counts and dates and no texts, and fails when something differs. The script shows the form of its settings.
 
 ## Release
 
