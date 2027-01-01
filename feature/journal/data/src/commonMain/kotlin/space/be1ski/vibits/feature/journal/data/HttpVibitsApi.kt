@@ -11,7 +11,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
-import io.ktor.http.URLProtocol
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.job
 import kotlinx.serialization.json.Json
@@ -36,7 +35,8 @@ import kotlin.time.TimeSource
 /** The server answers within 30 seconds, and who gives up earlier only makes repeats pile up behind the first try. */
 private const val PATIENCE_MILLIS = 40_000L
 
-private val webProtocols = listOf(URLProtocol.HTTP, URLProtocol.HTTPS)
+/** With a third slash Ktor would take the first part of the path for the server. */
+private val webStart = Regex("https?://[^/]", RegexOption.IGNORE_CASE)
 
 private val later = Answer.Later(isHttpRefused = false)
 
@@ -91,11 +91,10 @@ class HttpVibitsApi(
     connection: Credentials,
   ): Pair<Answer<T>, String> {
     val address = connection.baseUrl.normalizeBaseUrl()
-    val url = runSuspendCatching { URLBuilder(address) }.getOrNull()
-    val isHttpRefused = isHttpsOnly && url?.protocolOrNull != URLProtocol.HTTPS
+    val isHttpRefused = isHttpsOnly && !address.startsWith("https://", ignoreCase = true)
     // Where the scheme or the server is missing, Ktor would send the key to localhost
-    val isWhole = url != null && url.protocolOrNull in webProtocols && url.host.isNotEmpty()
-    if (isHttpRefused || !isWhole) return Answer.Later(isHttpRefused) to "the address was refused"
+    val hasServer = webStart.matchesAt(address, 0) && runSuspendCatching { URLBuilder(address).host.isNotEmpty() }.getOrDefault(false)
+    if (isHttpRefused || !hasServer) return Answer.Later(isHttpRefused) to "the address was refused"
     return runSuspendCatching { client.request(address, connection.token.trim(), question).judged(question) }
       .getOrElse { later to "${it.logName()}" }
   }

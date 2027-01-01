@@ -133,10 +133,12 @@ class HttpVibitsApiTest {
         }
       val api = HttpVibitsApi(HttpClient(engine), isHttpsOnly = true)
 
-      listOf("http://a.example", "a.example", "", "ftp://a.example", "http://https://a.example").forEach {
+      listOf("http://a.example", "a.example", "", "ftp://a.example", "http://https://a.example", "https:/a.example").forEach {
         assertEquals(Answer.Later(isHttpRefused = true), api.meta(connection.copy(baseUrl = it)), it)
       }
-      assertEquals(later, api.meta(connection.copy(baseUrl = "https://:8443/vibits")))
+      listOf("https://:8443/vibits", "https:///a.example/vibits", "HTTPS://a.example:port").forEach {
+        assertEquals(later, api.meta(connection.copy(baseUrl = it)), it)
+      }
       assertEquals(0, requests)
     }
 
@@ -154,6 +156,7 @@ class HttpVibitsApiTest {
       val incomplete =
         listOf(
           "http://:8080/vibits",
+          "http:///vibits",
           "http://user@:8080/x",
           "https://user:pw@/x",
           "https://?url=a.example",
