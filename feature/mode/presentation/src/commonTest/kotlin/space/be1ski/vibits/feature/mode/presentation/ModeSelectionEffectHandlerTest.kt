@@ -145,8 +145,8 @@ class ModeSelectionEffectHandlerTest {
         space.be1ski.vibits.core.platform.test.createFakeLocalConfigProvider(
           config =
             mapOf(
-              "memos.baseUrl" to "https://config.com",
-              "memos.token" to "config-token",
+              "vibits.address" to "https://config.com",
+              "vibits.key" to "config-token",
             ),
         )
       val handler = createHandler(credentialsRepository = credentialsRepo, localConfigProvider = configProvider)

@@ -306,7 +306,7 @@ class ModeSelectionConnectFeatureTest {
     private val onlineAccountStore = FakeOnlineAccountStore(initial = account)
     private val pendingChecks = mutableListOf<CompletableDeferred<Result<ServerUser?>>>()
     private val notifications = mutableListOf<ModeSelectionEffect.Notification>()
-    private val config = configured?.let { mapOf("memos.baseUrl" to it.baseUrl, "memos.token" to it.token) }.orEmpty()
+    private val config = configured?.let { mapOf("vibits.address" to it.baseUrl, "vibits.key" to it.token) }.orEmpty()
     private val feature = createModeSelectionFeature(dependencies())
 
     init {

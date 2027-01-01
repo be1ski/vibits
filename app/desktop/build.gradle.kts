@@ -1,3 +1,5 @@
+import org.jetbrains.compose.desktop.application.tasks.AbstractRunDistributableTask
+
 val appVersion: String = providers.gradleProperty("appVersion").getOrElse("1.0.0")
 
 plugins {
@@ -15,6 +17,7 @@ kotlin {
         implementation(libs.compose.resources)
         implementation(libs.compose.ui)
         implementation(libs.kotlinx.coroutines.swing)
+        implementation(project(":core:platform"))
         implementation(project(":core:strings"))
         implementation(project(":feature:homescreen"))
       }
@@ -22,6 +25,7 @@ kotlin {
     getByName("desktopTest") {
       dependencies {
         implementation(kotlin("test"))
+        implementation(project(":core:platform:testing"))
       }
     }
   }
@@ -37,7 +41,7 @@ compose.desktop {
       )
       packageName = "Vibits"
       packageVersion = appVersion
-      jvmArgs += "-Dmemos.version=$appVersion"
+      jvmArgs += "-Dvibits.version=$appVersion"
 
       macOS {
         iconFile.set(project.file("src/desktopMain/resources/icon.icns"))
@@ -52,13 +56,25 @@ compose.desktop {
   }
 }
 
+tasks.withType<Test>().configureEach {
+  tasks
+    .named<JavaExec>("run")
+    .get()
+    .systemProperties["vibits.env"]
+    ?.let { systemProperty("vibits.env.of.run", it) }
+}
+
+tasks.withType<AbstractRunDistributableTask>().configureEach {
+  doFirst { throw GradleException("The package works on the stores of the installed app, use :app:desktop:run") }
+}
+
 tasks.withType<JavaExec>().configureEach {
-  val memosEnv = providers.systemProperty("memos.env").getOrElse("dev")
-  require(memosEnv.trim().lowercase() !in setOf("", "prod")) {
-    "memos.env='$memosEnv': a run from sources must not use the production storage"
+  val vibitsEnv = providers.systemProperty("vibits.env").getOrElse("dev")
+  require(vibitsEnv.trim().lowercase() !in setOf("", "prod")) {
+    "vibits.env='$vibitsEnv': a run from sources must not use the production storage"
   }
-  systemProperty("memos.env", memosEnv)
-  systemProperty("memos.version", appVersion)
+  systemProperty("vibits.env", vibitsEnv)
+  systemProperty("vibits.version", appVersion)
   if (org.gradle.internal.os.OperatingSystem
       .current()
       .isMacOsX

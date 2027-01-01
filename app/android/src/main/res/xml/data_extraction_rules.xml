@@ -6,11 +6,14 @@
     <include domain="sharedpref" path="."/>
     <include domain="external" path="Documents/memos.json"/>
     <!--
-      The access token must not reach the cloud. A direct transfer to a new phone keeps it, so device-transfer has no exclude.
+      Neither the access token nor the key of the server may reach the cloud.
+      A direct transfer to a new phone keeps them, so device-transfer has no exclude.
       During a write Android keeps the previous version as .bak.
     -->
     <exclude domain="sharedpref" path="memos_credentials.xml"/>
     <exclude domain="sharedpref" path="memos_credentials.xml.bak"/>
+    <exclude domain="sharedpref" path="vibits_connection.xml"/>
+    <exclude domain="sharedpref" path="vibits_connection.xml.bak"/>
   </cloud-backup>
   <device-transfer>
     <include domain="database" path="."/>

@@ -16,7 +16,6 @@ class PreferencesStoreImplTest {
           "ui_language" to "ENGLISH",
           "ui_theme" to "DARK",
           "ui_memos_auto_sync_debounce_seconds" to "45",
-          "prefs_migrated_v1" to "1",
         ),
       )
     val preferencesStore = PreferencesStoreImpl(store)
@@ -48,7 +47,6 @@ class PreferencesStoreImplTest {
       FakeKeyValueStore(
         mapOf(
           "ui_memos_auto_sync_debounce_seconds" to "not_a_number",
-          "prefs_migrated_v1" to "1",
         ),
       )
     val preferencesStore = PreferencesStoreImpl(store)
@@ -96,7 +94,6 @@ class PreferencesStoreImplTest {
         mapOf(
           "ui_habits_time_range_tab" to "MONTHS",
           "ui_posts_time_range_tab" to "MONTHS",
-          "prefs_migrated_v1" to "1",
         ),
       )
     val preferencesStore = PreferencesStoreImpl(store)
@@ -105,97 +102,6 @@ class PreferencesStoreImplTest {
 
     assertEquals("MONTHS", result.postsTimeRangeTab)
     assertTrue("ui_habits_time_range_tab" !in store.readKeys)
-  }
-
-  @Test
-  fun `when legacy web keys exist then posts tab language and theme still migrate`() {
-    val store =
-      FakeKeyValueStore(
-        mapOf(
-          "vibits_posts_time_range_tab" to "MONTHS",
-          "vibits_language" to "RUSSIAN",
-          "vibits_theme" to "DARK",
-          "vibits_habits_time_range_tab" to "MONTHS",
-        ),
-      )
-    val preferencesStore = PreferencesStoreImpl(store)
-
-    val result = preferencesStore.load()
-
-    assertEquals("MONTHS", result.postsTimeRangeTab)
-    assertEquals("RUSSIAN", result.language)
-    assertEquals("DARK", result.theme)
-    assertNull(store.data["ui_habits_time_range_tab"])
-  }
-}
-
-class PreferencesKeyMigrationTest {
-  @Test
-  fun `when legacy keys exist then migrates to new keys`() {
-    val store =
-      FakeKeyValueStore(
-        mapOf(
-          "vibits_posts_time_range_tab" to "QUARTERS",
-          "vibits_language" to "ENGLISH",
-          "vibits_theme" to "DARK",
-        ),
-      )
-    val migration = PreferencesKeyMigration(store)
-
-    migration.runOnce(null)
-
-    assertEquals("QUARTERS", store.data["ui_posts_time_range_tab"])
-    assertEquals("ENGLISH", store.data["ui_language"])
-    assertEquals("DARK", store.data["ui_theme"])
-    assertEquals(null, store.data["vibits_posts_time_range_tab"])
-    assertEquals("1", store.data["prefs_migrated_v1"])
-  }
-
-  @Test
-  fun `when already migrated then skips`() {
-    val store =
-      FakeKeyValueStore(
-        mapOf(
-          "prefs_migrated_v1" to "1",
-          "vibits_theme" to "DARK",
-        ),
-      )
-    val migration = PreferencesKeyMigration(store)
-
-    migration.runOnce(null)
-
-    assertEquals(null, store.data["ui_theme"])
-    assertEquals("DARK", store.data["vibits_theme"])
-  }
-
-  @Test
-  fun `when new keys already exist then does not overwrite`() {
-    val store =
-      FakeKeyValueStore(
-        mapOf(
-          "ui_theme" to "LIGHT",
-          "vibits_theme" to "DARK",
-        ),
-      )
-    val migration = PreferencesKeyMigration(store)
-
-    migration.runOnce(null)
-
-    assertEquals("LIGHT", store.data["ui_theme"])
-    assertEquals(null, store.data["vibits_theme"])
-  }
-
-  @Test
-  fun `when legacy tab key provided then removes it`() {
-    val store =
-      FakeKeyValueStore(
-        mapOf("ui_time_range_tab" to "MONTHS"),
-      )
-    val migration = PreferencesKeyMigration(store)
-
-    migration.runOnce("ui_time_range_tab")
-
-    assertEquals(null, store.data["ui_time_range_tab"])
   }
 }
 

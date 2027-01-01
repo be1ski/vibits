@@ -11,6 +11,11 @@ kotlin {
         implementation(projects.feature.mode.domain)
       }
     }
+    getByName("desktopTest") {
+      dependencies {
+        implementation(projects.core.platform.testing)
+      }
+    }
     androidMain {
       dependencies {
         implementation(libs.androidx.core.ktx)

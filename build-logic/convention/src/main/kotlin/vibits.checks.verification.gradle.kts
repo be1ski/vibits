@@ -2,6 +2,8 @@ subprojects {
   tasks.withType<Test>().configureEach {
     // Without it macOS takes a test JVM that touches AWT for a foreground app and switches the Space to it.
     systemProperty("apple.awt.UIElement", "true")
+    // Each leads the data folder of the app out of the home that a test gives it, and to the real one. Blank is unset.
+    listOf("APPDATA", "XDG_DATA_HOME").forEach { environment(it, "") }
   }
 }
 

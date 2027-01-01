@@ -1,21 +1,20 @@
 package space.be1ski.vibits.feature.auth.data.platform
 
 import platform.Foundation.NSUserDefaults
-import space.be1ski.vibits.feature.auth.data.LocalCredentials
+import space.be1ski.vibits.feature.auth.data.internal.CredentialsStoreImpl
+import space.be1ski.vibits.feature.auth.data.internal.StoredValue
 
-internal class IosCredentialsStore : CredentialsStore {
+private const val KEY_CONNECTION = "vibits.connection"
+
+private class IosConnectionValue : StoredValue {
   private val defaults = NSUserDefaults.standardUserDefaults
 
-  override fun load(): LocalCredentials {
-    val baseUrl = defaults.stringForKey("base_url")?.trim() ?: ""
-    val token = defaults.stringForKey("token")?.trim() ?: ""
-    return LocalCredentials(baseUrl = baseUrl, token = token)
-  }
+  override fun read(): String? = defaults.stringForKey(KEY_CONNECTION)
 
-  override fun save(credentials: LocalCredentials) {
-    defaults.setObject(credentials.baseUrl, forKey = "base_url")
-    defaults.setObject(credentials.token, forKey = "token")
+  override fun write(value: String?) {
+    if (value == null) defaults.removeObjectForKey(KEY_CONNECTION) else defaults.setObject(value, forKey = KEY_CONNECTION)
+    check(defaults.synchronize()) { "The connection could not be written to the disk" }
   }
 }
 
-actual fun createCredentialsStore(): CredentialsStore = IosCredentialsStore()
+actual fun createCredentialsStore(): CredentialsStore = CredentialsStoreImpl(IosConnectionValue())

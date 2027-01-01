@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import space.be1ski.vibits.core.platform.app.DesktopStoragePaths
+import space.be1ski.vibits.core.platform.app.RESTART_VARIABLE
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.desktop.view.VibitsMenuBar
 import space.be1ski.vibits.feature.homescreen.di.AppGraph
@@ -20,13 +22,23 @@ import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.view.AppRoot
 import java.awt.Dimension
+import kotlin.system.exitProcess
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 private const val MIN_WINDOW_WIDTH = 640
 private const val MIN_WINDOW_HEIGHT = 480
 private val POSTS_LIST_HEIGHT = 200.dp
+private val RESTART_PATIENCE = 3.seconds
 
 fun main() {
-  return application {
+  val dataFolder = DesktopStoragePaths.appDataDir()
+  val patience = if (System.getenv(RESTART_VARIABLE) == null) Duration.ZERO else RESTART_PATIENCE
+  if (!lockDataFolder(dataFolder, patience)) {
+    System.err.println("Vibits is already running and works on $dataFolder")
+    exitProcess(1)
+  }
+  application {
     val dependencies = AppGraph.createAppDependencies()
     var features by remember { mutableStateOf<AppFeatures?>(null) }
     var appliedLanguage by remember { mutableStateOf<AppLanguage?>(null) }
