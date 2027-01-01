@@ -21,6 +21,6 @@ kotlin {
 }
 
 tasks.named<Test>("desktopTest") {
-  // UnsentTest reads these files, so a change of one has to run it again.
+  // The tests read these files, so a change of one has to run them again.
   inputs.dir(rootProject.file("contract/examples"))
 }
