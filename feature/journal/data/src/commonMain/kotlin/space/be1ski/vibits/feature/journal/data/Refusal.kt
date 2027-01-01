@@ -26,7 +26,7 @@ private val knownCodes =
     .toSet()
 
 /** Of a storage that is down. */
-internal val knownReasons = setOf("unreachable", "refused", "unexpected", "limited", "busy", "disk")
+internal val knownReasons = setOf("unreachable", "refused", "unexpected", "limited", "busy")
 
 private fun nameOf(
   code: String,

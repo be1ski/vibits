@@ -37,9 +37,7 @@ internal fun Application.serve(
   log: (String) -> Unit,
 ) {
   val memos = MemosClient(engine, settings.memosUrl, settings.memosToken)
-  val oldTexts = OldTexts(settings.oldTexts, clock)
-  val commands =
-    Commands(memos, oldTexts, settings.elapsed.prefix, clock) { command, now -> stepsOf(command, settings.elapsed, now) }
+  val commands = Commands(memos, settings.elapsed.prefix, clock) { command, now -> stepsOf(command, settings.elapsed, now) }
   val reads = Reads(memos, settings.elapsed, version, clock, log)
   door(settings.clients, clock, log, commands::carryOut, reads::answer)
 }

@@ -490,7 +490,7 @@ class ServerJournalPassTest {
   @Test
   fun `when the storage is down then the log names only a reason of the contract`() =
     runTest {
-      val known = listOf("unreachable", "refused", "unexpected", "limited", "busy", "disk")
+      val known = listOf("unreachable", "refused", "unexpected", "limited", "busy")
       Log.clear()
       for (reason in known + "secret-text") {
         server.meta = goodMeta.copy(storage = reason, account = null)

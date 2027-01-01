@@ -16,7 +16,7 @@ class ServerCheckImplTest {
       val answers =
         listOf(
           Answer.Done(ready) to Checked.Ready(ready),
-          Answer.Done(ready.copy(storage = "disk", account = null, memos = null)) to Checked.StorageDown("disk"),
+          Answer.Done(ready.copy(storage = "busy", account = null, memos = null)) to Checked.StorageDown("busy"),
           Answer.Done(ready.copy(account = null)) to Checked.NoServer,
           Answer.Key to Checked.UnknownKey,
           Answer.Later(isHttpRefused = true) to Checked.HttpsRequired,

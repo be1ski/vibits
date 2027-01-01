@@ -9,26 +9,15 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.testTimeSource
-import kotlinx.serialization.json.Json
 import space.be1ski.vibits.contract.ApiError
 import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.DeletedAnswer
 import space.be1ski.vibits.contract.Moment
 import space.be1ski.vibits.contract.PutThought
 import space.be1ski.vibits.contract.Thoughts
-import java.nio.file.Path
-import kotlin.io.path.ExperimentalPathApi
-import kotlin.io.path.createDirectory
-import kotlin.io.path.createTempDirectory
-import kotlin.io.path.deleteExisting
-import kotlin.io.path.deleteRecursively
-import kotlin.io.path.exists
-import kotlin.io.path.readLines
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -39,14 +28,8 @@ private const val COMMAND = "e81b5f0c-2a47-4c6d-b3f9-5d0e7a9c1b33"
 private val CLOCK = clockAt("2027-01-05T17:21:03Z")
 
 /** The writing rule with steps of its own: a command adds its text as a word to every record that does not have it. */
-@OptIn(ExperimentalCoroutinesApi::class, ExperimentalPathApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 class CommandsTest {
-  private val folder: Path = createTempDirectory("old-texts")
-  private val file: Path = folder.resolve("2027-01.jsonl")
-
-  @AfterTest
-  fun cleanUp() = folder.deleteRecursively()
-
   private fun stepsOf(command: Command): CommandSteps {
     val word = assertIs<PutThought>(command).text
     return CommandSteps(
@@ -61,13 +44,12 @@ class CommandsTest {
 
   private fun word(text: String) = PutThought(COMMAND, "any", text, Moment(CLOCK.now()), null)
 
-  private fun commands(memos: FakeMemos) =
-    Commands(memos.client(), OldTexts(folder, CLOCK), "elapsed", CLOCK) { command, _ -> stepsOf(command) }
+  private fun commands(memos: FakeMemos) = Commands(memos.client(), "elapsed", CLOCK) { command, _ -> stepsOf(command) }
 
   private fun TestScope.memos(vararg ids: String) = fakeMemos(ids.map { StoredRecord(it, "The river", Moment(CLOCK.now())) })
 
   private suspend fun Commands.reasonOf(command: Command): String =
-    assertIs<ApiError.Unavailable>(assertFailsWith<Refusal> { carryOut("phone", command) }.error).reason
+    assertIs<ApiError.Unavailable>(assertFailsWith<Refusal> { carryOut(command) }.error).reason
 
   private val FakeMemos.texts get() = records.map { it.content }
 
@@ -82,7 +64,7 @@ class CommandsTest {
       assertEquals(listOf("The river rises", "The river"), memos.texts)
 
       memos.disturb = { it.answer() }
-      assertEquals(DeletedAnswer(true), commands.carryOut("phone", word("rises")))
+      assertEquals(DeletedAnswer(true), commands.carryOut(word("rises")))
       assertEquals(listOf("The river rises", "The river rises"), memos.texts)
       assertEquals(listOf("PATCH a The river rises", "PATCH b The river rises", "PATCH b The river rises"), memos.writes)
     }
@@ -107,55 +89,28 @@ class CommandsTest {
     }
 
   @Test
-  fun `when there is nothing to do then nothing is written and no line is kept`() =
+  fun `when there is nothing to do then nothing is written`() =
     runTest {
       val memos = memos("a")
 
-      assertEquals(DeletedAnswer(false), commands(memos).carryOut("phone", word("river")))
+      assertEquals(DeletedAnswer(false), commands(memos).carryOut(word("river")))
 
       assertEquals(emptyList(), memos.writes)
-      assertFalse(file.exists())
     }
 
   @Test
-  fun `when a write is sent then the lines of all writes are already kept`() =
+  fun `when the writes are worked out after the time of the command then nothing is sent afterwards`() =
     runTest {
-      val memos = memos("a", "b")
-      var kept: List<String?>? = null
-      memos.disturb = { call ->
-        if (call.isWrite && kept == null) {
-          kept =
-            file.readLines().filter { it.isNotEmpty() }.map { Json.parseToJsonElement(it).text("memo") }
+      val memos = memos("a")
+      val commands =
+        Commands(memos.client(), "elapsed", CLOCK) { command, _ ->
+          val steps = stepsOf(command)
+          CommandSteps(
+            query = steps.query,
+            plan = { records -> steps.plan(records).also { testScheduler.advanceTimeBy(31.seconds) } },
+            answer = steps.answer,
+          )
         }
-        call.answer()
-      }
-
-      commands(memos).carryOut("phone", word("rises"))
-
-      assertEquals(listOf<String?>("a", "b"), kept)
-    }
-
-  @Test
-  fun `when the old texts cannot be kept then nothing is sent until they can`() =
-    runTest {
-      val memos = memos("a")
-      val commands = commands(memos)
-      folder.deleteExisting()
-
-      repeat(2) { assertEquals("disk", commands.reasonOf(word("rises"))) }
-      assertEquals(emptyList(), memos.writes)
-
-      folder.createDirectory()
-      assertEquals(DeletedAnswer(true), commands.carryOut("phone", word("rises")))
-      assertEquals(listOf("The river rises"), memos.texts)
-    }
-
-  @Test
-  fun `when the disk takes longer than the time of the command then nothing is sent afterwards`() =
-    runTest {
-      val memos = memos("a")
-      val slow = OldTexts(folder, CLOCK) { testScheduler.advanceTimeBy(31.seconds) }
-      val commands = Commands(memos.client(), slow, "elapsed", CLOCK) { command, _ -> stepsOf(command) }
 
       assertEquals("unreachable", commands.reasonOf(word("rises")))
 
@@ -173,7 +128,7 @@ class CommandsTest {
         it.answer()
       }
 
-      val answers = listOf("rises", "falls").map { async { commands.carryOut("phone", word(it)) } }.awaitAll()
+      val answers = listOf("rises", "falls").map { async { commands.carryOut(word(it)) } }.awaitAll()
 
       assertEquals(listOf(DeletedAnswer(true), DeletedAnswer(true)), answers)
       assertEquals(listOf("The river rises falls"), memos.texts)
@@ -190,7 +145,7 @@ class CommandsTest {
       assertEquals(10.seconds.inWholeMilliseconds, testScheduler.currentTime)
 
       memos.disturb = { it.answer() }
-      assertEquals(DeletedAnswer(false), commands.carryOut("phone", word("rises")))
+      assertEquals(DeletedAnswer(false), commands.carryOut(word("rises")))
       assertEquals(listOf("PATCH a The river rises"), memos.writes)
     }
 
@@ -204,7 +159,7 @@ class CommandsTest {
         it.answer()
       }
       // Three calls: the first command needs 27 seconds, and the time of the second ends three seconds after its turn came.
-      val first = async { commands.carryOut("phone", word("rises")) }
+      val first = async { commands.carryOut(word("rises")) }
       val second = async { commands.reasonOf(word("falls")) }
       runCurrent()
 
@@ -217,7 +172,7 @@ class CommandsTest {
       assertEquals(listOf("The river rises"), memos.texts)
 
       memos.disturb = { it.answer() }
-      assertEquals(DeletedAnswer(true), commands.carryOut("phone", word("freezes")))
+      assertEquals(DeletedAnswer(true), commands.carryOut(word("freezes")))
       assertEquals(listOf("The river rises freezes"), memos.texts)
     }
 
@@ -237,7 +192,7 @@ class CommandsTest {
       assertEquals(listOf("The river rises", "The river"), memos.texts)
 
       memos.disturb = { it.answer() }
-      assertEquals(DeletedAnswer(true), commands.carryOut("phone", word("rises")))
+      assertEquals(DeletedAnswer(true), commands.carryOut(word("rises")))
       assertEquals(listOf("The river rises", "The river rises"), memos.texts)
     }
 
@@ -251,7 +206,7 @@ class CommandsTest {
         if (call.isWrite) isStored.await()
         call.answer()
       }
-      val command = async { commands.carryOut("phone", word("rises")) }
+      val command = async { commands.carryOut(word("rises")) }
       runCurrent()
 
       val thoughts = assertIs<Thoughts>(Reads(memos.client(), elapsedSettings, "1.0.0", CLOCK, ::println).answer(Read.Thoughts))
@@ -268,7 +223,7 @@ class CommandsTest {
       val times = mutableListOf<Instant>()
       val clock = testTimeSource.asClock(CLOCK.now())
       val commands =
-        Commands(memos.client(), OldTexts(folder, clock), "elapsed", clock) { command, time ->
+        Commands(memos.client(), "elapsed", clock) { command, time ->
           times += time
           stepsOf(command)
         }
@@ -277,7 +232,7 @@ class CommandsTest {
         it.answer()
       }
 
-      listOf("rises", "falls").map { async { commands.carryOut("phone", word(it)) } }.awaitAll()
+      listOf("rises", "falls").map { async { commands.carryOut(word(it)) } }.awaitAll()
 
       assertEquals(listOf(CLOCK.now(), CLOCK.now() + 3.seconds), times)
       assertEquals(6.seconds, testScheduler.currentTime.milliseconds)
