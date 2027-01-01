@@ -27,7 +27,7 @@ internal class Commands(
   private val turn = Mutex()
 
   suspend fun carryOut(
-    key: String,
+    keyName: String,
     command: Command,
   ): CommandAnswer {
     var hasTurn = false
@@ -35,7 +35,7 @@ internal class Commands(
       withTimeoutOrNull(REQUEST_LIMIT) {
         turn.withLock {
           hasTurn = true
-          carryOutNow(key, command)
+          carryOutNow(keyName, command)
         }
       }
     return answer ?: throw if (hasTurn) {
@@ -46,7 +46,7 @@ internal class Commands(
   }
 
   private suspend fun carryOutNow(
-    key: String,
+    keyName: String,
     command: Command,
   ): CommandAnswer {
     val steps = stepsOf(command, clock.now())
@@ -56,7 +56,7 @@ internal class Commands(
         is Plan.Refuse -> throw Refusal(plan.error)
         is Plan.Carry -> plan.writes
       }
-    if (writes.isNotEmpty()) oldTexts.keep(key, command.id, writes)
+    if (writes.isNotEmpty()) oldTexts.keep(keyName, command.id, writes)
     val left = writes.fold(records) { left, write -> left.after(write, send(write)) }
     return steps.answer(left, writes.isNotEmpty())
   }

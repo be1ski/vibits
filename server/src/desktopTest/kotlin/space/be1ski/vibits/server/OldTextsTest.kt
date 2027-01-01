@@ -8,13 +8,16 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
+import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.appendText
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteExisting
+import kotlin.io.path.deleteRecursively
 import kotlin.io.path.fileSize
 import kotlin.io.path.name
 import kotlin.io.path.readLines
 import kotlin.io.path.readText
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -30,9 +33,13 @@ internal fun clockAt(now: String): Clock =
     override fun now() = Instant.parse(now)
   }
 
+@OptIn(ExperimentalPathApi::class)
 class OldTextsTest {
   private val folder: Path = createTempDirectory("old-texts")
   private val record = record(THOUGHT, "The river was high.\nAnd \"cold\".", Instant.parse("2027-01-05T17:20:00Z"))
+
+  @AfterTest
+  fun cleanUp() = folder.deleteRecursively()
 
   private fun keep(
     vararg writes: Write,

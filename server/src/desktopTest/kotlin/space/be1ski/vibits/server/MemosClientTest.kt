@@ -1,6 +1,7 @@
 package space.be1ski.vibits.server
 
 import io.ktor.client.engine.cio.CIO
+import io.ktor.util.toMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -9,11 +10,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
 import space.be1ski.vibits.contract.ApiError
 import space.be1ski.vibits.contract.Moment
 import java.io.IOException
@@ -48,12 +47,12 @@ class MemosClientTest {
 
   private suspend fun assertUnavailable(
     reason: String,
-    detail: String?,
+    detail: String,
     block: suspend () -> Unit,
   ) {
     val refusal = assertFailsWith<Refusal> { block() }
     assertEquals(reason, assertIs<ApiError.Unavailable>(refusal.error, detail).reason, detail)
-    if (detail != null) assertEquals(detail, refusal.detail)
+    assertEquals(detail, refusal.detail)
   }
 
   /** What a page of the list says in place of what Memos would say. */
@@ -68,9 +67,7 @@ class MemosClientTest {
       val second = stored(id = "b").toJson()
       val memos = fakeMemos()
       memos.answerLists {
-        if (it.parameters["pageToken"] ==
-          "CAEQAQ=="
-        ) {
+        if (it.parameters["pageToken"] == "CAEQAQ==") {
           ok(pageOf(listOf(first, second)))
         } else {
           ok(pageOf(listOf(first), "CAEQAQ=="))
@@ -125,7 +122,7 @@ class MemosClientTest {
       val memos = fakeMemos()
       val asked = mutableListOf<Map<String, List<String>>>()
       memos.answerLists { call ->
-        asked += call.parameters.entries().associate { it.key to it.value }
+        asked += call.parameters.toMap()
         call.answer()
       }
 
@@ -162,7 +159,7 @@ class MemosClientTest {
   fun `when a memo has a file or a comment or a relation then its content is hidden`() =
     runTest {
       val memo = stored().toJson()
-      val relation = buildJsonArray { add(buildJsonObject { }) }
+      val relation = JsonArray(listOf(JsonObject(emptyMap())))
       val memos = fakeMemos()
 
       listOf(

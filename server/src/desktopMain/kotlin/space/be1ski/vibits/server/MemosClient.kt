@@ -34,11 +34,11 @@ private const val PRIVATE = "PRIVATE"
 private const val NOT_FOUND_CODE = 5
 private const val ALREADY_EXISTS_CODE = 6
 private val MEMO_ID = Regex("[A-Za-z0-9-]{1,36}")
-private const val FIRST_SERVER_ERROR = 500
+private const val ACCOUNT_LENGTH = 16
 
-/** What `meta` tells of the storage. [createTime]: of the owner, as Memos prints it. */
+/** What `meta` tells of the storage. */
 internal class Storage(
-  val createTime: String,
+  val account: String,
   val version: String,
 )
 
@@ -88,7 +88,7 @@ internal class MemosClient(
   suspend fun storage(): Storage {
     val createTime = owner().createTime
     send(HttpMethod.Get) { parameter("pageSize", 1) }.read<MemoPageDto>()
-    return Storage(createTime, send(HttpMethod.Get, path = "/api/instance/profile").read<ProfileDto>().version)
+    return Storage(accountOf(createTime), send(HttpMethod.Get, path = "/api/instance/profile").read<ProfileDto>().version)
   }
 
   private suspend fun create(write: Write.Create): Record {
@@ -103,12 +103,12 @@ internal class MemosClient(
       }
     if (answer.status == HttpStatusCode.Conflict && answer.error?.code == ALREADY_EXISTS_CODE) throw IdTaken(write)
     val stored = answer.read<MemoDto>().toRecord(isOwn = true)
-    answer.mustEqual("name", write.id, stored.id)
-    answer.mustEqual("content", write.content, stored.content)
-    answer.mustEqual("createTime", write.createTime ?: stored.createTime, stored.createTime)
-    answer.mustEqual("visibility", true, stored.isPrivate)
-    answer.mustEqual("parent", false, stored.isComment)
-    answer.mustEqual("state", false, stored.isArchived)
+    answer.demand("name", stored.id == write.id)
+    answer.demand("content", stored.content == write.content)
+    answer.demand("createTime", write.createTime == null || stored.createTime == write.createTime)
+    answer.demand("visibility", stored.isPrivate)
+    answer.demand("parent", !stored.isComment)
+    answer.demand("state", !stored.isArchived)
     return stored
   }
 
@@ -119,8 +119,8 @@ internal class MemosClient(
         setJson { put("content", write.content) }
       }
     val stored = answer.read<MemoDto>().toRecord(write.record.isOwn)
-    answer.mustEqual("name", write.record.id, stored.id)
-    answer.mustEqual("content", write.content, stored.content)
+    answer.demand("name", stored.id == write.record.id)
+    answer.demand("content", stored.content == write.content)
     return stored
   }
 
@@ -129,7 +129,7 @@ internal class MemosClient(
     // A path that Memos does not know gives 404 with the same code and another message.
     val isMissing =
       answer.status == HttpStatusCode.NotFound && answer.error?.code == NOT_FOUND_CODE && answer.error?.message == "memo not found"
-    return if (isMissing) null else answer.read<MemoDto>().also { answer.mustEqual("name", "$NAME$id", it.name) }
+    return if (isMissing) null else answer.read<MemoDto>().also { answer.demand("name", it.name == "$NAME$id") }
   }
 
   private suspend fun memos(
@@ -241,7 +241,7 @@ private class Answer(
         Refusal(ApiError.Unavailable("Memos does not accept the token of the server", "refused"), detail)
       status == HttpStatusCode.TooManyRequests ->
         Refusal(tooLong() ?: ApiError.Unavailable("Memos takes no more requests for now", "limited"), detail)
-      status.value >= FIRST_SERVER_ERROR -> unreachable(detail)
+      status >= HttpStatusCode.InternalServerError -> unreachable(detail)
       else -> unexpected(detail)
     }
   }
@@ -254,14 +254,16 @@ private class Answer(
     return if (limit == null || size == null) null else ApiError.TooLong("The record is larger than the storage takes", limit, size)
   }
 
-  fun mustEqual(
+  fun demand(
     field: String,
-    sent: Any,
-    stored: Any,
+    isAsExpected: Boolean,
   ) {
-    if (sent != stored) throw unexpected("$call gives another $field")
+    if (!isAsExpected) throw unexpected("$call gives another $field")
   }
 }
+
+/** Not made from the name of the owner, which can change: devices would take the same data for somebody else's. */
+private fun accountOf(createTime: String): String = sha256(createTime).take(ACCOUNT_LENGTH)
 
 private fun MemoDto.toRecord(isOwn: Boolean) =
   Record(

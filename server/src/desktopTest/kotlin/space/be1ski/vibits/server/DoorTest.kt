@@ -17,10 +17,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import space.be1ski.vibits.contract.ApiError
 import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.CommandAnswer
@@ -274,7 +271,7 @@ class DoorTest {
       exchange(
         "HEAD /api/v1/meta HTTP/1.1",
         "HEAD /api/v1/meta HTTP/1.1\r\nAuthorization: Bearer $PHONE_KEY",
-        "POST $COMMANDS HTTP/1.1\r\nContent-Length: 30\r\n\r\nGET /api/v1/river HTTP/1.1\r\n\r\n",
+        "POST $COMMANDS HTTP/1.1\r\nContent-Length: 30\r\n\r\nGET /api/v1/river HTTP/1.1",
         "GET /api/v1/thoughts HTTP/1.1\r\nAuthorization: Bearer $PHONE_KEY",
       )
 
@@ -487,7 +484,7 @@ class DoorTest {
 
   /**
    * Status and code of each answer when [requests] go over one connection to the engine of the server, as the client of the tests
-   * refuses to send some of them. A body stands in the request itself.
+   * refuses to send some of them. Each gets an empty line at its end, a body too.
    */
   private fun exchange(vararg requests: String): List<String> {
     val clients = Clients(mapOf(PHONE_DIGEST to "phone"), emptyList())
@@ -507,36 +504,14 @@ class DoorTest {
         Socket("127.0.0.1", port).use { socket ->
           socket.soTimeout = 5_000
           val last = requests.last() + "\r\nConnection: close"
-          socket.getOutputStream().write(
-            (requests.dropLast(1) + last)
-              .joinToString("") {
-                if ("\r\n\r\n" in
-                  it
-                ) {
-                  it
-                } else {
-                  "$it\r\n\r\n"
-                }
-              }.encodeToByteArray(),
-          )
+          val sent = (requests.dropLast(1) + last).joinToString("") { "$it\r\n\r\n" }
+          socket.getOutputStream().write(sent.encodeToByteArray())
           socket.getInputStream().readBytes().decodeToString()
         }
       return all.split(Regex("(?=HTTP/1\\.1 )")).filter { it.isNotEmpty() }.map { answer ->
         val (head, body) = answer.split("\r\n\r\n")
         assertTrue("Cache-Control: no-store" in head, answer)
-        val code =
-          if (""""error"""" in
-            body
-          ) {
-            Json
-              .decodeFromString<JsonObject>(body)
-              .getValue("error")
-              .jsonObject
-              .getValue("code")
-              .jsonPrimitive.content
-          } else {
-            "-"
-          }
+        val code = Regex(""""code":"(\w+)"""").find(body)?.groupValues?.get(1) ?: "-"
         "${head.split(' ')[1]} $code"
       }
     } finally {

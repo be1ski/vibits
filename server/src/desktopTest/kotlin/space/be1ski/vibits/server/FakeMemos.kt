@@ -16,13 +16,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import space.be1ski.vibits.contract.Moment
 import kotlin.time.Clock
@@ -60,9 +57,11 @@ internal class FakeMemos(
   /** The records whose time Memos has set. */
   val timed = mutableSetOf<String>()
 
-  /** The names of all calls, and of those that write what they write. */
+  /** The names of all calls. */
   val calls = mutableListOf<String>()
-  val writes get() = calls.filterNot { it.startsWith("GET") }
+
+  /** What was to be written, as `PATCH <id> <text>`. */
+  val writes = mutableListOf<String>()
 
   /** Replaces, loses or delays an answer. */
   @Volatile
@@ -86,14 +85,10 @@ internal class FakeMemos(
     val name = "${method.value} ${url.encodedPath.removeSuffix(id)}" + if (id.isEmpty()) "" else "{id}"
     val body = if (text.isEmpty()) JsonObject(emptyMap()) else Json.parseToJsonElement(text) as JsonObject
     synchronized(this@FakeMemos) {
-      calls +=
-        if (method ==
-          HttpMethod.Get
-        ) {
-          name
-        } else {
-          listOfNotNull(method.value, url.parameters["memoId"] ?: id, body.text("content")).joinToString(" ")
-        }
+      calls += name
+      if (method != HttpMethod.Get) {
+        writes += listOfNotNull(method.value, url.parameters["memoId"] ?: id, body.text("content")).joinToString(" ")
+      }
     }
     return Call(name, url.parameters) {
       synchronized(this@FakeMemos) {
@@ -193,7 +188,7 @@ internal fun pageOf(
   nextPageToken: String = "",
 ): JsonObject =
   buildJsonObject {
-    put("memos", buildJsonArray { memos.forEach { add(it) } })
+    put("memos", JsonArray(memos))
     put("nextPageToken", nextPageToken)
   }
 
@@ -206,9 +201,9 @@ internal fun StoredRecord.toJson(): JsonObject =
     put("visibility", if (isPrivate) "PRIVATE" else "PUBLIC")
     put("state", if (isArchived) "ARCHIVED" else "NORMAL")
     put("pinned", isPinned)
-    put("attachments", buildJsonArray { })
-    put("relations", buildJsonArray { })
-    put("tags", buildJsonArray { })
+    put("attachments", JsonArray(emptyList()))
+    put("relations", JsonArray(emptyList()))
+    put("tags", JsonArray(emptyList()))
     put("snippet", content.take(5))
     put("createTime", createTime.toString())
     put("updateTime", createTime.toString())
@@ -220,5 +215,3 @@ internal fun JsonObject.with(
   field: String,
   value: JsonElement,
 ) = JsonObject(this + (field to value))
-
-private fun JsonObject.text(field: String): String? = (this[field] as? JsonPrimitive)?.jsonPrimitive?.content

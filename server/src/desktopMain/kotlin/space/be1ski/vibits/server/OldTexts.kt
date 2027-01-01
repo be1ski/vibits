@@ -3,6 +3,7 @@ package space.be1ski.vibits.server
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.yearMonth
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import space.be1ski.vibits.contract.ApiError
@@ -27,13 +28,13 @@ internal class OldTexts(
 ) {
   /** Returns when the lines are on the disk. */
   fun keep(
-    key: String,
+    keyName: String,
     command: String,
     writes: List<Write>,
   ) {
     val at = Instant.fromEpochSeconds(clock.now().epochSeconds)
     // The line feed comes first, so that a line that was cut off spoils only itself.
-    val lines = writes.joinToString("") { "\n" + line(at, key, command, it) }
+    val lines = writes.joinToString("") { "\n" + line(at, keyName, command, it) }
     val file = folder.resolve("${at.toLocalDateTime(TimeZone.UTC).date.yearMonth}.jsonl")
     try {
       FileChannel.open(file, setOf(CREATE, APPEND), ONLY_THE_OWNER).use { channel ->
@@ -50,25 +51,30 @@ internal class OldTexts(
 
   private fun line(
     at: Instant,
-    key: String,
+    keyName: String,
     command: String,
     write: Write,
-  ): String {
-    val record =
-      when (write) {
-        is Write.Create -> null
-        is Write.Edit -> write.record
-        is Write.Delete -> write.record
-      }
-    val made = write as? Write.Create
-    return buildJsonObject {
+  ): String =
+    buildJsonObject {
       put("at", at.toString())
-      put("key", key)
+      put("key", keyName)
       put("command", command)
-      put("memo", record?.id ?: made?.id)
-      put("createTime", (record?.createTime ?: made?.createTime)?.toString())
-      put("before", record?.content)
-      put("after", made?.content ?: (write as? Write.Edit)?.content)
+      when (write) {
+        is Write.Create -> putMemo(write.id, write.createTime, before = null, after = write.content)
+        is Write.Edit -> putMemo(write.record.id, write.record.createTime, before = write.record.content, after = write.content)
+        is Write.Delete -> putMemo(write.record.id, write.record.createTime, before = write.record.content, after = null)
+      }
     }.toString()
+
+  private fun JsonObjectBuilder.putMemo(
+    id: String,
+    createTime: Instant?,
+    before: String?,
+    after: String?,
+  ) {
+    put("memo", id)
+    put("createTime", createTime?.toString())
+    put("before", before)
+    put("after", after)
   }
 }

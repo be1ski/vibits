@@ -33,8 +33,7 @@ internal class RequestLine(
   private var type: String? = null
   private var id: String? = null
 
-  /** The name of the key. */
-  var key: String? = null
+  var keyName: String? = null
 
   /** Called before the [body] is checked, so that the line of a refused command names it too. */
   fun noteCommand(body: JsonElement) {
@@ -48,11 +47,12 @@ internal class RequestLine(
     code: String?,
   ): String {
     val time = Instant.fromEpochSeconds(start.epochSeconds)
-    return listOf(time, key, method, path, type, id, status, code, (end - start).inWholeMilliseconds).joinToString(" ") { "${it ?: '-'}" }
+    val milliseconds = (end - start).inWholeMilliseconds
+    return listOf(time, keyName, method, path, type, id, status, code, milliseconds).joinToString(" ") { "${it ?: '-'}" }
   }
 }
 
-private fun JsonElement.text(name: String): String? = ((this as? JsonObject)?.get(name) as? JsonPrimitive)?.contentOrNull
+internal fun JsonElement.text(name: String): String? = ((this as? JsonObject)?.get(name) as? JsonPrimitive)?.contentOrNull
 
 /** Where [failure] and its causes come from. Their messages stay out, as they can quote what a person wrote. */
 internal fun framesOf(failure: Throwable): String =

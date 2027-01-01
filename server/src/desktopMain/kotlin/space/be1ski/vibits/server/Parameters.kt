@@ -12,14 +12,19 @@ import space.be1ski.vibits.contract.parseDateOrNull
 internal const val COMMANDS_PATH = "/api/v1/commands"
 private const val MOST_DAYS = 3660
 
-/** Every path that is read, with what makes a [Read] of its query. */
-private val READS: Map<String, (String) -> Read> =
+/** The names of the parameters a path takes, and what makes a [Read] of them. */
+private class ReadPath(
+  val names: Set<String>,
+  val read: (Map<String, String>) -> Read,
+)
+
+private val READS: Map<String, ReadPath> =
   mapOf(
-    "/api/v1/meta" to { query -> Read.Meta.also { parameters(query) } },
-    "/api/v1/habits/daily" to { query -> Read.Daily.also { parameters(query) } },
-    "/api/v1/habits/daily/summary" to { query -> summary(parameters(query, "from", "to", "zone")) },
-    "/api/v1/habits/elapsed" to { query -> elapsed(parameters(query, "from", "to")) },
-    "/api/v1/thoughts" to { query -> Read.Thoughts.also { parameters(query) } },
+    "/api/v1/meta" to ReadPath(emptySet()) { Read.Meta },
+    "/api/v1/habits/daily" to ReadPath(emptySet()) { Read.Daily },
+    "/api/v1/habits/daily/summary" to ReadPath(setOf("from", "to", "zone"), ::summary),
+    "/api/v1/habits/elapsed" to ReadPath(setOf("from", "to"), ::elapsed),
+    "/api/v1/thoughts" to ReadPath(emptySet()) { Read.Thoughts },
   )
 
 internal fun isKnownPath(path: String): Boolean = path == COMMANDS_PATH || path in READS
@@ -28,7 +33,7 @@ internal fun isKnownPath(path: String): Boolean = path == COMMANDS_PATH || path 
 internal fun readOf(
   path: String,
   query: String,
-): Read? = READS[path]?.invoke(query)
+): Read? = READS[path]?.let { it.read(parameters(query, it.names)) }
 
 /** The zone that the time zone database calls [name]; an offset is no name. */
 internal fun zoneOrNull(name: String): TimeZone? =
@@ -65,7 +70,7 @@ private fun Map<String, String>.date(name: String): LocalDate? =
 /** The parameters of [query], each of them one of [names], given once and not empty. Split by hand: Ktor drops what has no name. */
 internal fun parameters(
   query: String,
-  vararg names: String,
+  names: Set<String>,
 ): Map<String, String> {
   val pairs =
     query

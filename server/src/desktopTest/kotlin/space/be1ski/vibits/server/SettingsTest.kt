@@ -1,7 +1,6 @@
 package space.be1ski.vibits.server
 
 import java.io.File
-import java.nio.file.Path
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectory
 import kotlin.io.path.createTempDirectory
@@ -13,6 +12,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 private const val PHONE = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -122,7 +122,7 @@ class SettingsTest {
     assertRefused("oldTexts", good.replace("$oldTexts", "secret-value\\u0000"))
     listOf<(File) -> Boolean>({ it.setWritable(false) }, { it.setReadable(false) }, { it.setExecutable(false) }).forEach { lock ->
       assertTrue(lock(oldTexts.toFile()))
-      assertRefused("oldTexts", good)
+      assertProblem("oldTexts", good)
       unlock()
     }
   }
@@ -177,7 +177,7 @@ class SettingsTest {
     assertRefused("memos.tokenFile", good.replace("$tokenFile", "$folder"))
     listOf("", " \n", "secret-value two", "secret-value\nsecond", "secret-value\u0000", "secret-välue", "\uFEFFsecret-value").forEach {
       tokenFile.writeText(it)
-      assertRefused("memos.tokenFile", good)
+      assertProblem("memos.tokenFile", good)
     }
   }
 
@@ -293,19 +293,21 @@ class SettingsTest {
 
   private fun read(text: String): Settings = readSettings(folder.resolve("config.json").apply { writeText(text) })
 
-  /** [start] ends where a word ends, so that `memos` is not taken for `memos.url`. */
   private fun assertRefused(
     start: String,
     text: String,
   ) {
-    assertFalse(text == good && !isLocked(), "The text has to differ from the good one")
+    assertNotEquals(good, text)
+    assertProblem(start, text)
+  }
+
+  /** [start] ends where a word ends, so that `memos` is not taken for `memos.url`. */
+  private fun assertProblem(
+    start: String,
+    text: String,
+  ) {
     val message = assertFailsWith<SettingsProblem>(text) { read(text) }.message.orEmpty()
     assertContains(message, Regex("^${Regex.escape(start)}(?![.\\[\\w])"), text)
     listOf("secret", PHONE, BOT, "$folder", "memos_pat_river").forEach { assertFalse(it in message.lowercase(), message) }
-  }
-
-  private fun isLocked(): Boolean {
-    val isFolderOpen = oldTexts.toFile().let { it.canRead() && it.canWrite() && it.canExecute() }
-    return !isFolderOpen || tokenFile.toFile().readText() != "memos_pat_river\n"
   }
 }

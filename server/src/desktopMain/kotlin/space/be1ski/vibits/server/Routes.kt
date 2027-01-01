@@ -25,7 +25,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import space.be1ski.vibits.contract.ApiError
 import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.CommandAnswer
@@ -57,7 +56,7 @@ internal fun Application.door(
   clients: Clients,
   clock: Clock,
   log: (String) -> Unit,
-  carryOut: suspend (key: String, command: Command) -> CommandAnswer,
+  carryOut: suspend (keyName: String, command: Command) -> CommandAnswer,
   read: suspend (Read) -> ReadAnswer,
 ) {
   suspend fun answer(
@@ -65,13 +64,16 @@ internal fun Application.door(
     line: RequestLine,
   ): String {
     val request = call.request
-    val key = clients.nameOfKey(request) ?: throw Refusal(ApiError.Unauthorized("Unknown key"))
-    line.key = key
+    val keyName = clients.nameOfKey(request) ?: throw Refusal(ApiError.Unauthorized("Unknown key"))
+    line.keyName = keyName
     val path = request.path()
     val answer =
       when {
-        request.httpMethod == HttpMethod.Post && path == COMMANDS_PATH ->
-          Json.encodeAnswer(carryOut(key, commandOf(call.receive(), line).also { parameters(request.queryString()) }))
+        request.httpMethod == HttpMethod.Post && path == COMMANDS_PATH -> {
+          val command = commandOf(call.receive(), line)
+          parameters(request.queryString(), names = emptySet())
+          Json.encodeAnswer(carryOut(keyName, command))
+        }
         request.httpMethod == HttpMethod.Get -> readOf(path, request.queryString())?.let { Json.encodeAnswer(read(it)) }
         else -> null
       }
@@ -123,13 +125,7 @@ private fun refused(
   remark: String?,
 ): Reply {
   val body = Json.encodeToJsonElement(ErrorAnswer(error)).jsonObject
-  val code =
-    body
-      .getValue("error")
-      .jsonObject
-      .getValue("code")
-      .jsonPrimitive.content
-  return Reply(HttpStatusCode.fromValue(error.status), body.toString(), code, remark)
+  return Reply(HttpStatusCode.fromValue(error.status), body.toString(), body.getValue("error").text("code"), remark)
 }
 
 private suspend fun ApplicationCall.send(reply: Reply) {
@@ -143,9 +139,10 @@ private suspend fun ApplicationCall.send(reply: Reply) {
 
 private fun Clients.nameOfKey(request: ApplicationRequest): String? {
   val authorization = request.headers[HttpHeaders.Authorization]?.takeIf { it.startsWith(BEARER) } ?: return null
-  val key = authorization.removePrefix(BEARER).encodeToByteArray()
-  return keys[MessageDigest.getInstance("SHA-256").digest(key).toHexString()]
+  return keys[sha256(authorization.removePrefix(BEARER))]
 }
+
+internal fun sha256(text: String): String = MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray()).toHexString()
 
 /** The messages of the library quote the body. They go back to who sent it and nowhere else. */
 private fun commandOf(
@@ -171,21 +168,17 @@ private fun checkValues(element: JsonElement) {
   when (element) {
     is JsonObject ->
       element.forEach { (name, value) ->
-        checkWhole(name)
+        checkValues(JsonPrimitive(name))
         checkValues(value)
       }
     is JsonArray -> element.forEach(::checkValues)
     is JsonPrimitive ->
       if (element.isString) {
-        checkWhole(element.content)
+        if (!isWhole(element.content)) invalid("A string or a name has half a character in it")
       } else if (element.content !in BARE_WORDS) {
         invalid("Only true, false and null stand without quotes")
       }
   }
-}
-
-private fun checkWhole(text: String) {
-  if (!isWhole(text)) invalid("A string or a name has half a character in it")
 }
 
 /** False for half a character, which would be stored as another one. */

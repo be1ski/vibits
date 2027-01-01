@@ -8,9 +8,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import space.be1ski.vibits.contract.ApiError
 import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.DeletedAnswer
@@ -18,11 +17,14 @@ import space.be1ski.vibits.contract.Moment
 import space.be1ski.vibits.contract.PutThought
 import space.be1ski.vibits.contract.Thoughts
 import java.nio.file.Path
+import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectory
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteExisting
+import kotlin.io.path.deleteRecursively
 import kotlin.io.path.exists
 import kotlin.io.path.readLines
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -31,15 +33,19 @@ import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.asClock
 
 private const val COMMAND = "e81b5f0c-2a47-4c6d-b3f9-5d0e7a9c1b33"
 private val CLOCK = clockAt("2027-01-05T17:21:03Z")
 
 /** The writing rule with steps of its own: a command adds its text as a word to every record that does not have it. */
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalPathApi::class)
 class CommandsTest {
   private val folder: Path = createTempDirectory("old-texts")
   private val file: Path = folder.resolve("2027-01.jsonl")
+
+  @AfterTest
+  fun cleanUp() = folder.deleteRecursively()
 
   private fun stepsOf(command: Command): CommandSteps {
     val word = assertIs<PutThought>(command).text
@@ -119,13 +125,7 @@ class CommandsTest {
       memos.disturb = { call ->
         if (call.isWrite && kept == null) {
           kept =
-            file.readLines().filter { it.isNotEmpty() }.map {
-              Json
-                .parseToJsonElement(it)
-                .jsonObject["memo"]
-                ?.jsonPrimitive
-                ?.content
-            }
+            file.readLines().filter { it.isNotEmpty() }.map { Json.parseToJsonElement(it).text("memo") }
         }
         call.answer()
       }
@@ -266,11 +266,7 @@ class CommandsTest {
     runTest {
       val memos = memos("a")
       val times = mutableListOf<Instant>()
-      var now = CLOCK.now()
-      val clock =
-        object : kotlin.time.Clock {
-          override fun now() = now
-        }
+      val clock = testTimeSource.asClock(CLOCK.now())
       val commands =
         Commands(memos.client(), OldTexts(folder, clock), "elapsed", clock) { command, time ->
           times += time
@@ -278,7 +274,6 @@ class CommandsTest {
         }
       memos.disturb = {
         delay(1.seconds)
-        now += 1.seconds
         it.answer()
       }
 

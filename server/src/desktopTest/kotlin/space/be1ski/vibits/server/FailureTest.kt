@@ -337,7 +337,7 @@ class FailureTest {
   @Test
   fun `when an id only looks like that of a thought then it reaches no record`() {
     val memos = FakeMemos(listOf(STORED))
-    val command = JsonObject(deletion.command + ("thought" to JsonPrimitive("$THOUGHT?x")))
+    val command = deletion.command.with("thought", JsonPrimitive("$THOUGHT?x"))
     serve(memos, CLOCK) { assertDone(changed = false, send(command)) }
     assertEquals(listOf(STORED), memos.records)
   }

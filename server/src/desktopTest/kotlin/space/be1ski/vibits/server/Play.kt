@@ -19,11 +19,9 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import space.be1ski.vibits.contract.ApiError
 import java.io.File
 import java.nio.file.Path
-import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
@@ -91,8 +89,7 @@ internal fun serve(
 ) {
   val oldTexts = createTempDirectory("old-texts")
   val log = CopyOnWriteArrayList<String>()
-  val digest = MessageDigest.getInstance("SHA-256").digest(KEY.encodeToByteArray()).toHexString()
-  val settings = Settings(1, oldTexts, "http://memos:5230", TOKEN, elapsedSettings, Clients(mapOf(digest to "phone"), emptyList()))
+  val settings = Settings(1, oldTexts, "http://memos:5230", TOKEN, elapsedSettings, Clients(mapOf(sha256(KEY) to "phone"), emptyList()))
   try {
     testApplication {
       application { serve(settings, memos.engine, "1.0.0", clock) { log += it } }
@@ -112,11 +109,7 @@ internal fun play(name: String) {
   val file = Json.decodeFromString<RecordsFile>(File("records/$name.json").readText())
   val clock = clockAt(file.now.toString())
   val memos = FakeMemos(file.before, clock = clock)
-  val isAboutThoughts =
-    example.command
-      ?.get("type")
-      ?.jsonPrimitive
-      ?.content in listOf("put_thought", "delete_thought")
+  val isAboutThoughts = example.command?.text("type") in listOf("put_thought", "delete_thought")
   val around = if (isAboutThoughts) "/api/v1/thoughts" else "/api/v1/habits/daily"
 
   serve(memos, clock) {
@@ -132,7 +125,7 @@ internal fun play(name: String) {
   }
 }
 
-/** [actual] may have more fields than the file, as fields are added to the contract. The text of a message is free. */
+/** [actual] may have more fields than the file, as fields are added to the contract. Of `meta` and of a message the value is free. */
 internal fun assertHolds(
   expected: JsonElement,
   actual: JsonElement,
@@ -143,9 +136,7 @@ internal fun assertHolds(
       assertIs<JsonObject>(actual, where)
       expected.forEach { (key, value) ->
         val found = assertNotNull(actual[key], "$where.$key")
-        if (key ==
-          "message"
-        ) {
+        if (key == "message" || where == META) {
           assertSameType(assertIs<JsonPrimitive>(value), found, "$where.$key")
         } else {
           assertHolds(value, found, "$where.$key")
@@ -157,11 +148,10 @@ internal fun assertHolds(
       assertEquals(expected.size, actual.size, "$where $actual")
       expected.zip(actual).forEachIndexed { index, (one, other) -> assertHolds(one, other, "$where[$index]") }
     }
-    is JsonPrimitive -> if (where.startsWith("$META.")) assertSameType(expected, actual, where) else assertEquals(expected, actual, where)
+    is JsonPrimitive -> assertEquals(expected, actual, where)
   }
 }
 
-/** Of `meta` and of a message the value is free. */
 private fun assertSameType(
   expected: JsonPrimitive,
   actual: JsonElement,

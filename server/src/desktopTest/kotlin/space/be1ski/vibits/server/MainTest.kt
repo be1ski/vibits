@@ -5,8 +5,11 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse.BodyHandlers
+import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createTempDirectory
+import kotlin.io.path.deleteRecursively
 import kotlin.io.path.writeText
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -14,12 +17,17 @@ import kotlin.test.assertTrue
 /** printf %s key-of-the-laptop | openssl dgst -sha256 */
 private const val DIGEST = "fae56b99fa8fbe08e891863f9a2115a5d8e3156124191fe65bccaa6a49cd2a71"
 
+@OptIn(ExperimentalPathApi::class)
 class MainTest {
+  private val folder = createTempDirectory("server")
+
+  @AfterTest
+  fun cleanUp() = folder.deleteRecursively()
+
   private fun freePort() = ServerSocket(0).use { it.localPort }
 
   @Test
   fun `when the server starts from its settings while Memos is down then it asks for a key and tells that`() {
-    val folder = createTempDirectory("server")
     val token = folder.resolve("memos-token").apply { writeText("$TOKEN\n") }
     val port = freePort()
     val settings = folder.resolve("config.json")

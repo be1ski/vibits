@@ -32,9 +32,6 @@ internal data class StoredRecord(
 internal fun StoredRecord.toRecord() =
   Record(id, content, requireNotNull(createTime).instant, isOwn, isComment, isArchived, isPinned, isPrivate, hiddenContent)
 
-internal fun Record.toStored() =
-  StoredRecord(id, content, Moment(createTime), isOwn, isComment, isArchived, isPinned, isPrivate, hiddenContent)
-
 /** An ordinary memo of the owner, as [StoredRecord] has it by default. */
 internal fun record(
   id: String,
