@@ -18,8 +18,6 @@ import space.be1ski.vibits.feature.mode.data.platform.KEY_APP_MODE
 import space.be1ski.vibits.feature.mode.data.platform.readModeChoiceId
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 
 private const val TAG = "LiveTab"
 
@@ -41,17 +39,13 @@ private var savedDrafts: String?
 
 private fun ownerOfDrafts() = "${readModeChoiceId()}\n"
 
-/** The same for the whole life of the page. */
-@OptIn(ExperimentalUuidApi::class)
-private val pageId = Uuid.random().toString()
-
 /**
  * Lets only one tab work at a time: all tabs share `localStorage`, but each has its own list and account in memory. The
  * tab that works holds a lock of the browser, and gives it back once everything it had begun is over.
  *
  * A page looks once it is visible whether the lock is free, and then calls [start]. Otherwise it calls [showTaken] with
- * the action of the button: that writes the ID of the page into the storage, which tells the working tab to stop, and
- * waits for the lock. [stop] returns when the work of the page is over.
+ * the action of the button: that writes a new ID into the storage, which tells the working tab to stop, and waits for the
+ * lock. [stop] returns when the work of the page is over.
  *
  * A stopped page keeps its last picture until the user comes to it, and then reloads. Only the user causes a reload, so
  * two tabs cannot reload each other for ever.
@@ -82,13 +76,16 @@ private class LiveTab(
 ) {
   private val scope = MainScope()
   private var hasLooked = false
-  private var isAskingOrWorking = false
+  private var isAsking = false
+
+  /** The ID that the storage must still have when the page gets the lock, and while it works. */
+  private var liveId: String? = null
   private var work: LiveWork? = null
 
   fun lookIfVisible() {
     if (!hasLooked && isPageVisible()) {
       hasLooked = true
-      launchNow { if (!startWithLock(readLiveTabId(), waits = false)) showTaken(::useHere) }
+      launchNow { if (!startIfFree()) showTaken(::useHere) }
     }
   }
 
@@ -104,40 +101,43 @@ private class LiveTab(
   }
 
   private fun useHere() {
+    if (work != null) return
     // Before anything that takes time: of several pages the one pressed last has to be the one in the storage
-    val isStored = writeLiveTabId(pageId)
+    val newId = writeNewLiveTabId()
+    if (newId != null) liveId = newId
     // One request is enough for a page
-    if (isAskingOrWorking) return
-    isAskingOrWorking = true
+    if (isAsking) return
+    isAsking = true
     launchNow {
       // Without room for the ID the working tab does not hear of this one, and waiting for it could last for ever
-      isAskingOrWorking = if (isStored) startWithLock(pageId, waits = true) else startWithLock(readLiveTabId(), waits = false)
+      if (newId != null) startWithLock(waits = true) else startIfFree()
+      isAsking = false
     }
   }
 
-  /**
-   * Returns false if the lock is taken, or if the storage has another ID than [storedId] once the page has the lock: then
-   * the user has pressed the button in another tab since, and that one waits for it.
-   */
-  private suspend fun startWithLock(
-    storedId: String?,
-    waits: Boolean,
-  ): Boolean {
-    val giveBack = locks.take(waits) ?: return false
-    val isStillLive = readLiveTabId() == storedId
-    if (isStillLive) startWork(storedId, giveBack) else giveBack()
-    return isStillLive
+  private suspend fun startIfFree(): Boolean {
+    liveId = readLiveTabId()
+    return startWithLock(waits = false)
   }
 
-  private fun startWork(
-    storedId: String?,
-    giveBack: () -> Unit,
-  ) {
+  /**
+   * Returns false if the lock is taken, or if the storage has another ID than [liveId] once the page has the lock: then
+   * the user has pressed the button in another tab since, and that one waits for it.
+   */
+  private suspend fun startWithLock(waits: Boolean): Boolean {
+    val giveBack = locks.take(waits) ?: return false
+    val isLive = readLiveTabId() == liveId
+    if (isLive) startWork(giveBack) else giveBack()
+    return isLive
+  }
+
+  private fun startWork(giveBack: () -> Unit) {
     val drafts = savedDrafts
     savedDrafts = null
 
-    // What the storage holds counts, also when it has no room for the ID
-    val liveId = if (storedId == pageId || writeLiveTabId(pageId)) pageId else storedId
+    // Only a press changes an ID, or a start could overwrite a press of the same moment. But the first ID has to be there
+    // before the storage is full: then it has no room for a new one, and can still replace one
+    if (liveId == null) liveId = writeNewLiveTabId()
     work =
       LiveWork(liveId) {
         launchNow {
