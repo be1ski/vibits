@@ -1,0 +1,23 @@
+{
+  "command": {
+    "type": "put_thought",
+    "id": "0a4c6e82-1b3d-4f5a-97c8-d9e0f1a2b3c4",
+    "thought": "5f1d3b7a-2c4e-4a6b-8d9f-0c1e2a3b4d5f",
+    "text": "#habits/daily 2027-01-05",
+    "writtenAt": "2027-01-05T17:20:00Z",
+    "base": null
+  },
+  "status": 422,
+  "answer": {
+    "error": {
+      "code": "reserved_text",
+      "message": "The text would be read as the marks of a day"
+    }
+  },
+  "before": {
+    "thoughts": []
+  },
+  "after": {
+    "thoughts": []
+  }
+}

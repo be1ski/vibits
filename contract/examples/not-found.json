@@ -1,0 +1,9 @@
+{
+  "status": 404,
+  "answer": {
+    "error": {
+      "code": "not_found",
+      "message": "No such path"
+    }
+  }
+}

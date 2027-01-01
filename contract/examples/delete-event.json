@@ -1,0 +1,15 @@
+{
+  "command": {
+    "type": "delete_event",
+    "id": "58b2e7a4-0c9d-4f16-a3e8-d4c7f9b05177",
+    "habit": "haircut",
+    "at": "2027-01-04T12:00:00Z",
+    "base": {
+      "note": "short"
+    }
+  },
+  "status": 200,
+  "answer": {
+    "changed": true
+  }
+}

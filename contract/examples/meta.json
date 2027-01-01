@@ -1,0 +1,11 @@
+{
+  "read": "/api/v1/meta",
+  "status": 200,
+  "answer": {
+    "api": 1,
+    "server": "1.0.0",
+    "storage": "ok",
+    "account": "9f2c41d07ab35e68",
+    "memos": "26.11.3"
+  }
+}

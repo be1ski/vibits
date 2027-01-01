@@ -27,6 +27,12 @@ ignore:
   - "**/*Effect.kt"
   - "**/*Features.kt"
   - "**/*State.kt"
+  # Types of the contract: nearly all generated code of kotlinx.serialization, proved by the files of contract/examples
+  - "contract/**/Answers.kt"
+  - "contract/**/Commands.kt"
+  - "contract/**/Errors.kt"
+  - "contract/**/Reads.kt"
+  - "contract/**/Things.kt"
 
 comment:
   layout: "reach, diff, flags, files"
