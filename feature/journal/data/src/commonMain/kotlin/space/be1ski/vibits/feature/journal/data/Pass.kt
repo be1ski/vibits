@@ -18,7 +18,7 @@ internal class Pass(
 ) {
   /** Gives the state it ends with. */
   suspend fun run(): SyncState {
-    val answer = api.meta(connection)
+    val answer = ask { meta(it) }
     val end = if (answer is Answer.Done) shown.change { check(answer.value) } else answer.failure()
     return end ?: send() ?: read()
   }
@@ -40,7 +40,7 @@ internal class Pass(
   private suspend fun send(): SyncState? {
     while (true) {
       val command = shown.change { nextToSend() }?.command ?: return null
-      val answer = api.send(connection, command)
+      val answer = ask { send(it, command) }
       val isKept =
         when (answer) {
           is Answer.Done -> shown.change { take(command, answer.value) }
@@ -53,14 +53,18 @@ internal class Pass(
 
   private suspend fun read(): SyncState {
     val habits =
-      api.dailyHabits(connection).kept { answer ->
-        val wasFree = nextToSend() != null
-        keep(answer).also { if (!wasFree && nextToSend() != null) onFreed() }
+      ask { dailyHabits(it) }.kept { answer ->
+        val before = sendable()
+        keep(answer).also { if (!before.containsAll(sendable())) onFreed() }
       }
     if (habits == SyncState.Key) return habits
-    val thoughts = api.thoughts(connection).kept { keep(it) }
+    val thoughts = ask { thoughts(it) }.kept { keep(it) }
     return thoughts ?: habits ?: SyncState.Idle
   }
+
+  /** A request that gives no answer of its own has the class "later". */
+  private suspend fun <T> ask(request: suspend VibitsApi.(Credentials) -> Answer<T>): Answer<T> =
+    runApart { api.request(connection) } ?: Answer.Later(isHttpRefused = false)
 
   /** Null when the document of the read holds its answer now. */
   private suspend fun <T> Answer<T>.kept(keep: suspend DeviceCopy.(T) -> Boolean): SyncState? =

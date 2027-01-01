@@ -9,6 +9,8 @@ import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.CommandAnswer
 import space.be1ski.vibits.contract.DailyHabits
 import space.be1ski.vibits.contract.DayAnswer
+import space.be1ski.vibits.contract.DeleteHabitList
+import space.be1ski.vibits.contract.DeleteThought
 import space.be1ski.vibits.contract.DeletedAnswer
 import space.be1ski.vibits.contract.HabitListAnswer
 import space.be1ski.vibits.contract.Meta
@@ -16,7 +18,6 @@ import space.be1ski.vibits.contract.PutHabitList
 import space.be1ski.vibits.contract.PutThought
 import space.be1ski.vibits.contract.SetMarks
 import space.be1ski.vibits.contract.ThoughtAnswer
-import space.be1ski.vibits.contract.ThoughtCommand
 import space.be1ski.vibits.contract.Thoughts
 import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.journal.domain.conflicts
@@ -33,6 +34,9 @@ internal class PlayedServer(
 ) {
   /** Every command that arrived, repeats too. */
   val commands = mutableListOf<Command>()
+
+  /** Those that were carried out. */
+  val done = mutableSetOf<Command>()
   var meta = goodMeta
   val api =
     FakeVibitsApi().also {
@@ -48,24 +52,36 @@ internal class PlayedServer(
   fun carryOut(command: Command): Answer<CommandAnswer> {
     commands += command
     if (conflicts(journal, command)) return Answer.Held(conflict(standing(command)))
+    val before = journal
     journal = effect(journal, command)
-    return Answer.Done(answer(command))
+    done += command
+    return Answer.Done(answer(command, isChanged = journal != before))
   }
 
-  private fun answer(command: Command): CommandAnswer =
+  private fun answer(
+    command: Command,
+    isChanged: Boolean,
+  ): CommandAnswer =
     when (command) {
-      is SetMarks -> DayAnswer(changed = true, journal.days.find { it.date == command.date })
-      is PutHabitList -> HabitListAnswer(changed = true, journal.lists.find { it.id == command.list } ?: journal.lists.last())
-      is PutThought -> ThoughtAnswer(changed = true, journal.thoughts.first { it.id == command.thought })
-      else -> DeletedAnswer(changed = true)
+      is SetMarks -> DayAnswer(isChanged, journal.days.find { it.date == command.date })
+      is PutHabitList -> HabitListAnswer(isChanged, journal.lists.find { it.id == command.list } ?: journal.lists.last())
+      is PutThought -> ThoughtAnswer(isChanged, journal.thoughts.first { it.id == command.thought })
+      else -> DeletedAnswer(isChanged)
     }
 
+  /** The thing the command is about. For a new list that is the newest one, as long as its own is not there. */
   private fun standing(command: Command): JsonElement =
-    if (command is ThoughtCommand) {
-      Json.encodeToJsonElement(journal.thoughts.find { command is PutThought && it.id == command.thought }?.text)
-    } else {
-      Json.encodeToJsonElement(journal.lists.lastOrNull())
+    when (command) {
+      is PutThought -> Json.encodeToJsonElement(textOf(command.thought))
+      is DeleteThought -> Json.encodeToJsonElement(textOf(command.thought))
+      is PutHabitList -> Json.encodeToJsonElement(listWith(command.list) ?: journal.lists.lastOrNull().takeIf { command.since != null })
+      is DeleteHabitList -> Json.encodeToJsonElement(listWith(command.list))
+      else -> error("$command has no conflict")
     }
+
+  private fun textOf(thought: String) = journal.thoughts.find { it.id == thought }?.text
+
+  private fun listWith(id: String) = journal.lists.find { it.id == id }
 }
 
 internal fun conflict(now: JsonElement): JsonObject =

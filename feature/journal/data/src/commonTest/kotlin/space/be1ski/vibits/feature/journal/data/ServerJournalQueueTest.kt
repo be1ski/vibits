@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.journal.data
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -160,6 +161,10 @@ class ServerJournalQueueTest {
       second.cancel()
       disk.complete(Unit)
       second.join()
+      launch {
+        cancel()
+        device.send(newThought("three", "Three"))
+      }
       runCurrent()
 
       assertEquals(listOf("one"), device.view.unsent.map { it.command.id })

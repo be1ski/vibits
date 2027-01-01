@@ -1,6 +1,8 @@
 package space.be1ski.vibits.feature.journal.data
 
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +31,7 @@ internal class ShownCopy(
   /** From reading the present state to publishing the view nothing else comes in between, and once begun it is not cancelled. */
   suspend fun <T> change(block: suspend DeviceCopy.() -> T): T =
     lock.withLock {
+      currentCoroutineContext().ensureActive()
       withContext(NonCancellable) {
         copy.block().also {
           shown.value = JournalView(copy.journal, copy.account, copy.unsent, state, copy.isLoaded, meta, passEndedAt)

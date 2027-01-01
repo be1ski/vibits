@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.journal.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -11,6 +12,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.contract.Command
+import space.be1ski.vibits.feature.journal.domain.JournalView
 import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.effect
 import space.be1ski.vibits.feature.journal.domain.emptyJournal
@@ -28,16 +30,27 @@ import kotlin.time.Duration.Companion.seconds
 class ServerJournalCrashTest {
   private var failures = 0
 
+  /** How many restarts met the data of another account with a copy that was not dropped. */
+  private var refusals = 0
+
   @Test
   fun `when the app dies at any of 102 points then one pass brings it to what the server has and nothing is lost`() =
     runTest {
       assertEquals(102, stories.sumOf { story -> deathsOf(story) })
+      assertEquals(5, refusals, "before and after the two deletions of the cache, and before that of the queue")
     }
 
   @Test
   fun `when any write or deletion fails once then the app says so and goes on to what the server has`() =
     runTest {
-      assertEquals(51, stories.sumOf { story -> failuresOf(story) })
+      assertEquals(51, stories.sumOf { story -> failuresOf(story) { error("The disk does not answer") } })
+      assertEquals(3, refusals, "each of the three deletions")
+    }
+
+  @Test
+  fun `when any write or deletion is cancelled on its own then that is a failure like any other`() =
+    runTest {
+      assertEquals(51, stories.sumOf { story -> failuresOf(story) { throw CancellationException("Too slow") } })
     }
 
   private suspend fun TestScope.deathsOf(story: Story): Int {
@@ -52,20 +65,26 @@ class ServerJournalCrashTest {
     return points
   }
 
-  private suspend fun TestScope.failuresOf(story: Story): Int {
+  private suspend fun TestScope.failuresOf(
+    story: Story,
+    fail: () -> Nothing,
+  ): Int {
     val changes = FakeDocuments(story.texts(this)).also { tell(story, it, story.server()) }.changes
     for (failing in 1..changes) {
-      val server = story.server()
-      val documents = FakeDocuments(story.texts(this))
-      documents.beforeChange = { number, _ ->
-        if (number == failing) {
-          failures++
-          error("The disk does not answer")
+      for (isRestarted in listOf(true, false)) {
+        val server = story.server()
+        val documents = FakeDocuments(story.texts(this))
+        documents.beforeChange = { number, _ ->
+          if (number == failing) {
+            failures++
+            fail()
+          }
         }
-      }
-      val person = tell(story, documents, server)
+        val name = "${story.name}, $failing of $changes fails"
+        val person = tell(story, documents, server) { if (!isRestarted) goOn(name) }
 
-      checkAfterwards("${story.name}, $failing of $changes fails", person, server, documents)
+        if (isRestarted) checkAfterwards(name, person, server, documents)
+      }
     }
     return changes
   }
@@ -75,11 +94,16 @@ class ServerJournalCrashTest {
     story: Story,
     documents: Documents,
     server: PlayedServer,
+    afterwards: suspend Person.() -> Unit = {},
   ): Person {
     val life = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
     val person = Person(TestDevice(this, server.api, documents, life), server, documents, this)
     failures = 0
-    val told = life.async { story.happens(person) }
+    val told =
+      life.async {
+        story.happens(person)
+        person.afterwards()
+      }
     delay(1.seconds)
     if (documents is FakeDocuments || told.isCompleted) told.await()
     life.cancel()
@@ -96,31 +120,23 @@ class ServerJournalCrashTest {
     val stored = TestDevice(this, FakeVibitsApi(), documents).also { it.journal.synchronize() }.view
     if (stored.owner == null) assertEquals(emptyJournal, stored.journal, "$name, a cache of nobody")
     val asked = server.asked.size
-    val commands = server.commands.size
     val view = TestDevice(this, server.api, documents).also { it.journal.synchronize() }.view
 
-    if (stored.owner == null || stored.owner == server.meta.account) {
-      assertEquals(SyncState.Idle, view.state, name)
-      assertTrue(view.loaded, name)
-      assertNull(view.unsent.nextToSend(server.journal.lists), "$name, still to send")
-      assertEquals(view.unsent.fold(server.journal) { journal, entry -> effect(journal, entry.command) }, view.journal, name)
-      val found = server.commands.map { it.id } + view.unsent.map { it.command.id }
-      assertEquals(emptySet(), person.changes - found.toSet(), "$name, lost")
-    } else {
+    if (isOfAnother(server, documents)) {
+      refusals++
       assertEquals(SyncState.OtherData, view.state, name)
       assertEquals(listOf("meta"), server.asked.drop(asked), name)
-      assertEquals(commands, server.commands.size, name)
-      assertEquals(stored.unsent, view.unsent, name)
+      assertEquals(listOf(unsentBefore), view.unsent.map { it.command }, name)
+    } else {
+      person.checkAll(name, view)
     }
-    assertEquals(
-      server.commands
-        .map { it.id }
-        .toSet()
-        .size,
-      server.commands.toSet().size,
-      "$name, one id with two contents",
-    )
   }
+
+  /** What lies on the disk says it, and not the journal that is tested. */
+  private fun isOfAnother(
+    server: PlayedServer,
+    documents: FakeDocuments,
+  ) = server.meta.account != ACCOUNT && ACCOUNT in documents.texts[DocumentName.QUEUE].orEmpty()
 
   /** What a person does, and what they have to see when a write fails. */
   private inner class Person(
@@ -129,8 +145,37 @@ class ServerJournalCrashTest {
     private val documents: Documents,
     private val test: TestScope,
   ) {
-    /** The ids of the changes that were accepted and not given up. */
-    val changes = mutableSetOf<String>()
+    /** All that was ever sent, and by their ids those that were accepted and not given up. */
+    private val made = mutableSetOf<Command>(unsentBefore)
+    private val changes = mutableMapOf<String, Command>()
+
+    /** The two of a replacement that has not answered yet: one of them has to be there. */
+    private var replacing = emptySet<Command>()
+
+    /** Everything that can be sent is, nothing that was accepted is lost, and nothing else has come about. */
+    fun checkAll(
+      name: String,
+      view: JournalView,
+    ) {
+      assertEquals(SyncState.Idle, view.state, name)
+      assertTrue(view.loaded, name)
+      assertNull(view.unsent.nextToSend(server.journal.lists), "$name, still to send")
+      assertEquals(view.unsent.fold(server.journal) { journal, entry -> effect(journal, entry.command) }, view.journal, name)
+      val unsent = view.unsent.map { it.command }
+      assertEquals(emptySet(), changes.values.toSet() - server.done - unsent.toSet(), "$name, lost")
+      assertTrue(replacing.isEmpty() || replacing.any { it in server.done || it in unsent }, "$name, both lost")
+      assertEquals(emptySet(), server.commands.toSet() + unsent - made, "$name, never made so")
+    }
+
+    /** The same app after the failure, with no restart. */
+    suspend fun goOn(name: String) {
+      synchronize()
+      if (server.meta.account != ACCOUNT && device.view.state == SyncState.OtherData) {
+        dropCopy()
+        synchronize()
+      }
+      checkAll(name, device.view)
+    }
 
     /** The app starts and shows what it holds, while there is no connection yet. */
     suspend fun startWithoutConnection() {
@@ -140,12 +185,18 @@ class ServerJournalCrashTest {
       server.api.onMeta = onMeta
     }
 
-    suspend fun send(command: Command) = changes(command.id) { device.send(command) }
+    suspend fun send(command: Command) = change(command) { device.send(command) }
 
     suspend fun replace(
       id: String,
       command: Command,
-    ) = changes(command.id) { device.journal.replace(id, command).also { if (it) changes -= id } }
+    ) {
+      val old = changes.remove(id)
+      replacing = setOfNotNull(old, command)
+      change(command) { device.journal.replace(id, command) }
+      replacing = emptySet()
+      if (old != null && command.id !in changes) changes[id] = old
+    }
 
     suspend fun sendAgain(id: String) {
       device.journal.sendAgain(id)
@@ -182,14 +233,15 @@ class ServerJournalCrashTest {
       assertEquals(restarted, view.copy(state = restarted.state, meta = restarted.meta, passEndedAt = restarted.passEndedAt))
     }
 
-    private suspend fun changes(
-      id: String,
-      change: suspend () -> Boolean,
+    private suspend fun change(
+      command: Command,
+      happen: suspend () -> Boolean,
     ) {
+      made += command
       val before = device.view
-      val isKept = change()
-      if (isKept) changes += id else assertEquals(before, device.view, "a change that was not written")
-      assertTrue(isKept || failures > 0, "$id is refused")
+      val isKept = happen()
+      if (isKept) changes[command.id] = command else assertEquals(before, device.view, "a change that was not written")
+      assertTrue(isKept || failures > 0, "${command.id} is refused")
       waitForPass()
       checkView()
     }
@@ -282,7 +334,7 @@ class ServerJournalCrashTest {
   private suspend fun withUnsent(test: TestScope): MutableMap<DocumentName, String> {
     val documents = FakeDocuments(synchronized(test))
     val device = TestDevice(test, FakeVibitsApi(), documents).also { it.journal.synchronize() }
-    device.send(newThought("unsent", "Unsent"))
+    device.send(unsentBefore)
     return documents.texts
   }
 
@@ -294,6 +346,8 @@ class ServerJournalCrashTest {
   private fun ofAnotherAccount() = PlayedServer().also { it.meta = goodMeta.copy(account = "account-2") }
 
   private companion object {
+    /** Of the first account, in the story of another one. */
+    val unsentBefore = newThought("unsent", "Unsent")
     val theirRiver = river.copy(text = "The river was very high.")
   }
 }

@@ -10,6 +10,7 @@ import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.journal.domain.JournalView
 import space.be1ski.vibits.feature.journal.domain.Kept
 import space.be1ski.vibits.feature.journal.domain.OnlineJournal
+import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.Unsent
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -79,7 +80,14 @@ class ServerJournal(
   override suspend fun dropCopy(): Boolean =
     shown.change {
       passes.stop()
-      delete().also { if (it) passes.beginAnew() }
+      val isDropped = delete()
+      if (isDropped) {
+        // As before the first pass.
+        shown.state = SyncState.Running
+        shown.meta = null
+      }
+      passes.startUnasked()
+      isDropped
     }
 
   override suspend fun kept(): Kept =
@@ -88,7 +96,11 @@ class ServerJournal(
       Kept(account, unsent.size)
     }
 
-  override suspend fun endPass() = shown.change { passes.stop() }
+  override suspend fun endPass() =
+    shown.change {
+      passes.stop()
+      passes.startUnasked()
+    }
 
   private fun unsentNow(command: Command) = Unsent(command, Moment(Instant.fromEpochSeconds(clock.now().epochSeconds)), error = null)
 }

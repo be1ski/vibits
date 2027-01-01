@@ -1,12 +1,17 @@
 package space.be1ski.vibits.feature.journal.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.Habit
@@ -59,9 +64,11 @@ class ServerJournalPassTest {
       runCurrent()
       assertEquals(SyncState.Running, device.view.state)
       val others = List(2) { async { device.journal.synchronize() } }
+      delay(1.5.seconds)
+      assertEquals(listOf("meta", "dailyHabits", "thoughts", "meta"), server.asked)
+      assertEquals(List(3) { false }, (others + first).map { it.isCompleted })
 
-      first.await()
-      others.forEach { it.await() }
+      (others + first).forEach { it.await() }
 
       assertEquals(2_000, currentTime)
       assertEquals(listOf("meta", "dailyHabits", "thoughts", "meta", "dailyHabits", "thoughts"), server.asked)
@@ -193,36 +200,44 @@ class ServerJournalPassTest {
       val held = Answer.Held(strangeError)
       val cases =
         listOf<Case>(
-          Case("meta key", asksMeta, SyncState.Key) { onMeta = { Answer.Key } },
-          Case("meta later", asksMeta, SyncState.NoConnection) { onMeta = { noAnswer } },
-          Case("meta without an account", asksMeta, SyncState.NoConnection) { onMeta = { Answer.Done(goodMeta.copy(account = null)) } },
-          Case("storage", asksMeta, SyncState.Storage("busy")) { onMeta = { Answer.Done(Meta(1, "1.0.0", "busy", null, null)) } },
-          Case("command key", sends, SyncState.Key) { onSend = { Answer.Key } },
-          Case("command later", sends, SyncState.NoConnection) { onSend = { noAnswer } },
-          Case("command held", readsAll, SyncState.Idle) { onSend = { held } },
-          Case("command done", readsAll, SyncState.Idle) {},
-          Case("first read key", readsHabits, SyncState.Key) { onDailyHabits = { Answer.Key } },
-          Case("first read later", readsAll, SyncState.NoConnection) { onDailyHabits = { noAnswer } },
-          Case("first read held", readsAll, SyncState.NoConnection) { onDailyHabits = { held } },
-          Case("second read key", readsAll, SyncState.Key) { onThoughts = { Answer.Key } },
-          Case("second read later", readsAll, SyncState.NoConnection) { onThoughts = { noAnswer } },
-          Case("first read later and second key", readsAll, SyncState.Key) {
+          Case("meta key", left = 2, asksMeta, SyncState.Key) { onMeta = { Answer.Key } },
+          Case("meta later", left = 2, asksMeta, SyncState.NoConnection) { onMeta = { noAnswer } },
+          Case("meta without an account", left = 2, asksMeta, SyncState.NoConnection) {
+            onMeta =
+              { Answer.Done(goodMeta.copy(account = null)) }
+          },
+          Case("storage", left = 2, asksMeta, SyncState.Storage("busy")) { onMeta = { Answer.Done(Meta(1, "1.0.0", "busy", null, null)) } },
+          Case("command key", left = 2, sends, SyncState.Key) { onSend = { Answer.Key } },
+          Case("command later", left = 2, sends, SyncState.NoConnection) { onSend = { noAnswer } },
+          Case("command held", left = 2, readsAll, SyncState.Idle, error = strangeError) { onSend = { held } },
+          Case("command done", left = 0, readsAll, SyncState.Idle) {},
+          Case("first read key", left = 0, readsHabits, SyncState.Key) { onDailyHabits = { Answer.Key } },
+          Case("first read later", left = 0, readsAll, SyncState.NoConnection) { onDailyHabits = { noAnswer } },
+          Case("first read held", left = 0, readsAll, SyncState.NoConnection) { onDailyHabits = { held } },
+          Case("second read key", left = 0, readsAll, SyncState.Key) { onThoughts = { Answer.Key } },
+          Case("second read later", left = 0, readsAll, SyncState.NoConnection) { onThoughts = { noAnswer } },
+          Case("first read later and second key", left = 0, readsAll, SyncState.Key) {
             onDailyHabits = { noAnswer }
             onThoughts = { Answer.Key }
           },
         )
       cases.forEach { case ->
         val played = PlayedServer(firstJournal)
-        val device = TestDevice(this, played.api).also { it.journal.synchronize() }
+        val stored = FakeDocuments()
+        val device = TestDevice(this, played.api, stored).also { it.journal.synchronize() }
         device.send(newThought("one", "One"))
         device.send(newThought("two", "Two"))
         val asked = played.asked.size
+        val unsent = device.view.unsent
         played.api.apply(case.happen)
 
         device.journal.synchronize()
 
         assertEquals(case.asked, played.asked.drop(asked), case.name)
         assertEquals(case.state, device.view.state, case.name)
+        assertEquals(unsent.takeLast(case.left).map { it.copy(error = case.error) }, device.view.unsent, case.name)
+        val restarted = TestDevice(this, FakeVibitsApi(), stored).also { it.journal.synchronize() }
+        assertEquals(device.view.unsent, restarted.view.unsent, "${case.name}, after a restart")
       }
     }
 
@@ -262,6 +277,102 @@ class ServerJournalPassTest {
 
       assertEquals(listOf("meta", "dailyHabits", "thoughts", "meta", "mark", "dailyHabits", "thoughts"), server.asked.drop(asked))
       assertEquals(listOf("list"), device.view.unsent.map { it.command.id })
+    }
+
+  @Test
+  fun `when the list that an entry waited for comes together with another change then the pass follows all the same`() =
+    runTest {
+      val device = synchronized()
+      device.send(newList("list", base = reading, "water"))
+      device.send(marks("mark", "water" to true))
+      server.api.onSend = { if (it.id == "list") Answer.Held(strangeError) else server.carryOut(it) }
+      device.journal.synchronize()
+      server.journal = firstJournal.copy(lists = listOf(reading, habitList("2027-01-05T06:00:00Z", "water" to "Water", "tea" to "Tea")))
+      val onDailyHabits = server.api.onDailyHabits
+      server.api.onDailyHabits = {
+        if (server.commands.isEmpty()) device.send(newThought("other", "Other"))
+        onDailyHabits()
+      }
+
+      device.journal.synchronize()
+
+      assertEquals(listOf("mark", "other"), server.commands.map { it.id })
+    }
+
+  @Test
+  fun `when an entry is made during the read that brings its list then the pass that sends it follows at once`() =
+    runTest {
+      val device = synchronized()
+      device.send(newList("list", base = reading, "water"))
+      server.api.onSend = { if (it.id == "list") Answer.Held(strangeError) else server.carryOut(it) }
+      device.journal.synchronize()
+      server.journal = firstJournal.copy(lists = listOf(reading, habitList("2027-01-05T06:00:00Z", "water" to "Water", "tea" to "Tea")))
+      val onDailyHabits = server.api.onDailyHabits
+      server.api.onDailyHabits = {
+        if (server.commands.isEmpty()) device.send(marks("mark", "water" to true))
+        onDailyHabits()
+      }
+
+      device.journal.synchronize()
+
+      assertEquals(listOf("mark"), server.commands.map { it.id })
+    }
+
+  @Test
+  fun `when a request ends with a cancellation of its own then the pass ends without a connection and the journal goes on`() =
+    runTest {
+      val closed: suspend () -> Nothing = { throw CancellationException("The client was closed") }
+      val timeout: suspend () -> Nothing = { withTimeout(1.seconds) { awaitCancellation() } }
+      for (failure in listOf(closed, timeout)) {
+        val readsAll = listOf("meta", "one", "dailyHabits", "thoughts")
+        val requests =
+          listOf<Pair<List<String>, FakeVibitsApi.() -> Unit>>(
+            readsAll.take(1) to { onMeta = { failure() } },
+            readsAll.take(2) to { onSend = { failure() } },
+            readsAll to { onDailyHabits = { failure() } },
+            readsAll to { onThoughts = { failure() } },
+          )
+        requests.forEachIndexed { index, (asks, fail) ->
+          val played = PlayedServer(firstJournal)
+          val device = TestDevice(this, played.api).also { it.journal.synchronize() }
+          device.send(newThought("one", "One"))
+          val good = PlayedServer(firstJournal)
+          val asked = played.asked.size
+          played.api.fail()
+
+          device.journal.synchronize()
+          assertEquals(asks, played.asked.drop(asked), "request $index")
+          assertEquals(SyncState.NoConnection, device.view.state, "request $index")
+          val endedAt = device.view.passEndedAt
+
+          played.api.onMeta = good.api.onMeta
+          played.api.onSend = good.api.onSend
+          played.api.onDailyHabits = good.api.onDailyHabits
+          played.api.onThoughts = good.api.onThoughts
+          delay(4.seconds)
+          assertEquals(endedAt, device.view.passEndedAt, "request $index")
+          delay(2.seconds)
+          assertEquals(SyncState.Idle, device.view.state, "request $index")
+        }
+      }
+    }
+
+  @Test
+  fun `when one more pass was asked for and the running one is cancelled by its request then it follows at once`() =
+    runTest {
+      val device = TestDevice(this, server.api, documents)
+      val onMeta = server.api.onMeta
+      server.api.onMeta = {
+        server.api.onMeta = onMeta
+        delay(1.seconds)
+        throw CancellationException("The client was closed")
+      }
+      launch { device.journal.synchronize() }
+      runCurrent()
+      launch { device.journal.synchronize() }
+      delay(2.seconds)
+
+      assertEquals(SyncState.Idle, device.view.state)
     }
 
   @Test
@@ -385,8 +496,11 @@ class ServerJournalPassTest {
 
   private class Case(
     val name: String,
+    /** How many of the two commands stay in the queue. */
+    val left: Int,
     val asked: List<String>,
     val state: SyncState,
+    val error: JsonObject? = null,
     val happen: FakeVibitsApi.() -> Unit,
   )
 }

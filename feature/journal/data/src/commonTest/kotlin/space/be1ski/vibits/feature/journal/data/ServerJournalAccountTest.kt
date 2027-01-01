@@ -1,12 +1,17 @@
 package space.be1ski.vibits.feature.journal.data
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -219,6 +224,102 @@ class ServerJournalAccountTest {
     }
 
   @Test
+  fun `when the pass of the old pair gets no answer after its end then it asks nothing more`() =
+    runTest {
+      val device = synchronized()
+      val answer = CompletableDeferred<Unit>()
+      server.api.onDailyHabits = {
+        withContext(NonCancellable) { answer.await() }
+        noAnswer
+      }
+      val pass = async { device.journal.synchronize() }
+      runCurrent()
+      val end = launch { device.journal.endPass() }
+      runCurrent()
+
+      answer.complete(Unit)
+      end.join()
+      pass.await()
+
+      assertEquals("dailyHabits", server.asked.last())
+    }
+
+  @Test
+  fun `when the app ends during a request then a late answer is not taken and nothing more is asked`() =
+    runTest {
+      val life = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
+      val device = TestDevice(this, server.api, documents, life).also { it.journal.synchronize() }
+      device.send(newThought("one", "One"))
+      device.send(newThought("two", "Two"))
+      server.api.onSend = {
+        withContext(NonCancellable) { delay(1.seconds) }
+        server.carryOut(it)
+      }
+      launch { device.journal.synchronize() }
+      runCurrent()
+      val changes = documents.changes
+
+      life.cancel()
+      delay(5.seconds)
+
+      assertEquals("one", server.asked.last())
+      assertEquals(changes, documents.changes)
+    }
+
+  @Test
+  fun `when the app ends while an answer is written then the write is finished and nothing more is asked`() =
+    runTest {
+      val life = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
+      val device = TestDevice(this, server.api, documents, life)
+      documents.beforeChange = { _, name -> if (name == DocumentName.HABITS) delay(1.seconds) }
+      launch { device.journal.synchronize() }
+      runCurrent()
+
+      life.cancel()
+      delay(5.seconds)
+
+      assertEquals(listOf("meta", "dailyHabits"), server.asked)
+      assertEquals(setOf(DocumentName.QUEUE, DocumentName.HABITS), documents.texts.keys)
+    }
+
+  @Test
+  fun `when the copy is dropped slowly then the start of the caller is still the only one`() =
+    runTest {
+      val device = synchronized()
+      documents.beforeChange = { _, _ -> delay(2.seconds) }
+      device.journal.dropCopy()
+      documents.beforeChange = { _, _ -> }
+      val asked = server.asked.size
+
+      device.journal.synchronize()
+      delay(20.seconds)
+
+      assertEquals(listOf("meta", "dailyHabits", "thoughts"), server.asked.drop(asked))
+    }
+
+  @Test
+  fun `when the copy is dropped then no start of before is left and the pauses begin anew`() =
+    runTest {
+      val starts = mutableListOf<Long>()
+      val device = synchronized()
+      server.api.onMeta = {
+        starts += currentTime / 1_000
+        noAnswer
+      }
+      repeat(2) { device.journal.synchronize() }
+      starts.clear()
+      device.send(newThought("one", "One"))
+      delay(9.seconds)
+      device.journal.dropCopy()
+      delay(3.seconds)
+      assertEquals(emptyList(), starts)
+
+      device.journal.synchronize()
+      delay(36.seconds)
+      assertEquals(listOf<Long>(12, 17, 47), starts)
+    }
+
+  @Test
   fun `when the running pass is ended then it counts as an end and the next one starts at once or after 5 seconds`() =
     runTest {
       val device = TestDevice(this, server.api, documents)
@@ -242,15 +343,22 @@ class ServerJournalAccountTest {
     }
 
   @Test
-  fun `when no pass runs then ending one changes nothing`() =
+  fun `when no pass runs then ending one changes nothing but a pass follows after 5 seconds`() =
     runTest {
       val device = synchronized()
+      server.meta = goodMeta.copy(account = "account-2")
+      device.journal.synchronize()
       val before = device.view
+      server.meta = goodMeta
       delay(1.seconds)
 
       device.journal.endPass()
-
       assertEquals(before, device.view)
+      delay(4.seconds)
+      assertEquals(before, device.view)
+
+      delay(2.seconds)
+      assertEquals(SyncState.Idle, device.view.state)
     }
 
   private fun goToOtherAccount() {

@@ -52,21 +52,21 @@ internal class Passes(
     delayed = startIn(delay)
   }
 
-  /** Ends the running pass for a caller who starts the next one. Should that not come, the journal tries by itself after a pause. */
+  /** Ends the running pass and forgets the starts that were set. */
   suspend fun stop() {
     running?.let {
       it.cancelAndJoin()
       running = null
       end(SyncState.NoConnection)
     }
+    delayed?.cancel()
+    retry?.cancel()
+    failures = 0
   }
 
-  /** As before the first pass, which the caller starts. Should that not come, the journal tries by itself after a pause. */
-  fun beginAnew() {
-    shown.state = SyncState.Running
-    shown.meta = null
-    failures = 0
-    tryAgain()
+  /** For a caller who starts the next pass. Should that not come, as when the mode could not be stored, one starts by itself. */
+  fun startUnasked() {
+    retry = startIn(PAUSES.first())
   }
 
   private fun begin() {
@@ -98,7 +98,6 @@ internal class Passes(
   }
 
   private fun tryAgain() {
-    retry?.cancel()
     retry = startIn(PAUSES.getOrElse(failures++) { PAUSES.last() })
   }
 

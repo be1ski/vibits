@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.journal.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -104,6 +105,36 @@ class ServerJournalViewTest {
     }
 
   @Test
+  fun `when a document of the cache did not read then it does not come back after an answer it has missed`() =
+    runTest {
+      val cases = listOf(DocumentName.THOUGHTS to newThought("one", "One"), DocumentName.HABITS to marks("one", "reading" to true))
+      for ((name, command) in cases) {
+        val played = PlayedServer(firstJournal)
+        val stored = FakeDocuments()
+        TestDevice(this, played.api, stored).journal.synchronize()
+        stored.beforeRead = { if (it == name) error("The disk does not answer") }
+        played.api.onDailyHabits = { noAnswer }
+        played.api.onThoughts = { noAnswer }
+        val device = TestDevice(this, played.api, stored)
+        played.api.onMeta = { noAnswer }
+        device.journal.synchronize()
+        device.send(command)
+        played.api.onMeta = { Answer.Done(goodMeta) }
+        stored.beforeChange = { _, changed -> check(changed != name) { "The disk does not answer" } }
+        device.journal.synchronize()
+        assertEquals(listOf("one"), device.view.unsent.map { it.command.id }, "$name could not be removed")
+
+        stored.beforeChange = { _, _ -> }
+        device.journal.synchronize()
+        assertEquals(emptyList(), device.view.unsent)
+        stored.beforeRead = {}
+        device.journal.synchronize()
+        assertFalse(device.view.loaded, "$name without the answer")
+        assertEquals(setOf(DocumentName.HABITS, DocumentName.THOUGHTS, DocumentName.QUEUE) - name, stored.texts.keys)
+      }
+    }
+
+  @Test
   fun `when the queue does not read then nothing is sent or written over and a retry reads it again`() =
     runTest {
       val first = TestDevice(this, server.api, documents)
@@ -119,6 +150,7 @@ class ServerJournalViewTest {
           "broken" to { documents.texts[DocumentName.QUEUE] = text.dropLast(1) },
           "of another kind" to { documents.texts[DocumentName.QUEUE] = text.replace("put_thought", "put_mood") },
           "closed" to { documents.beforeRead = { if (it == DocumentName.QUEUE) error("The disk does not answer") } },
+          "too slow" to { documents.beforeRead = { if (it == DocumentName.QUEUE) throw CancellationException("Too slow") } },
         )
       failures.forEach { (name, happen) ->
         happen()

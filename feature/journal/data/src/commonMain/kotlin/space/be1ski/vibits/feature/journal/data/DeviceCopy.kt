@@ -5,14 +5,17 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.CommandAnswer
+import space.be1ski.vibits.contract.DailyCommand
 import space.be1ski.vibits.contract.DailyHabits
 import space.be1ski.vibits.contract.DayAnswer
 import space.be1ski.vibits.contract.DeletedAnswer
+import space.be1ski.vibits.contract.ElapsedCommand
 import space.be1ski.vibits.contract.ElapsedHabitAnswer
 import space.be1ski.vibits.contract.EventAnswer
 import space.be1ski.vibits.contract.HabitListAnswer
 import space.be1ski.vibits.contract.SetMarks
 import space.be1ski.vibits.contract.ThoughtAnswer
+import space.be1ski.vibits.contract.ThoughtCommand
 import space.be1ski.vibits.contract.Thoughts
 import space.be1ski.vibits.contract.oldestListFirst
 import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
@@ -75,15 +78,30 @@ internal class DeviceCopy(
 
   fun nextToSend(): Unsent? = unsent.nextToSend(cache.lists)
 
-  /** The cache goes first: between the two writes the command is in both, and not in none. */
+  /** Everything that nothing holds back. */
+  fun sendable(): Set<Unsent> {
+    val sendable = mutableSetOf<Unsent>()
+    while (true) {
+      sendable += (unsent - sendable).nextToSend(cache.lists) ?: return sendable
+    }
+  }
+
+  /**
+   * The cache goes first: between the two writes the command is in both, and not in none.
+   * A document that could not be read has missed the answer, and is removed before it can be read again.
+   */
   suspend fun take(
     command: Command,
     answer: CommandAnswer,
   ): Boolean {
     val after = cache.after(command, answer)
-    return habits?.let { keep(DailyHabits(after.lists, after.days)) } != false &&
-      thoughts?.let { keep(Thoughts(after.thoughts)) } != false &&
-      keep(unsent = unsent.filter { it.command.id != command.id })
+    val isCacheRight =
+      when (command) {
+        is DailyCommand -> if (habits == null) documents.remove(DocumentName.HABITS) else keep(DailyHabits(after.lists, after.days))
+        is ThoughtCommand -> if (thoughts == null) documents.remove(DocumentName.THOUGHTS) else keep(Thoughts(after.thoughts))
+        is ElapsedCommand -> true
+      }
+    return isCacheRight && keep(unsent = unsent.filter { it.command.id != command.id })
   }
 
   suspend fun hold(
@@ -93,9 +111,9 @@ internal class DeviceCopy(
 
   /** The queue goes last, and the account with it: as long as something is left, it is known whose it is. */
   suspend fun delete(): Boolean =
-    documents.remove(DocumentName.HABITS) { habits = null } &&
-      documents.remove(DocumentName.THOUGHTS) { thoughts = null } &&
-      documents.remove(DocumentName.QUEUE) { queue = emptyQueue }
+    documents.remove(DocumentName.HABITS).also { if (it) habits = null } &&
+      documents.remove(DocumentName.THOUGHTS).also { if (it) thoughts = null } &&
+      documents.remove(DocumentName.QUEUE).also { if (it) queue = emptyQueue }
 }
 
 @Serializable
@@ -114,20 +132,18 @@ private suspend inline fun <reified T> Documents.put(
   value: T,
 ): Boolean = succeeds("$name was not written") { write(name, Json.encodeToString(value)) }
 
-private suspend inline fun Documents.remove(
-  name: DocumentName,
-  afterwards: () -> Unit,
-): Boolean =
-  succeeds("$name was not deleted") {
-    delete(name)
-    afterwards()
-  }
+private suspend fun Documents.remove(name: DocumentName): Boolean = succeeds("$name was not deleted") { delete(name) }
 
 /** The log gets the kind of the failure only: its message can hold a text of the person. */
-private suspend inline fun succeeds(
+private suspend fun succeeds(
   failure: String,
-  block: () -> Unit,
-): Boolean = runSuspendCatching(block).onFailure { Log.w(JournalLogTags.JOURNAL, "$failure: ${it.logName()}") }.isSuccess
+  block: suspend () -> Unit,
+): Boolean {
+  val result = runApart { runSuspendCatching { block() } }
+  val isSuccess = result?.isSuccess == true
+  if (!isSuccess) Log.w(JournalLogTags.JOURNAL, "$failure: ${result?.exceptionOrNull()?.logName() ?: "it was cancelled"}")
+  return isSuccess
+}
 
 /** The thing of the answer in place of the one with its id or date. The answer counts and not the effect: the two can differ. */
 private fun Journal.after(
