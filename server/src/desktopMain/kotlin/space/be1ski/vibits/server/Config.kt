@@ -90,11 +90,11 @@ private fun Regex.isAddress(text: String): Boolean {
 private fun folder(path: String): Path? = File(path).takeIf { it.isDirectory && it.canRead() && it.canWrite() && it.canExecute() }?.toPath()
 
 private fun token(path: String): String? =
-  File(path)
-    .takeIf { it.isFile && it.canRead() }
-    ?.readText()
-    ?.trim()
-    ?.takeIf(TOKEN::matches)
+  try {
+    File(path).readText().trim().takeIf(TOKEN::matches)
+  } catch (_: IOException) {
+    null
+  }
 
 private fun webOrigins(value: JsonElement?): List<String> {
   val origins = value as? JsonArray ?: throw SettingsProblem("webOrigins has to be a list")

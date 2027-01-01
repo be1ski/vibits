@@ -21,8 +21,9 @@ internal data class MemoDto(
   val parent: String? = null,
 ) {
   init {
-    // Without its creator the memo would count as somebody else's, and a broken text could be written back.
-    require(USER.matches(creator) && isWhole(content))
+    // Another name could be taken for the id of another memo. Without its creator the memo would count as somebody else's,
+    // and a broken text could be written back.
+    require(MEMO.matches(name) && USER.matches(creator) && isWhole(content))
   }
 }
 
@@ -40,6 +41,7 @@ internal class MeDto(
   val user: UserDto,
 )
 
+private val MEMO = Regex("memos/.+")
 private val USER = Regex("users/.+")
 
 /** [createTime] as Memos prints it: the account is made from it. */

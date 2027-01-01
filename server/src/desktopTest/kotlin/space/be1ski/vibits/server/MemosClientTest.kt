@@ -280,6 +280,36 @@ class MemosClientTest {
     }
 
   @Test
+  fun `when a name has not the form of Memos then it is not taken for an id`() =
+    runTest {
+      val memos = fakeMemos()
+      listOf("", "a", "memos/", "notes/a").forEach { name ->
+        memos.answerLists { ok(pageOf(listOf(stored(id = "a").toJson(), stored().toJson().with("name", JsonPrimitive(name))))) }
+        assertUnavailable("unexpected", "GET /api/memos cannot be read") { memos.client().records(Query.Own(null)) }
+      }
+    }
+
+  @Test
+  fun `when Memos gives the same page again then the list is not read for ever`() =
+    runTest {
+      val memos = fakeMemos()
+      memos.answerLists { ok(pageOf(listOf(stored().toJson()), "CAEQAQ==")) }
+
+      assertUnavailable("unexpected", "GET /api/memos gives a page again") { memos.client().records(Query.Own(null)) }
+      assertEquals(listOf("GET /api/memos", "GET /api/memos"), memos.calls)
+    }
+
+  @Test
+  fun `when a read is refused for the size of a record then only the requests are limited`() =
+    runTest {
+      val quota = """"reason": "QUOTA_EXCEEDED", "metadata": {"metric": "MEMO_CONTENT_BYTES", "limit": "8192", "usage": "10000"}"""
+      val memos = fakeMemos()
+      memos.answerLists { MemosReply(429, """{"code": 8, "details": [{$quota}]}""") }
+
+      assertUnavailable("limited", "GET /api/memos 429") { memos.client().storage() }
+    }
+
+  @Test
   fun `when a text of Memos is broken then it is not read as another one`() =
     runTest {
       val page = pageOf(listOf(stored(content = "The river").toJson())).toString()
@@ -405,6 +435,7 @@ class MemosClientTest {
         "visibility" to stored().copy(isPrivate = false),
         "parent" to stored().copy(isComment = true),
         "state" to stored().copy(isArchived = true),
+        "pinned" to stored().copy(isPinned = true),
       ).forEach { (field, reply) ->
         memos.disturb = { ok(reply.toJson()) }
         assertUnavailable("unexpected", "POST /api/memos gives another $field") { memos.client().carryOut(create) }

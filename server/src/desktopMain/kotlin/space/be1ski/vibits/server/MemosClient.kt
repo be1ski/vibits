@@ -109,6 +109,7 @@ internal class MemosClient(
     answer.demand("visibility", stored.isPrivate)
     answer.demand("parent", !stored.isComment)
     answer.demand("state", !stored.isArchived)
+    answer.demand("pinned", !stored.isPinned)
     return stored
   }
 
@@ -139,14 +140,17 @@ internal class MemosClient(
     val memos = mutableListOf<MemoDto>()
     var pageToken = ""
     do {
-      val page =
+      val answer =
         send(HttpMethod.Get) {
           parameter("filter", filter)
           parameter("orderBy", "create_time asc")
           parameter("pageSize", PAGE_SIZE)
           parameter("state", state.name)
           if (pageToken.isNotEmpty()) parameter("pageToken", pageToken)
-        }.read<MemoPageDto>()
+        }
+      val page = answer.read<MemoPageDto>()
+      // So it would be if Memos no longer knew the parameter.
+      if (pageToken.isNotEmpty() && page.nextPageToken == pageToken) throw unexpected("${answer.call} gives a page again")
       memos += page.memos
       pageToken = page.nextPageToken
     } while (pageToken.isNotEmpty())
@@ -240,7 +244,7 @@ private class Answer(
       status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden ->
         Refusal(ApiError.Unavailable("Memos does not accept the token of the server", "refused"), detail)
       status == HttpStatusCode.TooManyRequests ->
-        Refusal(tooLong() ?: ApiError.Unavailable("Memos takes no more requests for now", "limited"), detail)
+        Refusal(tooLong().takeIf { isWrite } ?: ApiError.Unavailable("Memos takes no more requests for now", "limited"), detail)
       status >= HttpStatusCode.InternalServerError -> unreachable(detail)
       else -> unexpected(detail)
     }

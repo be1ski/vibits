@@ -72,7 +72,7 @@ class ReadsTest {
       val memos = fakeMemos()
       memos.disturb = {
         delay(9.seconds)
-        ok(pageOf(emptyList(), "CAEQAQ=="))
+        ok(pageOf(emptyList(), "page ${memos.calls.size}"))
       }
 
       val refusal = assertFailsWith<Refusal> { reads(memos).answer(Read.Thoughts) }

@@ -219,6 +219,7 @@ class FailureTest {
       repeat(2) { assertError(500, "defect", send(creation.command)) }
     }
     assertEquals(emptyList(), memos.records)
+    assertEquals(listOf("POST $THOUGHT $long", "POST $THOUGHT $long", creation.write, creation.write), memos.writes)
   }
 
   @Test
@@ -263,6 +264,7 @@ class FailureTest {
       }
       serve(memos, CLOCK) { repeat(2) { assertError(400, "invalid", send(creation.command)) } }
       assertEquals(listOfNotNull(other), memos.records)
+      assertEquals(listOf(creation.write, creation.write), memos.writes)
     }
   }
 
@@ -286,6 +288,7 @@ class FailureTest {
         assertUnavailable(reason, send(creation.command))
         assertDone(changed = false, send(creation.command))
       }
+      assertEquals(listOf(creation.write), memos.writes)
     }
   }
 

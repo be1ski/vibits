@@ -5,6 +5,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import space.be1ski.vibits.contract.ApiError
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.channels.NonReadableChannelException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
@@ -127,23 +130,37 @@ class OldTextsTest {
   }
 
   @Test
-  fun `when lines are kept then the file and its folder go to the disk after them`() {
+  fun `when lines are kept then the file and then its folder go to the disk`() {
     val file = folder.resolve("2027-01.jsonl")
-    val sizes = mutableListOf<Long>()
+    val forced = mutableListOf<Pair<String, Long>>()
 
-    OldTexts(folder, clockAt("2027-01-05T17:21:03Z")) { sizes += file.fileSize() }.keep("phone", COMMAND, listOf(Write.Delete(record)))
+    OldTexts(folder, clockAt("2027-01-05T17:21:03Z")) {
+      forced += kindOf(it) to file.fileSize()
+    }.keep("phone", COMMAND, listOf(Write.Delete(record)))
 
-    assertEquals(listOf(file.fileSize(), file.fileSize()), sizes)
+    assertEquals(listOf("file" to file.fileSize(), "folder" to file.fileSize()), forced)
   }
 
   @Test
-  fun `when the disk does not take the lines then that is the reason`() {
-    val oldTexts = OldTexts(folder, clockAt("2027-01-05T17:21:03Z")) { throw IOException("full") }
+  fun `when the disk does not take the lines or the name of the file then that is the reason`() {
+    listOf("file", "folder").forEach { kind ->
+      val oldTexts = OldTexts(folder, clockAt("2027-01-05T17:21:03Z")) { if (kindOf(it) == kind) throw IOException("full") }
 
-    val refusal = assertFailsWith<Refusal> { oldTexts.keep("phone", COMMAND, listOf(Write.Delete(record))) }
+      val refusal = assertFailsWith<Refusal>(kind) { oldTexts.keep("phone", COMMAND, listOf(Write.Delete(record))) }
 
-    assertEquals("disk", assertIs<ApiError.Unavailable>(refusal.error).reason)
+      assertEquals("disk", assertIs<ApiError.Unavailable>(refusal.error).reason)
+    }
   }
+
+  /** The channel of the file is open for writing alone; that of a folder is open for reading and still has nothing to read. */
+  private fun kindOf(channel: FileChannel): String =
+    try {
+      "${channel.read(ByteBuffer.allocate(1))} bytes"
+    } catch (_: NonReadableChannelException) {
+      "file"
+    } catch (_: IOException) {
+      "folder"
+    }
 
   @Test
   fun `when lines are kept then each begins with a line feed`() {
