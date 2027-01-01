@@ -4,7 +4,6 @@ import space.be1ski.vibits.core.elm.test.test
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect.Command
@@ -15,7 +14,7 @@ import kotlin.test.Test
 
 class ModeConnectionReducerTest {
   private val pair = Credentials("https://b.example", "token-b")
-  private val checked = CheckedCredentials(pair, ServerUser("users/bob", createTime = null))
+  private val checked = CheckedCredentials(pair, account = "account-b")
 
   private val typedPair =
     Entry(
@@ -54,13 +53,13 @@ class ModeConnectionReducerTest {
   private val checkResults =
     listOf(
       ModeSelectionAction.Validation.Succeeded(validationId = 4, checked = checked),
-      ModeSelectionAction.Validation.Failed(validationId = 4, error = CredentialValidationError.CONNECTION_FAILED),
+      ModeSelectionAction.Validation.Failed(validationId = 4, error = CredentialValidationError.NoServer),
     )
   private val connectResults =
     listOf(
       ModeSelectionAction.Connection.Connected,
-      ModeSelectionAction.Connection.UnsentChangesFound,
-      ModeSelectionAction.Connection.Failed,
+      ModeSelectionAction.Connection.OtherDataFound(unsent = 3),
+      ModeSelectionAction.Connection.Failed(CredentialValidationError.SaveFailed),
     )
   private val answers = listOf(ModeSelectionAction.Connection.ConfirmDiscard, ModeSelectionAction.Connection.CancelDiscard)
 
@@ -69,7 +68,7 @@ class ModeConnectionReducerTest {
   @Test
   fun `when a check starts then its dialog stays open and a second start sends nothing`() =
     entries.forEach { entry ->
-      modeSelectionReducer.test(entry.idle.copy(error = CredentialValidationError.SAVE_FAILED)) {
+      modeSelectionReducer.test(entry.idle.copy(error = CredentialValidationError.SaveFailed)) {
         send(entry.start)
 
         assertState(entry.validating)
@@ -90,7 +89,7 @@ class ModeConnectionReducerTest {
         send(ModeSelectionAction.Validation.Succeeded(validationId = 4, checked = checked))
 
         assertState(entry.connecting)
-        assertCommands(Command.Connect(checked, discardUnsent = false))
+        assertCommands(Command.Connect(checked, dropCopy = false))
         assertNoNotifications()
       }
     }
@@ -138,20 +137,20 @@ class ModeConnectionReducerTest {
         entry.open.forEach(::send)
         send(entry.start)
         send(ModeSelectionAction.Validation.Succeeded(validationId = 1, checked = checked))
-        assertCommands(Command.Connect(checked, discardUnsent = false))
+        assertCommands(Command.Connect(checked, dropCopy = false))
 
-        send(ModeSelectionAction.Connection.Failed)
+        send(ModeSelectionAction.Connection.Failed(CredentialValidationError.SaveFailed))
 
-        assertState { error == CredentialValidationError.SAVE_FAILED && unsavedMode == null }
+        assertState { error == CredentialValidationError.SaveFailed && unsavedMode == null }
         assertState { showCredentialsDialog || showQuickOnlineDialog }
       }
     }
 
   @Test
-  fun `when unsent changes are found then the question opens over the dialog and nothing else changes`() =
+  fun `when other data is found then the question opens over the dialog and nothing else changes`() =
     entries.forEach { entry ->
       modeSelectionReducer.test(entry.connecting) {
-        send(ModeSelectionAction.Connection.UnsentChangesFound)
+        send(ModeSelectionAction.Connection.OtherDataFound(unsent = 3))
 
         assertState(entry.asking)
         assertNoEffects()
@@ -165,7 +164,7 @@ class ModeConnectionReducerTest {
         send(ModeSelectionAction.Connection.ConfirmDiscard)
 
         assertState(entry.discarding)
-        assertCommands(Command.Connect(checked, discardUnsent = true))
+        assertCommands(Command.Connect(checked, dropCopy = true))
         assertNoNotifications()
 
         send(ModeSelectionAction.Connection.ConfirmDiscard)
@@ -190,19 +189,17 @@ class ModeConnectionReducerTest {
   fun `when the check or the connect step fails then the dialog shows it and the same button tries again`() =
     entries.forEach { entry ->
       listOf(
-        Triple(
-          entry.validating,
-          ModeSelectionAction.Validation.Failed(validationId = 4, error = CredentialValidationError.CONNECTION_FAILED),
-          CredentialValidationError.CONNECTION_FAILED,
-        ),
-        Triple(
-          entry.validating,
-          ModeSelectionAction.Validation.Failed(validationId = 4, error = CredentialValidationError.HTTPS_REQUIRED),
-          CredentialValidationError.HTTPS_REQUIRED,
-        ),
-        Triple(entry.connecting, ModeSelectionAction.Connection.Failed, CredentialValidationError.SAVE_FAILED),
-        Triple(entry.discarding, ModeSelectionAction.Connection.Failed, CredentialValidationError.SAVE_FAILED),
-      ).forEach { (running, failure, error) ->
+        entry.validating to CredentialValidationError.NoServer,
+        entry.validating to CredentialValidationError.StorageDown("busy"),
+        entry.connecting to CredentialValidationError.Unreadable,
+        entry.discarding to CredentialValidationError.SaveFailed,
+      ).forEach { (running, error) ->
+        val failure =
+          if (running.isValidating) {
+            ModeSelectionAction.Validation.Failed(validationId = 4, error = error)
+          } else {
+            ModeSelectionAction.Connection.Failed(error)
+          }
         modeSelectionReducer.test(running) {
           send(failure)
 
@@ -255,7 +252,7 @@ class ModeConnectionReducerTest {
             send(ModeSelectionAction.Validation.Succeeded(validationId = 5, checked = checked))
 
             assertState(running.copy(isValidating = false, isConnecting = true, checked = checked))
-            assertCommands(Command.Connect(checked, discardUnsent = false))
+            assertCommands(Command.Connect(checked, dropCopy = false))
           }
         }
       }
@@ -288,7 +285,7 @@ class ModeConnectionReducerTest {
 
   @Test
   fun `when the quick entry is dismissed after an error then the error goes with it`() =
-    modeSelectionReducer.test(quickEntry.idle.copy(error = CredentialValidationError.CONNECTION_FAILED)) {
+    modeSelectionReducer.test(quickEntry.idle.copy(error = CredentialValidationError.NoServer)) {
       send(ModeSelectionAction.QuickOnline.Dismiss)
 
       assertState(quickEntry.idle.copy(showQuickOnlineDialog = false))
@@ -361,11 +358,11 @@ class ModeConnectionReducerTest {
     }
 
   @Test
-  fun `when the typed pair changes during the connect step then unsent changes open no question`() =
+  fun `when the typed pair changes during the connect step then other data opens no question`() =
     modeSelectionReducer.test(typedPair.validating) {
       send(ModeSelectionAction.Validation.Succeeded(validationId = 4, checked = checked))
       send(ModeSelectionAction.Input.UpdateToken("token-c"))
-      send(ModeSelectionAction.Connection.UnsentChangesFound)
+      send(ModeSelectionAction.Connection.OtherDataFound(unsent = 3))
 
       assertState(typedPair.idleAgain.copy(token = "token-c"))
       assertNoEffects()
@@ -379,22 +376,22 @@ class ModeConnectionReducerTest {
   fun `when the typed pair changes during the connect step then its failure is still shown`() =
     modeSelectionReducer.test(typedPair.connecting) {
       send(ModeSelectionAction.Input.UpdateToken("token-c"))
-      send(ModeSelectionAction.Connection.Failed)
+      send(ModeSelectionAction.Connection.Failed(CredentialValidationError.SaveFailed))
 
-      assertState(typedPair.idleAgain.copy(token = "token-c", error = CredentialValidationError.SAVE_FAILED))
+      assertState(typedPair.idleAgain.copy(token = "token-c", error = CredentialValidationError.SaveFailed))
       assertNoEffects()
     }
 
   @Test
   fun `when stored credentials are used after a failed check of typed ones then exactly the stored pair is connected`() {
-    val stored = CheckedCredentials(Credentials("https://stored.example", "stored"), user = null)
+    val stored = CheckedCredentials(Credentials("https://stored.example", "stored"), account = "account-s")
     modeSelectionReducer.test(ModeSelectionState(showQuickOnlineDialog = true, baseUrl = "https://api.com", token = "wrong")) {
       send(ModeSelectionAction.Validation.Submit)
-      send(ModeSelectionAction.Validation.Failed(validationId = 1, error = CredentialValidationError.CONNECTION_FAILED))
+      send(ModeSelectionAction.Validation.Failed(validationId = 1, error = CredentialValidationError.NoServer))
       send(ModeSelectionAction.QuickOnline.UseStoredCredentials)
       send(ModeSelectionAction.Validation.Succeeded(validationId = 2, checked = stored))
 
-      assertCommands(Command.Connect(stored, discardUnsent = false))
+      assertCommands(Command.Connect(stored, dropCopy = false))
     }
   }
 
@@ -413,7 +410,7 @@ class ModeConnectionReducerTest {
       ).forEach { action ->
         modeSelectionReducer.test(entry.asking.copy(showQuickOnlineDialog = true)) {
           send(action)
-          assertState("$action keeps the question") { !showDiscardQuestion && checked == null }
+          assertState("$action keeps the question") { unsentToDrop == null && checked == null }
           val withoutQuestion = state
 
           send(ModeSelectionAction.Connection.ConfirmDiscard)
@@ -449,7 +446,7 @@ class ModeConnectionReducerTest {
     val idleAgain = idle.copy(validationId = 4)
     val validating = idleAgain.copy(isValidating = true, submittedCredentials = submitted)
     val connecting = idleAgain.copy(isConnecting = true, submittedCredentials = submitted, checked = checked)
-    val asking = connecting.copy(isConnecting = false, showDiscardQuestion = true)
+    val asking = connecting.copy(isConnecting = false, unsentToDrop = 3)
     val discarding = asking.copy(isConnecting = true)
   }
 }

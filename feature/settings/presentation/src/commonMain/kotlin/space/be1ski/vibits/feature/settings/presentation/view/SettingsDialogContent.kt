@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.core.platform.app.AppDetails
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -72,7 +73,8 @@ import space.be1ski.vibits.core.strings.generated.label_app_mode
 import space.be1ski.vibits.core.strings.generated.label_credentials
 import space.be1ski.vibits.core.strings.generated.label_environment
 import space.be1ski.vibits.core.strings.generated.label_language
-import space.be1ski.vibits.core.strings.generated.label_memos_db
+import space.be1ski.vibits.core.strings.generated.label_memos_version
+import space.be1ski.vibits.core.strings.generated.label_server_version
 import space.be1ski.vibits.core.strings.generated.label_storage
 import space.be1ski.vibits.core.strings.generated.label_sync_debounce
 import space.be1ski.vibits.core.strings.generated.label_theme
@@ -118,7 +120,7 @@ import space.be1ski.vibits.core.ui.LogViewer
 import space.be1ski.vibits.core.ui.SegmentedSelector
 import space.be1ski.vibits.core.ui.form.CredentialFields
 import space.be1ski.vibits.core.ui.form.CredentialFormFields
-import space.be1ski.vibits.core.ui.form.DiscardUnsentChangesDialog
+import space.be1ski.vibits.core.ui.form.OtherDataDialog
 import space.be1ski.vibits.core.ui.form.credentialValidationErrorMessage
 import space.be1ski.vibits.core.ui.form.rememberCredentialFormFields
 import space.be1ski.vibits.core.ui.icons.Icons
@@ -235,7 +237,7 @@ internal fun SettingsFormContent(
       exportService = exportService,
     )
     state.appDetails?.let { appDetails ->
-      AppDetailsSection(appDetails, state.appMode)
+      AppDetailsSection(appDetails, state.appMode, state.meta)
     }
   }
 }
@@ -319,6 +321,7 @@ private const val TOAST_DURATION_MS = 1500L
 private fun AppDetailsSection(
   appDetails: AppDetails,
   appMode: AppMode,
+  meta: Meta?,
 ) {
   val clipboardManager = LocalClipboardManager.current
   val scope = rememberCoroutineScope()
@@ -360,14 +363,7 @@ private fun AppDetailsSection(
           copiedLabel = copiedLabel,
           onCopy = { onCopy("credentials", it) },
         )
-        CopyableInfoRow(
-          label = stringResource(Res.string.label_memos_db),
-          value = appDetails.memosDatabase,
-          displayValue = shortenPath(appDetails.memosDatabase),
-          isCopied = copiedKey == "memosDb",
-          copiedLabel = copiedLabel,
-          onCopy = { onCopy("memosDb", it) },
-        )
+        if (meta != null) MetaRows(meta, copiedKey, copiedLabel, onCopy)
       }
     }
     CopyableInfoRow(
@@ -376,6 +372,28 @@ private fun AppDetailsSection(
       isCopied = copiedKey == "version",
       copiedLabel = copiedLabel,
       onCopy = { onCopy("version", it) },
+    )
+  }
+}
+
+@Composable
+private fun MetaRows(
+  meta: Meta,
+  copiedKey: String?,
+  copiedLabel: String,
+  onCopy: (String, String) -> Unit,
+) {
+  listOfNotNull(
+    Triple("storageState", Res.string.label_storage, meta.storage),
+    Triple("serverVersion", Res.string.label_server_version, meta.server),
+    meta.memos?.let { Triple("memosVersion", Res.string.label_memos_version, it) },
+  ).forEach { (key, label, value) ->
+    CopyableInfoRow(
+      label = stringResource(label),
+      value = value,
+      isCopied = copiedKey == key,
+      copiedLabel = copiedLabel,
+      onCopy = { onCopy(key, it) },
     )
   }
 }
@@ -610,8 +628,9 @@ fun SettingsConfirmations(
   dispatch: (SettingsAction) -> Unit,
 ) {
   ResetConfirmationDialog(state, dispatch)
-  if (state.showDiscardQuestion) {
-    DiscardUnsentChangesDialog(
+  state.unsentToDrop?.let { unsent ->
+    OtherDataDialog(
+      unsent = unsent,
       enabled = !state.isConnecting,
       onConfirm = { dispatch(SettingsAction.Connection.ConfirmDiscard) },
       onCancel = { dispatch(SettingsAction.Connection.CancelDiscard) },
@@ -651,7 +670,7 @@ private fun ResetConfirmationDialog(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedButton(
-          onClick = { dispatch(SettingsAction.Reset.ConfirmReset) },
+          onClick = { dispatch(SettingsAction.Reset.ConfirmReset(everything = false)) },
           enabled = state.canConfirmReset,
           modifier = Modifier.fillMaxWidth(),
         ) {
@@ -666,7 +685,7 @@ private fun ResetConfirmationDialog(
           )
         }
         Button(
-          onClick = { dispatch(SettingsAction.Reset.ConfirmResetWithMemos) },
+          onClick = { dispatch(SettingsAction.Reset.ConfirmReset(everything = true)) },
           enabled = state.canConfirmReset,
           modifier = Modifier.fillMaxWidth(),
           colors =

@@ -3,103 +3,76 @@ package space.be1ski.vibits.feature.mode.presentation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.core.platform.env.LocalConfigProvider
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.createFakeLocalConfigProvider
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
-import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadStoredOrConfiguredCredentialsUseCase
-import space.be1ski.vibits.feature.memos.domain.repository.ConnectionTester
+import space.be1ski.vibits.feature.mode.domain.model.CheckResult
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
+import space.be1ski.vibits.feature.mode.domain.model.ConnectResult
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
-import space.be1ski.vibits.feature.mode.domain.usecase.CheckConnectionUseCase
-import space.be1ski.vibits.feature.mode.domain.usecase.ConnectOnlineUseCase
-import space.be1ski.vibits.feature.mode.domain.usecase.LearnOnlineAccountUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.CheckServer
+import space.be1ski.vibits.feature.mode.domain.usecase.ConnectServer
 import space.be1ski.vibits.feature.mode.domain.usecase.SaveAppModeUseCase
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionCredentialsEffectHandler
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect.Command
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffectHandler
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionModeEffectHandler
-import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class ModeSelectionEffectHandlerTest {
-  private val bob = ServerUser("users/bob", createTime = null)
-  private val checked = CheckedCredentials(Credentials("https://b.example", "token-b"), bob)
-  private val checkFailed =
-    ModeSelectionAction.Validation.Failed(validationId = 7, error = CredentialValidationError.CONNECTION_FAILED)
+  private val checked = CheckedCredentials(Credentials("https://b.example", "token-b"), account = "account-b")
 
   @Test
-  fun `when ValidateCredentials effect succeeds then emits ValidationSucceeded`() =
+  fun `when a pair is checked then the server is asked about it and its answer goes on`() =
     runTest {
-      val handler = createHandler(connectionResult = Result.success(bob))
+      val storageDown = CredentialValidationError.StorageDown("busy")
+      mapOf(
+        CheckResult.Ready(checked) to ModeSelectionAction.Validation.Succeeded(validationId = 7, checked = checked),
+        CheckResult.Failed(storageDown) to ModeSelectionAction.Validation.Failed(validationId = 7, error = storageDown),
+      ).forEach { (result, action) ->
+        val asked = mutableListOf<Credentials>()
+        val handler =
+          createHandler(
+            credentialsRepository = FakeCredentialsRepository(Credentials("https://stored.example", "stored")),
+            checkServer = { pair -> result.also { asked += pair } },
+          )
 
-      val actions =
-        handler(
-          Command.ValidateCredentials(baseUrl = "https://b.example", token = "token-b", validationId = 7),
-        ).toList()
+        val typed = handler(Command.ValidateCredentials(baseUrl = "https://b.example", token = "token-b", validationId = 7)).toList()
+        val stored = handler(Command.UseStoredCredentialsWithValidation(validationId = 7)).toList()
 
-      assertEquals(listOf(ModeSelectionAction.Validation.Succeeded(validationId = 7, checked = checked)), actions)
+        assertEquals(listOf<ModeSelectionAction>(action), typed)
+        assertEquals(listOf<ModeSelectionAction>(action), stored)
+        assertEquals(listOf(Credentials("https://b.example", "token-b"), Credentials("https://stored.example", "stored")), asked)
+      }
     }
 
   @Test
-  fun `when ValidateCredentials effect fails then emits ValidationFailed`() =
+  fun `when the app connects then the answer of the connect step goes on`() =
     runTest {
-      val handler = createHandler(connectionResult = Result.failure(Exception("Connection failed")))
+      mapOf(
+        ConnectResult.Connected(accountChanged = true) to ModeSelectionAction.Connection.Connected,
+        ConnectResult.OtherData(unsent = 3) to ModeSelectionAction.Connection.OtherDataFound(unsent = 3),
+        ConnectResult.Unreadable to ModeSelectionAction.Connection.Failed(CredentialValidationError.Unreadable),
+        ConnectResult.Failed to ModeSelectionAction.Connection.Failed(CredentialValidationError.SaveFailed),
+      ).forEach { (result, action) ->
+        listOf(false, true).forEach { dropCopy ->
+          val calls = mutableListOf<Pair<CheckedCredentials, Boolean>>()
+          val handler = createHandler(connectServer = { pair, agreed -> result.also { calls += pair to agreed } })
 
-      val actions =
-        handler(
-          Command.ValidateCredentials(baseUrl = "https://test.com", token = "token", validationId = 7),
-        ).toList()
+          val actions = handler(Command.Connect(checked, dropCopy)).toList()
 
-      assertEquals(listOf(checkFailed), actions)
-    }
-
-  @Test
-  fun `when Connect finds nothing unsent then the checked pair and Online are stored and Connected is emitted`() =
-    runTest {
-      val credentialsRepo = FakeCredentialsRepository()
-      val appModeRepo = FakeAppModeRepository()
-      val handler = createHandler(credentialsRepository = credentialsRepo, appModeRepository = appModeRepo)
-
-      val actions = handler(Command.Connect(checked, discardUnsent = false)).toList()
-
-      assertEquals(listOf(ModeSelectionAction.Connection.Connected), actions)
-      assertEquals(checked.credentials, credentialsRepo.stored)
-      assertEquals(AppMode.ONLINE, appModeRepo.storedMode)
-    }
-
-  @Test
-  fun `when Connect finds unsent changes then they are only discarded with permission`() =
-    runTest {
-      val memoOperations = FakeOfflineFirstMemoOperations().apply { hasUnsentChangesResult = Result.success(true) }
-      val handler = createHandler(memoOperations = memoOperations)
-
-      val refused = handler(Command.Connect(checked, discardUnsent = false)).toList()
-
-      assertEquals(listOf(ModeSelectionAction.Connection.UnsentChangesFound), refused)
-      assertEquals(0, memoOperations.clearOnlineDataCalls)
-
-      val agreed = handler(Command.Connect(checked, discardUnsent = true)).toList()
-
-      assertEquals(listOf(ModeSelectionAction.Connection.Connected), agreed)
-      assertEquals(1, memoOperations.clearOnlineDataCalls)
-    }
-
-  @Test
-  fun `when Connect fails then emits its failure`() =
-    runTest {
-      val memoOperations = FakeOfflineFirstMemoOperations().apply { clearOnlineDataFailure = IllegalStateException("locked") }
-      val handler = createHandler(memoOperations = memoOperations)
-
-      val actions = handler(Command.Connect(checked, discardUnsent = false)).toList()
-
-      assertEquals(listOf(ModeSelectionAction.Connection.Failed), actions)
+          assertEquals(listOf<ModeSelectionAction>(action), actions)
+          assertEquals(listOf(checked to dropCopy), calls)
+        }
+      }
     }
 
   @Test
@@ -142,7 +115,7 @@ class ModeSelectionEffectHandlerTest {
     runTest {
       val credentialsRepo = FakeCredentialsRepository()
       val configProvider =
-        space.be1ski.vibits.core.platform.test.createFakeLocalConfigProvider(
+        createFakeLocalConfigProvider(
           config =
             mapOf(
               "vibits.address" to "https://config.com",
@@ -162,8 +135,7 @@ class ModeSelectionEffectHandlerTest {
     runTest {
       val credentialsRepo = FakeCredentialsRepository()
       val configProvider =
-        space.be1ski.vibits.core.platform.test
-          .createFakeLocalConfigProvider(config = emptyMap())
+        createFakeLocalConfigProvider(config = emptyMap())
       val handler = createHandler(credentialsRepository = credentialsRepo, localConfigProvider = configProvider)
 
       val actions = handler(Command.InitializeFromLocalConfig).toList()
@@ -171,71 +143,24 @@ class ModeSelectionEffectHandlerTest {
       assertEquals(emptyList(), actions)
     }
 
-  @Test
-  fun `when UseStoredCredentialsWithValidation succeeds then emits ValidationSucceeded`() =
-    runTest {
-      val credentialsRepo =
-        FakeCredentialsRepository(
-          initial =
-            space.be1ski.vibits.feature.auth.domain.model.Credentials(
-              baseUrl = "https://existing.com",
-              token = "existing-token",
-            ),
-        )
-      val handler = createHandler(credentialsRepository = credentialsRepo)
-
-      val actions = handler(Command.UseStoredCredentialsWithValidation(validationId = 7)).toList()
-
-      val existing = CheckedCredentials(Credentials(baseUrl = "https://existing.com", token = "existing-token"), user = null)
-      assertEquals(listOf(ModeSelectionAction.Validation.Succeeded(validationId = 7, checked = existing)), actions)
-    }
-
-  @Test
-  fun `when UseStoredCredentialsWithValidation fails then emits ValidationFailed`() =
-    runTest {
-      val credentialsRepo =
-        FakeCredentialsRepository(
-          initial =
-            space.be1ski.vibits.feature.auth.domain.model.Credentials(
-              baseUrl = "https://existing.com",
-              token = "existing-token",
-            ),
-        )
-      val handler = createHandler(connectionResult = Result.failure(Exception("Failed")), credentialsRepository = credentialsRepo)
-
-      val actions = handler(Command.UseStoredCredentialsWithValidation(validationId = 7)).toList()
-
-      assertEquals(listOf(checkFailed), actions)
-    }
-
   private fun createHandler(
-    connectionResult: Result<ServerUser?> = Result.success(null),
     credentialsRepository: FakeCredentialsRepository = FakeCredentialsRepository(),
     appModeRepository: FakeAppModeRepository = FakeAppModeRepository(),
-    memoOperations: FakeOfflineFirstMemoOperations = FakeOfflineFirstMemoOperations(),
-    localConfigProvider: space.be1ski.vibits.core.platform.env.LocalConfigProvider =
-      space.be1ski.vibits.core.platform.test
-        .createFakeLocalConfigProvider(),
-  ): ModeSelectionEffectHandler {
-    val connectionTester = ConnectionTester { _, _ -> connectionResult }
-    val onlineAccountStore = FakeOnlineAccountStore()
-    val loadCredentials = LoadCredentialsUseCase(credentialsRepository)
-    return ModeSelectionEffectHandler(
+    localConfigProvider: LocalConfigProvider = createFakeLocalConfigProvider(),
+    checkServer: CheckServer = CheckServer { error("Nobody asks the server") },
+    connectServer: ConnectServer = ConnectServer { _, _ -> error("Nobody connects") },
+  ): ModeSelectionEffectHandler =
+    ModeSelectionEffectHandler(
       credentialsHandler =
         ModeSelectionCredentialsEffectHandler(
-          checkConnection =
-            CheckConnectionUseCase(
-              connectionTester,
-              credentialsRepository,
-              LearnOnlineAccountUseCase(connectionTester, credentialsRepository, onlineAccountStore),
-            ),
-          connectOnline = ConnectOnlineUseCase(credentialsRepository, onlineAccountStore, appModeRepository, memoOperations),
-          loadStoredOrConfiguredCredentials = LoadStoredOrConfiguredCredentialsUseCase(loadCredentials, localConfigProvider),
+          checkServer = checkServer,
+          connectServer = connectServer,
+          loadStoredOrConfiguredCredentials =
+            LoadStoredOrConfiguredCredentialsUseCase(LoadCredentialsUseCase(credentialsRepository), localConfigProvider),
         ),
       modeHandler =
         ModeSelectionModeEffectHandler(
           saveAppMode = SaveAppModeUseCase(appModeRepository),
         ),
     )
-  }
 }

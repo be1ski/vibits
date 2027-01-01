@@ -30,6 +30,8 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
             selectedLanguage = action.language,
             selectedTheme = action.theme,
             selectedSyncDebounceSeconds = action.syncDebounceSeconds,
+            meta = action.meta,
+            isStoredPairInDoubt = action.isOtherData,
             isValidating = false,
             validationError = null,
             showResetConfirmation = false,

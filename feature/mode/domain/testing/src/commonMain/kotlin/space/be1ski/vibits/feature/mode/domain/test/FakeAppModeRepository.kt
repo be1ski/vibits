@@ -11,6 +11,7 @@ class FakeAppModeRepository(
   var saveCalls: Int = 0
     private set
   var saveFailure: Throwable? = null
+  var forgetFailure: Throwable? = null
 
   override fun loadMode(): AppMode = storedMode
 
@@ -18,5 +19,12 @@ class FakeAppModeRepository(
     saveFailure?.let { throw it }
     storedMode = mode
     saveCalls += 1
+  }
+
+  override suspend fun saveModeOnDisk(mode: AppMode) = saveMode(mode)
+
+  override suspend fun forgetMode() {
+    forgetFailure?.let { throw it }
+    storedMode = AppMode.NOT_SELECTED
   }
 }

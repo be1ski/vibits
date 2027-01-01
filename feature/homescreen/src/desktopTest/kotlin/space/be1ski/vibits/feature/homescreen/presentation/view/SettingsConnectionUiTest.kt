@@ -10,6 +10,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -21,16 +22,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.core.elm.Feature
 import space.be1ski.vibits.core.elm.FeatureImpl
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
-import space.be1ski.vibits.core.ui.form.DISCARD_UNSENT_CHANGES_TEST_TAG
+import space.be1ski.vibits.core.ui.form.OTHER_DATA_TEST_TAG
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
@@ -51,21 +52,21 @@ import space.be1ski.vibits.feature.settings.presentation.view.SettingsTestTags
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-private const val DISCARD = "Discard and switch"
+private const val DROP_COPY = "Drop the copy and continue"
 private const val CANCEL = "Cancel"
 
 @OptIn(ExperimentalTestApi::class)
 class SettingsConnectionUiTest {
-  private val checked = CheckedCredentials(Credentials("https://b.example", "token-b"), ServerUser("users/bob", createTime = null))
+  private val checked = CheckedCredentials(Credentials("https://b.example", "token-b"), account = "account-b")
   private val form =
     SettingsState(isOpen = true, appMode = AppMode.ONLINE, editBaseUrl = "https://b.example", editToken = "token-b")
-  private val asking = form.copy(checked = checked, showDiscardQuestion = true)
+  private val asking = form.copy(checked = checked, unsentToDrop = 3)
   private val loaded = MemosState(baseUrl = "https://a.example", token = "token-a", initialDataLoaded = true)
   private val firstLoadFailed =
     MemosState(baseUrl = "https://a.example", token = "token-a", serverFailure = ServerFailure(503, ServerFailure.Retry.LOAD))
   private val answers =
     mapOf(
-      DISCARD to SettingsAction.Connection.ConfirmDiscard,
+      DROP_COPY to SettingsAction.Connection.ConfirmDiscard,
       CANCEL to SettingsAction.Connection.CancelDiscard,
     )
 
@@ -86,10 +87,10 @@ class SettingsConnectionUiTest {
     inBothLayouts { wideLayout ->
       startSettings(asking.copy(isConnecting = true), loaded, wideLayout)
 
-      questionButton(DISCARD).assertIsNotEnabled()
+      questionButton(DROP_COPY).assertIsNotEnabled()
       questionButton(CANCEL).assertIsNotEnabled()
       field("Server address").assertIsNotEnabled()
-      field("Access token").assertIsNotEnabled()
+      field("Key").assertIsNotEnabled()
     }
 
   @Test
@@ -99,27 +100,47 @@ class SettingsConnectionUiTest {
         startSettings(busy, loaded, wideLayout)
 
         field("Server address").assertIsNotEnabled()
-        field("Access token").assertIsNotEnabled()
+        field("Key").assertIsNotEnabled()
       }
 
       startSettings(form, loaded, wideLayout)
 
       field("Server address").assertIsEnabled()
-      field("Access token").assertIsEnabled()
+      field("Key").assertIsEnabled()
     }
 
   @Test
   fun `when the connect step failed then the form says that nothing was saved`() =
     inBothLayouts { wideLayout ->
-      startSettings(form.copy(validationError = CredentialValidationError.SAVE_FAILED), loaded, wideLayout)
+      startSettings(form.copy(validationError = CredentialValidationError.SaveFailed), loaded, wideLayout)
 
       onNodeWithText("Couldn't save. Try again.").assertIsDisplayed()
     }
 
   @Test
+  fun `when the server has answered then Online shows its storage and the versions it told and no other mode does`() =
+    inBothLayouts { wideLayout ->
+      val meta = Meta(api = 1, server = "1.0.7", storage = "ok", account = "account-1", memos = "0.30.4")
+      val rows = listOf("Storage: ", "Server version: ", "Memos version: ")
+      listOf(
+        form.copy(meta = meta) to listOf("ok", "1.0.7", "0.30.4"),
+        form.copy(meta = meta.copy(storage = "busy", account = null, memos = null)) to listOf("busy", "1.0.7", null),
+        form to listOf(null, null, null),
+        form.copy(appMode = AppMode.DEMO, meta = meta) to listOf(null, null, null),
+      ).forEach { (state, values) ->
+        startSettings(state.copy(appDetails = androidAppDetails), loaded, wideLayout)
+
+        rows.zip(values).forEach { (label, value) ->
+          val row = onNodeWithText(label, substring = true)
+          if (value == null) row.assertDoesNotExist() else row.assertTextContains(value, substring = true)
+        }
+      }
+    }
+
+  @Test
   fun `when the platform refuses an http address then the form asks for https`() =
     inBothLayouts { wideLayout ->
-      startSettings(form.copy(validationError = CredentialValidationError.HTTPS_REQUIRED), loaded, wideLayout)
+      startSettings(form.copy(validationError = CredentialValidationError.HttpsRequired), loaded, wideLayout)
 
       onNodeWithText("This address uses http. On this device Vibits needs https.").assertIsDisplayed()
     }
@@ -193,11 +214,11 @@ class SettingsConnectionUiTest {
             waitForIdle()
 
             onNodeWithTag(if (startsWide) SettingsTestTags.SETTINGS_DIALOG else SettingsTestTags.SETTINGS_PAGE).assertExists()
-            onNodeWithTag(DISCARD_UNSENT_CHANGES_TEST_TAG).assertIsDisplayed()
-            questionButton(DISCARD).performClick()
+            onNodeWithTag(OTHER_DATA_TEST_TAG).assertIsDisplayed()
+            questionButton(DROP_COPY).performClick()
             waitForIdle()
 
-            assertEquals(listOf<SettingsEffect.Command>(SettingsEffect.Command.Connect(checked, discardUnsent = true)), commands)
+            assertEquals(listOf<SettingsEffect.Command>(SettingsEffect.Command.Connect(checked, dropCopy = true)), commands)
           }
         } finally {
           scope.cancel()
@@ -212,9 +233,8 @@ class SettingsConnectionUiTest {
     answer: SettingsAction,
   ) {
     val settings = startSettings(asking, memosState, wideLayout)
-    onNodeWithTag(DISCARD_UNSENT_CHANGES_TEST_TAG).assertIsDisplayed()
-    onNodeWithText("Discard unsent changes?").assertIsDisplayed()
-    onNodeWithText("Some changes on this device weren't sent to the previous account. If you switch, they will be lost.")
+    onNodeWithTag(OTHER_DATA_TEST_TAG).assertIsDisplayed()
+    onNodeWithText("This address now leads to other data. This device holds a copy and 3 unsent changes of the data it led to before.")
       .assertIsDisplayed()
 
     questionButton(label).assertIsDisplayed().performClick()
@@ -277,7 +297,7 @@ class SettingsConnectionUiTest {
   }
 
   private fun ComposeUiTest.questionButton(label: String): SemanticsNodeInteraction =
-    onNode(hasText(label) and hasAnyAncestor(hasTestTag(DISCARD_UNSENT_CHANGES_TEST_TAG)))
+    onNode(hasText(label) and hasAnyAncestor(hasTestTag(OTHER_DATA_TEST_TAG)))
 
   // Not hasSetTextAction: a disabled field has none.
   private fun ComposeUiTest.field(label: String): SemanticsNodeInteraction =

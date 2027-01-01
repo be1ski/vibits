@@ -29,13 +29,10 @@ class ConnectOnlineUseCase(
   private val onlineAccountStore: OnlineAccountStore,
   private val appModeRepository: AppModeRepository,
   private val offlineFirstMemoOperations: OfflineFirstMemoOperations,
-) {
-  /**
-   * @param discardUnsent the user agreed to lose the unsent changes of another account
-   */
-  suspend operator fun invoke(
+) : ConnectServer {
+  override suspend fun invoke(
     checked: CheckedCredentials,
-    discardUnsent: Boolean,
+    dropCopy: Boolean,
   ): ConnectResult =
     runSuspendCatching {
       val oldCredentials = credentialsRepository.load()
@@ -47,20 +44,21 @@ class ConnectOnlineUseCase(
         ConnectResult.Connected(accountChanged = false)
       } else {
         val isCleared =
-          clearOldData(discardUnsent) {
+          clearOldData(dropCopy) {
             onlineAccountStore.clear()
             writeConnection(checked.credentials, checked.account(), oldCredentials, oldMode)
           }
-        if (isCleared) ConnectResult.Connected(accountChanged = true) else ConnectResult.UnsentChanges
+        // The queue tells that something waits, but not how much.
+        if (isCleared) ConnectResult.Connected(accountChanged = true) else ConnectResult.OtherData(unsent = 1)
       }
     }.onFailure { Log.e(TAG, "Connecting failed: ${it.logName()}") }
       .getOrDefault(ConnectResult.Failed)
 
   private suspend fun clearOldData(
-    discardUnsent: Boolean,
+    dropCopy: Boolean,
     afterwards: () -> Unit,
   ): Boolean =
-    if (discardUnsent) {
+    if (dropCopy) {
       offlineFirstMemoOperations.clearOnlineData(afterwards)
       true
     } else {

@@ -31,15 +31,14 @@ fun createSettingsFeature(
       SettingsEffectHandler(
         credentialsHandler =
           SettingsCredentialsEffectHandler(
-            checkConnection = dependencies.checkConnection,
-            connectOnline = dependencies.connectOnline,
+            checkServer = dependencies.checkServer,
+            connectServer = dependencies.connectServer,
           ),
         modeHandler =
           SettingsModeEffectHandler(
             switchAppMode = dependencies.switchAppMode,
             resetApp = dependencies.resetApp,
-            resetAppWithMemos = dependencies.resetAppWithMemos,
-            offlineFirstMemoOperations = dependencies.offlineFirstMemoOperations,
+            countUnsent = dependencies.countUnsent,
           ),
         preferencesHandler =
           SettingsPreferencesEffectHandler(

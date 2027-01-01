@@ -3,7 +3,6 @@ package space.be1ski.vibits.feature.mode.presentation.reducer
 import space.be1ski.vibits.core.elm.Reducer
 import space.be1ski.vibits.core.elm.reducer
 import space.be1ski.vibits.core.platform.mode.AppMode
-import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect.Command
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect.Notification
@@ -20,21 +19,21 @@ internal val connectionReducer: Reducer<ModeSelectionAction.Connection, ModeSele
         notify(Notification.ModeSelected(AppMode.ONLINE))
       }
 
-      is ModeSelectionAction.Connection.UnsentChangesFound -> {
+      is ModeSelectionAction.Connection.OtherDataFound -> {
         if (state.isSubmittedPairOnScreen) {
-          state { state.copy(isConnecting = false, showDiscardQuestion = true) }
+          state { state.copy(isConnecting = false, unsentToDrop = action.unsent) }
         } else {
           state { state.withoutConnection() }
         }
       }
 
       is ModeSelectionAction.Connection.Failed -> {
-        state { state.withoutConnection().copy(error = CredentialValidationError.SAVE_FAILED) }
+        state { state.withoutConnection().copy(error = action.error) }
       }
 
       is ModeSelectionAction.Connection.ConfirmDiscard -> {
         state { state.copy(isConnecting = true) }
-        command(Command.Connect(checked, discardUnsent = true))
+        command(Command.Connect(checked, dropCopy = true))
       }
 
       is ModeSelectionAction.Connection.CancelDiscard -> {

@@ -23,6 +23,7 @@ import space.be1ski.vibits.feature.homescreen.di.AppDependencies
 import space.be1ski.vibits.feature.homescreen.di.AppGraph
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
+import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
 
 private val DESKTOP_BREAKPOINT = 900.dp
 
@@ -38,6 +39,7 @@ fun AppRoot(
   val featuresState =
     rememberFeaturesState(
       modeSelectionDependencies = dependencies.modeSelectionDependencies,
+      isResetFailed = rootState.isResetFailed,
       onboardingDependencies = dependencies.onboardingDependencies,
       featuresHolder = AppGraph.Companion::getFeaturesHolder,
       featuresVersion = rootState.featuresVersion,
@@ -87,7 +89,7 @@ internal fun AppLayout(content: @Composable (wideLayout: Boolean) -> Unit) {
   }
 }
 
-private class AppRootState(
+internal class AppRootState(
   initialMode: AppMode,
   initialTheme: AppTheme,
   initialLanguage: AppLanguage,
@@ -98,6 +100,7 @@ private class AppRootState(
   var appLanguage by mutableStateOf(initialLanguage)
   var featuresVersion by mutableIntStateOf(0)
   var justFinishedOnboarding by mutableStateOf(false)
+  var isResetFailed by mutableStateOf(false)
 
   fun buildConfig(dependencies: AppDependencies) =
     AppContentConfig(
@@ -111,14 +114,10 @@ private class AppRootState(
   fun buildCallbacks(dependencies: AppDependencies) =
     AppContentCallbacks(
       onHomeScreenShown = { justFinishedOnboarding = false },
-      onResetApp = {
-        resetApp(
-          dependencies = dependencies,
-          onThemeReset = { appTheme = AppTheme.SYSTEM },
-          onLanguageReset = { appLanguage = AppLanguage.SYSTEM },
-          onVersionIncrement = { featuresVersion++ },
-          onModeReset = { appMode = AppMode.NOT_SELECTED },
-        )
+      onResetApp = { isComplete ->
+        AppGraph.resetGraph()
+        leaveAfterReset(dependencies.loadPreferences(), isComplete)
+        dependencies.localeProvider.configureLocale(appLanguage)
       },
       onThemeChanged = { appTheme = it },
       onLanguageChanged = {
@@ -126,6 +125,18 @@ private class AppRootState(
         appLanguage = it
       },
     )
+
+  /** [preferences] are those a reset that is not complete can have left: then they hold on the mode screen too. */
+  fun leaveAfterReset(
+    preferences: UserPreferences,
+    isComplete: Boolean,
+  ) {
+    appLanguage = preferences.language
+    appTheme = preferences.theme
+    isResetFailed = !isComplete
+    featuresVersion++
+    appMode = AppMode.NOT_SELECTED
+  }
 }
 
 @Composable
@@ -153,18 +164,3 @@ internal fun resolveDarkTheme(
     AppTheme.LIGHT -> false
     AppTheme.DARK -> true
   }
-
-private fun resetApp(
-  dependencies: AppDependencies,
-  onThemeReset: () -> Unit,
-  onLanguageReset: () -> Unit,
-  onVersionIncrement: () -> Unit,
-  onModeReset: () -> Unit,
-) {
-  onThemeReset()
-  onLanguageReset()
-  dependencies.localeProvider.configureLocale(AppLanguage.SYSTEM)
-  AppGraph.resetGraph()
-  onVersionIncrement()
-  onModeReset()
-}

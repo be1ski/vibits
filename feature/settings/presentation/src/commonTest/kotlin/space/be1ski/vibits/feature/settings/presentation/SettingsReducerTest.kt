@@ -23,14 +23,16 @@ class SettingsReducerTest {
       language = AppLanguage.SYSTEM,
       theme = AppTheme.SYSTEM,
       syncDebounceSeconds = 45,
+      meta = null,
+      isOtherData = false,
     )
   private val resetConfirmation = SettingsState(isOpen = true, showResetConfirmation = true, hasUnsentChanges = false)
   private val runningReset = resetConfirmation.copy(isResetting = true)
-  private val confirmations = listOf(SettingsAction.Reset.ConfirmReset, SettingsAction.Reset.ConfirmResetWithMemos)
+  private val confirmations = listOf(false, true).map(SettingsAction.Reset::ConfirmReset)
   private val checkSucceeded =
     SettingsAction.Validation.ValidationSucceeded(
       validationId = 1,
-      checked = CheckedCredentials(Credentials("https://api.com", "token123"), user = null),
+      checked = CheckedCredentials(Credentials("https://api.com", "token123"), account = "account-a"),
     )
 
   @Test
@@ -95,7 +97,7 @@ class SettingsReducerTest {
       SettingsState(
         isOpen = true,
         showLogsDialog = true,
-        validationError = CredentialValidationError.CONNECTION_FAILED,
+        validationError = CredentialValidationError.NoServer,
       ),
     ) {
       send(SettingsAction.Dialog.Dismiss)
@@ -109,7 +111,7 @@ class SettingsReducerTest {
     settingsReducer.test(
       SettingsState(
         editToken = "token123",
-        validationError = CredentialValidationError.FILL_ALL_FIELDS,
+        validationError = CredentialValidationError.FillAllFields,
       ),
     ) {
       send(SettingsAction.Input.UpdateBaseUrl("https://new.api.com"))
@@ -123,7 +125,7 @@ class SettingsReducerTest {
     settingsReducer.test(
       SettingsState(
         editBaseUrl = "https://api.com",
-        validationError = CredentialValidationError.FILL_ALL_FIELDS,
+        validationError = CredentialValidationError.FillAllFields,
       ),
     ) {
       send(SettingsAction.Input.UpdateToken("new-token"))
@@ -137,7 +139,7 @@ class SettingsReducerTest {
     settingsReducer.test(
       SettingsState(
         appMode = AppMode.ONLINE,
-        validationError = CredentialValidationError.FILL_ALL_FIELDS,
+        validationError = CredentialValidationError.FillAllFields,
       ),
     ) {
       send(SettingsAction.Input.SelectMode(AppMode.OFFLINE))
@@ -151,9 +153,9 @@ class SettingsReducerTest {
     listOf(
       SettingsAction.Validation.ValidationSucceeded(
         validationId = 1,
-        checked = CheckedCredentials(Credentials("https://api.com", "secret"), user = null),
+        checked = CheckedCredentials(Credentials("https://api.com", "secret"), account = "account-a"),
       ),
-      SettingsAction.Validation.ValidationFailed(validationId = 1, error = CredentialValidationError.CONNECTION_FAILED),
+      SettingsAction.Validation.ValidationFailed(validationId = 1, error = CredentialValidationError.NoServer),
     ).forEach { answer ->
       settingsReducer.test(SettingsState(isOpen = true, appMode = AppMode.ONLINE, isValidating = true, validationId = 1)) {
         send(SettingsAction.Input.SelectMode(AppMode.OFFLINE))
@@ -204,9 +206,9 @@ class SettingsReducerTest {
         validationId = 3,
       ),
     ) {
-      send(SettingsAction.Validation.ValidationFailed(validationId = 3, error = CredentialValidationError.CONNECTION_FAILED))
+      send(SettingsAction.Validation.ValidationFailed(validationId = 3, error = CredentialValidationError.NoServer))
 
-      assertState { !isValidating && validationError == CredentialValidationError.CONNECTION_FAILED }
+      assertState { !isValidating && validationError == CredentialValidationError.NoServer }
       assertNoEffects()
     }
 
@@ -284,21 +286,14 @@ class SettingsReducerTest {
     }
 
   @Test
-  fun `when ConfirmReset then keeps the confirmation and stops a connection check and emits ResetApp`() =
-    settingsReducer.test(resetConfirmation.copy(resetFailed = true, isValidating = true)) {
-      send(SettingsAction.Reset.ConfirmReset)
+  fun `when a reset is confirmed then it starts behind its confirmation and stops a connection check`() =
+    listOf(false, true).forEach { everything ->
+      settingsReducer.test(resetConfirmation.copy(resetFailed = true, isValidating = true)) {
+        send(SettingsAction.Reset.ConfirmReset(everything))
 
-      assertState { showResetConfirmation && isResetting && !resetFailed && !isValidating }
-      assertCommands(SettingsEffect.Command.ResetApp)
-    }
-
-  @Test
-  fun `when ConfirmResetWithMemos then keeps the confirmation and stops a connection check and emits ResetAppWithMemos`() =
-    settingsReducer.test(resetConfirmation.copy(resetFailed = true, isValidating = true)) {
-      send(SettingsAction.Reset.ConfirmResetWithMemos)
-
-      assertState { showResetConfirmation && isResetting && !resetFailed && !isValidating }
-      assertCommands(SettingsEffect.Command.ResetAppWithMemos)
+        assertState { showResetConfirmation && isResetting && !resetFailed && !isValidating }
+        assertCommands(SettingsEffect.Command.ResetApp(everything))
+      }
     }
 
   @Test
@@ -349,12 +344,17 @@ class SettingsReducerTest {
     }
 
   @Test
-  fun `when ResetCompleted then closes the confirmation and settings and emits NotifyResetCompleted`() =
-    settingsReducer.test(runningReset) {
-      send(SettingsAction.Reset.ResetCompleted)
+  fun `when the reset took the mode away then settings close and it is announced whether something is left`() =
+    mapOf(
+      SettingsAction.Reset.ResetCompleted to SettingsEffect.Notification.ResetCompleted,
+      SettingsAction.Reset.ResetIncomplete to SettingsEffect.Notification.ResetIncomplete,
+    ).forEach { (result, notification) ->
+      settingsReducer.test(runningReset) {
+        send(result)
 
-      assertState { !isOpen && !showResetConfirmation && !isResetting }
-      assertNotifications(SettingsEffect.Notification.ResetCompleted)
+        assertState { !isOpen && !showResetConfirmation && !isResetting }
+        assertNotifications(notification)
+      }
     }
 
   @Test
@@ -491,7 +491,7 @@ class SettingsReducerTest {
       send(openSettings.copy(baseUrl = "", token = ""))
       send(SettingsAction.SaveAndLogs.Save)
 
-      assertState { isOpen && validationError == CredentialValidationError.FILL_ALL_FIELDS }
+      assertState { isOpen && validationError == CredentialValidationError.FillAllFields }
       assertNoEffects()
     }
 
@@ -507,7 +507,7 @@ class SettingsReducerTest {
     ) {
       send(SettingsAction.SaveAndLogs.Save)
 
-      assertState { isOpen && validationError == CredentialValidationError.FILL_ALL_FIELDS }
+      assertState { isOpen && validationError == CredentialValidationError.FillAllFields }
       assertNoEffects()
     }
 
@@ -589,7 +589,7 @@ class SettingsReducerTest {
       send(SettingsAction.Dialog.Dismiss)
       val dismissedState = state
 
-      send(SettingsAction.Validation.ValidationFailed(validationId = 1, error = CredentialValidationError.CONNECTION_FAILED))
+      send(SettingsAction.Validation.ValidationFailed(validationId = 1, error = CredentialValidationError.NoServer))
 
       assertState(dismissedState)
       assertNoEffects()
@@ -615,7 +615,7 @@ class SettingsReducerTest {
 
       assertState { !isValidating }
 
-      send(SettingsAction.Validation.ValidationFailed(validationId = 1, error = CredentialValidationError.CONNECTION_FAILED))
+      send(SettingsAction.Validation.ValidationFailed(validationId = 1, error = CredentialValidationError.NoServer))
 
       assertState { validationError == null }
       assertNoEffects()
@@ -635,7 +635,7 @@ class SettingsReducerTest {
     ) {
       send(SettingsAction.SaveAndLogs.Save)
 
-      assertState { !isValidating && validationError == CredentialValidationError.FILL_ALL_FIELDS }
+      assertState { !isValidating && validationError == CredentialValidationError.FillAllFields }
 
       send(checkSucceeded)
 

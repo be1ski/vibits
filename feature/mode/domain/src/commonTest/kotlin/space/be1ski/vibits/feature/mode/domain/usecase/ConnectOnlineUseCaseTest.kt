@@ -51,7 +51,7 @@ class ConnectOnlineUseCaseTest {
     runTest {
       val device = RecordingDevice(unsentA)
 
-      assertEquals(ConnectResult.Connected(accountChanged = false), device.connect(renewedPairA, alice, discardUnsent = true))
+      assertEquals(ConnectResult.Connected(accountChanged = false), device.connect(renewedPairA, alice, dropCopy = true))
 
       assertEquals(unsentA.copy(credentials = renewedPairA, mode = AppMode.ONLINE), device.stored)
     }
@@ -64,7 +64,7 @@ class ConnectOnlineUseCaseTest {
       assertEquals(ConnectResult.Connected(accountChanged = false), device.connect(renewedPairA, aliceWithoutTime))
       assertEquals(accountA, device.stored.account)
 
-      assertEquals(ConnectResult.UnsentChanges, device.connect(Credentials("https://a.example", "third-token"), recreatedAlice))
+      assertEquals(ConnectResult.OtherData(unsent = 1), device.connect(Credentials("https://a.example", "third-token"), recreatedAlice))
       assertEquals(unsentA.copy(credentials = renewedPairA, mode = AppMode.ONLINE), device.stored)
     }
 
@@ -147,7 +147,7 @@ class ConnectOnlineUseCaseTest {
     runTest {
       val device = RecordingDevice(unsentA)
 
-      assertEquals(ConnectResult.UnsentChanges, device.connect(pairB, bob))
+      assertEquals(ConnectResult.OtherData(unsent = 1), device.connect(pairB, bob))
 
       assertEquals(emptyList(), device.history)
     }
@@ -157,7 +157,7 @@ class ConnectOnlineUseCaseTest {
     runTest {
       val device = RecordingDevice(unsentA)
 
-      assertEquals(ConnectResult.Connected(accountChanged = true), device.connect(pairB, bob, discardUnsent = true))
+      assertEquals(ConnectResult.Connected(accountChanged = true), device.connect(pairB, bob, dropCopy = true))
 
       assertEquals(StoredState(pairB, accountB, AppMode.ONLINE, cache = emptyList(), queue = emptyList()), device.stored)
       assertEquals(clearedA, device.history.first())
@@ -169,7 +169,7 @@ class ConnectOnlineUseCaseTest {
     runTest {
       val device = RecordingDevice(unsentA)
 
-      assertEquals(ConnectResult.UnsentChanges, device.connect(renewedPairA, user = null))
+      assertEquals(ConnectResult.OtherData(unsent = 1), device.connect(renewedPairA, user = null))
 
       assertEquals(emptyList(), device.history)
     }
@@ -189,10 +189,10 @@ class ConnectOnlineUseCaseTest {
   @Test
   fun `when the data cannot be cleared then it fails and nothing is written`() =
     runTest {
-      listOf(sentA to false, unsentA to true).forEach { (initial, discardUnsent) ->
+      listOf(sentA to false, unsentA to true).forEach { (initial, dropCopy) ->
         val device = failingDevice(initial, Step.CLEAR_DATA to 1)
 
-        assertEquals(ConnectResult.Failed, device.connect(pairB, bob, discardUnsent))
+        assertEquals(ConnectResult.Failed, device.connect(pairB, bob, dropCopy))
 
         assertEquals(initial, device.stored)
       }
@@ -379,10 +379,10 @@ class ConnectOnlineUseCaseTest {
   private suspend fun RecordingDevice.connect(
     credentials: Credentials,
     user: ServerUser?,
-    discardUnsent: Boolean = false,
+    dropCopy: Boolean = false,
   ): ConnectResult =
     ConnectOnlineUseCase(credentialsRepository, onlineAccountStore, appModeRepository, offlineFirstMemoOperations)(
-      CheckedCredentials(credentials, user),
-      discardUnsent,
+      CheckedCredentials(credentials, account = null, user = user),
+      dropCopy,
     )
 }

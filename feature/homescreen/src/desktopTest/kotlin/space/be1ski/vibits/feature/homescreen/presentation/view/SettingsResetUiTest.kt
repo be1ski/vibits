@@ -81,8 +81,8 @@ class SettingsResetUiTest {
   fun `when a reset button is clicked then only its confirmation is sent`() =
     inBothLayouts { wideLayout ->
       mapOf(
-        RESET_SETTINGS to SettingsAction.Reset.ConfirmReset,
-        RESET_EVERYTHING to SettingsAction.Reset.ConfirmResetWithMemos,
+        RESET_SETTINGS to SettingsAction.Reset.ConfirmReset(everything = false),
+        RESET_EVERYTHING to SettingsAction.Reset.ConfirmReset(everything = true),
       ).forEach { (label, confirmation) ->
         val features = startSettings(resetConfirmation, wideLayout)
 

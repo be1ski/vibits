@@ -52,11 +52,12 @@ import space.be1ski.vibits.core.strings.generated.mode_select_subtitle
 import space.be1ski.vibits.core.strings.generated.mode_select_title
 import space.be1ski.vibits.core.strings.generated.msg_connection_failed_hint
 import space.be1ski.vibits.core.strings.generated.msg_credentials_stored_locally
+import space.be1ski.vibits.core.strings.generated.msg_reset_failed
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.form.CredentialFields
 import space.be1ski.vibits.core.ui.form.CredentialFormFields
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
-import space.be1ski.vibits.core.ui.form.DiscardUnsentChangesDialog
+import space.be1ski.vibits.core.ui.form.OtherDataDialog
 import space.be1ski.vibits.core.ui.form.credentialValidationErrorMessage
 import space.be1ski.vibits.core.ui.form.rememberCredentialFormFields
 import space.be1ski.vibits.core.ui.icons.Icons
@@ -94,6 +95,14 @@ fun ModeSelectionScreen(
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
+      if (state.isResetFailed) {
+        Spacer(modifier = Modifier.height(Indent.xs))
+        Text(
+          text = stringResource(Res.string.msg_reset_failed),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.error,
+        )
+      }
       Spacer(modifier = Modifier.height(Indent.l))
 
       if (wideLayout) {
@@ -118,8 +127,9 @@ private fun ModeSelectionDialogs(
   if (state.showCredentialsDialog) {
     CredentialsSetupDialog(state = state, dispatch = dispatch)
   }
-  if (state.showDiscardQuestion) {
-    DiscardUnsentChangesDialog(
+  state.unsentToDrop?.let { unsent ->
+    OtherDataDialog(
+      unsent = unsent,
       enabled = !state.isConnecting,
       onConfirm = { dispatch(ModeSelectionAction.Connection.ConfirmDiscard) },
       onCancel = { dispatch(ModeSelectionAction.Connection.CancelDiscard) },
@@ -236,7 +246,7 @@ private fun ConnectionError(error: CredentialValidationError) {
     color = MaterialTheme.colorScheme.error,
     style = MaterialTheme.typography.bodySmall,
   )
-  if (error == CredentialValidationError.CONNECTION_FAILED) {
+  if (error == CredentialValidationError.NoServer || error == CredentialValidationError.UnknownKey) {
     Text(
       text = stringResource(Res.string.msg_connection_failed_hint),
       style = MaterialTheme.typography.bodySmall,

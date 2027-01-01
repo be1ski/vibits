@@ -20,4 +20,9 @@ private class DesktopAppModeStore : AppModeStore {
   override fun save(mode: LocalAppMode) {
     if (mode.mode == AppMode.NOT_SELECTED) prefs.remove(keyMode) else prefs.put(keyMode, mode.mode.name)
   }
+
+  override fun saveOnDisk(mode: LocalAppMode) {
+    save(mode)
+    prefs.flush()
+  }
 }

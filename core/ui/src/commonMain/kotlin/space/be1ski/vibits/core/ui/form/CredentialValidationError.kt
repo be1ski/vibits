@@ -1,13 +1,21 @@
 package space.be1ski.vibits.core.ui.form
 
-import space.be1ski.vibits.core.platform.network.isCleartextRefused
+sealed interface CredentialValidationError {
+  data object FillAllFields : CredentialValidationError
 
-enum class CredentialValidationError {
-  FILL_ALL_FIELDS,
-  CONNECTION_FAILED,
-  HTTPS_REQUIRED,
-  SAVE_FAILED,
+  data object NoServer : CredentialValidationError
+
+  data object UnknownKey : CredentialValidationError
+
+  /** [reason] as the server names it. */
+  data class StorageDown(
+    val reason: String,
+  ) : CredentialValidationError
+
+  data object HttpsRequired : CredentialValidationError
+
+  /** What this device holds cannot be read. */
+  data object Unreadable : CredentialValidationError
+
+  data object SaveFailed : CredentialValidationError
 }
-
-fun Throwable.toCredentialValidationError(): CredentialValidationError =
-  if (isCleartextRefused()) CredentialValidationError.HTTPS_REQUIRED else CredentialValidationError.CONNECTION_FAILED

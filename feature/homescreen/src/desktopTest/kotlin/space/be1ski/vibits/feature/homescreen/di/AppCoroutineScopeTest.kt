@@ -35,7 +35,7 @@ class AppCoroutineScopeTest {
     val features = launchFeatures(SettingsState(isOpen = true, showResetConfirmation = true, hasUnsentChanges = false))
 
     SwingUtilities.invokeAndWait {
-      features.settings.send(SettingsAction.Reset.ConfirmReset)
+      features.settings.send(SettingsAction.Reset.ConfirmReset(everything = false))
       features.selectScreen(Screen.HABITS)
     }
     handleQueuedMessages()

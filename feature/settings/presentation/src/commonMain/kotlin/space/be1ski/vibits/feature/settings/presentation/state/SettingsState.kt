@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.settings.presentation.state
 
+import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.core.platform.app.AppDetails
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -13,6 +14,12 @@ data class SettingsState(
   val isOpen: Boolean = false,
   val openedMode: AppMode = AppMode.NOT_SELECTED,
   val openedCredentials: Credentials = Credentials(baseUrl = "", token = ""),
+  /**
+   * An unchanged pair is checked too: the stored one leads to other data than this device holds, or it is another one
+   * than [openedCredentials] since a connect step that failed.
+   */
+  val isStoredPairInDoubt: Boolean = false,
+  val meta: Meta? = null,
   val editBaseUrl: String = "",
   val editToken: String = "",
   val credentialsFillId: Int = 0,
@@ -34,7 +41,8 @@ data class SettingsState(
   /** The pair of the running connect step or of the open question. */
   val checked: CheckedCredentials? = null,
   val isConnecting: Boolean = false,
-  val showDiscardQuestion: Boolean = false,
+  /** The open question: how many unsent changes would go with the copy of the other account. */
+  val unsentToDrop: Int? = null,
 ) {
   val canConfirmReset: Boolean
     get() = showResetConfirmation && hasUnsentChanges != null && !isResetting

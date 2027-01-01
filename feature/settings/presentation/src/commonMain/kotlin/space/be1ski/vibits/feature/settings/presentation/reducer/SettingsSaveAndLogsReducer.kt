@@ -28,8 +28,8 @@ internal val saveAndLogsReducer: Reducer<SettingsAction.SaveAndLogs, SettingsSta
         if (state.appMode == AppMode.ONLINE) {
           val credentials = Credentials(state.editBaseUrl, state.editToken).trimmed()
           if (!credentials.isFilled) {
-            state { state.withoutConnection().copy(isValidating = false, validationError = CredentialValidationError.FILL_ALL_FIELDS) }
-          } else if (state.openedMode == AppMode.ONLINE && credentials == state.openedCredentials) {
+            state { state.withoutConnection().copy(isValidating = false, validationError = CredentialValidationError.FillAllFields) }
+          } else if (state.isPairStored(credentials)) {
             state { state.withoutConnection().copy(isOpen = false) }
             savePreferences(state)
           } else {
@@ -47,6 +47,9 @@ internal val saveAndLogsReducer: Reducer<SettingsAction.SaveAndLogs, SettingsSta
       }
     }
   }
+
+private fun SettingsState.isPairStored(credentials: Credentials): Boolean =
+  openedMode == AppMode.ONLINE && credentials == openedCredentials && !isStoredPairInDoubt
 
 internal fun ReducerContext<SettingsState, SettingsEffect.Command, SettingsEffect.Notification>.savePreferences(state: SettingsState) {
   command(SettingsEffect.Command.SaveLanguage(state.selectedLanguage))

@@ -8,8 +8,10 @@ kotlin {
     commonMain {
       dependencies {
         implementation(projects.core.platform)
+        implementation(projects.core.ui)
         implementation(projects.core.utils)
         implementation(projects.feature.auth.domain)
+        implementation(projects.feature.journal.domain)
         implementation(projects.feature.memos.domain)
         implementation(projects.feature.onboarding.domain)
         implementation(projects.feature.settings.domain)
@@ -19,6 +21,7 @@ kotlin {
     commonTest {
       dependencies {
         implementation(projects.feature.auth.domain.testing)
+        implementation(projects.feature.journal.domain.testing)
         implementation(projects.feature.memos.domain.testing)
         implementation(projects.feature.mode.domain.testing)
         implementation(projects.feature.onboarding.domain.testing)

@@ -10,12 +10,15 @@ import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.hint_base_url
-import space.be1ski.vibits.core.strings.generated.label_access_token
 import space.be1ski.vibits.core.strings.generated.label_base_url
-import space.be1ski.vibits.core.strings.generated.msg_connection_failed
+import space.be1ski.vibits.core.strings.generated.label_server_key
+import space.be1ski.vibits.core.strings.generated.msg_data_load_failure
 import space.be1ski.vibits.core.strings.generated.msg_fill_all_fields
 import space.be1ski.vibits.core.strings.generated.msg_https_required
+import space.be1ski.vibits.core.strings.generated.msg_key_unknown
+import space.be1ski.vibits.core.strings.generated.msg_no_server_here
 import space.be1ski.vibits.core.strings.generated.msg_save_failed
+import space.be1ski.vibits.core.strings.generated.msg_storage_down
 
 @Composable
 fun CredentialFields(
@@ -33,7 +36,7 @@ fun CredentialFields(
   )
   SecureTextField(
     state = fields.token.state,
-    label = { Text(stringResource(Res.string.label_access_token)) },
+    label = { Text(stringResource(Res.string.label_server_key)) },
     enabled = enabled,
     modifier = Modifier.fillMaxWidth(),
     inputTransformation = fields.token,
@@ -43,8 +46,11 @@ fun CredentialFields(
 @Composable
 fun credentialValidationErrorMessage(error: CredentialValidationError): String =
   when (error) {
-    CredentialValidationError.FILL_ALL_FIELDS -> stringResource(Res.string.msg_fill_all_fields)
-    CredentialValidationError.CONNECTION_FAILED -> stringResource(Res.string.msg_connection_failed)
-    CredentialValidationError.HTTPS_REQUIRED -> stringResource(Res.string.msg_https_required)
-    CredentialValidationError.SAVE_FAILED -> stringResource(Res.string.msg_save_failed)
+    CredentialValidationError.FillAllFields -> stringResource(Res.string.msg_fill_all_fields)
+    CredentialValidationError.NoServer -> stringResource(Res.string.msg_no_server_here)
+    CredentialValidationError.UnknownKey -> stringResource(Res.string.msg_key_unknown)
+    is CredentialValidationError.StorageDown -> stringResource(Res.string.msg_storage_down, error.reason)
+    CredentialValidationError.HttpsRequired -> stringResource(Res.string.msg_https_required)
+    CredentialValidationError.Unreadable -> stringResource(Res.string.msg_data_load_failure)
+    CredentialValidationError.SaveFailed -> stringResource(Res.string.msg_save_failed)
   }

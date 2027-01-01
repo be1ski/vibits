@@ -1,11 +1,11 @@
 package space.be1ski.vibits.feature.settings.presentation
 
+import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.core.elm.test.test
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
@@ -15,7 +15,7 @@ import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import kotlin.test.Test
 
 class SettingsConnectionReducerTest {
-  private val checked = CheckedCredentials(Credentials("https://b.example", "token-b"), ServerUser("users/bob", createTime = null))
+  private val checked = CheckedCredentials(Credentials("https://b.example", "token-b"), account = "account-bob")
   private val form =
     SettingsState(
       isOpen = true,
@@ -30,7 +30,7 @@ class SettingsConnectionReducerTest {
       validationId = 3,
     )
   private val connecting = form.copy(checked = checked, isConnecting = true)
-  private val asking = form.copy(checked = checked, showDiscardQuestion = true)
+  private val asking = form.copy(checked = checked, unsentToDrop = 3)
   private val discarding = asking.copy(isConnecting = true)
 
   private val open =
@@ -41,6 +41,8 @@ class SettingsConnectionReducerTest {
       language = AppLanguage.SYSTEM,
       theme = AppTheme.SYSTEM,
       syncDebounceSeconds = 30,
+      meta = null,
+      isOtherData = false,
     )
 
   @Test
@@ -49,7 +51,7 @@ class SettingsConnectionReducerTest {
       send(SettingsAction.Validation.ValidationSucceeded(validationId = 3, checked = checked))
 
       assertState(connecting)
-      assertCommands(SettingsEffect.Command.Connect(checked, discardUnsent = false))
+      assertCommands(SettingsEffect.Command.Connect(checked, dropCopy = false))
       assertNoNotifications()
     }
 
@@ -90,25 +92,25 @@ class SettingsConnectionReducerTest {
     }
 
   @Test
-  fun `when unsent changes are found then the question replaces the logs and nothing else changes`() =
+  fun `when other data is found then the question replaces the logs and nothing else changes`() =
     settingsReducer.test(connecting.copy(showLogsDialog = true)) {
-      send(SettingsAction.Connection.UnsentChangesFound)
+      send(SettingsAction.Connection.OtherDataFound(unsent = 3))
 
       assertState(asking)
       assertNoEffects()
     }
 
   @Test
-  fun `when the fields no longer hold the checked pair then unsent changes open no question and Save checks the typed text`() =
+  fun `when the fields no longer hold the checked pair then other data opens no question and Save checks the typed text`() =
     mapOf(
       SettingsAction.Input.UpdateBaseUrl("https://c.example") to Credentials("https://c.example", "token-b"),
       SettingsAction.Input.UpdateToken("token-c") to Credentials("https://b.example", "token-c"),
     ).forEach { (edit, typed) ->
       settingsReducer.test(connecting) {
         send(edit)
-        send(SettingsAction.Connection.UnsentChangesFound)
+        send(SettingsAction.Connection.OtherDataFound(unsent = 3))
 
-        assertState { isOpen && !isConnecting && !showDiscardQuestion && checked == null }
+        assertState { isOpen && !isConnecting && unsentToDrop == null && checked == null }
         assertNoEffects()
 
         send(SettingsAction.SaveAndLogs.Save)
@@ -123,7 +125,7 @@ class SettingsConnectionReducerTest {
       send(SettingsAction.Connection.ConfirmDiscard)
 
       assertState(discarding)
-      assertCommands(SettingsEffect.Command.Connect(checked, discardUnsent = true))
+      assertCommands(SettingsEffect.Command.Connect(checked, dropCopy = true))
       assertNoNotifications()
 
       send(SettingsAction.Connection.ConfirmDiscard)
@@ -164,15 +166,50 @@ class SettingsConnectionReducerTest {
     }
 
   @Test
-  fun `when the connect step fails then the form stays open with the error`() =
+  fun `when the connect step fails then the form stays open with the error and a failed write leaves the stored pair in doubt`() =
     listOf(connecting, discarding).forEach { running ->
-      settingsReducer.test(running) {
-        send(SettingsAction.Connection.Failed)
+      listOf(false, true).forEach { wasInDoubt ->
+        val answers = mapOf(CredentialValidationError.Unreadable to wasInDoubt, CredentialValidationError.SaveFailed to true)
+        answers.forEach { (error, isInDoubt) ->
+          settingsReducer.test(running.copy(isStoredPairInDoubt = wasInDoubt)) {
+            send(SettingsAction.Connection.Failed(error))
 
-        assertState(form.copy(validationError = CredentialValidationError.SAVE_FAILED))
-        assertNoEffects()
+            assertState(form.copy(validationError = error, isStoredPairInDoubt = isInDoubt))
+            assertNoEffects()
+          }
+        }
       }
     }
+
+  @Test
+  fun `when Save is pressed with the unchanged pair then it is checked only while the stored one is in doubt`() {
+    val unchanged = form.copy(openedMode = AppMode.ONLINE, openedCredentials = checked.credentials)
+
+    settingsReducer.test(unchanged) {
+      send(SettingsAction.SaveAndLogs.Save)
+
+      assertState { !isOpen && !isValidating }
+    }
+    settingsReducer.test(unchanged.copy(isStoredPairInDoubt = true)) {
+      send(SettingsAction.SaveAndLogs.Save)
+
+      assertState { isOpen && isValidating }
+      assertCommands(SettingsEffect.Command.ValidateCredentials("https://b.example", "token-b", validationId = 4))
+    }
+  }
+
+  @Test
+  fun `when settings open then they show the last answer of the server and know whether the pair leads to other data`() {
+    val meta = Meta(api = 1, server = "1.0.0", storage = "ok", account = "account-1", memos = "0.30.0")
+    settingsReducer.test(SettingsState()) {
+      send(open.copy(meta = meta, isOtherData = true))
+      assertState { this.meta == meta && isStoredPairInDoubt }
+
+      send(SettingsAction.Dialog.Dismiss)
+      send(open)
+      assertState { this.meta == null && !isStoredPairInDoubt }
+    }
+  }
 
   @Test
   fun `when text is typed while connecting then it is only stored`() =
@@ -199,13 +236,14 @@ class SettingsConnectionReducerTest {
       SettingsAction.Input.SelectSyncDebounce(20),
       SettingsAction.Input.ModeSwitched,
       SettingsAction.Validation.ValidationSucceeded(validationId = 3, checked = checked),
-      SettingsAction.Validation.ValidationFailed(validationId = 3, error = CredentialValidationError.CONNECTION_FAILED),
+      SettingsAction.Validation.ValidationFailed(validationId = 3, error = CredentialValidationError.NoServer),
       SettingsAction.Reset.RequestReset,
       SettingsAction.Reset.UnsentChangesChecked(checkId = 0, hasUnsentChanges = true),
-      SettingsAction.Reset.ConfirmReset,
-      SettingsAction.Reset.ConfirmResetWithMemos,
+      SettingsAction.Reset.ConfirmReset(everything = false),
+      SettingsAction.Reset.ConfirmReset(everything = true),
       SettingsAction.Reset.CancelReset,
       SettingsAction.Reset.ResetCompleted,
+      SettingsAction.Reset.ResetIncomplete,
       SettingsAction.Reset.ResetFailed,
       SettingsAction.SaveAndLogs.OpenLogs,
       SettingsAction.SaveAndLogs.CloseLogs,
@@ -224,9 +262,9 @@ class SettingsConnectionReducerTest {
   @Test
   fun `when a token is typed while connecting then the next Save checks the text on the screen`() =
     listOf(
-      connecting to SettingsAction.Connection.Failed,
-      discarding to SettingsAction.Connection.Failed,
-      connecting to SettingsAction.Connection.UnsentChangesFound,
+      connecting to SettingsAction.Connection.Failed(CredentialValidationError.SaveFailed),
+      discarding to SettingsAction.Connection.Failed(CredentialValidationError.SaveFailed),
+      connecting to SettingsAction.Connection.OtherDataFound(unsent = 3),
     ).forEach { (running, result) ->
       settingsReducer.test(running) {
         send(SettingsAction.Input.UpdateToken("token-c"))
@@ -271,7 +309,7 @@ class SettingsConnectionReducerTest {
     action: SettingsAction,
   ) = settingsReducer.test(state) {
     send(action)
-    assertState("$action keeps the question") { !showDiscardQuestion && checked == null }
+    assertState("$action keeps the question") { unsentToDrop == null && checked == null }
     val withoutQuestion = this.state
 
     send(SettingsAction.Connection.ConfirmDiscard)

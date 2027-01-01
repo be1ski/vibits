@@ -5,7 +5,7 @@ import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 
 internal class AppContentCallbacks(
   val onHomeScreenShown: () -> Unit,
-  val onResetApp: () -> Unit,
+  val onResetApp: (isComplete: Boolean) -> Unit,
   val onThemeChanged: (AppTheme) -> Unit,
   val onLanguageChanged: (AppLanguage) -> Unit,
 )

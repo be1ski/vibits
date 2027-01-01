@@ -1,10 +1,11 @@
 package space.be1ski.vibits.feature.mode.data.platform
 
 import android.content.Context
-import androidx.core.content.edit
+import android.content.SharedPreferences
 import space.be1ski.vibits.core.platform.app.AndroidContextHolder
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.mode.data.LocalAppMode
+import java.io.IOException
 
 actual fun createAppModeStore(): AppModeStore = AndroidAppModeStore()
 
@@ -23,12 +24,18 @@ private class AndroidAppModeStore : AppModeStore {
   }
 
   override fun save(mode: LocalAppMode) {
+    edit(mode)?.apply()
+  }
+
+  override fun saveOnDisk(mode: LocalAppMode) {
+    if (edit(mode)?.commit() == false) throw IOException("The disk did not take the mode")
+  }
+
+  private fun edit(mode: LocalAppMode): SharedPreferences.Editor? {
     if (!AndroidContextHolder.isReady()) {
-      return
+      return null
     }
-    val prefs = AndroidContextHolder.context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-    prefs.edit {
-      if (mode.mode == AppMode.NOT_SELECTED) remove(keyMode) else putString(keyMode, mode.mode.name)
-    }
+    val editor = AndroidContextHolder.context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit()
+    return if (mode.mode == AppMode.NOT_SELECTED) editor.remove(keyMode) else editor.putString(keyMode, mode.mode.name)
   }
 }

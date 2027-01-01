@@ -82,7 +82,6 @@ internal val androidAppDetails =
     version = "1.8.2",
     environment = "android",
     credentialsStore = "SharedPreferences(memos_credentials)",
-    memosDatabase = "/data/user/0/space.be1ski.vibits/databases/memos.db",
     offlineStorage = "/storage/emulated/0/Android/data/space.be1ski.vibits/files/Documents/memos.json",
   )
 

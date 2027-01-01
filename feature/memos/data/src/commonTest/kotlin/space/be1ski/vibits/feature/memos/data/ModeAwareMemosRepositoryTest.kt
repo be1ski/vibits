@@ -330,6 +330,10 @@ private class FakeAppModeRepository(
   override fun saveMode(mode: AppMode) {
     this.mode = mode
   }
+
+  override suspend fun saveModeOnDisk(mode: AppMode) = saveMode(mode)
+
+  override suspend fun forgetMode() = saveMode(AppMode.NOT_SELECTED)
 }
 
 private class FakeOfflineMemoStorage : OfflineMemoStorage {

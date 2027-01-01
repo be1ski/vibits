@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 class ModeSelectionReducerTest {
   @Test
   fun `when Dialog Show then shows dialog and clears error`() =
-    modeSelectionReducer.test(ModeSelectionState(error = CredentialValidationError.FILL_ALL_FIELDS)) {
+    modeSelectionReducer.test(ModeSelectionState(error = CredentialValidationError.FillAllFields)) {
       send(ModeSelectionAction.Dialog.Show)
 
       assertState { showCredentialsDialog && error == null }
@@ -28,7 +28,7 @@ class ModeSelectionReducerTest {
         showCredentialsDialog = true,
         baseUrl = "https://api.com",
         token = "secret",
-        error = CredentialValidationError.CONNECTION_FAILED,
+        error = CredentialValidationError.NoServer,
       ),
     ) {
       send(ModeSelectionAction.Dialog.Dismiss)
@@ -44,7 +44,7 @@ class ModeSelectionReducerTest {
 
   @Test
   fun `when Input UpdateBaseUrl then updates baseUrl and clears error`() =
-    modeSelectionReducer.test(ModeSelectionState(error = CredentialValidationError.FILL_ALL_FIELDS)) {
+    modeSelectionReducer.test(ModeSelectionState(error = CredentialValidationError.FillAllFields)) {
       send(ModeSelectionAction.Input.UpdateBaseUrl("https://new.api.com"))
 
       assertState { baseUrl == "https://new.api.com" && error == null }
@@ -53,7 +53,7 @@ class ModeSelectionReducerTest {
 
   @Test
   fun `when Input UpdateToken then updates token and clears error`() =
-    modeSelectionReducer.test(ModeSelectionState(error = CredentialValidationError.FILL_ALL_FIELDS)) {
+    modeSelectionReducer.test(ModeSelectionState(error = CredentialValidationError.FillAllFields)) {
       send(ModeSelectionAction.Input.UpdateToken("new-token"))
 
       assertState { token == "new-token" && error == null }
@@ -65,7 +65,7 @@ class ModeSelectionReducerTest {
     modeSelectionReducer.test(ModeSelectionState(baseUrl = "", token = "")) {
       send(ModeSelectionAction.Validation.Submit)
 
-      assertState { error == CredentialValidationError.FILL_ALL_FIELDS && !isValidating }
+      assertState { error == CredentialValidationError.FillAllFields && !isValidating }
       assertNoEffects()
     }
 
@@ -74,7 +74,7 @@ class ModeSelectionReducerTest {
     modeSelectionReducer.test(ModeSelectionState(baseUrl = "  ", token = "token123")) {
       send(ModeSelectionAction.Validation.Submit)
 
-      assertState { error == CredentialValidationError.FILL_ALL_FIELDS }
+      assertState { error == CredentialValidationError.FillAllFields }
       assertNoEffects()
     }
 
@@ -83,7 +83,7 @@ class ModeSelectionReducerTest {
     modeSelectionReducer.test(ModeSelectionState(baseUrl = "https://api.com", token = "  ")) {
       send(ModeSelectionAction.Validation.Submit)
 
-      assertState { error == CredentialValidationError.FILL_ALL_FIELDS }
+      assertState { error == CredentialValidationError.FillAllFields }
       assertNoEffects()
     }
 
@@ -127,9 +127,9 @@ class ModeSelectionReducerTest {
   @Test
   fun `when Validation Failed then stops validating and shows error`() =
     modeSelectionReducer.test(ModeSelectionState(isValidating = true, validationId = 1)) {
-      send(ModeSelectionAction.Validation.Failed(validationId = 1, error = CredentialValidationError.CONNECTION_FAILED))
+      send(ModeSelectionAction.Validation.Failed(validationId = 1, error = CredentialValidationError.NoServer))
 
-      assertState { !isValidating && error == CredentialValidationError.CONNECTION_FAILED }
+      assertState { !isValidating && error == CredentialValidationError.NoServer }
       assertNoEffects()
     }
 
@@ -170,7 +170,7 @@ class ModeSelectionReducerTest {
         showQuickOnlineDialog = true,
         baseUrl = "https://api.com",
         token = "secret",
-        error = CredentialValidationError.CONNECTION_FAILED,
+        error = CredentialValidationError.NoServer,
       ),
     ) {
       send(ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE))
@@ -198,7 +198,7 @@ class ModeSelectionReducerTest {
 
         send(dismiss)
         send(ModeSelectionAction.Validation.Submit)
-        assertState { error == CredentialValidationError.FILL_ALL_FIELDS && unsavedMode == null }
+        assertState { error == CredentialValidationError.FillAllFields && unsavedMode == null }
       }
     }
 

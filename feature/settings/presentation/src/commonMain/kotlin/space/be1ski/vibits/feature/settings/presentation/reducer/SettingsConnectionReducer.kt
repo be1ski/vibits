@@ -20,24 +20,26 @@ internal val connectionReducer: Reducer<SettingsAction.Connection, SettingsState
         notify(SettingsEffect.Notification.OnlineConnected(checked.credentials, action.accountChanged))
       }
 
-      is SettingsAction.Connection.UnsentChangesFound -> {
+      is SettingsAction.Connection.OtherDataFound -> {
         // Text typed during the connect step was not checked: the question would be about a pair that is not on the screen.
         val isCheckedPairOnScreen = Credentials(state.editBaseUrl, state.editToken).trimmed() == checked.credentials
         if (isCheckedPairOnScreen) {
-          state { state.copy(isConnecting = false, showDiscardQuestion = true, showLogsDialog = false) }
+          state { state.copy(isConnecting = false, unsentToDrop = action.unsent, showLogsDialog = false) }
         } else {
           state { state.withoutConnection() }
         }
       }
 
       is SettingsAction.Connection.Failed -> {
-        state { state.withoutConnection().copy(validationError = CredentialValidationError.SAVE_FAILED) }
+        // A write that failed can have left the new pair behind.
+        val isInDoubt = state.isStoredPairInDoubt || action.error == CredentialValidationError.SaveFailed
+        state { state.withoutConnection().copy(validationError = action.error, isStoredPairInDoubt = isInDoubt) }
       }
 
       is SettingsAction.Connection.ConfirmDiscard -> {
-        if (state.showDiscardQuestion && !state.isConnecting) {
+        if (state.unsentToDrop != null && !state.isConnecting) {
           state { state.copy(isConnecting = true) }
-          command(SettingsEffect.Command.Connect(checked, discardUnsent = true))
+          command(SettingsEffect.Command.Connect(checked, dropCopy = true))
         }
       }
 
@@ -50,4 +52,4 @@ internal val connectionReducer: Reducer<SettingsAction.Connection, SettingsState
   }
 
 /** The question goes together with the pair it is about: a late answer finds nothing to connect. */
-internal fun SettingsState.withoutConnection(): SettingsState = copy(checked = null, isConnecting = false, showDiscardQuestion = false)
+internal fun SettingsState.withoutConnection(): SettingsState = copy(checked = null, isConnecting = false, unsentToDrop = null)

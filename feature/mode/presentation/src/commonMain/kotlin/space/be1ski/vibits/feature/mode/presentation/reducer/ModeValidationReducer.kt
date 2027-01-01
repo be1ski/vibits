@@ -16,7 +16,7 @@ internal val validationReducer: Reducer<ModeSelectionAction.Validation, ModeSele
       is ModeSelectionAction.Validation.Submit -> {
         val credentials = state.typedCredentials
         if (!credentials.isFilled) {
-          state { state.copy(error = CredentialValidationError.FILL_ALL_FIELDS) }
+          state { state.copy(error = CredentialValidationError.FillAllFields) }
         } else {
           val validationId = state.validationId + 1
           state {
@@ -35,7 +35,7 @@ internal val validationReducer: Reducer<ModeSelectionAction.Validation, ModeSele
       is ModeSelectionAction.Validation.Succeeded -> {
         if (state.isSubmittedPairOnScreen) {
           state { state.copy(isValidating = false, isConnecting = true, checked = action.checked) }
-          command(Command.Connect(action.checked, discardUnsent = false))
+          command(Command.Connect(action.checked, dropCopy = false))
         } else {
           state { state.withoutConnection().copy(isValidating = false) }
         }

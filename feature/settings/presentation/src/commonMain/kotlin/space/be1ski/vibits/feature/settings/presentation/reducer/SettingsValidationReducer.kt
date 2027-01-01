@@ -14,7 +14,7 @@ internal val validationReducer: Reducer<SettingsAction.Validation, SettingsState
     when (action) {
       is SettingsAction.Validation.ValidationSucceeded -> {
         state { state.copy(isValidating = false, isConnecting = true, checked = action.checked, showResetConfirmation = false) }
-        command(SettingsEffect.Command.Connect(action.checked, discardUnsent = false))
+        command(SettingsEffect.Command.Connect(action.checked, dropCopy = false))
       }
 
       is SettingsAction.Validation.ValidationFailed -> {

@@ -30,4 +30,6 @@ private class WasmAppModeStore : AppModeStore {
       localStorage.setItem(KEY_APP_MODE, mode.mode.name)
     }
   }
+
+  override fun saveOnDisk(mode: LocalAppMode) = save(mode)
 }

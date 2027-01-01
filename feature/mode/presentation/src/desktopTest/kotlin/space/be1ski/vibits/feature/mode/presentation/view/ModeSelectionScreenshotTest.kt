@@ -11,9 +11,10 @@ import org.jetbrains.compose.resources.getString
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.strings.generated.Res
+import space.be1ski.vibits.core.strings.generated.msg_reset_failed
 import space.be1ski.vibits.core.strings.generated.msg_save_failed
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
-import space.be1ski.vibits.core.ui.form.DISCARD_UNSENT_CHANGES_TEST_TAG
+import space.be1ski.vibits.core.ui.form.OTHER_DATA_TEST_TAG
 import space.be1ski.vibits.core.ui.test.captureAllVariants
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect
@@ -50,6 +51,15 @@ class ModeSelectionScreenshotTest {
     }
 
   @Test
+  fun `when a reset left something behind then captures the message`() =
+    captureAllVariants(
+      "mode_selection_reset_failed",
+      assertions = { onNode(hasText(runBlocking { getString(Res.string.msg_reset_failed) })).assertIsDisplayed() },
+    ) {
+      ModeSelectionScreen(createFeature(ModeSelectionState(isResetFailed = true)))
+    }
+
+  @Test
   fun `when quick online dialog shown then captures dialog`() =
     captureAllVariants(
       "mode_selection_quick_online_dialog",
@@ -77,7 +87,25 @@ class ModeSelectionScreenshotTest {
         createFeature(
           ModeSelectionState(
             showCredentialsDialog = true,
-            error = CredentialValidationError.CONNECTION_FAILED,
+            error = CredentialValidationError.NoServer,
+          ),
+        ),
+      )
+    }
+
+  @Test
+  fun `when the storage of the server is down then captures the credentials dialog`() =
+    captureAllVariants(
+      "mode_selection_storage_down",
+      assertions = { onNodeWithTag(ModeSelectionTestTags.CREDENTIALS_DIALOG).assertIsDisplayed() },
+    ) {
+      ModeSelectionScreen(
+        createFeature(
+          ModeSelectionState(
+            showCredentialsDialog = true,
+            baseUrl = "https://vibits.example.com",
+            token = "key",
+            error = CredentialValidationError.StorageDown("unreachable"),
           ),
         ),
       )
@@ -93,27 +121,27 @@ class ModeSelectionScreenshotTest {
         createFeature(
           ModeSelectionState(
             showCredentialsDialog = true,
-            baseUrl = "http://memos.example.com",
-            token = "token",
-            error = CredentialValidationError.HTTPS_REQUIRED,
+            baseUrl = "http://vibits.example.com",
+            token = "key",
+            error = CredentialValidationError.HttpsRequired,
           ),
         ),
       )
     }
 
   @Test
-  fun `when unsent changes would be lost then captures the question over the credentials dialog`() =
+  fun `when the address leads to other data then captures the question over the credentials dialog`() =
     captureAllVariants(
       "mode_selection_discard_question",
-      assertions = { onNodeWithTag(DISCARD_UNSENT_CHANGES_TEST_TAG).assertIsDisplayed() },
+      assertions = { onNodeWithTag(OTHER_DATA_TEST_TAG).assertIsDisplayed() },
     ) {
       ModeSelectionScreen(
         createFeature(
           ModeSelectionState(
             showCredentialsDialog = true,
-            baseUrl = "https://memos.example.com",
-            token = "token",
-            showDiscardQuestion = true,
+            baseUrl = "https://vibits.example.com",
+            token = "key",
+            unsentToDrop = 3,
           ),
         ),
       )
@@ -126,7 +154,7 @@ class ModeSelectionScreenshotTest {
       assertions = { onNodeWithTag(ModeSelectionTestTags.QUICK_ONLINE_DIALOG).assertIsDisplayed() },
     ) {
       ModeSelectionScreen(
-        createFeature(ModeSelectionState(showQuickOnlineDialog = true, error = CredentialValidationError.CONNECTION_FAILED)),
+        createFeature(ModeSelectionState(showQuickOnlineDialog = true, error = CredentialValidationError.NoServer)),
       )
     }
 
