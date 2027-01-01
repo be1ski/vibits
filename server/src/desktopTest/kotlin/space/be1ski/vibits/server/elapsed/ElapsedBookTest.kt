@@ -25,11 +25,11 @@ class ElapsedBookTest {
 
   private val broken =
     listOf(
-      // E1
+      // The state of a record
       Broken(listOf(habits.copy(isArchived = true)), "habits" to "is archived"),
       Broken(listOf(habits, january.copy(isPinned = true)), "2027-01" to "is pinned"),
       Broken(listOf(habits, january.copy(isPrivate = false)), "2027-01" to "is not private"),
-      // E2
+      // Its text
       Broken(listOf(habits(HAIRCUT, "Plants")), "habits" to "line 4 is not a habit"),
       Broken(listOf(habits, events("2027-01", "haircut 2027-02-04T12:00:00")), "2027-01" to "line 3 is not an event of the month"),
       Broken(listOf(habits, record("january", "#elapsed/log January\n\n", now)), "january" to "line 1 is not the header alone"),
@@ -37,7 +37,7 @@ class ElapsedBookTest {
       Broken(listOf(habits, record("note", "Went for a #elapsed/haircut", now)), "note" to NEITHER),
       Broken(listOf(habits, record("day", "#habits/daily 2027-01-04\n\n#elapsed/haircut\n", now)), "day" to NEITHER),
       Broken(listOf(habits, record("note", "So short! #elapsed/haircut", now).copy(isComment = true)), "note" to NEITHER),
-      // E3
+      // Two records of one sort, or months without a list
       Broken(
         listOf(habits, habits("Changing the filter | #elapsed/filter | #00AAFF | 2026-12-01T00:00:00", id = "second")),
         "habits" to "is one of 2 lists of habits",
@@ -53,7 +53,7 @@ class ElapsedBookTest {
         "2026-11" to "has events, but there is no list of habits",
         "2027-01" to "has events, but there is no list of habits",
       ),
-      // E4
+      // Something twice
       Broken(listOf(habits(HAIRCUT, PLANTS, HAIRCUT)), "habits" to "names a habit that is listed twice"),
       Broken(
         listOf(habits, events("2027-01", "haircut 2027-01-04T12:00:00", "haircut 2027-01-04T12:00:00 short")),
@@ -73,7 +73,7 @@ class ElapsedBookTest {
         "second" to "is one of 2 records of its month",
         "second" to "has an event that is recorded twice at 2027-01-04T12:00:00",
       ),
-      // E5
+      // Times
       Broken(
         listOf(habits, events("2026-11", "haircut 2026-11-01T11:59:59")),
         "2026-11" to "has an event before the start of its habit at 2026-11-01T11:59:59",
