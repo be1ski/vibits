@@ -100,7 +100,7 @@ sealed interface ApiError {
     override val message: String,
   ) : ApiError
 
-  /** [reason] is for people: `unreachable`, `refused`, `unexpected`, `limited`, `busy` or `disk`. */
+  /** [reason] is for people: `unreachable`, `refused`, `unexpected`, `limited` or `busy`. */
   @Serializable
   @SerialName("unavailable")
   data class Unavailable(

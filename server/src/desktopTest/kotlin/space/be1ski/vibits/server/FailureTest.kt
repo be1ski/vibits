@@ -10,8 +10,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import space.be1ski.vibits.contract.Moment
 import java.io.IOException
-import kotlin.io.path.createDirectory
-import kotlin.io.path.deleteExisting
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -334,20 +332,6 @@ class FailureTest {
         }
       }
       assertEquals(listOf(case.write), memos.writes)
-    }
-  }
-
-  @Test
-  fun `when the old text cannot be kept then nothing is sent until it can`() {
-    listOf(creation, edit, deletion).forEach { case ->
-      val memos = FakeMemos(case.records)
-      serve(memos, CLOCK) {
-        oldTexts.deleteExisting()
-        repeat(2) { assertUnavailable("disk", send(case.command)) }
-        assertEquals(emptyList(), memos.writes)
-        oldTexts.createDirectory()
-        assertDone(changed = true, send(case.command))
-      }
     }
   }
 

@@ -61,7 +61,7 @@ internal fun Application.door(
   clients: Clients,
   clock: Clock,
   log: (String) -> Unit,
-  carryOut: suspend (keyName: String, command: Command) -> CommandAnswer,
+  carryOut: suspend (Command) -> CommandAnswer,
   read: suspend (Read) -> ReadAnswer,
 ) {
   suspend fun answer(
@@ -69,15 +69,14 @@ internal fun Application.door(
     line: RequestLine,
   ): String {
     val request = call.request
-    val keyName = clients.nameOfKey(request) ?: throw Refusal(ApiError.Unauthorized("Unknown key"))
-    line.keyName = keyName
+    line.keyName = clients.nameOfKey(request) ?: throw Refusal(ApiError.Unauthorized("Unknown key"))
     val path = request.path()
     val answer =
       when {
         request.httpMethod == HttpMethod.Post && path == COMMANDS_PATH -> {
           val command = commandOf(call, line)
           parameters(request.queryString(), names = emptySet())
-          Json.encodeAnswer(carryOut(keyName, command))
+          Json.encodeAnswer(carryOut(command))
         }
         request.httpMethod == HttpMethod.Get -> readOf(path, request.queryString())?.let { Json.encodeAnswer(read(it)) }
         else -> null

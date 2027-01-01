@@ -1,8 +1,6 @@
 package space.be1ski.vibits.server
 
-import java.io.File
 import kotlin.io.path.ExperimentalPathApi
-import kotlin.io.path.createDirectory
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.writeText
@@ -13,19 +11,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
-import kotlin.test.assertTrue
 
 private const val PHONE = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 private const val BOT = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
 
 class SettingsTest {
   private val folder = createTempDirectory("settings")
-  private val oldTexts = folder.resolve("old-texts").createDirectory()
   private val tokenFile = folder.resolve("memos-token").apply { writeText("memos_pat_river\n") }
 
   private val good =
     """
-    {"port": 8080, "oldTexts": "$oldTexts",
+    {"port": 8080,
      "memos": {"url": "http://memos:5230", "tokenFile": "$tokenFile"},
      "webOrigins": ["https://vibits.example.org"],
      "elapsed": {"prefix": "elapsed", "zone": "UTC"},
@@ -34,17 +30,13 @@ class SettingsTest {
 
   @OptIn(ExperimentalPathApi::class)
   @AfterTest
-  fun cleanUp() {
-    unlock()
-    folder.deleteRecursively()
-  }
+  fun cleanUp() = folder.deleteRecursively()
 
   @Test
   fun `when every field is right then the settings have all of them`() {
     val settings = read(good)
 
     assertEquals(8080, settings.port)
-    assertEquals(oldTexts, settings.oldTexts)
     assertEquals("http://memos:5230", settings.memosUrl)
     assertEquals("memos_pat_river", settings.memosToken)
     assertEquals(listOf("https://vibits.example.org"), settings.clients.webOrigins)
@@ -68,14 +60,14 @@ class SettingsTest {
   @Test
   fun `when a field is unknown then the message names it with its place`() {
     assertRefused("Unknown field mood", good.replace("\"port\"", "\"mood\": \"secret-value\", \"port\""))
+    assertRefused("Unknown field oldTexts", good.replace("\"port\"", "\"oldTexts\": \"/secret-value\", \"port\""))
     assertRefused("Unknown field memos.mood", good.replace("\"url\"", "\"mood\": \"secret-value\", \"url\""))
     assertRefused("Unknown field elapsed.mood", good.replace("\"prefix\"", "\"mood\": \"secret-value\", \"prefix\""))
   }
 
   @Test
   fun `when a field is missing then the message names it with its place`() {
-    assertRefused("Missing field port", good.replace("\"port\": 8080, ", ""))
-    assertRefused("Missing field oldTexts", good.replace("\"oldTexts\": \"$oldTexts\",", ""))
+    assertRefused("Missing field port", good.replace("\"port\": 8080,", ""))
     assertRefused("Missing field memos", good.replace(Regex("\"memos\": \\{.*},"), ""))
     assertRefused("Missing field memos.url", good.replace("\"url\": \"http://memos:5230\", ", ""))
     assertRefused("Missing field memos.tokenFile", good.replace(", \"tokenFile\": \"$tokenFile\"", ""))
@@ -90,7 +82,6 @@ class SettingsTest {
   fun `when a value has the wrong type then the message names its field`() {
     val others = listOf("null", "true", "17", "[17]", "{\"secret-value\": 17}", "[\"secret-value\"]")
     others.forEach { other ->
-      assertRefused("oldTexts", good.replace("\"$oldTexts\"", other))
       assertRefused("memos.url", good.replace("\"http://memos:5230\"", other))
       assertRefused("memos.tokenFile", good.replace("\"$tokenFile\"", other))
       assertRefused("webOrigins[0]", good.replace("\"https://vibits.example.org\"", other))
@@ -113,26 +104,6 @@ class SettingsTest {
   fun `when the port is from 1 to 65535 then it passes and no other does`() {
     listOf(1, 65535).forEach { assertEquals(it, read(good.replace("8080", "$it")).port) }
     listOf(0, -1, 65536).forEach { assertRefused("port", good.replace("8080", "$it")) }
-  }
-
-  @Test
-  fun `when the folder for old texts is missing or is no folder or cannot be written to then it is refused`() {
-    assertRefused("oldTexts", good.replace("$oldTexts", "$folder/secret-value"))
-    assertRefused("oldTexts", good.replace("$oldTexts", "$tokenFile"))
-    assertRefused("oldTexts", good.replace("$oldTexts", "secret-value\\u0000"))
-    listOf<(File) -> Boolean>({ it.setWritable(false) }, { it.setReadable(false) }, { it.setExecutable(false) }).forEach { lock ->
-      assertTrue(lock(oldTexts.toFile()))
-      assertProblem("oldTexts", good)
-      unlock()
-    }
-  }
-
-  private fun unlock() {
-    oldTexts.toFile().apply {
-      setWritable(true)
-      setReadable(true)
-      setExecutable(true)
-    }
   }
 
   @Test

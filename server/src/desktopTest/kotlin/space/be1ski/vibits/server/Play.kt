@@ -22,20 +22,23 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import space.be1ski.vibits.contract.ApiError
 import java.io.File
-import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.io.path.createTempDirectory
-import kotlin.io.path.deleteRecursively
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 private const val KEY = "key-of-the-phone"
 private const val META = "meta"
 
 /** The settings that all files of `contract/examples` and `records` are written for. */
 internal val elapsedSettings = ElapsedSettings("elapsed", TimeZone.UTC)
+
+internal fun clockAt(now: String): Clock =
+  object : Clock {
+    override fun now() = Instant.parse(now)
+  }
 
 internal inline fun <reified T : ApiError> assertRefused(
   plan: Plan,
@@ -63,7 +66,6 @@ internal class Answered(
 /** The server as it is delivered, without its port, asked over HTTP. */
 internal class Served(
   val http: HttpClient,
-  val oldTexts: Path,
   val log: List<String>,
 ) {
   suspend fun get(
@@ -88,7 +90,6 @@ internal fun serve(
   test: suspend Served.() -> Unit,
 ) = serve(memos.engine, "http://memos:5230", TOKEN, clock, test)
 
-@OptIn(kotlin.io.path.ExperimentalPathApi::class)
 internal fun serve(
   engine: HttpClientEngine,
   memosUrl: String,
@@ -96,16 +97,11 @@ internal fun serve(
   clock: Clock,
   test: suspend Served.() -> Unit,
 ) {
-  val oldTexts = createTempDirectory("old-texts")
   val log = CopyOnWriteArrayList<String>()
-  val settings = Settings(1, oldTexts, memosUrl, memosToken, elapsedSettings, Clients(mapOf(sha256(KEY) to "phone"), emptyList()))
-  try {
-    testApplication {
-      application { serve(settings, engine, "1.0.0", clock) { log += it } }
-      Served(client, oldTexts, log).test()
-    }
-  } finally {
-    oldTexts.deleteRecursively()
+  val settings = Settings(1, memosUrl, memosToken, elapsedSettings, Clients(mapOf(sha256(KEY) to "phone"), emptyList()))
+  testApplication {
+    application { serve(settings, engine, "1.0.0", clock) { log += it } }
+    Served(client, log).test()
   }
 }
 

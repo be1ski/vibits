@@ -25,14 +25,14 @@ key=$(openssl rand -hex 32)
 digest=$(printf %s "$key" | openssl dgst -sha256 | sed 's/.* //')
 echo "no-token" > "$dir/memos-token"
 cat > "$dir/config.json" << JSON
-{"port": 8080, "oldTexts": "/old-texts",
+{"port": 8080,
  "memos": {"url": "http://127.0.0.1:1", "tokenFile": "/config/memos-token"},
  "webOrigins": ["https://vibits.example.org"],
  "elapsed": {"prefix": "elapsed", "zone": "UTC"},
  "keys": {"try": "$digest"}}
 JSON
 
-container=$(docker run --detach --publish 127.0.0.1::8080 --tmpfs /old-texts:uid=1000,mode=700 \
+container=$(docker run --detach --publish 127.0.0.1::8080 \
   --volume "$dir/config.json:/config/config.json:ro" --volume "$dir/memos-token:/config/memos-token:ro" "$image")
 meta="http://$(docker port "$container" 8080/tcp)/api/v1/meta"
 

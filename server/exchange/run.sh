@@ -55,10 +55,9 @@ echo "== The server from its folder of jars"
 EXCHANGE_KEY_FILE="$dir/key"
 openssl rand -hex 32 > "$EXCHANGE_KEY_FILE"
 port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-mkdir "$dir/old-texts"
 jq --null-input --arg memos "$EXCHANGE_MEMOS" --arg dir "$dir" --argjson port "$port" \
   --arg digest "$(tr -d '\n' < "$EXCHANGE_KEY_FILE" | openssl dgst -sha256 | sed 's/.* //')" '{
-    port: $port, oldTexts: "\($dir)/old-texts", memos: {url: $memos, tokenFile: "\($dir)/memos-token"}, webOrigins: [],
+    port: $port, memos: {url: $memos, tokenFile: "\($dir)/memos-token"}, webOrigins: [],
     elapsed: {prefix: "elapsed", zone: "UTC"}, keys: {exchange: $digest}}' > "$dir/config.json"
 java -cp "server/build/install/vibits-server-desktop/lib/*" space.be1ski.vibits.server.MainKt "$dir/config.json" > "$dir/server.log" 2>&1 &
 server=$!
