@@ -12,7 +12,7 @@ import space.be1ski.vibits.contract.SetMarks
 import space.be1ski.vibits.contract.Thought
 import space.be1ski.vibits.contract.oldestListFirst
 
-private val oldestThoughtFirst: Comparator<Thought> = compareBy(Thought::writtenAt, Thought::id)
+val oldestThoughtFirst: Comparator<Thought> = compareBy(Thought::writtenAt, Thought::id)
 
 /** What [command] leaves behind. Applied once more to its own result it changes nothing. */
 fun effect(

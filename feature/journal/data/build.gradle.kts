@@ -33,3 +33,8 @@ kotlin {
     }
   }
 }
+
+tasks.named<Test>("desktopTest") {
+  // The tests read these files, so a change of one has to run them again.
+  inputs.dir(rootProject.file("contract/examples"))
+}
