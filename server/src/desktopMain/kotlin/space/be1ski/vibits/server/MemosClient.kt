@@ -122,6 +122,10 @@ internal class MemosClient(
     val stored = answer.read<MemoDto>().toRecord(write.record.isOwn)
     answer.demand("name", stored.id == write.record.id)
     answer.demand("content", stored.content == write.content)
+    // One that differs was changed just before this edit, and the reads may not show what it wrote.
+    answer.demand("visibility", stored.isPrivate == write.record.isPrivate)
+    answer.demand("state", stored.isArchived == write.record.isArchived)
+    answer.demand("pinned", stored.isPinned == write.record.isPinned)
     return stored
   }
 
@@ -138,6 +142,7 @@ internal class MemosClient(
     state: MemoStateDto,
   ): List<MemoDto> {
     val memos = mutableListOf<MemoDto>()
+    val pageTokens = mutableSetOf<String>()
     var pageToken = ""
     do {
       val answer =
@@ -149,10 +154,10 @@ internal class MemosClient(
           if (pageToken.isNotEmpty()) parameter("pageToken", pageToken)
         }
       val page = answer.read<MemoPageDto>()
-      // So it would be if Memos no longer knew the parameter.
-      if (pageToken.isNotEmpty() && page.nextPageToken == pageToken) throw unexpected("${answer.call} gives a page again")
       memos += page.memos
       pageToken = page.nextPageToken
+      // So it would be if Memos no longer knew the parameter.
+      if (!pageTokens.add(pageToken)) throw unexpected("${answer.call} gives a page again")
     } while (pageToken.isNotEmpty())
     return memos
   }

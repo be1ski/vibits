@@ -293,10 +293,13 @@ class MemosClientTest {
   fun `when Memos gives the same page again then the list is not read for ever`() =
     runTest {
       val memos = fakeMemos()
-      memos.answerLists { ok(pageOf(listOf(stored().toJson()), "CAEQAQ==")) }
+      listOf(listOf("one"), listOf("one", "two")).forEach { tokens ->
+        memos.calls.clear()
+        memos.answerLists { ok(pageOf(listOf(stored().toJson()), tokens[(memos.calls.size - 1) % tokens.size])) }
 
-      assertUnavailable("unexpected", "GET /api/memos gives a page again") { memos.client().records(Query.Own(null)) }
-      assertEquals(listOf("GET /api/memos", "GET /api/memos"), memos.calls)
+        assertUnavailable("unexpected", "GET /api/memos gives a page again") { memos.client().records(Query.Own(null)) }
+        assertEquals(tokens.size + 1, memos.calls.size)
+      }
     }
 
   @Test
@@ -439,7 +442,7 @@ class MemosClientTest {
       ).forEach { (field, reply) ->
         memos.disturb = { ok(reply.toJson()) }
         assertUnavailable("unexpected", "POST /api/memos gives another $field") { memos.client().carryOut(create) }
-        if (field in listOf("content", "name")) {
+        if (field !in listOf("createTime", "parent")) {
           assertUnavailable("unexpected", "PATCH /api/memos/{id} gives another $field") { memos.client().carryOut(edit) }
         } else {
           assertEquals(reply.toRecord(), memos.client().carryOut(edit))

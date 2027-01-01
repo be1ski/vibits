@@ -18,8 +18,13 @@ private const val LAST_PORT = 65535
 private val MEMOS_URL = Regex("""https?://([A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+])(:(?<port>\d{1,5}))?(/[^/?#\s]+)*""")
 private val TOKEN = Regex("[!-~]+")
 
+private const val OCTET = """(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"""
+
+/** Four numbers, or a name: a browser takes what ends in a number for an address and writes it as four. */
+private const val WEB_HOST = """($OCTET(\.$OCTET){3}|(?!(.*\.)?\d+(:|$))[a-z0-9._-]+|\[[0-9a-f:.]+])"""
+
 /** As a browser sends it, without the port that the scheme has anyway. */
-private val WEB_ORIGIN = Regex("""(http(?!.*:80$)|https(?!.*:443$))://([a-z0-9._-]+|\[[0-9a-f:.]+])(:(?<port>[1-9]\d{0,4}))?""")
+private val WEB_ORIGIN = Regex("""(http(?!.*:80$)|https(?!.*:443$))://$WEB_HOST(:(?<port>[1-9]\d{0,4}))?""")
 private val PREFIX = Regex("[A-Za-z0-9][A-Za-z0-9-]{0,23}")
 private const val PREFIX_OF_DAILY_HABITS = "habits"
 

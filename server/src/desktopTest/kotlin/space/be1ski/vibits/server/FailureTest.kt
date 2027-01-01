@@ -135,6 +135,20 @@ class FailureTest {
   }
 
   @Test
+  fun `when a thought is archived just before its edit then it is not done and the repeat does not see it`() {
+    val memos = FakeMemos(edit.records)
+    memos.disturb = { call ->
+      if (call.isWrite) memos.records[0] = STORED.copy(isArchived = true)
+      call.answer()
+    }
+    serve(memos, CLOCK) {
+      assertUnavailable("unexpected", send(edit.command))
+      assertError(409, "conflict", send(edit.command), "now" to JsonNull)
+    }
+    assertEquals(listOf(edit.write), memos.writes)
+  }
+
+  @Test
   fun `when Memos answers a read in a broken way then nothing is written until it is well`() {
     val broken =
       listOf(
