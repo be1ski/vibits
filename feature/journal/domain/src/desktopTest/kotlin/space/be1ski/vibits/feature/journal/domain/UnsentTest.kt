@@ -120,6 +120,14 @@ class UnsentTest {
     assertEquals(cases.map { (error, code) -> error to Held.Refused(code, error = null) }, codes)
   }
 
+  @Test
+  fun `when marks are refused with a conflict then no list has changed`() {
+    val marks = SetMarks("command", LocalDate(2027, 1, 5), listOf(Mark("water", done = true)))
+    val error = Json.parseToJsonElement("""{"code":"conflict","message":"Marks have no base","now":null}""").jsonObject
+
+    assertEquals(Held.Refused("conflict", error = null), refused("conflict").copy(command = marks, error = error).held())
+  }
+
   /** The entry that the command and the answer of a file leave in the queue. */
   private fun refused(example: String) =
     Unsent(

@@ -34,18 +34,20 @@ class QueueRulesTest {
 
   @Test
   fun `when a creation is held then its edit and its deletion are blocked and another thought is sent`() {
-    assertNull(next(refused(text("1", "river")), text("2", "river"), waiting(DeleteThought("3", "river", "text"))))
-    assertEquals("3", next(refused(text("1", "river")), text("2", "river"), text("3", "bridge")))
+    assertNull(next(refused(text("1", "river")), edit("2", "river"), deletion("3", "river")))
+    assertEquals("3", next(refused(text("1", "river")), edit("2", "river"), text("3", "bridge")))
   }
 
   @Test
   fun `when the edit of a thought is held then its deletion is blocked`() {
-    assertNull(next(refused(text("1", "river")), waiting(DeleteThought("2", "river", "text"))))
+    assertNull(next(refused(edit("1", "river")), deletion("2", "river")))
   }
 
   @Test
   fun `when a mark is held then the same habit is blocked on that day alone`() {
     assertNull(next(refused(marks("1", 5, "water")), marks("2", 5, "water")))
+    assertNull(next(refused(marks("1", 5, "water")), marks("2", 5, "-water")))
+    assertNull(next(refused(marks("1", 5, "-water")), marks("2", 5, "water")))
     assertEquals("2", next(refused(marks("1", 5, "water")), marks("2", 6, "water")))
     assertEquals("2", next(refused(marks("1", 5, "water")), marks("2", 5, "reading")))
     assertEquals("2", next(refused(marks("1", 5, "in no list")), marks("2", 6, "in no list")))
@@ -53,8 +55,8 @@ class QueueRulesTest {
 
   @Test
   fun `when one of several marks is blocked then the others block what follows`() {
-    assertNull(next(refused(marks("1", 5, "water")), marks("2", 5, "water", "reading"), marks("3", 5, "reading")))
-    assertEquals("3", next(refused(marks("1", 5, "water")), marks("2", 5, "water", "reading"), marks("3", 6, "reading")))
+    assertNull(next(refused(marks("1", 5, "water")), marks("2", 5, "-water", "reading"), marks("3", 5, "-reading")))
+    assertEquals("3", next(refused(marks("1", 5, "water")), marks("2", 5, "-water", "reading"), marks("3", 6, "-reading")))
   }
 
   @Test
@@ -62,6 +64,7 @@ class QueueRulesTest {
     val queue = arrayOf(refused(newList("1", walking)), marks("2", 5, "walking"))
 
     assertNull(next(*queue))
+    assertNull(next(refused(newList("1", walking)), marks("2", 5, "-walking")))
     assertEquals("2", next(*queue, lists = listOf(cached, walking)))
     assertEquals("2", next(refused(newList("1", walking)), marks("2", 5, "reading")))
   }
@@ -103,16 +106,27 @@ class QueueRulesTest {
 
   private fun waiting(command: Command) = Unsent(command, made, error = null)
 
+  /** `-water` takes the mark away. */
   private fun marks(
     id: String,
     day: Int,
     vararg habits: String,
-  ) = waiting(SetMarks(id, LocalDate(2027, 1, day), habits.map { Mark(it, done = true) }))
+  ) = waiting(SetMarks(id, LocalDate(2027, 1, day), habits.map { Mark(it.removePrefix("-"), done = !it.startsWith("-")) }))
 
   private fun text(
     id: String,
     thought: String,
   ) = waiting(PutThought(id, thought, "text", made, base = null))
+
+  private fun edit(
+    id: String,
+    thought: String,
+  ) = waiting(PutThought(id, thought, "new text", made, base = "text"))
+
+  private fun deletion(
+    id: String,
+    thought: String,
+  ) = waiting(DeleteThought(id, thought, base = "new text"))
 
   private fun newList(
     id: String,

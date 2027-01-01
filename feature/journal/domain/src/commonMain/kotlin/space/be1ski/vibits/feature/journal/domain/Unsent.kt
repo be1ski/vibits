@@ -3,6 +3,7 @@ package space.be1ski.vibits.feature.journal.domain
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -35,15 +36,23 @@ private val json = Json { ignoreUnknownKeys = true }
 /** Why the entry is held, null while it waits. */
 fun Unsent.held(): Held? {
   val answered = error ?: return null
-  return runCatching {
-    val refusal = json.decodeFromJsonElement<ApiError>(answered)
-    when {
-      refusal !is ApiError.Conflict -> Held.Refused(codeOf(answered), refusal)
-      command is ThoughtCommand -> Held.ThoughtChanged(json.decodeFromJsonElement<String?>(refusal.now))
-      else -> Held.ListChanged(json.decodeFromJsonElement<HabitList?>(refusal.now))
-    }
-  }.getOrElse { Held.Refused(codeOf(answered), error = null) }
+  val read =
+    runCatching {
+      when (val refusal = json.decodeFromJsonElement<ApiError>(answered)) {
+        is ApiError.Conflict -> command.changed(refusal.now)
+        else -> Held.Refused(codeOf(answered), refusal)
+      }
+    }.getOrNull()
+  return read ?: Held.Refused(codeOf(answered), error = null)
 }
+
+/** Null for the commands that the app never gets a conflict for. */
+private fun Command.changed(now: JsonElement): Held? =
+  when (this) {
+    is ThoughtCommand -> Held.ThoughtChanged(json.decodeFromJsonElement<String?>(now))
+    is PutHabitList, is DeleteHabitList -> Held.ListChanged(json.decodeFromJsonElement<HabitList?>(now))
+    is SetMarks, is ElapsedCommand -> null
+  }
 
 private fun codeOf(error: JsonObject): String = (error["code"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "unknown"
 
