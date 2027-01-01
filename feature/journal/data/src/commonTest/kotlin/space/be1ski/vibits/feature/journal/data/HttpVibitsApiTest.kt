@@ -14,10 +14,12 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -47,7 +49,9 @@ import space.be1ski.vibits.feature.journal.domain.test.moment
 import space.be1ski.vibits.feature.journal.domain.test.thought
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -147,7 +151,15 @@ class HttpVibitsApiTest {
         }
 
       api.meta(connection.copy(baseUrl = "http://localhost:8080"))
-      val incomplete = listOf("http://:8080/vibits", "http:///vibits", "https://?url=a.example", "https://#a.example", "http://")
+      val incomplete =
+        listOf(
+          "http://:8080/vibits",
+          "http://user@:8080/x",
+          "https://user:pw@/x",
+          "https://?url=a.example",
+          "https://#a.example",
+          "http://",
+        )
       (incomplete + listOf("a.example", "", "ftp://a.example")).forEach { assertEquals(later, api.meta(connection.copy(baseUrl = it)), it) }
 
       assertEquals(listOf("http://localhost:8080/api/v1/meta"), urls)
@@ -215,6 +227,21 @@ class HttpVibitsApiTest {
     }
 
   @Test
+  fun `when the client of the app is closed then nothing of it goes on`() =
+    runTest {
+      val engine = MockEngine { respond(META) }
+      val client = HttpClient(engine)
+      val api = HttpVibitsApi(client, isHttpsOnly = true)
+      assertIs<Answer.Done<Meta>>(api.meta(connection))
+
+      client.close()
+      client.coroutineContext.job.join()
+
+      assertFailsWith<CancellationException> { api.meta(connection) }
+      assertEquals(1, engine.requestHistory.size)
+    }
+
+  @Test
   fun `when a byte of an answer is no UTF-8 then it is no answer`() =
     runTest {
       val answer = """{"changed":true,"thought":{"id":"t","text":"?","writtenAt":"2027-01-05T17:20:00Z","hiddenContent":false}}"""
@@ -222,6 +249,7 @@ class HttpVibitsApiTest {
       val command = PutThought("c", "t", "text", moment("2027-01-05T17:20:00Z"), base = null)
 
       assertEquals(later, api { respond(bytes) }.send(connection, command))
+      assertEquals("put_thought c: 200 is no answer", logged { api { respond(bytes) }.send(connection, command) })
     }
 
   @Test

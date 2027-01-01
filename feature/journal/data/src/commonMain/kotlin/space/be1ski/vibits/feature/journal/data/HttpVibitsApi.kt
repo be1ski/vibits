@@ -10,7 +10,10 @@ import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLBuilder
+import io.ktor.http.URLProtocol
 import io.ktor.http.content.TextContent
+import kotlinx.coroutines.job
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
@@ -33,18 +36,18 @@ import kotlin.time.TimeSource
 /** The server answers within 30 seconds, and who gives up earlier only makes repeats pile up behind the first try. */
 private const val PATIENCE_MILLIS = 40_000L
 
-private val later = Answer.Later(isHttpRefused = false)
+private val webProtocols = listOf(URLProtocol.HTTP, URLProtocol.HTTPS)
 
-/** Where the name of the server is missing, Ktor would send the key to localhost. */
-private val WHOLE_ADDRESS = Regex("https?://[^/?#:].*", RegexOption.IGNORE_CASE)
+private val later = Answer.Later(isHttpRefused = false)
 
 /** With [isHttpsOnly] the key goes out over HTTPS or not at all. */
 class HttpVibitsApi(
   client: HttpClient,
   private val isHttpsOnly: Boolean,
 ) : VibitsApi {
-  /** Only the address that the person gave is asked. */
-  private val client = client.config { followRedirects = false }
+  /** Only the address that the person gave is asked. The copy ends with the client of the app. */
+  private val client =
+    client.config { followRedirects = false }.also { copy -> client.coroutineContext.job.invokeOnCompletion { copy.close() } }
 
   override suspend fun meta(connection: Credentials): Answer<Meta> =
     ask(connection, "meta") { text -> answerJson.decodeFromString<Meta>(text).also { require(!it.isStorageOk || it.account != null) } }
@@ -88,8 +91,11 @@ class HttpVibitsApi(
     connection: Credentials,
   ): Pair<Answer<T>, String> {
     val address = connection.baseUrl.normalizeBaseUrl()
-    val isHttpRefused = isHttpsOnly && !address.startsWith("https://", ignoreCase = true)
-    if (isHttpRefused || !WHOLE_ADDRESS.matches(address)) return Answer.Later(isHttpRefused) to "the address was refused"
+    val url = runSuspendCatching { URLBuilder(address) }.getOrNull()
+    val isHttpRefused = isHttpsOnly && url?.protocolOrNull != URLProtocol.HTTPS
+    // Where the scheme or the server is missing, Ktor would send the key to localhost
+    val isWhole = url != null && url.protocolOrNull in webProtocols && url.host.isNotEmpty()
+    if (isHttpRefused || !isWhole) return Answer.Later(isHttpRefused) to "the address was refused"
     return runSuspendCatching { client.request(address, connection.token.trim(), question).judged(question) }
       .getOrElse { later to "${it.logName()}" }
   }
@@ -124,7 +130,8 @@ private suspend fun HttpClient.request(
 
 /** The class of an answer, and what the log says of it. */
 private suspend fun <T> HttpResponse.judged(question: Question<T>): Pair<Answer<T>, String> {
-  val text = bodyAsBytes().decodeToString(throwOnInvalidSequence = true)
+  val bytes = bodyAsBytes()
+  val text = runSuspendCatching { bytes.decodeToString(throwOnInvalidSequence = true) }.getOrDefault("")
   val done = if (status == HttpStatusCode.OK) runSuspendCatching { Answer.Done(question.read(text)) }.getOrNull() else null
   val refusal = if (done == null) refusalOf(status.value, text, question.command) else null
   val answer =
