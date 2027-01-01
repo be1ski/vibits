@@ -271,6 +271,7 @@ private class Phone(
   /** The one pass that entering the mode starts, and what it left. */
   suspend fun sync(): SyncState {
     journal.enter(AppMode.ONLINE)
+    journal.synchronize()
     return journal.view.first { it.state != SyncState.Running }.state
   }
 

@@ -7,6 +7,7 @@ import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
+import space.be1ski.vibits.feature.settings.domain.model.ExportResult
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.reducer.settingsReducer
@@ -64,6 +65,63 @@ class SettingsReducerTest {
       send(SettingsAction.Input.UpdateBaseUrl("https://typed.com"))
       send(SettingsAction.Input.UpdateToken("typed"))
       assertState { credentialsFillId == 2 }
+    }
+
+  @Test
+  fun `when something is exported then the result shows until it is hidden or the next export begins`() =
+    settingsReducer.test(SettingsState(isOpen = true)) {
+      send(SettingsAction.Export.ExportLogs)
+      assertCommands(SettingsEffect.Command.ExportLogs(1))
+      send(SettingsAction.Export.Exported(1, ExportResult.Failure))
+      assertState { exportResult == ExportResult.Failure }
+      assertNoEffects()
+
+      send(SettingsAction.Export.ExportData)
+      assertState { exportResult == null }
+      assertCommands(SettingsEffect.Command.ExportData(2))
+      send(SettingsAction.Export.Exported(2, ExportResult.Failure))
+      assertState { exportResult == ExportResult.Failure }
+      assertNoEffects()
+
+      send(SettingsAction.Export.HideResult(1))
+      assertState { exportResult == ExportResult.Failure }
+      send(SettingsAction.Export.HideResult(2))
+      assertState { exportResult == null }
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when settings open again then the result of an old export does not show`() =
+    settingsReducer.test(SettingsState(exportResult = ExportResult.Failure)) {
+      send(openSettings)
+
+      assertState { isOpen && exportResult == null }
+    }
+
+  @Test
+  fun `when an export answers late then it takes the place of no newer one and shows in no settings opened after it`() =
+    settingsReducer.test(SettingsState(isOpen = true)) {
+      send(SettingsAction.Export.ExportData)
+      send(SettingsAction.Dialog.Dismiss)
+      send(openSettings)
+      send(SettingsAction.Export.Exported(1, ExportResult.Failure))
+      assertState { exportResult == null }
+
+      send(SettingsAction.Export.ExportLogs)
+      val logs = ExportResult.Success("logs.txt")
+      send(SettingsAction.Export.Exported(3, logs))
+      send(SettingsAction.Export.Exported(1, ExportResult.Failure))
+      assertState { exportResult == logs }
+    }
+
+  @Test
+  fun `when the connect step runs then the log can be exported`() =
+    settingsReducer.test(SettingsState(isOpen = true, isConnecting = true)) {
+      send(SettingsAction.Export.ExportLogs)
+      assertCommands(SettingsEffect.Command.ExportLogs(1))
+
+      send(SettingsAction.Export.Exported(1, ExportResult.Failure))
+      assertState { isConnecting && exportResult == ExportResult.Failure }
     }
 
   @Test

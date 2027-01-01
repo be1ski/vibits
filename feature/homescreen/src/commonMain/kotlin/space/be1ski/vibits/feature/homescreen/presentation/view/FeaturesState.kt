@@ -55,7 +55,7 @@ internal fun rememberFeaturesState(
   val isCatchingUp = remember(appFeatures) { mutableStateOf(featuresHolder().isBehindStores()) }
   val onboardingFeature =
     key(featuresVersion) {
-      rememberOnboardingFeature(onboardingDependencies, appFeatures, onOnboardingCompleted)
+      rememberOnboardingFeature(onboardingDependencies, onOnboardingCompleted)
     }
 
   return FeaturesState(modeSelectionFeature, onboardingFeature, appFeatures, isCatchingUp)
@@ -107,7 +107,6 @@ private fun rememberModeSelectionFeature(
 @Composable
 private fun rememberOnboardingFeature(
   dependencies: OnboardingDependencies,
-  features: AppFeatures,
   onOnboardingCompleted: () -> Unit,
 ): Feature<OnboardingAction, OnboardingState, OnboardingEffect.Command, OnboardingEffect.Notification> {
   val feature =
@@ -116,6 +115,6 @@ private fun rememberOnboardingFeature(
     }
   val scope = rememberCoroutineScope()
   LaunchedEffect(feature) { feature.launchIn(scope) }
-  ObserveOnboardingNotifications(feature, features, onOnboardingCompleted)
+  ObserveOnboardingNotifications(feature, onOnboardingCompleted)
   return feature
 }

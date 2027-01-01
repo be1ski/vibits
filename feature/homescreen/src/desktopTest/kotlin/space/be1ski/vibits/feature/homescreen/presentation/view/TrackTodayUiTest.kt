@@ -41,7 +41,6 @@ import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
-import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -71,7 +70,7 @@ class TrackTodayUiTest {
     withEnglishLocale {
       runCompactUiTest {
         val stored = FakeStatefulMemosRepository(*storedMemos().toTypedArray())
-        val journal = RecordingBridge(bridgeTo(stored, modes = FakeAppModeRepository(AppMode.DEMO)))
+        val journal = RecordingBridge(bridgeTo(stored))
         val features = startApp(wideLayout = false)
         val habits = features.habits as RecordingFeature
         val inEditor = hasAnyAncestor(hasTestTag(AppShellTestTags.HABIT_EDITOR_DIALOG))

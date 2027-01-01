@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.contract.PutThought
 import space.be1ski.vibits.core.elm.test.RecordingFeature
@@ -34,24 +35,25 @@ import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
 import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
-import space.be1ski.vibits.feature.homescreen.di.BridgeJournals
 import space.be1ski.vibits.feature.homescreen.di.JournalsOfModes
-import space.be1ski.vibits.feature.homescreen.di.bridgeTo
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.testJournals
 import space.be1ski.vibits.feature.homescreen.presentation.testStoredSettings
+import space.be1ski.vibits.feature.journal.data.DocumentName
+import space.be1ski.vibits.feature.journal.data.Documents
+import space.be1ski.vibits.feature.journal.data.JournalsImpl
+import space.be1ski.vibits.feature.journal.data.LocalJournal
+import space.be1ski.vibits.feature.journal.data.MemoryDocuments
 import space.be1ski.vibits.feature.journal.domain.Journals
+import space.be1ski.vibits.feature.journal.domain.OFFLINE_OWNER
 import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.Unsent
 import space.be1ski.vibits.feature.journal.domain.emptyJournal
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
 import space.be1ski.vibits.feature.journal.domain.test.moment
 import space.be1ski.vibits.feature.journal.domain.unreadView
-import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosRepository
-import space.be1ski.vibits.feature.memos.data.platform.createOfflineMemoStorage
-import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
-import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
@@ -60,8 +62,6 @@ import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsTestTags
-import java.io.File
-import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -96,31 +96,40 @@ class FirstLoadFailureUiTest {
     }
 
   @Test
-  fun `when the offline memos cannot be read at startup then the failure with Retry and Settings replaces the spinner`() =
+  fun `when the offline data cannot be read at startup then the failure with Retry and Settings replaces the spinner`() =
     inBothLayouts { wideLayout ->
-      val repository = FakeMemosRepository().apply { cachedMemosError = IllegalStateException("memos.json cannot be read") }
-      withFailedOfflineStart(repository, wideLayout) {
+      var reads = 0
+      val documents =
+        object : Documents by MemoryDocuments() {
+          override suspend fun read(name: DocumentName): String {
+            reads++
+            error("The disk does not answer")
+          }
+        }
+      withFailedOfflineStart(documents, wideLayout) {
         onNodeWithText("Couldn't load your data").assertExists()
         onNode(hasText("server", substring = true, ignoreCase = true)).assertDoesNotExist()
         onNodeWithText("Settings").assertHasClickAction()
         onNodeWithTag(AppShellTestTags.LOADING_SCREEN).assertDoesNotExist()
 
-        val readsBefore = repository.cachedMemosCalls
+        val readsBefore = reads
         onNodeWithText("Retry").performClick()
-        waitUntil(timeoutMillis = 5_000) { repository.cachedMemosCalls > readsBefore }
+        waitUntil(timeoutMillis = 5_000) { reads > readsBefore }
         waitUntilFailureShows()
         onNodeWithText("Retry").assertHasClickAction()
       }
     }
 
   @Test
-  fun `when memos json is an object of another shape at startup then the failure shows and not an empty app`() =
+  fun `when the offline data is no journal at startup then the failure shows and not an empty app and the text stays`() =
     inBothLayouts { wideLayout ->
-      withMemosJson("""{"version":2,"items":[{"text":"two years of notes"}]}""") {
-        withFailedOfflineStart(OfflineMemosRepository(createOfflineMemoStorage()), wideLayout) {
-          onNodeWithText("Couldn't load your data").assertExists()
-          onNodeWithText("No habits configured yet.").assertDoesNotExist()
-        }
+      val documents = MemoryDocuments()
+      val text = """{"version":2,"items":[{"text":"two years of notes"}]}"""
+      runBlocking { documents.write(DocumentName.OFFLINE, text) }
+      withFailedOfflineStart(documents, wideLayout) {
+        onNodeWithText("Couldn't load your data").assertExists()
+        onNodeWithText("No habits configured yet.").assertDoesNotExist()
+        assertEquals(text, runBlocking { documents.read(DocumentName.OFFLINE) })
       }
     }
 
@@ -295,15 +304,16 @@ class FirstLoadFailureUiTest {
     return FeedState(unreadView.copy(state = state, unsent = listOf(waiting)))
   }
 
-  /** The app over the bridge to [repository]. */
+  /** The app over the offline journal in [documents]. */
   private fun ComposeUiTest.withFailedOfflineStart(
-    repository: MemosRepository,
+    documents: Documents,
     wideLayout: Boolean,
     block: () -> Unit,
   ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     try {
-      val journals = BridgeJournals(bridgeTo(repository, scope = scope))
+      val offline = LocalJournal(documents, OFFLINE_OWNER, asksConflicts = true)
+      val journals = JournalsImpl(FakeJournalRepository(), offline, demo = { FakeJournalRepository() }, scope, AppMode.NOT_SELECTED)
       journals.enter(AppMode.OFFLINE)
       val feed = createFeedFeature(FeedDependencies(journals, newId = { "id" }, FakeClock()), savedDrafts = null)
       feed.launchIn(scope)
@@ -353,24 +363,5 @@ class FirstLoadFailureUiTest {
 
   private fun AppFeatures.settingsNotification(notification: SettingsEffect.Notification) {
     (settings as RecordingFeature).sendNotification(notification)
-  }
-}
-
-private fun withMemosJson(
-  content: String,
-  block: () -> Unit,
-) {
-  val originalHome = System.getProperty("user.home")
-  val home = createTempDirectory("vibits-offline-start").toFile()
-  val originalEnvironment = System.clearProperty("vibits.env")
-  System.setProperty("user.home", home.path)
-  try {
-    File(home, "Documents/Vibits").mkdirs()
-    File(home, "Documents/Vibits/memos.json").writeText(content)
-    block()
-  } finally {
-    System.setProperty("user.home", originalHome)
-    if (originalEnvironment != null) System.setProperty("vibits.env", originalEnvironment)
-    home.deleteRecursively()
   }
 }

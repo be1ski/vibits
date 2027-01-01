@@ -8,7 +8,7 @@ import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 
 val settingsReducer: Reducer<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification> =
   { action, state ->
-    if (state.isConnecting && action !is SettingsAction.Connection) {
+    if (state.isConnecting && action !is SettingsAction.Connection && action !is SettingsAction.Export) {
       typedTextReducer(action, state)
     } else {
       when (action) {
@@ -17,6 +17,7 @@ val settingsReducer: Reducer<SettingsAction, SettingsState, SettingsEffect.Comma
         is SettingsAction.Validation -> validationReducer(action, state)
         is SettingsAction.Connection -> connectionReducer(action, state)
         is SettingsAction.Reset -> resetReducer(action, state)
+        is SettingsAction.Export -> exportReducer(action, state)
         is SettingsAction.SaveAndLogs -> saveAndLogsReducer(action, state)
       }
     }

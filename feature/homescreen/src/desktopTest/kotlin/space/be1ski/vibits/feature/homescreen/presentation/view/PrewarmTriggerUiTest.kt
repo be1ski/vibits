@@ -36,9 +36,9 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
-import space.be1ski.vibits.feature.homescreen.di.BridgeJournals
 import space.be1ski.vibits.feature.homescreen.di.bridgeTo
 import space.be1ski.vibits.feature.homescreen.di.habitsOver
+import space.be1ski.vibits.feature.homescreen.di.journalsWith
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
@@ -233,12 +233,12 @@ class PrewarmTriggerUiTest {
         val list = noonUtcMemo("memos/1", "#habits/config\n\nExercise | #habits/exercise | #FF00FF", LocalDate(2026, 11, 2))
         val repository = FakeStatefulMemosRepository(list)
         val bridge = bridgeTo(repository)
-        val journals = BridgeJournals(bridge)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val journals = journalsWith(bridge, scope)
         val feed = createFeedFeature(FeedDependencies(journals, { "id" }, FakeClock()), savedDrafts = null)
         val habits = createHabitsFeature(habitsOver(bridge))
-        val features = testFeatures(appState, FeedState(), HabitsState())
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        bridge.enter(AppMode.OFFLINE)
+        val features = testFeatures(appState.copy(appMode = AppMode.ONLINE), FeedState(), HabitsState())
+        journals.enter(AppMode.ONLINE)
         feed.launchIn(scope)
         habits.launchIn(scope)
         try {

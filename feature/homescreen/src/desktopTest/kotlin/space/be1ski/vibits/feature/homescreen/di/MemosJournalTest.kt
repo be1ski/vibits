@@ -30,7 +30,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -64,10 +63,10 @@ class MemosJournalTest {
       val store = FakeStatefulMemosRepository(stored)
       val journal = journal(store)
 
-      assertTrue(journal.send(SetMarks("c1", date, listOf(Mark("gym", done = false), Mark("read", done = true))), "offline"))
+      assertTrue(journal.send(SetMarks("c1", date, listOf(Mark("gym", done = false), Mark("read", done = true))), "online"))
       assertEquals(listOf("#habits/daily 2027-01-05\n\n#habits/read\n"), store.memos.map { it.content })
 
-      assertTrue(journal.send(SetMarks("c2", date, listOf(Mark("read", done = false))), "offline"))
+      assertTrue(journal.send(SetMarks("c2", date, listOf(Mark("read", done = false))), "online"))
       assertEquals(emptyList(), store.memos)
     }
 
@@ -76,7 +75,7 @@ class MemosJournalTest {
     runTest {
       val store = FakeStatefulMemosRepository(Memo("memos/day", "#habits/daily 2027-01-05\n\n#habits/gym\n", createTime = noon))
 
-      assertTrue(journal(store).send(marks, "offline"))
+      assertTrue(journal(store).send(marks, "online"))
 
       assertEquals(0, store.updateMemoCalls + store.createMemoCalls)
     }
@@ -84,7 +83,7 @@ class MemosJournalTest {
   @Test
   fun `when a list is new then its memo is created`() =
     runTest {
-      assertTrue(journal().send(newList, "offline"))
+      assertTrue(journal().send(newList, "online"))
 
       assertEquals("#habits/config\n\nGym | #habits/gym | #4CAF50\nRead | #habits/read | #2196F3\n", memos.lastCreatedContent)
       assertEquals(0, memos.updateMemoCalls)
@@ -93,7 +92,7 @@ class MemosJournalTest {
   @Test
   fun `when a list is edited then the memo with its id changes`() =
     runTest {
-      assertTrue(journal().send(listEdit, "offline"))
+      assertTrue(journal().send(listEdit, "online"))
 
       assertEquals(list to "#habits/config\n\nGym | #habits/gym | #4CAF50\nRead | #habits/read | #2196F3\n", memos.lastUpdate)
       assertEquals(0, memos.createMemoCalls)
@@ -102,7 +101,7 @@ class MemosJournalTest {
   @Test
   fun `when a list is deleted then the memo with its id goes`() =
     runTest {
-      assertTrue(journal().send(listDeletion, "offline"))
+      assertTrue(journal().send(listDeletion, "online"))
 
       assertEquals(list, memos.lastDelete)
     }
@@ -114,8 +113,8 @@ class MemosJournalTest {
       listOf(listOf(otherList, changed), listOf(otherList)).forEach { stored ->
         memos.cachedMemosResult = stored
 
-        assertFalse(journal().send(listEdit, "offline"))
-        assertFalse(journal().send(listDeletion, "offline"))
+        assertFalse(journal().send(listEdit, "online"))
+        assertFalse(journal().send(listDeletion, "online"))
       }
       assertEquals(0, writes())
     }
@@ -126,8 +125,8 @@ class MemosJournalTest {
       val old = listOf(Habit("Gym_|_|_#2196F3", "Gym", "#4CAF50"))
       memos.cachedMemosResult = listOf(list.copy(content = "#habits/config\n\n"))
 
-      assertFalse(journal().send(newList.copy(habits = old), "offline"))
-      assertFalse(journal().send(listEdit.copy(habits = old, base = emptyList()), "offline"))
+      assertFalse(journal().send(newList.copy(habits = old), "online"))
+      assertFalse(journal().send(listEdit.copy(habits = old, base = emptyList()), "online"))
 
       assertEquals(0, writes())
     }
@@ -142,8 +141,8 @@ class MemosJournalTest {
             Habit(newHabitId(name, all.map { it.id }.toSet()), name, "#4CAF50")
         }
 
-      habits.forEach { habit -> assertTrue(journal().send(newList.copy(habits = listOf(habit)), "offline"), "$habit") }
-      assertTrue(journal().send(newList.copy(habits = habits), "offline"))
+      habits.forEach { habit -> assertTrue(journal().send(newList.copy(habits = listOf(habit)), "online"), "$habit") }
+      assertTrue(journal().send(newList.copy(habits = habits), "online"))
       assertEquals(habits.map { it.id }, listedHabits(Memo(content = memos.lastCreatedContent)).map { it.id })
     }
 
@@ -153,8 +152,8 @@ class MemosJournalTest {
       listOf("Same words", "#habits/daily 2027-01-05\n\n#habits/gym\n").forEach { content ->
         memos.cachedMemosResult = listOf(list.copy(content = content))
 
-        assertFalse(journal().send(listEdit.copy(base = emptyList()), "offline"))
-        assertFalse(journal().send(listDeletion.copy(base = emptyList()), "offline"))
+        assertFalse(journal().send(listEdit.copy(base = emptyList()), "online"))
+        assertFalse(journal().send(listDeletion.copy(base = emptyList()), "online"))
       }
       assertEquals(0, writes())
     }
@@ -162,7 +161,7 @@ class MemosJournalTest {
   @Test
   fun `when a thought is new then it is created`() =
     runTest {
-      assertTrue(journal().send(newThought, "offline"))
+      assertTrue(journal().send(newThought, "online"))
 
       assertEquals("Rain", memos.lastCreatedContent)
     }
@@ -172,10 +171,10 @@ class MemosJournalTest {
     runTest {
       memos.cachedMemosResult = listOf(twin, thought.copy(content = "Words of another device"))
 
-      assertTrue(journal().send(thoughtEdit, "offline"))
+      assertTrue(journal().send(thoughtEdit, "online"))
       assertEquals(thought to "Other words", memos.lastUpdate)
 
-      assertTrue(journal().send(thoughtDeletion, "offline"))
+      assertTrue(journal().send(thoughtDeletion, "online"))
       assertEquals(thought, memos.lastDelete)
     }
 
@@ -184,15 +183,15 @@ class MemosJournalTest {
     runTest {
       memos.cachedMemosResult = listOf(twin)
 
-      assertFalse(journal().send(thoughtEdit, "offline"))
-      assertFalse(journal().send(thoughtDeletion, "offline"))
+      assertFalse(journal().send(thoughtEdit, "online"))
+      assertFalse(journal().send(thoughtDeletion, "online"))
       assertEquals(0, writes())
     }
 
   @Test
   fun `when a command is about an elapsed habit then nothing is kept`() =
     runTest {
-      assertFalse(journal().send(DeleteEvent("c", "haircut", at = now, base = EventFields(note = null)), "offline"))
+      assertFalse(journal().send(DeleteEvent("c", "haircut", at = now, base = EventFields(note = null)), "online"))
 
       assertEquals(0, writes())
     }
@@ -202,7 +201,7 @@ class MemosJournalTest {
   @Test
   fun `when the change was made on another journal then nothing is written`() =
     runTest {
-      val owners = listOf("demo", "online", "https://memos.example users/alice", null)
+      val owners = listOf("demo", "offline", "https://memos.example users/alice", null)
       owners.forEach { owner ->
         allCommands.forEach { assertFalse(journal().send(it, owner), "$owner: $it") }
       }
@@ -210,21 +209,22 @@ class MemosJournalTest {
     }
 
   @Test
-  fun `when no mode is chosen then the journal has no owner and takes no change`() =
+  fun `when another mode than Online is chosen then the journal has no owner and takes no change`() =
     runTest {
-      val journal = journal(mode = AppMode.NOT_SELECTED)
+      listOf(AppMode.NOT_SELECTED, AppMode.OFFLINE, AppMode.DEMO).forEach { mode ->
+        val journal = journal(mode = mode)
 
-      assertEquals(null, journal.ownerIn(AppMode.NOT_SELECTED))
-      listOf(null, "online").forEach { assertFalse(journal.send(newList, it)) }
+        assertEquals(null, journal.ownerIn(mode))
+        listOf(null, "online", "offline", "demo").forEach { assertFalse(journal.send(newList, it), "$mode $it") }
+      }
+      assertEquals(0, memos.cachedMemosCalls + writes())
     }
 
   @Test
-  fun `when the mode or the account is another one then so is the owner`() {
+  fun `when the account is another one then so is the owner`() {
     val accounts = FakeOnlineAccountStore()
     val journal = journal(accounts = accounts)
 
-    assertEquals("offline", journal.ownerIn(AppMode.OFFLINE))
-    assertEquals("demo", journal.ownerIn(AppMode.DEMO))
     assertEquals("online", journal.ownerIn(AppMode.ONLINE))
     val signedIn = listOf("https://a.example" to "users/alice", "https://a.example" to "users/bob", "https://b.example" to "users/alice")
     val owners =
@@ -275,7 +275,7 @@ class MemosJournalTest {
       allCommands.forEach { command ->
         Log.clear()
 
-        assertFalse(journal().send(command, "offline"), "$command")
+        assertFalse(journal().send(command, "online"), "$command")
 
         assertTrue(Log.logs.any { it.level == LogLevel.ERROR && it.message.endsWith("IllegalStateException") }, "$command: ${Log.logs}")
         assertFalse("gym" in Log.export(), Log.export())
@@ -290,7 +290,7 @@ class MemosJournalTest {
       val store = FakeStatefulMemosRepository(first, second).apply { failingUpdate = "memos/second" }
       Log.clear()
 
-      assertFalse(journal(store).send(SetMarks("c", date, listOf(Mark("gym", done = false))), "offline"))
+      assertFalse(journal(store).send(SetMarks("c", date, listOf(Mark("gym", done = false))), "online"))
 
       assertEquals("#habits/daily 2027-01-05\n\n", store.memos.single { it.name == "memos/first" }.content)
       assertTrue(Log.logs.any { it.level == LogLevel.ERROR })
@@ -301,27 +301,14 @@ class MemosJournalTest {
     runTest {
       memos.createMemoResult = Result.failure(CancellationException("Closed"))
 
-      assertFailsWith<CancellationException> { journal().send(newList, "offline") }
+      assertFailsWith<CancellationException> { journal().send(newList, "online") }
     }
-
-  // Journals
-
-  @Test
-  fun `when a mode is entered then the journal stays the bridge`() {
-    val bridge = journal()
-    val journals = BridgeJournals(bridge)
-
-    AppMode.entries.forEach { mode ->
-      journals.enter(mode)
-      assertSame(bridge, journals.current.value)
-    }
-  }
 
   private fun writes() = memos.createMemoCalls + memos.updateMemoCalls + memos.deleteMemoCalls
 
   private fun journal(
     repository: MemosRepository = memos,
-    mode: AppMode = AppMode.OFFLINE,
+    mode: AppMode = AppMode.ONLINE,
     accounts: FakeOnlineAccountStore = FakeOnlineAccountStore(),
   ) = bridgeTo(repository, modes = FakeAppModeRepository(mode), accounts = accounts)
 }

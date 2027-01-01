@@ -1,12 +1,16 @@
 package space.be1ski.vibits.feature.homescreen.di
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.platform.test.useMemoryPreferences
+import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import kotlin.io.path.createTempDirectory
@@ -59,6 +63,35 @@ class EndGraphTest {
       ending.await()
 
       assertEquals("written", file.readText())
+    }
+
+  @Test
+  fun `when the app ends after a reset while a screen still writes its first habit then endGraph returns only after the write`() =
+    runBlocking(Dispatchers.Main) {
+      val dependencies = AppGraph.createAppDependencies()
+      dependencies.modeSelectionDependencies.saveAppMode(AppMode.OFFLINE)
+      AppGraph.getFeaturesHolder().current(savedDrafts = null)
+      assertTrue(dependencies.shouldShowOnboarding())
+      // All the threads the disk is written from are taken
+      val diskAnswers = CountDownLatch(1)
+      repeat(maxOf(64, Runtime.getRuntime().availableProcessors())) { launch(Dispatchers.IO) { diskAnswers.await() } }
+      try {
+        launch(start = CoroutineStart.UNDISPATCHED) {
+          dependencies.onboardingDependencies.createFirstHabit("Gym", DefaultHabitColor)
+        }.cancel()
+
+        AppGraph.resetGraph()
+        val ending = launch { AppGraph.endGraph() }
+        delay(200)
+        val isEarly = ending.isCompleted
+        diskAnswers.countDown()
+        ending.join()
+
+        assertFalse(isEarly)
+      } finally {
+        diskAnswers.countDown()
+      }
+      assertTrue("Gym" in File(dependencies.loadAppDetails().offlineStorage).readText())
     }
 
   @Test

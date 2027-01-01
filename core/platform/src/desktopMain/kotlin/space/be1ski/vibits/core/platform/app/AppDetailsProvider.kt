@@ -9,6 +9,6 @@ actual class AppDetailsProvider {
       version = DesktopStoragePaths.appVersion(),
       environment = DesktopStoragePaths.environmentLabel(),
       credentialsStore = "Preferences(${DesktopStoragePaths.preferencesNode()})",
-      offlineStorage = DesktopStoragePaths.offlineMemosPath(),
+      offlineStorage = DesktopStoragePaths.appDataDir().resolve("offline.json").toString(),
     )
 }

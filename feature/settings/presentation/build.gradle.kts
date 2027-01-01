@@ -8,16 +8,15 @@ kotlin {
       dependencies {
         implementation(projects.contract)
         implementation(projects.feature.auth.domain)
-        implementation(projects.feature.memos.domain)
         implementation(projects.feature.mode.domain)
         implementation(projects.feature.settings.domain)
       }
     }
     commonTest {
       dependencies {
+        implementation(projects.core.platform.testing)
         implementation(projects.feature.auth.domain.testing)
         implementation(projects.feature.journal.domain.testing)
-        implementation(projects.feature.memos.domain.testing)
         implementation(projects.feature.mode.domain.testing)
         implementation(projects.feature.onboarding.domain)
         implementation(projects.feature.onboarding.domain.testing)

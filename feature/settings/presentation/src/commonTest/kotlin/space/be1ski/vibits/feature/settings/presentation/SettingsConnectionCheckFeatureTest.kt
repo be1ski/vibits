@@ -11,6 +11,8 @@ import space.be1ski.vibits.core.elm.FeatureImpl
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.FakeClock
+import space.be1ski.vibits.core.platform.test.FakeFileExporter
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
@@ -19,7 +21,7 @@ import space.be1ski.vibits.feature.journal.domain.Checked
 import space.be1ski.vibits.feature.journal.domain.Kept
 import space.be1ski.vibits.feature.journal.domain.ServerCheck
 import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
-import space.be1ski.vibits.feature.memos.domain.test.FakeMemoStorageManager
+import space.be1ski.vibits.feature.journal.domain.test.FakeOfflineData
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
 import space.be1ski.vibits.feature.mode.domain.usecase.CheckServerUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ConnectServerUseCase
@@ -29,6 +31,7 @@ import space.be1ski.vibits.feature.mode.domain.usecase.SwitchAppModeUseCase
 import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.settings.domain.usecase.ExportService
 import space.be1ski.vibits.feature.settings.domain.usecase.SaveLanguageUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.SaveSyncDebounceUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.SaveThemeUseCase
@@ -36,6 +39,7 @@ import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsCredentialsEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffectHandler
+import space.be1ski.vibits.feature.settings.presentation.effect.SettingsExportEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsModeEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsPreferencesEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.reducer.settingsReducer
@@ -718,7 +722,7 @@ class SettingsConnectionCheckFeatureTest {
           resetApp =
             ResetAppUseCase(
               appModeRepository = appModeRepository,
-              memoStorageManager = FakeMemoStorageManager(),
+              offlineData = FakeOfflineData(),
               forgetConnection = ForgetConnectionUseCase(FakeOfflineFirstMemoOperations(), credentialsRepository, FakeOnlineAccountStore()),
               preferencesRepository = preferencesRepository,
               onboardingStore = FakeOnboardingStore(),
@@ -731,6 +735,7 @@ class SettingsConnectionCheckFeatureTest {
           saveTheme = SaveThemeUseCase(preferencesRepository),
           saveSyncDebounce = SaveSyncDebounceUseCase(preferencesRepository),
         ),
+      exportHandler = SettingsExportEffectHandler(ExportService(FakeFileExporter(), FakeOfflineData(), FakeClock())),
     )
   }
 }
