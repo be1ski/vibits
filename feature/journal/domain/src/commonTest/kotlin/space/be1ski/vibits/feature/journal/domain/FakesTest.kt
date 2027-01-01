@@ -11,22 +11,21 @@ import space.be1ski.vibits.feature.journal.domain.test.FakeServerCheck
 import space.be1ski.vibits.feature.journal.domain.test.moment
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 
 class FakesTest {
   @Test
   fun `when a mode is entered then its journal is the current one`() {
     val online = FakeJournalRepository()
-    val journals = FakeJournals({ mode -> if (mode == AppMode.ONLINE) online else FakeJournalRepository() })
+    val demos = List(2) { FakeJournalRepository() }
+    val unused = mapOf(AppMode.ONLINE to listOf(online).iterator(), AppMode.DEMO to demos.iterator())
+    val journals = FakeJournals({ mode -> unused.getValue(mode).next() })
     assertSame(online, journals.current.value)
 
-    journals.enter(AppMode.DEMO)
-    val demo = journals.current.value
-    assertNotSame(online, demo)
-
-    journals.enter(AppMode.DEMO)
-    assertNotSame(demo, journals.current.value)
+    demos.forEach { demo ->
+      journals.enter(AppMode.DEMO)
+      assertSame(demo, journals.current.value)
+    }
   }
 
   @Test
