@@ -35,6 +35,12 @@
     <string name="action_export">İxrac</string>
     <string name="action_export_logs">Logları ixrac et</string>
     <string name="action_export_memos">Qeydləri ixrac et</string>
+    <string name="action_export_data">Məlumatları ixrac et</string>
+    <string name="action_save_old_data">Köhnə versiyanın oflayn məlumatlarını saxla</string>
+    <string name="action_drop_copy">Surəti sil və davam et</string>
+    <string name="action_use_here">Burada istifadə et</string>
+    <string name="action_edit">Redaktə et</string>
+    <string name="action_discard">Dəyişikliyi ləğv et</string>
     <string name="msg_export_success">%1$s-ə ixrac edildi</string>
     <string name="msg_export_failed">İxrac xətası</string>
 
@@ -88,7 +94,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">İzləməyə başlamaq üçün vərdiş konfiqurasiyası əlavə edin.</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">məsələn, Səhər idmanı</string>
     <string name="hint_write_memo">Qeyd yazın...</string>
 
@@ -96,7 +102,8 @@
     <string name="label_access_token">Giriş tokeni</string>
     <string name="label_all_habits">Hamısı</string>
     <string name="label_app_mode">Tətbiq rejimi</string>
-    <string name="label_base_url">Base URL</string>
+    <string name="label_base_url">Server ünvanı</string>
+    <string name="label_server_key">Açar</string>
     <string name="label_credentials">Hesab məlumatları</string>
     <string name="label_environment">Mühit</string>
     <string name="label_habits_config">Vərdiş konfiqurasiyası</string>
@@ -117,6 +124,8 @@
     <string name="label_time_night">Gecə</string>
     <string name="label_today">Bu gün</string>
     <string name="label_version">Versiya</string>
+    <string name="label_server_version">Server versiyası</string>
+    <string name="label_memos_version">Memos versiyası</string>
 
     <!-- Filter options -->
     <string name="filter_all">Hamısı</string>
@@ -132,9 +141,16 @@
     <string name="format_active_since">%1$s-dən aktiv</string>
     <string name="msg_connection_failed">Əlaqə xətası</string>
     <string name="msg_https_required">Bu ünvan http istifadə edir. Bu cihazda Vibits üçün https lazımdır.</string>
+    <string name="msg_no_server_here">Bu ünvanda heç bir Vibits serveri cavab vermir.</string>
+    <string name="msg_key_unknown">Server bu açarı tanımır.</string>
+    <string name="msg_storage_down">Server işləyir, lakin öz yaddaşına qoşula bilmir (%1$s).</string>
+    <string name="msg_other_data">Bu ünvan indi başqa məlumatlara aparır. Bu cihazda əvvəlki məlumatların surəti və göndərilməmiş dəyişikliklər qalıb: %1$d.</string>
+    <string name="msg_open_in_other_tab">Vibits başqa vərəqdə açıqdır. Burada istifadə edin; həmin vərəq onu buraxmırsa, onu bağlayın.</string>
+    <string name="msg_new_config_replaces_newest">Ən yeni konfiqurasiya (%1$s) bununla əvəz olunacaq.</string>
+    <string name="msg_deleted_elsewhere">Bu, başqa cihazda silinib.</string>
     <string name="msg_edit_config_warning">Bu konfiqurasiyanı redaktə etmək bütün tarixi məlumatlara təsir edəcək. Yeni vərdişlər əvvəlki günlər üçün «tamamlanmayıb» kimi görünəcək.</string>
     <string name="msg_edit_config_warning_detail">Ən yaxşı təcrübə: yeni konfiqurasiya yaradın. Tarixi məlumatlar köhnə konfiqurasiyada qalar, yeni məlumatlar isə yenisini istifadə edər.</string>
-    <string name="msg_delete_config_warning">Bu konfiqurasiyanı silmək istədiyinizə əminsiniz? Bu, konfiqurasiya yazısını qeydlərinizdən birdəfəlik siləcək.</string>
+    <string name="msg_delete_config_warning">Bu konfiqurasiyanı silmək istədiyinizə əminsiniz? Bu, konfiqurasiya yazısını birdəfəlik siləcək.</string>
     <string name="msg_checkins_calc_failed">Qeydləri hesablamaq mümkün olmadı</string>
     <string name="msg_memo_save_failed">Qeydi yadda saxlamaq mümkün olmadı. Yenidən cəhd edin.</string>
     <string name="msg_memo_delete_failed">Qeydi silmək mümkün olmadı. Yenidən cəhd edin.</string>
@@ -195,7 +211,7 @@
     <string name="mode_select_title">Rejim seçin</string>
     <string name="mode_select_subtitle">Tətbiqi necə istifadə etmək istəyirsiniz?</string>
     <string name="mode_online_title">Onlayn</string>
-    <string name="mode_online_desc">Tam sinxronizasiya üçün Memos serverinə qoşulun</string>
+    <string name="mode_online_desc">Öz Vibits serverinizə qoşulun</string>
     <string name="mode_offline_title">Oflayn</string>
     <string name="mode_offline_desc">Serverə qoşulmadan məlumatları lokal saxlayın</string>
     <string name="mode_demo_title">Demo</string>
@@ -252,7 +268,7 @@
     <string name="demo_habit_early_sleep">23:00-a qədər yat</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">URL və giriş tokenini yoxlayın, sonra yenidən cəhd edin.</string>
+    <string name="msg_connection_failed_hint">Ünvanı və açarı yoxlayın, sonra yenidən cəhd edin.</string>
     <string name="msg_credentials_stored_locally">Sizin məlumatlarınız bu cihazda saxlanılır.</string>
     <string name="msg_feed_empty_all">Xatirələriniz yaradıldıqdan sonra burada görünəcək.</string>
     <string name="msg_feed_empty_filtered">Bu filtrə uyğun xatirə yoxdur.</string>
@@ -284,10 +300,16 @@
     <string name="msg_refused_text_too_long">Mətn server üçün çox uzundur</string>
     <string name="msg_refused_changes_list">Server bu dəyişiklikləri qəbul etmədi.</string>
     <string name="hint_refused_text_too_long">Server üçün çox uzundur. Qısaldın, sonra yenidən göndəriləcək.</string>
-    <string name="hint_refused_day_too_long">Həmin günün mətni server üçün çox uzundur. Onu Memos-da qısaldın, sonra yenidən göndərin.</string>
+    <string name="hint_refused_day_too_long">Həmin günün mətni server üçün çox uzundur. Onu yaddaşda qısaldın, sonra yenidən göndərin.</string>
     <string name="hint_refused_leftover_too_long">Server üçün çox uzundur. Mətni kopyalayın və daha qısa şəkildə yenidən saxlayın.</string>
     <string name="hint_refused_leftover_text">Yenidən göndərmək mümkün deyil. Hələ lazımdırsa, mətni kopyalayın.</string>
     <string name="hint_refused_leftover_delete">Yenidən göndərmək mümkün deyil.</string>
+    <string name="hint_held_clock">Bu cihazın saatı irəli gedirdi (serverdəki vaxt: %1$s). Saatı düzəldin, sonra bu dəyişikliyi ləğv edib yenidən daxil edin.</string>
+    <string name="hint_held_hidden_content">Bu yazının yaddaşda faylları, şərhləri və ya əlaqələri var. Onu yalnız orada silmək olar.</string>
+    <string name="hint_held_reserved_text">Server mətnin belə başlanğıcını və ya belə teqi öz yazıları üçün saxlayır.</string>
+    <string name="hint_held_list_conflict">Vərdiş siyahısı başqa cihazda dəyişdirilib. Bu dəyişikliyi ləğv edib yenidən daxil edin.</string>
+    <string name="hint_held_unknown_habit">Bu vərdiş artıq heç bir vərdiş siyahısında yoxdur.</string>
+    <string name="hint_held_other">Server bu dəyişikliyi qəbul etmədi (%1$s).</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s mövcuddur</string>
     <string name="action_upgrade">Yeniləmək</string>

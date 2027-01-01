@@ -34,6 +34,12 @@
     <string name="action_export">Eksport</string>
     <string name="action_export_logs">Loglary eksport et</string>
     <string name="action_export_memos">Bellikleri eksport et</string>
+    <string name="action_export_data">Maglumatlary eksport et</string>
+    <string name="action_save_old_data">Köne wersiýanyň oflaýn maglumatlaryny sakla</string>
+    <string name="action_drop_copy">Nusgany poz we dowam et</string>
+    <string name="action_use_here">Şu ýerde ulan</string>
+    <string name="action_edit">Redaktirle</string>
+    <string name="action_discard">Üýtgeşmäni ýatyr</string>
     <string name="action_go_to_dashboard">Panele geç</string>
     <string name="msg_export_success">%1$s-a eksport edildi</string>
     <string name="msg_export_failed">Eksport ýalňyşlygy</string>
@@ -88,7 +94,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Yzarlamagy başlamak üçin endikler konfigurasiýasyny goşuň.</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">Endik ady</string>
     <string name="hint_write_memo">Bellik ýaz...</string>
 
@@ -96,7 +102,8 @@
     <string name="label_access_token">Giriş tokeni</string>
     <string name="label_all_habits">Hemmesi</string>
     <string name="label_app_mode">Programma režimi</string>
-    <string name="label_base_url">Base URL</string>
+    <string name="label_base_url">Serwer salgysy</string>
+    <string name="label_server_key">Açar</string>
     <string name="label_credentials">Hasap maglumatlary</string>
     <string name="label_environment">Gurşaw</string>
     <string name="label_habits_config">Endikler konfigurasiýasy</string>
@@ -117,6 +124,8 @@
     <string name="label_time_night">Gije</string>
     <string name="label_today">Şu gün</string>
     <string name="label_version">Wersiýa</string>
+    <string name="label_server_version">Serwer wersiýasy</string>
+    <string name="label_memos_version">Memos wersiýasy</string>
 
     <!-- Filter options -->
     <string name="filter_all">Hemmesi</string>
@@ -132,9 +141,16 @@
     <string name="format_active_since">%1$s-den bäri işjeň</string>
     <string name="msg_connection_failed">Baglanşyk ýalňyşlygy</string>
     <string name="msg_https_required">Bu salgy http ulanýar. Bu enjamda Vibits üçin https gerek.</string>
+    <string name="msg_no_server_here">Bu salgyda hiç bir Vibits serweri jogap bermeýär.</string>
+    <string name="msg_key_unknown">Serwer bu açary tanamaýar.</string>
+    <string name="msg_storage_down">Serwer işleýär, ýöne öz ammaryna birigip bilmeýär (%1$s).</string>
+    <string name="msg_other_data">Bu salgy indi başga maglumatlara alyp barýar. Bu enjamda öňki maglumatlaryň nusgasy we iberilmedik üýtgeşmeler saklanýar: %1$d.</string>
+    <string name="msg_open_in_other_tab">Vibits başga goýmada açyk. Şu ýerde ulanyň; şol goýma boşatmasa, ony ýapyň.</string>
+    <string name="msg_new_config_replaces_newest">Iň täze konfigurasiýa (%1$s) şunuň bilen çalşylar.</string>
+    <string name="msg_deleted_elsewhere">Bu ýazgy başga enjamda pozuldy.</string>
     <string name="msg_edit_config_warning">Bu konfigurasiýany redaktirlemek ähli taryhy maglumatlara täsir eder. Täze endikler öňki günler üçin «tamamlanmady» diýip görkeziler.</string>
     <string name="msg_edit_config_warning_detail">Iň gowy usul: täze konfigurasiýa dörediň. Taryhy maglumatlar köne konfigurasiýada galar, täze maglumatlar bolsa täzesini ulanar.</string>
-    <string name="msg_delete_config_warning">Bu konfigurasiýany öçürmek isleýärsiňizmi? Bu ýazgy postyny ýazgylardan hemişelik aýyrar.</string>
+    <string name="msg_delete_config_warning">Bu konfigurasiýany öçürmek isleýärsiňizmi? Bu konfigurasiýa ýazgysyny hemişelik aýyrar.</string>
     <string name="msg_checkins_calc_failed">Bellikleri hasaplap bolmady</string>
     <string name="msg_memo_save_failed">Belligi saklap bolmady. Gaýtadan synanyşyň.</string>
     <string name="msg_memo_delete_failed">Belligi pozup bolmady. Gaýtadan synanyşyň.</string>
@@ -195,7 +211,7 @@
     <string name="mode_select_title">Režim saýlaň</string>
     <string name="mode_select_subtitle">Programmany nädip ulanmak isleýärsiňiz?</string>
     <string name="mode_online_title">Onlaýn</string>
-    <string name="mode_online_desc">Doly sinhronizasiýa üçin Memos serverine birikdiriň</string>
+    <string name="mode_online_desc">Öz Vibits serweriňize birigiň</string>
     <string name="mode_offline_title">Oflaýn</string>
     <string name="mode_offline_desc">Maglumatlary ýerli ýerde server birikmezden saklaň</string>
     <string name="mode_demo_title">Demo</string>
@@ -252,7 +268,7 @@
     <string name="demo_habit_early_sleep">23:00-a çenli uky</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">URL we giriş tokenini barlaň, soňra gaýtadan synanyşyň.</string>
+    <string name="msg_connection_failed_hint">Salgyny we açary barlaň, soňra gaýtadan synanyşyň.</string>
     <string name="msg_credentials_stored_locally">Siziň hasap maglumatlaryňyz bu enjamda saklanýar.</string>
     <string name="msg_feed_empty_all">Ýatlamalarыňyz döredilenden soň bu ýerde görüner.</string>
     <string name="msg_feed_empty_filtered">Bu süzgüçe gabat gelýän ýatlama ýok.</string>
@@ -284,10 +300,16 @@
     <string name="msg_refused_text_too_long">Tekst serwer üçin gaty uzyn</string>
     <string name="msg_refused_changes_list">Serwer bu üýtgeşmeleri kabul etmedi.</string>
     <string name="hint_refused_text_too_long">Serwer üçin gaty uzyn. Ony gysgaldyň, soň täzeden iberiler.</string>
-    <string name="hint_refused_day_too_long">Şol günüň teksti serwer üçin gaty uzyn. Ony Memos-da gysgaldyň we täzeden iberiň.</string>
+    <string name="hint_refused_day_too_long">Şol günüň teksti serwer üçin gaty uzyn. Ony ammarda gysgaldyň we täzeden iberiň.</string>
     <string name="hint_refused_leftover_too_long">Serwer üçin gaty uzyn. Teksti göçüriň we gysgaldyp täzeden ýazdyryň.</string>
     <string name="hint_refused_leftover_text">Täzeden iberip bolmaýar. Tekst henizem gerek bolsa, ony göçürip alyň.</string>
     <string name="hint_refused_leftover_delete">Täzeden iberip bolmaýar.</string>
+    <string name="hint_held_clock">Bu enjamyň sagady öňe gidipdir (serwerdäki wagt: %1$s). Sagady düzediň, soňra bu üýtgeşmäni ýatyryp, ony täzeden ediň.</string>
+    <string name="hint_held_hidden_content">Bu ýazgynyň ammarda faýllary, teswirleri ýa-da baglanyşyklary bar. Ony diňe şol ýerde pozup bolýar.</string>
+    <string name="hint_held_reserved_text">Serwer tekstiň şeýle başyny ýa-da şeýle tegi öz ýazgylary üçin saklaýar.</string>
+    <string name="hint_held_list_conflict">Endikler sanawy başga enjamda üýtgedildi. Bu üýtgeşmäni ýatyryp, ony täzeden ediň.</string>
+    <string name="hint_held_unknown_habit">Bu endik indi hiç bir endikler sanawynda ýok.</string>
+    <string name="hint_held_other">Serwer bu üýtgeşmäni kabul etmedi (%1$s).</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s elýeterli</string>
     <string name="action_upgrade">Täzelemek</string>

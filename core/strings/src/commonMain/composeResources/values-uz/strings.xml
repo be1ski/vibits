@@ -35,6 +35,12 @@
     <string name="action_export">Eksport</string>
     <string name="action_export_logs">Loglarni eksport qilish</string>
     <string name="action_export_memos">Eslatmalarni eksport qilish</string>
+    <string name="action_export_data">Ma'lumotlarni eksport qilish</string>
+    <string name="action_save_old_data">Eski versiyaning oflayn ma'lumotlarini saqlash</string>
+    <string name="action_drop_copy">Nusxani o'chirib, davom etish</string>
+    <string name="action_use_here">Shu yerda foydalanish</string>
+    <string name="action_edit">Tahrirlash</string>
+    <string name="action_discard">O'zgarishni bekor qilish</string>
     <string name="msg_export_success">%1$s ga eksport qilindi</string>
     <string name="msg_export_failed">Eksport xatosi</string>
 
@@ -88,7 +94,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Kuzatuvni boshlash uchun odatlar konfiguratsiyasini qo'shing.</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">masalan, Ertalabki mashqlar</string>
     <string name="hint_write_memo">Eslatma yozing...</string>
 
@@ -96,7 +102,8 @@
     <string name="label_access_token">Kirish tokeni</string>
     <string name="label_all_habits">Hammasi</string>
     <string name="label_app_mode">Ilova rejimi</string>
-    <string name="label_base_url">Base URL</string>
+    <string name="label_base_url">Server manzili</string>
+    <string name="label_server_key">Kalit</string>
     <string name="label_credentials">Hisob ma'lumotlari</string>
     <string name="label_environment">Muhit</string>
     <string name="label_habits_config">Odatlar konfiguratsiyasi</string>
@@ -117,6 +124,8 @@
     <string name="label_time_night">Tun</string>
     <string name="label_today">Bugun</string>
     <string name="label_version">Versiya</string>
+    <string name="label_server_version">Server versiyasi</string>
+    <string name="label_memos_version">Memos versiyasi</string>
 
     <!-- Filter options -->
     <string name="filter_all">Hammasi</string>
@@ -132,9 +141,16 @@
     <string name="format_active_since">%1$s dan beri faol</string>
     <string name="msg_connection_failed">Ulanish xatosi</string>
     <string name="msg_https_required">Bu manzil http dan foydalanadi. Bu qurilmada Vibits uchun https kerak.</string>
+    <string name="msg_no_server_here">Bu manzilda Vibits serveri javob bermayapti.</string>
+    <string name="msg_key_unknown">Server bu kalitni tanimaydi.</string>
+    <string name="msg_storage_down">Server ishlayapti, lekin o'zining saqlash joyiga ulana olmayapti (%1$s).</string>
+    <string name="msg_other_data">Bu manzil endi boshqa ma'lumotlarga olib boradi. Bu qurilmada avvalgi ma'lumotlar nusxasi va yuborilmagan o'zgarishlar saqlanib turibdi: %1$d.</string>
+    <string name="msg_open_in_other_tab">Vibits boshqa varaqda ochiq. Shu yerda foydalaning; o'sha varaq qo'yib yubormasa, uni yoping.</string>
+    <string name="msg_new_config_replaces_newest">Eng yangi konfiguratsiya (%1$s) shu konfiguratsiya bilan almashtiriladi.</string>
+    <string name="msg_deleted_elsewhere">Bu yozuv boshqa qurilmada o'chirilgan.</string>
     <string name="msg_edit_config_warning">Bu konfiguratsiyani tahrirlash barcha tarixiy ma'lumotlarga ta'sir qiladi. Yangi odatlar o'tgan kunlar uchun «bajarilmagan» deb ko'rsatiladi.</string>
     <string name="msg_edit_config_warning_detail">Eng yaxshi yechim: yangi konfiguratsiya yarating. Tarixiy ma'lumotlar eski konfiguratsiyada qoladi, yangi ma'lumotlar esa yangisini ishlatadi.</string>
-    <string name="msg_delete_config_warning">Ushbu konfigni o'chirishga ishonchingiz komilmi? Bu konfiguratsiya postini eslatmalaringizdan butunlay o'chiradi.</string>
+    <string name="msg_delete_config_warning">Ushbu konfigni o'chirishga ishonchingiz komilmi? Bu konfiguratsiya postini butunlay o'chiradi.</string>
     <string name="msg_checkins_calc_failed">Belgilarni hisoblab boʻlmadi</string>
     <string name="msg_memo_save_failed">Eslatmani saqlab boʻlmadi. Qaytadan urinib koʻring.</string>
     <string name="msg_memo_delete_failed">Eslatmani oʻchirib boʻlmadi. Qaytadan urinib koʻring.</string>
@@ -195,7 +211,7 @@
     <string name="mode_select_title">Rejimni tanlang</string>
     <string name="mode_select_subtitle">Ilovani qanday ishlatmoqchisiz?</string>
     <string name="mode_online_title">Onlayn</string>
-    <string name="mode_online_desc">To'liq sinxronlash uchun Memos serveriga ulanish</string>
+    <string name="mode_online_desc">O'z Vibits serveringizga ulanish</string>
     <string name="mode_offline_title">Oflayn</string>
     <string name="mode_offline_desc">Serverga ulanmasdan ma'lumotlarni mahalliy saqlash</string>
     <string name="mode_demo_title">Demo</string>
@@ -252,7 +268,7 @@
     <string name="demo_habit_early_sleep">23:00 gacha uxlash</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">URL va kirish tokenini tekshiring, keyin qaytadan urinib ko'ring.</string>
+    <string name="msg_connection_failed_hint">Manzil va kalitni tekshiring, keyin qaytadan urinib ko'ring.</string>
     <string name="msg_credentials_stored_locally">Sizning hisob maʼlumotlaringiz ushbu qurilmada saqlanadi.</string>
     <string name="msg_feed_empty_all">Xotiralaringiz yaratilgandan keyin bu yerda koʻrinadi.</string>
     <string name="msg_feed_empty_filtered">Bu filtrga mos xotira topilmadi.</string>
@@ -284,10 +300,16 @@
     <string name="msg_refused_text_too_long">Matn server uchun juda uzun</string>
     <string name="msg_refused_changes_list">Server bu o'zgarishlarni qabul qilmadi.</string>
     <string name="hint_refused_text_too_long">Server uchun juda uzun. Uni qisqartiring, shunda u qayta yuboriladi.</string>
-    <string name="hint_refused_day_too_long">Bu kun server uchun juda uzun. Matnini Memos-da qisqartirib, qayta yuboring.</string>
+    <string name="hint_refused_day_too_long">Bu kun server uchun juda uzun. Matnini saqlash joyida qisqartirib, qayta yuboring.</string>
     <string name="hint_refused_leftover_too_long">Server uchun juda uzun. Matndan nusxa oling va uni qisqartirib, yangidan saqlang.</string>
     <string name="hint_refused_leftover_text">Qayta yuborib bo'lmaydi. Matn hali kerak bo'lsa, undan nusxa oling.</string>
     <string name="hint_refused_leftover_delete">Qayta yuborib bo'lmaydi.</string>
+    <string name="hint_held_clock">Bu qurilmaning soati oldinga ketgan edi (serverdagi vaqt: %1$s). Soatni to'g'rilang, so'ng bu o'zgarishni bekor qilib, uni qaytadan kiriting.</string>
+    <string name="hint_held_hidden_content">Bu yozuvning saqlash joyida fayllari, izohlari yoki bog'lanishlari bor. Uni faqat o'sha yerda o'chirish mumkin.</string>
+    <string name="hint_held_reserved_text">Server matnning bunday boshlanishini yoki bunday tegni o'z yozuvlari uchun saqlab qo'ygan.</string>
+    <string name="hint_held_list_conflict">Odatlar ro'yxati boshqa qurilmada o'zgartirilgan. Bu o'zgarishni bekor qilib, uni qaytadan kiriting.</string>
+    <string name="hint_held_unknown_habit">Bu odat endi birorta ham odatlar ro'yxatida yo'q.</string>
+    <string name="hint_held_other">Server bu o'zgarishni qabul qilmadi (%1$s).</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s mavjud</string>
     <string name="action_upgrade">Yangilash</string>

@@ -35,6 +35,12 @@
     <string name="action_export">تصدير</string>
     <string name="action_export_logs">تصدير السجلات</string>
     <string name="action_export_memos">تصدير المذكرات</string>
+    <string name="action_export_data">تصدير البيانات</string>
+    <string name="action_save_old_data">حفظ بيانات وضع عدم الاتصال من الإصدار القديم</string>
+    <string name="action_drop_copy">حذف النسخة والمتابعة</string>
+    <string name="action_use_here">الاستخدام هنا</string>
+    <string name="action_edit">تعديل</string>
+    <string name="action_discard">تجاهل التغيير</string>
     <string name="msg_export_success">تم التصدير إلى %1$s</string>
     <string name="msg_export_failed">فشل التصدير</string>
 
@@ -100,7 +106,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">أضف مذكرة تكوين العادات للبدء في التتبع.</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">مثال: تمرين الصباح</string>
     <string name="hint_write_memo">اكتب مذكرة...</string>
 
@@ -108,7 +114,8 @@
     <string name="label_access_token">رمز الوصول</string>
     <string name="label_all_habits">الكل</string>
     <string name="label_app_mode">وضع التطبيق</string>
-    <string name="label_base_url">عنوان URL الأساسي</string>
+    <string name="label_base_url">عنوان الخادم</string>
+    <string name="label_server_key">المفتاح</string>
     <string name="label_credentials">بيانات الاعتماد</string>
     <string name="label_environment">البيئة</string>
     <string name="label_habits_config">تكوين العادات</string>
@@ -129,6 +136,8 @@
     <string name="label_time_night">ليل</string>
     <string name="label_today">اليوم</string>
     <string name="label_version">الإصدار</string>
+    <string name="label_server_version">إصدار الخادم</string>
+    <string name="label_memos_version">إصدار Memos</string>
 
     <!-- Filter options -->
     <string name="filter_all">الكل</string>
@@ -148,9 +157,16 @@
     <string name="format_active_since">نشط منذ %1$s</string>
     <string name="msg_connection_failed">فشل الاتصال</string>
     <string name="msg_https_required">يستخدم هذا العنوان http. على هذا الجهاز يحتاج Vibits إلى https.</string>
+    <string name="msg_no_server_here">لا يوجد خادم Vibits يستجيب على هذا العنوان.</string>
+    <string name="msg_key_unknown">الخادم لا يعرف هذا المفتاح.</string>
+    <string name="msg_storage_down">الخادم يعمل لكنه لا يستطيع الوصول إلى التخزين الخاص به (%1$s).</string>
+    <string name="msg_other_data">يؤدي هذا العنوان الآن إلى بيانات أخرى. يحتفظ هذا الجهاز بنسخة من البيانات السابقة، وعدد التغييرات غير المرسلة: %1$d.</string>
+    <string name="msg_open_in_other_tab">تطبيق Vibits مفتوح في علامة تبويب أخرى. استخدمه هنا، وإذا لم تتخلَّ عنه علامة التبويب تلك فأغلقها.</string>
+    <string name="msg_new_config_replaces_newest">أحدث تكوين (%1$s) سيحل محله هذا التكوين.</string>
+    <string name="msg_deleted_elsewhere">تم حذف هذا على جهاز آخر.</string>
     <string name="msg_edit_config_warning">تعديل هذا التكوين سيؤثر على جميع البيانات التاريخية. ستظهر العادات الجديدة على أنها «غير مكتملة» للأيام السابقة.</string>
     <string name="msg_edit_config_warning_detail">أفضل ممارسة: أنشئ تكوينًا جديدًا. ستبقى البيانات التاريخية على التكوين القديم، والبيانات الجديدة ستستخدم التكوين الجديد.</string>
-    <string name="msg_delete_config_warning">هل أنت متأكد من حذف هذه الإعدادات؟ سيتم حذف منشور التكوين من مذكراتك نهائيًا.</string>
+    <string name="msg_delete_config_warning">هل أنت متأكد من حذف هذه الإعدادات؟ سيتم حذف منشور التكوين نهائيًا.</string>
     <string name="msg_checkins_calc_failed">تعذّر حساب العلامات</string>
     <string name="msg_memo_save_failed">تعذّر حفظ المذكرة. حاول مرة أخرى.</string>
     <string name="msg_memo_delete_failed">تعذّر حذف المذكرة. حاول مرة أخرى.</string>
@@ -211,7 +227,7 @@
     <string name="mode_select_title">اختر الوضع</string>
     <string name="mode_select_subtitle">اختر كيف تريد استخدام التطبيق</string>
     <string name="mode_online_title">متصل</string>
-    <string name="mode_online_desc">اتصل بخادم Memos للمزامنة الكاملة</string>
+    <string name="mode_online_desc">اتصل بخادم Vibits الخاص بك</string>
     <string name="mode_offline_title">غير متصل</string>
     <string name="mode_offline_desc">تخزين البيانات محليًا بدون اتصال بالخادم</string>
     <string name="mode_demo_title">تجريبي</string>
@@ -268,7 +284,7 @@
     <string name="demo_habit_early_sleep">النوم قبل 11 مساءً</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">تحقق من الرابط ورمز الوصول، ثم حاول مرة أخرى.</string>
+    <string name="msg_connection_failed_hint">تحقق من العنوان والمفتاح، ثم حاول مرة أخرى.</string>
     <string name="msg_credentials_stored_locally">يتم تخزين بيانات اعتمادك على هذا الجهاز.</string>
     <string name="msg_feed_empty_all">ستظهر ذكرياتك هنا بعد إنشائها.</string>
     <string name="msg_feed_empty_filtered">لا توجد ذكريات تطابق هذا الفلتر.</string>
@@ -304,10 +320,16 @@
     <string name="msg_refused_text_too_long">أحد النصوص طويل جدًا بالنسبة إلى الخادم</string>
     <string name="msg_refused_changes_list">لم يقبل الخادم هذه التغييرات.</string>
     <string name="hint_refused_text_too_long">طويل جدًا بالنسبة إلى الخادم. اختصره وسيُرسل مرة أخرى.</string>
-    <string name="hint_refused_day_too_long">هذا اليوم طويل جدًا بالنسبة إلى الخادم. اختصر نصه في Memos ثم أعد الإرسال.</string>
+    <string name="hint_refused_day_too_long">هذا اليوم طويل جدًا بالنسبة إلى الخادم. اختصر نصه في التخزين ثم أعد الإرسال.</string>
     <string name="hint_refused_leftover_too_long">طويل جدًا بالنسبة إلى الخادم. انسخ النص واحفظه من جديد بصيغة أقصر.</string>
     <string name="hint_refused_leftover_text">لا يمكن إرساله مرة أخرى. انسخ النص إذا كنت لا تزال بحاجة إليه.</string>
     <string name="hint_refused_leftover_delete">لا يمكن إرساله مرة أخرى.</string>
+    <string name="hint_held_clock">كانت ساعة هذا الجهاز متقدمة (الوقت على الخادم: %1$s). اضبطها، ثم تجاهل هذا التغيير وأعد إجراءه.</string>
+    <string name="hint_held_hidden_content">يحتوي هذا السجل في التخزين على ملفات أو تعليقات أو ارتباطات. لا يمكن حذفه إلا هناك.</string>
+    <string name="hint_held_reserved_text">يحتفظ الخادم ببداية النص هذه أو بهذا الوسم لسجلاته الخاصة.</string>
+    <string name="hint_held_list_conflict">تم تغيير قائمة العادات على جهاز آخر. تجاهل هذا التغيير وأعد إجراءه.</string>
+    <string name="hint_held_unknown_habit">لم تعد هذه العادة موجودة في أي قائمة عادات.</string>
+    <string name="hint_held_other">لم يقبل الخادم هذا التغيير (%1$s).</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s متاح</string>
     <string name="action_upgrade">تحديث</string>

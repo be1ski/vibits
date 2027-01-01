@@ -78,7 +78,7 @@ class FirstLoadFailureUiTest {
   private val notLoaded = MemosState(baseUrl = "https://memos.example", token = "token-1")
   private val failedFirstLoad = notLoaded.copy(serverFailure = loadFailure)
   private val retryingFirstLoad = failedFirstLoad.copy(remoteLoadsInFlight = 1)
-  private val credentialsHint = "Check the URL and access token, then try again."
+  private val credentialsHint = "Check the address and the key, then try again."
   private val spinner = SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
 
   @Test

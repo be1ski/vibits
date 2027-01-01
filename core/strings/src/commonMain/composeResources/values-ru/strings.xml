@@ -35,6 +35,12 @@
     <string name="action_export">Экспорт</string>
     <string name="action_export_logs">Экспортировать логи</string>
     <string name="action_export_memos">Экспортировать воспоминания</string>
+    <string name="action_export_data">Экспортировать данные</string>
+    <string name="action_save_old_data">Сохранить офлайн-данные старой версии</string>
+    <string name="action_drop_copy">Удалить копию и продолжить</string>
+    <string name="action_use_here">Продолжить здесь</string>
+    <string name="action_edit">Изменить</string>
+    <string name="action_discard">Отменить изменение</string>
     <string name="msg_export_success">Экспорт выполнен: %1$s</string>
     <string name="msg_export_failed">Не удалось выполнить экспорт</string>
 
@@ -101,7 +107,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Добавьте воспоминание с конфигурацией привычек, чтобы начать отслеживание.</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">Например: утренняя зарядка</string>
     <string name="hint_write_memo">Запишите воспоминание...</string>
 
@@ -110,6 +116,7 @@
     <string name="label_all_habits">Все</string>
     <string name="label_app_mode">Режим приложения</string>
     <string name="label_base_url">Адрес сервера</string>
+    <string name="label_server_key">Ключ</string>
     <string name="label_credentials">Учётные данные</string>
     <string name="label_environment">Окружение</string>
     <string name="label_habits_config">Конфигурация привычек</string>
@@ -129,6 +136,8 @@
     <string name="label_time_night">Ночь</string>
     <string name="label_today">Сегодня</string>
     <string name="label_version">Версия</string>
+    <string name="label_server_version">Версия сервера</string>
+    <string name="label_memos_version">Версия Memos</string>
 
     <!-- Filter options -->
     <string name="filter_all">Все</string>
@@ -139,7 +148,14 @@
     <!-- Messages -->
     <string name="msg_connection_failed">Не удалось подключиться</string>
     <string name="msg_https_required">Адрес начинается с http. На этом устройстве Vibits нужен https.</string>
-    <string name="msg_delete_config_warning">Удалить эту конфигурацию? Запись с конфигурацией будет безвозвратно удалена из воспоминаний.</string>
+    <string name="msg_no_server_here">По этому адресу сервер Vibits не отвечает.</string>
+    <string name="msg_key_unknown">Сервер не знает этот ключ.</string>
+    <string name="msg_storage_down">Сервер работает, но не может достучаться до хранилища (%1$s).</string>
+    <string name="msg_other_data">По этому адресу теперь другие данные. На устройстве лежит копия прежних и неотправленные изменения: %1$d.</string>
+    <string name="msg_open_in_other_tab">Vibits открыт в другой вкладке. Продолжите здесь; если та вкладка не отпускает, закройте её.</string>
+    <string name="msg_new_config_replaces_newest">Самая новая конфигурация — от %1$s: эта заменит её.</string>
+    <string name="msg_deleted_elsewhere">Это удалено на другом устройстве.</string>
+    <string name="msg_delete_config_warning">Удалить эту конфигурацию? Запись с конфигурацией будет безвозвратно удалена.</string>
     <string name="msg_checkins_calc_failed">Не удалось посчитать отметки</string>
     <string name="msg_memo_save_failed">Не удалось сохранить воспоминание. Попробуйте ещё раз.</string>
     <string name="msg_memo_delete_failed">Не удалось удалить воспоминание. Попробуйте ещё раз.</string>
@@ -203,7 +219,7 @@
     <string name="mode_select_title">Выберите режим</string>
     <string name="mode_select_subtitle">Как вы хотите использовать приложение?</string>
     <string name="mode_online_title">Онлайн</string>
-    <string name="mode_online_desc">Подключение к серверу Memos для полной синхронизации</string>
+    <string name="mode_online_desc">Подключиться к своему серверу Vibits</string>
     <string name="mode_offline_title">Офлайн</string>
     <string name="mode_offline_desc">Хранение данных локально без подключения к серверу</string>
     <string name="mode_demo_title">Демо</string>
@@ -260,7 +276,7 @@
     <string name="demo_habit_early_sleep">Сон до 23:00</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">Проверьте адрес сервера и токен доступа, затем попробуйте ещё раз.</string>
+    <string name="msg_connection_failed_hint">Проверьте адрес и ключ и попробуйте ещё раз.</string>
     <string name="msg_credentials_stored_locally">Учётные данные хранятся на этом устройстве.</string>
     <string name="msg_feed_empty_all">Воспоминания появятся здесь после создания.</string>
     <string name="msg_feed_empty_filtered">По этому фильтру воспоминаний нет.</string>
@@ -294,10 +310,16 @@
     <string name="msg_refused_text_too_long">Текст слишком длинный для сервера</string>
     <string name="msg_refused_changes_list">Сервер не принял эти изменения.</string>
     <string name="hint_refused_text_too_long">Слишком длинный текст для сервера. Сократите его, и он отправится снова.</string>
-    <string name="hint_refused_day_too_long">Этот день слишком длинный для сервера. Сократите его текст в Memos и отправьте ещё раз.</string>
+    <string name="hint_refused_day_too_long">Этот день слишком длинный для сервера. Сократите его текст в хранилище и отправьте ещё раз.</string>
     <string name="hint_refused_leftover_too_long">Слишком длинный текст для сервера. Скопируйте его и сохраните заново, короче.</string>
     <string name="hint_refused_leftover_text">Отправить ещё раз нельзя. Скопируйте текст, если он ещё нужен.</string>
     <string name="hint_refused_leftover_delete">Отправить ещё раз нельзя.</string>
+    <string name="hint_held_clock">Часы устройства спешили (на сервере %1$s). Поправьте их, отмените это изменение и сделайте его заново.</string>
+    <string name="hint_held_hidden_content">У этой записи в хранилище есть файлы, комментарии или связи. Удалить её можно только там.</string>
+    <string name="hint_held_reserved_text">Такое начало или такой тег сервер оставляет для своих записей.</string>
+    <string name="hint_held_list_conflict">Список привычек изменили на другом устройстве. Отмените это изменение и сделайте его заново.</string>
+    <string name="hint_held_unknown_habit">Этой привычки больше нет ни в одном списке.</string>
+    <string name="hint_held_other">Сервер не принял это изменение (%1$s).</string>
     <!-- Update -->
     <string name="label_update_available">Доступна v%1$s</string>
     <string name="action_upgrade">Обновить</string>

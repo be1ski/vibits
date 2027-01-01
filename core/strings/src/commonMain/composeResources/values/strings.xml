@@ -35,6 +35,12 @@
     <string name="action_export">Export</string>
     <string name="action_export_logs">Export logs</string>
     <string name="action_export_memos">Export memos</string>
+    <string name="action_export_data">Export data</string>
+    <string name="action_save_old_data">Save the offline data of the old version</string>
+    <string name="action_drop_copy">Drop the copy and continue</string>
+    <string name="action_use_here">Use here</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_discard">Discard</string>
     <string name="msg_export_success">Exported to %1$s</string>
     <string name="msg_export_failed">Export failed</string>
 
@@ -91,7 +97,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Add a habits config memo to start tracking.</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">e.g., Morning exercise</string>
     <string name="hint_write_memo">Write a memo...</string>
 
@@ -99,7 +105,8 @@
     <string name="label_access_token">Access token</string>
     <string name="label_all_habits">All</string>
     <string name="label_app_mode">App mode</string>
-    <string name="label_base_url">Base URL</string>
+    <string name="label_base_url">Server address</string>
+    <string name="label_server_key">Key</string>
     <string name="label_credentials">Credentials</string>
     <string name="label_environment">Environment</string>
     <string name="label_habits_config">Habits config</string>
@@ -119,6 +126,8 @@
     <string name="label_time_night">Night</string>
     <string name="label_today">Today</string>
     <string name="label_version">Version</string>
+    <string name="label_server_version">Server version</string>
+    <string name="label_memos_version">Memos version</string>
 
     <!-- Filter options -->
     <string name="filter_all">All</string>
@@ -129,7 +138,14 @@
     <!-- Messages -->
     <string name="msg_connection_failed">Connection failed</string>
     <string name="msg_https_required">This address uses http. On this device Vibits needs https.</string>
-    <string name="msg_delete_config_warning">Are you sure you want to delete this config? This will permanently remove the configuration post from your memos.</string>
+    <string name="msg_no_server_here">No Vibits server answers at this address.</string>
+    <string name="msg_key_unknown">The server does not know this key.</string>
+    <string name="msg_storage_down">The server is running but cannot reach its storage (%1$s).</string>
+    <string name="msg_other_data">This address now leads to other data. This device holds a copy and %1$d unsent changes of the data it led to before.</string>
+    <string name="msg_open_in_other_tab">Vibits is open in another tab. Use it here; if that tab does not let go, close it.</string>
+    <string name="msg_new_config_replaces_newest">The newest config is from %1$s: this one replaces it.</string>
+    <string name="msg_deleted_elsewhere">This was deleted on another device.</string>
+    <string name="msg_delete_config_warning">Are you sure you want to delete this config? This will permanently remove the configuration post.</string>
     <string name="msg_checkins_calc_failed">Couldn't calculate check-ins</string>
     <string name="msg_memo_save_failed">Couldn't save the memo. Try again.</string>
     <string name="msg_memo_delete_failed">Couldn't delete the memo. Try again.</string>
@@ -193,7 +209,7 @@
     <string name="mode_select_title">Select Mode</string>
     <string name="mode_select_subtitle">Choose how you want to use the app</string>
     <string name="mode_online_title">Online</string>
-    <string name="mode_online_desc">Connect to your Memos server for full sync</string>
+    <string name="mode_online_desc">Connect to your Vibits server</string>
     <string name="mode_offline_title">Offline</string>
     <string name="mode_offline_desc">Store data locally without server connection</string>
     <string name="mode_demo_title">Demo</string>
@@ -250,7 +266,7 @@
     <string name="demo_habit_early_sleep">Sleep by 11pm</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">Check the URL and access token, then try again.</string>
+    <string name="msg_connection_failed_hint">Check the address and the key, then try again.</string>
     <string name="msg_credentials_stored_locally">Your credentials are stored on this device.</string>
     <string name="msg_feed_empty_all">Your memos will appear here once created.</string>
     <string name="msg_feed_empty_filtered">No memos match this filter.</string>
@@ -281,10 +297,16 @@
     <string name="msg_refused_text_too_long">A text is too long for the server</string>
     <string name="msg_refused_changes_list">The server did not accept these changes.</string>
     <string name="hint_refused_text_too_long">Too long for the server. Shorten it, then it is sent again.</string>
-    <string name="hint_refused_day_too_long">This day is too long for the server. Shorten its text in Memos, then send again.</string>
+    <string name="hint_refused_day_too_long">This day is too long for the server. Shorten its text in the storage, then send again.</string>
     <string name="hint_refused_leftover_too_long">Too long for the server. Copy the text and save it anew, shorter.</string>
     <string name="hint_refused_leftover_text">It cannot be sent again. Copy the text if you still need it.</string>
     <string name="hint_refused_leftover_delete">It cannot be sent again.</string>
+    <string name="hint_held_clock">The clock of this device was ahead of the server (%1$s there). Set it, then discard this change and make it again.</string>
+    <string name="hint_held_hidden_content">This record has files, comments or links in the storage. It can only be deleted there.</string>
+    <string name="hint_held_reserved_text">The server keeps this beginning or this tag for its own records.</string>
+    <string name="hint_held_list_conflict">The habit list was changed on another device. Discard this change and make it again.</string>
+    <string name="hint_held_unknown_habit">No habit list has this habit any more.</string>
+    <string name="hint_held_other">The server did not accept this change (%1$s).</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s available</string>
     <string name="action_upgrade">Upgrade</string>
