@@ -122,7 +122,7 @@ private fun AppWithLoadingScreen(
     if (failure == null) LoadingScreen() else FirstLoadFailureScreen(failure, feedState, features)
     // Over both: a pass that begins while the connection is being corrected must not close the dialog
     val settingsState by features.settings.state.collectAsState()
-    SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService)
+    SettingsDialog(state = settingsState, dispatch = features.settings::send)
     SettingsConfirmations(state = settingsState, dispatch = features.settings::send)
   }
 }

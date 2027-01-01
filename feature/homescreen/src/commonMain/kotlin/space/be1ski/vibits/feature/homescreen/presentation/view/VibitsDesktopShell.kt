@@ -37,7 +37,6 @@ import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.currentRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
-import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsPage
 
@@ -57,7 +56,6 @@ internal fun VibitsDesktopShell(
   feedState: FeedState,
   habitsState: HabitsState,
   settingsState: SettingsState,
-  exportService: ExportService,
   testLogs: List<LogEntry>? = null,
   updateAvailability: UpdateAvailability? = null,
   upgradeState: UpgradeState = UpgradeState.IDLE,
@@ -106,7 +104,6 @@ internal fun VibitsDesktopShell(
           feedState = feedState,
           habitsState = habitsState,
           settingsState = settingsState,
-          exportService = exportService,
           testLogs = testLogs,
           shell = shell,
         )
@@ -148,7 +145,6 @@ private fun DesktopContent(
   feedState: FeedState,
   habitsState: HabitsState,
   settingsState: SettingsState,
-  exportService: ExportService,
   testLogs: List<LogEntry>?,
   shell: AppShellState,
 ) {
@@ -157,7 +153,6 @@ private fun DesktopContent(
       modifier = modifier.fillMaxSize(),
       state = settingsState,
       dispatch = features.settings::send,
-      exportService = exportService,
       testLogs = testLogs,
     )
     return

@@ -1,7 +1,8 @@
 package space.be1ski.vibits.feature.onboarding.data
 
 import kotlinx.coroutines.test.runTest
-import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournals
 import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,8 +15,7 @@ class OnboardingRepositoryImplTest {
     runTest {
       val store = FakeOnboardingStore(completed = false)
       val dataSource = HabitPresetsDataSourceImpl()
-      val memosRepository = FakeMemosRepository()
-      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
+      val repository = OnboardingRepositoryImpl(store, dataSource, FakeJournals(of = { FakeJournalRepository() }))
 
       val result = repository.isOnboardingCompleted()
 
@@ -27,8 +27,7 @@ class OnboardingRepositoryImplTest {
     runTest {
       val store = FakeOnboardingStore(completed = true)
       val dataSource = HabitPresetsDataSourceImpl()
-      val memosRepository = FakeMemosRepository()
-      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
+      val repository = OnboardingRepositoryImpl(store, dataSource, FakeJournals(of = { FakeJournalRepository() }))
 
       val result = repository.isOnboardingCompleted()
 
@@ -40,8 +39,7 @@ class OnboardingRepositoryImplTest {
     runTest {
       val store = FakeOnboardingStore(completed = false)
       val dataSource = HabitPresetsDataSourceImpl()
-      val memosRepository = FakeMemosRepository()
-      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
+      val repository = OnboardingRepositoryImpl(store, dataSource, FakeJournals(of = { FakeJournalRepository() }))
 
       repository.markOnboardingCompleted()
 
@@ -53,8 +51,7 @@ class OnboardingRepositoryImplTest {
     runTest {
       val store = FakeOnboardingStore()
       val dataSource = HabitPresetsDataSourceImpl()
-      val memosRepository = FakeMemosRepository()
-      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
+      val repository = OnboardingRepositoryImpl(store, dataSource, FakeJournals(of = { FakeJournalRepository() }))
 
       val result = repository.getHabitPresets()
 

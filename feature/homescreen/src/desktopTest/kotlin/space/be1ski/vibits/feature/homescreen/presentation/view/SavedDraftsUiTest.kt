@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.update
 import space.be1ski.vibits.contract.Command
+import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.core.ui.test.runWideUiTest
@@ -41,10 +42,10 @@ import space.be1ski.vibits.feature.homescreen.presentation.testJournals
 import space.be1ski.vibits.feature.journal.domain.JournalRepository
 import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
+import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.journal.domain.unreadView
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import kotlin.test.Test
@@ -66,9 +67,7 @@ class SavedDraftsUiTest {
   private val today = currentLocalDate()
   private val note = thought("an old note", noon("$today"))
   private val newerNote = note.copy(text = "a newer note")
-
-  /** The onboarding still looks for a list among the memos. */
-  private val listMemo = Memo(content = "#habits/config\n\nExercise | #habits/exercise | #4CAF50")
+  private val exercise = habitList("2026-12-01T12:00:00Z", "exercise" to "Exercise")
   private val editor = hasSetTextAction()
 
   @Test
@@ -365,13 +364,13 @@ class SavedDraftsUiTest {
     draftsTest(onboardingCompleted = false) { screen ->
       skipOnboarding()
       typeNewMemo(screen, "a half written memo")
-      val checksBefore = screen.fakes.repository.cachedMemosCalls
+      val checksBefore = screen.fakes.onboardingChecks
 
       startNewProcess(screen, save(screen))
 
       onNode(editor).assertTextContains("a half written memo")
       onNodeWithText(SKIP_ONBOARDING).assertDoesNotExist()
-      assertEquals(checksBefore, screen.fakes.repository.cachedMemosCalls)
+      assertEquals(checksBefore, screen.fakes.onboardingChecks)
     }
 
   @Test
@@ -430,19 +429,19 @@ class SavedDraftsUiTest {
     }
 
   @Test
-  fun `when a habit list is stored and the screen is recreated twice then the onboarding check has read the memos once`() =
-    draftsTest(onboardingCompleted = false, storedMemos = listOf(listMemo)) { screen ->
-      assertEquals(1, screen.fakes.repository.cachedMemosCalls)
+  fun `when a habit list is stored and the screen is recreated twice then the onboarding was asked for once`() =
+    draftsTest(onboardingCompleted = false, lists = listOf(exercise)) { screen ->
+      assertEquals(1, screen.fakes.onboardingChecks)
 
       repeat(2) { recreate(screen, save(screen)) }
 
-      assertEquals(1, screen.fakes.repository.cachedMemosCalls)
+      assertEquals(1, screen.fakes.onboardingChecks)
     }
 
   @Test
   fun `when the habit list was deleted and the screen is recreated then the open editor is not covered by the onboarding`() =
-    draftsTest(onboardingCompleted = false, storedMemos = listOf(listMemo)) { screen ->
-      screen.fakes.repository.cachedMemosResult = emptyList()
+    draftsTest(onboardingCompleted = false, lists = listOf(exercise)) { screen ->
+      runOnUiThread { screen.fakes.show(AppMode.OFFLINE, journal(thoughts = listOf(note))) }
       typeNewMemo(screen, "a half written memo")
 
       recreate(screen, save(screen))
@@ -461,13 +460,12 @@ class SavedDraftsUiTest {
     mode: AppMode = AppMode.OFFLINE,
     saved: SavedState = emptyMap(),
     onboardingCompleted: Boolean = true,
-    storedMemos: List<Memo> = emptyList(),
+    lists: List<HabitList> = emptyList(),
     block: DesktopComposeUiTest.(TestScreen) -> Unit,
   ) = withEnglishLocale {
     runWideUiTest {
       val fakes = AppFakes(mode, onboardingCompleted = onboardingCompleted)
-      fakes.repository.cachedMemosResult = storedMemos
-      fakes.show(mode, journal(thoughts = listOf(note)))
+      fakes.show(mode, journal(lists = lists, thoughts = listOf(note)))
       val screen = TestScreen(fakes, saved)
       try {
         setContent {

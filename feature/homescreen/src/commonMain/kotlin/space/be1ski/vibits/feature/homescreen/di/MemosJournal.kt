@@ -34,12 +34,10 @@ import space.be1ski.vibits.feature.habits.domain.listedHabits
 import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
 import space.be1ski.vibits.feature.habits.domain.toHabitConfigs
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
-import space.be1ski.vibits.feature.journal.domain.DEMO_OWNER
 import space.be1ski.vibits.feature.journal.domain.JournalLogTags
 import space.be1ski.vibits.feature.journal.domain.JournalRepository
 import space.be1ski.vibits.feature.journal.domain.JournalView
 import space.be1ski.vibits.feature.journal.domain.Journals
-import space.be1ski.vibits.feature.journal.domain.OFFLINE_OWNER
 import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.unreadView
 import space.be1ski.vibits.feature.memos.domain.model.Memo
@@ -59,7 +57,7 @@ private val ACCOUNT_LOOK_INTERVAL = 1.seconds
 private const val UNAUTHORIZED = 401
 private const val FORBIDDEN = 403
 
-/** The memos of the mode the app is in, as the journal the screens read and write. */
+/** The memos of Online, as the journal the screens read and write. */
 @SingleIn(AppScope::class)
 @Inject
 class MemosJournal(
@@ -75,21 +73,15 @@ class MemosJournal(
 
   override val view: StateFlow<JournalView> = shown.asStateFlow()
 
-  /** Whose data [mode] shows now; null while no mode is chosen. */
-  fun ownerIn(mode: AppMode): String? =
-    when (mode) {
-      AppMode.OFFLINE -> OFFLINE_OWNER
-      AppMode.DEMO -> DEMO_OWNER
-      AppMode.ONLINE -> onlineAccountStore.load()?.let(::wordOf) ?: UNKNOWN_ACCOUNT
-      AppMode.NOT_SELECTED -> null
-    }
+  /** Whose data this shows in [mode]; null in every other one than Online. */
+  fun ownerIn(mode: AppMode): String? = if (mode == AppMode.ONLINE) onlineAccountStore.load()?.let(::wordOf) ?: UNKNOWN_ACCOUNT else null
 
-  /** Until the first call this journal reads nothing. */
+  /** Another mode than Online leaves this journal. Reading begins with [synchronize]. */
   fun enter(mode: AppMode) {
     val owner = ownerIn(mode)
     shown.update { if (it.owner == owner) it.copy(state = SyncState.Running) else unreadView.copy(owner = owner) }
-    stay = if (mode == AppMode.NOT_SELECTED) null else Stay(mode)
-    stay?.begin()
+    stay = if (owner == null) null else Stay()
+    if (owner == UNKNOWN_ACCOUNT) stay?.waitForAccount()
   }
 
   override suspend fun send(
@@ -110,7 +102,10 @@ class MemosJournal(
   }
 
   override suspend fun synchronize() {
-    stay?.startPass()?.join()
+    stay?.run {
+      if (!shown.value.loaded) showStored()
+      startPass().join()
+    }
   }
 
   override suspend fun sendAgain(commandId: String) = Unit
@@ -125,9 +120,7 @@ class MemosJournal(
   override suspend fun dropCopy(): Boolean = true
 
   /** From one [enter] to the next. What it reads after that is dropped. */
-  private inner class Stay(
-    private val mode: AppMode,
-  ) {
+  private inner class Stay {
     private val passTurn = Mutex()
     private val readTurn = Mutex()
 
@@ -135,15 +128,7 @@ class MemosJournal(
     private var nextPass: Job? = null
 
     /** The stored mode can be another one already: the memos are then those of it. */
-    private val isCurrent: Boolean get() = stay === this && loadAppMode() == mode
-
-    fun begin() {
-      appScope.launch {
-        if (mode == AppMode.ONLINE) showStored()
-        startPass()
-      }
-      if (mode == AppMode.ONLINE && onlineAccountStore.load() == null) appScope.launch { enterWithLateAccount() }
-    }
+    private val isCurrent: Boolean get() = stay === this && loadAppMode() == AppMode.ONLINE
 
     fun startPass(): Job =
       nextPass ?: appScope
@@ -159,10 +144,9 @@ class MemosJournal(
 
     private suspend fun pass() {
       shown.update { it.copy(state = SyncState.Running) }
-      val result = if (mode == AppMode.ONLINE) syncEngine.performSync() else null
       showStored(
-        when (result) {
-          null, is SyncResult.Success -> Synced(SyncState.Idle, isStored = true)
+        when (val result = syncEngine.performSync()) {
+          is SyncResult.Success -> Synced(SyncState.Idle, isStored = true)
           is SyncResult.Error -> Synced(stateAfter(result.exception), isStored = result.memos != null)
           is SyncResult.NoCredentials -> Synced(SyncState.Key, isStored = false)
         },
@@ -201,14 +185,18 @@ class MemosJournal(
      * The start asks the server for an unknown account, a check in the settings does too, and neither tells this journal.
      * It can also be that of another pair, which was just saved: nothing of what shows is taken over.
      */
-    private suspend fun enterWithLateAccount() {
-      while (isCurrent && onlineAccountStore.load() == null) delay(ACCOUNT_LOOK_INTERVAL)
-      if (isCurrent) enter(mode)
-    }
+    fun waitForAccount() =
+      appScope.launch {
+        while (isCurrent && onlineAccountStore.load() == null) delay(ACCOUNT_LOOK_INTERVAL)
+        if (isCurrent) {
+          enter(AppMode.ONLINE)
+          synchronize()
+        }
+      }
   }
 }
 
-/** What a sync left. [isStored]: the memos of the server are in the store, or there is no server. */
+/** What a sync left. [isStored]: the memos of the server are in the store. */
 private class Synced(
   val state: SyncState,
   val isStored: Boolean,
@@ -220,13 +208,15 @@ private fun stateAfter(failure: Throwable?): SyncState =
     else -> SyncState.NoConnection
   }
 
-/** The bridge in every mode: the memos behind it change with the mode themselves. */
+/** [journals], whose journal of Online is [bridge]: that one has to hear which mode is entered, and before it is read. */
 internal class BridgeJournals(
   private val bridge: MemosJournal,
-) : Journals {
-  override val current: StateFlow<JournalRepository> = MutableStateFlow(bridge)
-
-  override fun enter(mode: AppMode) = bridge.enter(mode)
+  private val journals: Journals,
+) : Journals by journals {
+  override fun enter(mode: AppMode) {
+    bridge.enter(mode)
+    journals.enter(mode)
+  }
 }
 
 /** Reads the memos, finds what a change is about among them and writes it there. */

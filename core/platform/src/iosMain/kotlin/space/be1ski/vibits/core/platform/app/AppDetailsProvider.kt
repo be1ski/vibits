@@ -1,7 +1,7 @@
 package space.be1ski.vibits.core.platform.app
 
+import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
-import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
 
@@ -10,9 +10,9 @@ import platform.Foundation.NSUserDomainMask
  */
 actual class AppDetailsProvider {
   actual fun load(): AppDetails {
-    val documentsPath =
+    val dataPath =
       NSSearchPathForDirectoriesInDomains(
-        NSDocumentDirectory,
+        NSApplicationSupportDirectory,
         NSUserDomainMask,
         true,
       ).firstOrNull() as? String ?: ""
@@ -23,7 +23,7 @@ actual class AppDetailsProvider {
       version = version,
       environment = "ios",
       credentialsStore = "NSUserDefaults(vibits.connection)",
-      offlineStorage = "$documentsPath/memos.json",
+      offlineStorage = "$dataPath/offline.json",
     )
   }
 }

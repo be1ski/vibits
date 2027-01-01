@@ -59,7 +59,6 @@ internal fun VibitsApp(
     feedState = feedState,
     habitsState = habitsState,
     settingsState = settingsState,
-    config = config,
     testLogs = testLogs,
     updateState = updateState,
     today = today,
@@ -72,7 +71,6 @@ internal fun VibitsApp(
     feedState = feedState,
     habitsState = habitsState,
     settingsState = settingsState,
-    config = config,
     testLogs = testLogs,
     wideLayout = wideLayout,
     changelogEntries = changelogEntries.value,
@@ -90,7 +88,6 @@ private fun VibitsAppShell(
   feedState: FeedState,
   habitsState: HabitsState,
   settingsState: SettingsState,
-  config: AppContentConfig,
   testLogs: List<LogEntry>?,
   updateState: AppUpdateState,
   today: LocalDate,
@@ -104,7 +101,6 @@ private fun VibitsAppShell(
       feedState = feedState,
       habitsState = habitsState,
       settingsState = settingsState,
-      exportService = config.exportService,
       testLogs = testLogs,
       updateAvailability = updateState.availability,
       upgradeState = updateState.upgradeState,
@@ -207,7 +203,6 @@ private fun VibitsAppDialogs(
   feedState: FeedState,
   habitsState: HabitsState,
   settingsState: SettingsState,
-  config: AppContentConfig,
   testLogs: List<LogEntry>?,
   wideLayout: Boolean,
   changelogEntries: List<ChangelogEntry>?,
@@ -218,7 +213,7 @@ private fun VibitsAppDialogs(
   val dateFormatter = rememberDateFormatter()
 
   if (!wideLayout) {
-    SettingsDialog(state = settingsState, dispatch = features.settings::send, exportService = config.exportService, testLogs = testLogs)
+    SettingsDialog(state = settingsState, dispatch = features.settings::send, testLogs = testLogs)
   }
   // The dialog opened last lies on top, and SettingsDialog opens when the window narrows: open these again after it.
   key(wideLayout) {

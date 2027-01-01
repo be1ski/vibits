@@ -27,6 +27,7 @@ kotlin {
         api(projects.feature.feed.presentation)
         api(projects.feature.habits.domain)
         api(projects.feature.habits.presentation)
+        api(projects.feature.journal.data)
         api(projects.feature.journal.domain)
         api(projects.feature.memos.data)
         api(projects.feature.memos.domain)

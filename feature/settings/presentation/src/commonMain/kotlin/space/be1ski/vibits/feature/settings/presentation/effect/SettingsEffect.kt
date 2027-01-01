@@ -17,6 +17,10 @@ sealed interface SettingsEffect {
 
     sealed interface Preferences : Command
 
+    sealed interface Export : Command {
+      val exportId: Int
+    }
+
     data class ValidateCredentials(
       val baseUrl: String,
       val token: String,
@@ -51,6 +55,14 @@ sealed interface SettingsEffect {
     data class SaveSyncDebounce(
       val seconds: Int,
     ) : Preferences
+
+    data class ExportLogs(
+      override val exportId: Int,
+    ) : Export
+
+    data class ExportData(
+      override val exportId: Int,
+    ) : Export
   }
 
   /**

@@ -37,6 +37,8 @@ internal val dialogReducer: Reducer<SettingsAction.Dialog, SettingsState, Settin
             showResetConfirmation = false,
             resetFailed = false,
             showLogsDialog = false,
+            exportId = state.exportId + 1,
+            exportResult = null,
           )
         }
       }

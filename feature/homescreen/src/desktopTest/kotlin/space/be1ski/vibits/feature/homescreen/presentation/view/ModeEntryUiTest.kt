@@ -171,16 +171,18 @@ class ModeEntryUiTest {
     }
 
   @Test
-  fun `when the onboarding is completed or skipped then the journal reads what it wrote once`() =
+  fun `when the onboarding is completed or skipped then the home screen shows and the journal is not read again`() =
     listOf(OnboardingAction.Completion.GoToDashboard, OnboardingAction.Navigation.Skip).forEach { end ->
       liveAppTest(AppMode.OFFLINE, onboardingCompleted = false) { app ->
+        onNodeWithText("Maybe later").assertExists()
         val offline = app.fakes.journals.of(AppMode.OFFLINE)
-        assertEquals(emptyList(), offline.calls)
-
+        val callsBefore = offline.calls.toList()
         runOnUiThread { app.shown.onboarding.send(end) }
         waitForIdle()
 
-        assertEquals(listOf("synchronize"), offline.calls, "$end")
+        onNodeWithText("Maybe later").assertDoesNotExist()
+        onNodeWithText("No habits configured yet.").assertExists()
+        assertEquals(callsBefore, offline.calls, "$end")
       }
     }
 

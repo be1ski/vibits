@@ -74,7 +74,7 @@ class HabitSavesOverMemosTest {
           day = null,
           inRange = true,
         )
-      val state = HabitsState(dialogOwner = "offline", singleToggleDay = day, singleToggleHabitTag = "exercise")
+      val state = HabitsState(dialogOwner = "online", singleToggleDay = day, singleToggleHabitTag = "exercise")
 
       val actions =
         List(2) { testHabitsReducer.invoke(HabitsAction.SingleToggle.ConfirmSingleHabitToggle, state).effects.commands }
@@ -178,7 +178,7 @@ class HabitSavesOverMemosTest {
     runTest {
       val repository = repositoryWithGymAndRead().apply { failingUpdate = "memos/2" }
       val handler = createHandler(repository)
-      val opened = assertNotNull(openDayAction(journalOf(repository.memos).copy(lists = gymReadAndWater), "offline", date, TimeZone.UTC))
+      val opened = assertNotNull(openDayAction(journalOf(repository.memos).copy(lists = gymReadAndWater), "online", date, TimeZone.UTC))
       val unchecked =
         handler.play(
           HabitsState(),
@@ -245,7 +245,7 @@ class HabitSavesOverMemosTest {
       val repository =
         FakeStatefulMemosRepository(gymMemoWithText).apply { createMemo("#habits/daily 2026-01-31\n\n#habits/read\n") }
       val handler = createHandler(repository)
-      val nextDay = assertNotNull(openDayAction(journalOf(repository.memos), "offline", LocalDate(2026, 1, 31), TimeZone.UTC))
+      val nextDay = assertNotNull(openDayAction(journalOf(repository.memos), "online", LocalDate(2026, 1, 31), TimeZone.UTC))
       val unchecked = handler.play(HabitsState(), openDay(repository), toggleGym(false))
       val saving = testHabitsReducer.invoke(HabitsAction.Editor.ConfirmEditor, unchecked)
       val clicked =
@@ -279,7 +279,7 @@ class HabitSavesOverMemosTest {
     runTest {
       val repository = repositoryWithGym()
       val handler = createHandler(repository)
-      val opened = assertNotNull(openDayAction(journalOf(repository.memos).copy(lists = gymReadAndWater), "offline", date, TimeZone.UTC))
+      val opened = assertNotNull(openDayAction(journalOf(repository.memos).copy(lists = gymReadAndWater), "online", date, TimeZone.UTC))
       val clicks = listOf(true, false).map { HabitsAction.Editor.ToggleHabit("read", it) }
       val clicked = handler.play(HabitsState(), opened, *clicks.toTypedArray())
       repository.updateMemo(repository.memos.single(), "#habits/daily 2026-01-30\n\n#habits/gym\n#habits/read\n")
@@ -296,7 +296,7 @@ class HabitSavesOverMemosTest {
       val repository = FakeStatefulMemosRepository().apply { failingUpdate = "memos/2" }
       listOf("water", "read").forEach { repository.createMemo("#habits/daily 2026-01-30\n\n#habits/$it\n") }
       val handler = createHandler(repository)
-      val opened = assertNotNull(openDayAction(journalOf(repository.memos).copy(lists = gymReadAndWater), "offline", date, TimeZone.UTC))
+      val opened = assertNotNull(openDayAction(journalOf(repository.memos).copy(lists = gymReadAndWater), "online", date, TimeZone.UTC))
       val clearedRead = HabitsAction.Editor.ToggleHabit("read", false)
       val failed = handler.play(HabitsState(), opened, toggleGym(true), clearedRead, HabitsAction.Editor.ConfirmEditor)
       assertEquals(HabitsDialogError.NOT_SAVED, failed.dialogError)
@@ -366,13 +366,13 @@ class HabitSavesOverMemosTest {
   private fun FakeStatefulMemosRepository.memo(name: String): Memo = memos.single { it.name == name }
 
   private fun openDay(repository: FakeStatefulMemosRepository): HabitsAction.Editor.OpenEditor =
-    assertNotNull(openDayAction(journalOf(repository.memos), "offline", date, TimeZone.UTC))
+    assertNotNull(openDayAction(journalOf(repository.memos), "online", date, TimeZone.UTC))
 
   private val gymReadAndWater =
     listOf(habitList("2026-01-30T00:00:00Z", "gym" to "gym", "read" to "read", "water" to "water"))
 
   private fun openDayWithoutMemo(): HabitsAction.Editor.OpenEditor =
-    assertNotNull(openDayAction(journal(lists = gymReadAndWater), "offline", date, TimeZone.UTC))
+    assertNotNull(openDayAction(journal(lists = gymReadAndWater), "online", date, TimeZone.UTC))
 
   /** Sends [actions] one after another; the writes each of them asks for run and answer before the next one. */
   private suspend fun HabitsSendEffectHandler.play(

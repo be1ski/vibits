@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -60,8 +61,8 @@ import space.be1ski.vibits.core.strings.generated.action_clear
 import space.be1ski.vibits.core.strings.generated.action_close
 import space.be1ski.vibits.core.strings.generated.action_copied
 import space.be1ski.vibits.core.strings.generated.action_export
+import space.be1ski.vibits.core.strings.generated.action_export_data
 import space.be1ski.vibits.core.strings.generated.action_export_logs
-import space.be1ski.vibits.core.strings.generated.action_export_memos
 import space.be1ski.vibits.core.strings.generated.action_reset
 import space.be1ski.vibits.core.strings.generated.action_reset_app
 import space.be1ski.vibits.core.strings.generated.action_reset_settings_only
@@ -126,9 +127,8 @@ import space.be1ski.vibits.core.ui.form.rememberCredentialFormFields
 import space.be1ski.vibits.core.ui.icons.Icons
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.core.utils.logging.LogEntry
-import space.be1ski.vibits.feature.memos.domain.model.ExportResult
-import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
+import space.be1ski.vibits.feature.settings.domain.model.ExportResult
 import space.be1ski.vibits.feature.settings.domain.model.MAX_SYNC_DEBOUNCE_SECONDS
 import space.be1ski.vibits.feature.settings.domain.model.MIN_SYNC_DEBOUNCE_SECONDS
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
@@ -138,7 +138,6 @@ import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 fun SettingsDialog(
   state: SettingsState,
   dispatch: (SettingsAction) -> Unit,
-  exportService: ExportService,
   testLogs: List<LogEntry>? = null,
 ) {
   if (!state.isOpen) {
@@ -151,7 +150,7 @@ fun SettingsDialog(
     title = { Text(stringResource(Res.string.nav_settings)) },
     text = {
       Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
-        SettingsFormContent(state = state, credentials = credentials, dispatch = dispatch, exportService = exportService)
+        SettingsFormContent(state = state, credentials = credentials, dispatch = dispatch)
       }
     },
     confirmButton = { SettingsSaveButton(credentials, dispatch) },
@@ -184,7 +183,6 @@ internal fun SettingsFormContent(
   state: SettingsState,
   credentials: CredentialFormFields,
   dispatch: (SettingsAction) -> Unit,
-  exportService: ExportService,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     AppModeSelector(
@@ -230,12 +228,7 @@ internal fun SettingsFormContent(
         style = MaterialTheme.typography.bodySmall,
       )
     }
-    ActionsRow(
-      showMemos = state.appMode == AppMode.OFFLINE,
-      onOpenLogs = { dispatch(SettingsAction.SaveAndLogs.OpenLogs) },
-      onReset = { dispatch(SettingsAction.Reset.RequestReset) },
-      exportService = exportService,
-    )
+    ActionsRow(state, dispatch)
     state.appDetails?.let { appDetails ->
       AppDetailsSection(appDetails, state.appMode, state.meta)
     }
@@ -541,81 +534,83 @@ private fun SettingsDialogDismissButton(dispatch: (SettingsAction) -> Unit) {
   }
 }
 
-@Suppress("LongMethod")
 @Composable
 private fun ActionsRow(
-  showMemos: Boolean,
-  onOpenLogs: () -> Unit,
-  onReset: () -> Unit,
-  exportService: ExportService,
+  state: SettingsState,
+  dispatch: (SettingsAction) -> Unit,
 ) {
-  val scope = rememberCoroutineScope()
-  var exportExpanded by remember { mutableStateOf(false) }
-  var exportStatus by remember { mutableStateOf<String?>(null) }
-  val exportFailedMsg = stringResource(Res.string.msg_export_failed)
-  val exportSuccessTemplate = stringResource(Res.string.msg_export_success, "%s")
-
-  val onExport: (ExportResult) -> Unit = { result ->
-    exportExpanded = false
-    exportStatus =
-      when (result) {
-        is ExportResult.Success -> exportSuccessTemplate.replace("%s", result.filePath)
-        ExportResult.Failure -> exportFailedMsg
-      }
-    scope.launch {
-      delay(TOAST_DURATION_MS * 2)
-      exportStatus = null
-    }
-  }
-
   Column {
-    exportStatus?.let { status ->
-      Text(
-        text = status,
-        style = MaterialTheme.typography.bodySmall,
-        color =
-          if (status == exportFailedMsg) {
-            MaterialTheme.colorScheme.error
-          } else {
-            MaterialTheme.colorScheme.primary
-          },
-        modifier = Modifier.padding(bottom = 4.dp),
-      )
-    }
+    state.exportResult?.let { ExportStatus(state.exportId, it, dispatch) }
     FlowRow(
       horizontalArrangement = Arrangement.SpaceEvenly,
       modifier = Modifier.fillMaxWidth(),
     ) {
-      TextButton(onClick = onOpenLogs) {
+      TextButton(onClick = { dispatch(SettingsAction.SaveAndLogs.OpenLogs) }) {
         Text(stringResource(Res.string.action_view_logs))
       }
-      TextButton(onClick = onReset) {
+      TextButton(onClick = { dispatch(SettingsAction.Reset.RequestReset) }) {
         Text(stringResource(Res.string.action_reset))
       }
-      Column {
-        TextButton(onClick = { exportExpanded = true }) {
-          Text(stringResource(Res.string.action_export))
-          Icon(
-            Icons.Default.KeyboardArrowDown,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-          )
-        }
-        DropdownMenu(
-          expanded = exportExpanded,
-          onDismissRequest = { exportExpanded = false },
-        ) {
-          DropdownMenuItem(
-            text = { Text(stringResource(Res.string.action_export_logs)) },
-            onClick = { onExport(exportService.exportLogs()) },
-          )
-          if (showMemos) {
-            DropdownMenuItem(
-              text = { Text(stringResource(Res.string.action_export_memos)) },
-              onClick = { onExport(exportService.exportMemos()) },
-            )
-          }
-        }
+      ExportMenu(hasData = state.openedMode == AppMode.OFFLINE, dispatch)
+    }
+  }
+}
+
+@Composable
+private fun ExportStatus(
+  exportId: Int,
+  result: ExportResult,
+  dispatch: (SettingsAction) -> Unit,
+) {
+  LaunchedEffect(exportId) {
+    delay(TOAST_DURATION_MS * 2)
+    dispatch(SettingsAction.Export.HideResult(exportId))
+  }
+  val (text, color) =
+    when (result) {
+      is ExportResult.Success -> stringResource(Res.string.msg_export_success, result.filePath) to MaterialTheme.colorScheme.primary
+      ExportResult.Failure -> stringResource(Res.string.msg_export_failed) to MaterialTheme.colorScheme.error
+    }
+  Text(
+    text = text,
+    style = MaterialTheme.typography.bodySmall,
+    color = color,
+    modifier = Modifier.padding(bottom = 4.dp),
+  )
+}
+
+@Composable
+private fun ExportMenu(
+  hasData: Boolean,
+  dispatch: (SettingsAction) -> Unit,
+) {
+  var expanded by remember { mutableStateOf(false) }
+  val onExport: (SettingsAction.Export) -> Unit = {
+    expanded = false
+    dispatch(it)
+  }
+  Column {
+    TextButton(onClick = { expanded = true }) {
+      Text(stringResource(Res.string.action_export))
+      Icon(
+        Icons.Default.KeyboardArrowDown,
+        contentDescription = null,
+        modifier = Modifier.size(18.dp),
+      )
+    }
+    DropdownMenu(
+      expanded = expanded,
+      onDismissRequest = { expanded = false },
+    ) {
+      DropdownMenuItem(
+        text = { Text(stringResource(Res.string.action_export_logs)) },
+        onClick = { onExport(SettingsAction.Export.ExportLogs) },
+      )
+      if (hasData) {
+        DropdownMenuItem(
+          text = { Text(stringResource(Res.string.action_export_data)) },
+          onClick = { onExport(SettingsAction.Export.ExportData) },
+        )
       }
     }
   }

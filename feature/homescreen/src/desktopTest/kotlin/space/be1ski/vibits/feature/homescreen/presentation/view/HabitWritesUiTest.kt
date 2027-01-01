@@ -32,9 +32,9 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
-import space.be1ski.vibits.feature.homescreen.di.BridgeJournals
 import space.be1ski.vibits.feature.homescreen.di.bridgeTo
 import space.be1ski.vibits.feature.homescreen.di.habitsOver
+import space.be1ski.vibits.feature.homescreen.di.journalsWith
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
@@ -120,7 +120,8 @@ class HabitWritesUiTest {
         val repository = FakeStatefulMemosRepository(list, day)
         val recorded = testFeatures(appState, FeedState(), HabitsState())
         val bridge = bridgeTo(repository)
-        val journals = BridgeJournals(bridge)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val journals = journalsWith(bridge, scope)
         val feed = createFeedFeature(FeedDependencies(journals, { "id" }, FakeClock()), savedDrafts = null)
         val habits = createHabitsFeature(habitsOver(bridge))
         val features =
@@ -132,8 +133,7 @@ class HabitWritesUiTest {
             storedSettings = testStoredSettings(),
             journals = journals,
           )
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        bridge.enter(AppMode.OFFLINE)
+        journals.enter(AppMode.ONLINE)
         feed.launchIn(scope)
         habits.launchIn(scope)
         try {
@@ -150,7 +150,7 @@ class HabitWritesUiTest {
       }
     }
 
-  private val appState = AppState(appMode = AppMode.OFFLINE, selectedScreen = Screen.HABITS, periodStartDate = today)
+  private val appState = AppState(appMode = AppMode.ONLINE, selectedScreen = Screen.HABITS, periodStartDate = today)
 
   private companion object {
     val zone = TimeZoneContext.System.currentTimeZone()

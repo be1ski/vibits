@@ -27,6 +27,7 @@ import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import space.be1ski.vibits.contract.PutHabitList
 import space.be1ski.vibits.contract.PutThought
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.OTHER_DATA_TEST_TAG
@@ -54,7 +55,6 @@ import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.thought
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.view.ModeSelectionTestTags
 import space.be1ski.vibits.feature.onboarding.presentation.action.OnboardingAction
@@ -66,6 +66,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 private const val FRAMES_AFTER_RETURN = 20
 
@@ -460,7 +461,7 @@ class FeatureLifetimeUiTest {
   @Test
   fun `when a reset leaves something behind then the mode screen says so and the next one takes it`() =
     lifetimeTest(AppMode.OFFLINE) { screen ->
-      screen.fakes.memoStorage.clearAllFailure = IllegalStateException("disk full")
+      screen.fakes.offlineData.onDelete = { error("disk full") }
       val old = screen.features
 
       resetEverything(screen)
@@ -477,7 +478,7 @@ class FeatureLifetimeUiTest {
       onNodeWithText(RESET_FAILED).assertIsDisplayed()
       onNodeWithTag(ModeSelectionTestTags.QUICK_ONLINE_DIALOG).assertDoesNotExist()
 
-      screen.fakes.memoStorage.clearAllFailure = null
+      screen.fakes.offlineData.onDelete = {}
       onNodeWithTag(ModeSelectionTestTags.OFFLINE_BUTTON).performClick()
       waitForIdle()
       onNodeWithText(RESET_FAILED).assertDoesNotExist()
@@ -498,7 +499,7 @@ class FeatureLifetimeUiTest {
 
       assertSame(old, screen.features)
       assertEquals(AppMode.OFFLINE, screen.fakes.modes.storedMode)
-      assertEquals(0, screen.fakes.memoStorage.clearAllCalls)
+      assertEquals(0, screen.fakes.offlineData.deletions)
       assertEquals(0, screen.graph.resetAppCalls)
       onNodeWithText(RESET_FAILED).assertExists()
       onNodeWithTag(ModeSelectionTestTags.OFFLINE_CARD).assertDoesNotExist()
@@ -535,16 +536,14 @@ class FeatureLifetimeUiTest {
     }
 
   @Test
-  fun `when the onboarding has written the habit then the journal reads it once while it is still open`() =
+  fun `when the onboarding has written the habit then the journal is not asked to read it`() =
     lifetimeTest(AppMode.OFFLINE, onboardingCompleted = false) { screen ->
+      val offline = screen.fakes.journals.of(AppMode.OFFLINE)
+      val callsBefore = offline.calls.toList()
+
       createHabitInOnboarding(screen)
 
-      assertEquals(
-        listOf("synchronize"),
-        screen.fakes.journals
-          .of(AppMode.OFFLINE)
-          .calls,
-      )
+      assertEquals(callsBefore, offline.calls)
     }
 
   private fun numbersOf(screen: TestScreen): Collection<CachedActivity> = screen.features.habits.state.value.activityDataCache.values
@@ -562,7 +561,8 @@ class FeatureLifetimeUiTest {
   private fun ComposeUiTest.createHabitInOnboarding(screen: TestScreen) {
     onNodeWithText("Maybe later").assertExists()
     val write = CompletableDeferred<Unit>()
-    screen.fakes.createMemoGate = write
+    val offline = screen.fakes.journals.of(AppMode.OFFLINE)
+    offline.gate = write
     val onboarding = screen.graph.shown.onboarding
     runOnUiThread {
       listOf(
@@ -572,23 +572,15 @@ class FeatureLifetimeUiTest {
       ).forEach(onboarding::send)
     }
     waitForIdle()
-    assertEquals(1, screen.fakes.enteredCreateMemoCalls)
-    assertEquals(
-      emptyList(),
-      screen.fakes.journals
-        .of(AppMode.OFFLINE)
-        .calls,
-    )
+    assertTrue(onboarding.state.value.isCreatingHabit)
 
-    runOnUiThread { write.complete(Unit) }
-    waitForIdle()
-    val written = screen.fakes.repository.lastCreatedContent
-    assertEquals("#habits/config\n\nExercise | #habits/exercise | #4CAF50", written.trim())
     runOnUiThread {
-      screen.fakes.repository.cachedMemosResult = listOf(Memo(content = written))
       screen.fakes.show(AppMode.OFFLINE, journal(lists = listOf(exercise)))
+      write.complete(Unit)
     }
     waitForIdle()
+    val (list, owner) = offline.sent.single()
+    assertEquals(exercise.habits to OFFLINE_OWNER, (list as PutHabitList).habits to owner)
     assertEquals(OnboardingStep.Success, onboarding.state.value.currentStep)
   }
 

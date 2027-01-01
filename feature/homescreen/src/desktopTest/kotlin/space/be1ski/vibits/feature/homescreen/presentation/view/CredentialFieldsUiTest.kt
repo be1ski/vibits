@@ -46,8 +46,6 @@ import space.be1ski.vibits.core.ui.form.CredentialFields
 import space.be1ski.vibits.core.ui.form.rememberCredentialFormFields
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.test.setThemedContent
-import space.be1ski.vibits.feature.memos.domain.model.ExportResult
-import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect
 import space.be1ski.vibits.feature.mode.presentation.reducer.modeSelectionReducer
@@ -111,12 +109,6 @@ internal fun SemanticsNodeInteraction.preparedTextAction(
 @OptIn(ExperimentalTestApi::class)
 class CredentialFieldsUiTest {
   private val shortcutKey = if (isMac) Key.MetaLeft else Key.CtrlLeft
-  private val exportService =
-    object : ExportService {
-      override fun exportLogs() = ExportResult.Success("/fake")
-
-      override fun exportMemos() = ExportResult.Success("/fake")
-    }
 
   @Test
   fun `when an address is typed one key per frame and the answers come a frame late then it arrives whole`() =
@@ -343,8 +335,8 @@ class CredentialFieldsUiTest {
       val state = SettingsState(isOpen = true, appMode = AppMode.ONLINE)
       val screens =
         listOf<@Composable ((SettingsAction) -> Unit) -> Unit>(
-          { dispatch -> SettingsPage(state = state, dispatch = dispatch, exportService = exportService) },
-          { dispatch -> SettingsDialog(state = state, dispatch = dispatch, exportService = exportService) },
+          { dispatch -> SettingsPage(state = state, dispatch = dispatch) },
+          { dispatch -> SettingsDialog(state = state, dispatch = dispatch) },
         )
       val sent =
         screens.map { screen ->
@@ -469,7 +461,6 @@ class CredentialFieldsUiTest {
           SettingsPage(
             state = state,
             dispatch = {},
-            exportService = exportService,
           )
         }
         field(SERVER_ADDRESS).performTextReplacement("https://typed.example")

@@ -105,7 +105,6 @@ internal class AppRootState(
 
   fun buildConfig(dependencies: AppDependencies) =
     AppContentConfig(
-      exportService = dependencies.settingsDependencies.exportService,
       currentVersion = currentVersion,
       getChangelog = dependencies.getChangelog,
       checkForUpdate = dependencies.checkForUpdate,
