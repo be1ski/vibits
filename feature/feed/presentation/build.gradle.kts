@@ -8,7 +8,9 @@ kotlin {
     commonMain {
       dependencies {
         implementation(projects.contract)
+        implementation(projects.feature.habits.domain)
         implementation(projects.feature.journal.domain)
+        implementation(libs.compose.material)
         implementation(libs.kotlinx.datetime)
         implementation(libs.kotlinx.serialization.json)
       }
