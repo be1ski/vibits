@@ -18,6 +18,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import space.be1ski.vibits.contract.ApiError
 import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.CommandAnswer
@@ -511,8 +512,8 @@ class DoorTest {
       return all.split(Regex("(?=HTTP/1\\.1 )")).filter { it.isNotEmpty() }.map { answer ->
         val (head, body) = answer.split("\r\n\r\n")
         assertTrue("Cache-Control: no-store" in head, answer)
-        val code = Regex(""""code":"(\w+)"""").find(body)?.groupValues?.get(1) ?: "-"
-        "${head.split(' ')[1]} $code"
+        val error = if (body.isEmpty()) null else Json.parseToJsonElement(body).jsonObject["error"]
+        "${head.split(' ')[1]} ${error?.text("code") ?: "-"}"
       }
     } finally {
       server.stop(0, 0)
