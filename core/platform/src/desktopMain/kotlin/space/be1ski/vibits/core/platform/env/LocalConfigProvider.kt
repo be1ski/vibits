@@ -22,11 +22,11 @@ actual fun createLocalConfigProvider(): LocalConfigProvider {
     localProperties.getProperty(key)?.also {
       platformLog(LogLevel.DEBUG, TAG, "Resolved '$key' from local.properties")
     }
-      // 2. Try ENV with dot notation (memos.baseUrl)
+      // 2. Try ENV with dot notation (vibits.address)
       ?: System.getenv(key)?.also {
         platformLog(LogLevel.DEBUG, TAG, "Resolved '$key' from env")
       }
-      // 3. Try ENV with uppercase snake_case (MEMOS_BASE_URL)
+      // 3. Try ENV with uppercase snake_case (VIBITS_ADDRESS)
       ?: System.getenv(key.replace('.', '_').uppercase())?.also {
         platformLog(LogLevel.DEBUG, TAG, "Resolved '$key' from env (UPPER_SNAKE)")
       }

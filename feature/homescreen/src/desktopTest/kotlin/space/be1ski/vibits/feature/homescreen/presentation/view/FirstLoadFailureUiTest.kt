@@ -379,7 +379,7 @@ private fun withMemosJson(
 ) {
   val originalHome = System.getProperty("user.home")
   val home = createTempDirectory("vibits-offline-start").toFile()
-  val originalEnvironment = System.clearProperty("memos.env")
+  val originalEnvironment = System.clearProperty("vibits.env")
   System.setProperty("user.home", home.path)
   try {
     File(home, "Documents/Vibits").mkdirs()
@@ -387,7 +387,7 @@ private fun withMemosJson(
     block()
   } finally {
     System.setProperty("user.home", originalHome)
-    if (originalEnvironment != null) System.setProperty("memos.env", originalEnvironment)
+    if (originalEnvironment != null) System.setProperty("vibits.env", originalEnvironment)
     home.deleteRecursively()
   }
 }

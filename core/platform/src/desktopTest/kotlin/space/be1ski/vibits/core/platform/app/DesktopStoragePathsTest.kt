@@ -3,18 +3,31 @@ package space.be1ski.vibits.core.platform.app
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class DesktopStoragePathsTest {
-  private val versionProperty = "memos.version"
-  private val envProperty = "memos.env"
+  private val versionProperty = "vibits.version"
+  private val envProperty = "vibits.env"
+  private val originalVersion = System.getProperty(versionProperty)
+  private val originalEnvironment = System.getProperty(envProperty)
+  private val originalHome = System.getProperty("user.home")
+  private val temporaryHome = createTempDirectory("vibits-storage-paths").toFile()
+
+  @BeforeTest
+  fun useTemporaryHome() {
+    System.setProperty("user.home", temporaryHome.path)
+  }
 
   @AfterTest
   fun cleanup() {
-    System.clearProperty(versionProperty)
-    System.clearProperty(envProperty)
+    restore(versionProperty, originalVersion)
+    restore(envProperty, originalEnvironment)
+    System.setProperty("user.home", originalHome)
+    temporaryHome.deleteRecursively()
   }
 
   @Test
@@ -36,30 +49,55 @@ class DesktopStoragePathsTest {
   }
 
   @Test
-  fun `when no environment set then preferencesNode returns base app id`() {
+  fun `when no environment set then preferencesNode is the one of the installed app`() {
     System.clearProperty(envProperty)
 
-    val node = DesktopStoragePaths.preferencesNode()
-
-    assertEquals("space.be1ski.vibits", node)
+    assertEquals("vibits-prod", DesktopStoragePaths.preferencesNode())
   }
 
   @Test
   fun `when environment is dev then preferencesNode includes suffix`() {
     System.setProperty(envProperty, "dev")
 
-    val node = DesktopStoragePaths.preferencesNode()
-
-    assertEquals("space.be1ski.vibits.dev", node)
+    assertEquals("vibits-dev", DesktopStoragePaths.preferencesNode())
   }
 
   @Test
   fun `when environment has whitespace then preferencesNode trims and lowercases`() {
     System.setProperty(envProperty, "  DEV  ")
 
-    val node = DesktopStoragePaths.preferencesNode()
+    assertEquals("vibits-dev", DesktopStoragePaths.preferencesNode())
+  }
 
-    assertEquals("space.be1ski.vibits.dev", node)
+  @Test
+  fun `when environment is not set, blank or prod then appDataDir is the folder of the installed app`() {
+    System.clearProperty(envProperty)
+    assertCreatedFolder("Vibits-prod")
+
+    listOf("", "   ", "prod", " PROD ").forEach { environment ->
+      System.setProperty(envProperty, environment)
+
+      assertCreatedFolder("Vibits-prod")
+    }
+  }
+
+  @Test
+  fun `when environment is dev then appDataDir is a folder of its own`() {
+    System.setProperty(envProperty, "dev")
+
+    assertCreatedFolder("Vibits-dev")
+  }
+
+  @Test
+  fun `when environment is not one plain name then nothing is opened`() {
+    listOf("prod/", "./prod", "prod.", "..", "team/qa", "a\\b", "a b").forEach { environment ->
+      System.setProperty(envProperty, environment)
+
+      assertFailsWith<IllegalArgumentException>(environment) { DesktopStoragePaths.appDataDir() }
+      assertFailsWith<IllegalArgumentException>(environment) { DesktopStoragePaths.oldDataDir() }
+      assertFailsWith<IllegalArgumentException>(environment) { DesktopStoragePaths.oldPreferencesNode() }
+    }
+    assertEquals(emptyList(), temporaryHome.list()?.toList())
   }
 
   @Test
@@ -118,45 +156,45 @@ class DesktopStoragePathsTest {
   }
 
   @Test
-  fun `when environment is not set, blank or prod then offlineMemosPath is the file of the release`() =
-    withTemporaryHome { home ->
-      System.clearProperty(envProperty)
-      assertEquals(File(home, "Documents/Vibits/memos.json").path, DesktopStoragePaths.offlineMemosPath())
+  fun `when environment is not set, blank or prod then offlineMemosPath is the file of the release`() {
+    System.clearProperty(envProperty)
+    assertEquals(File(temporaryHome, "Documents/Vibits/memos.json").path, DesktopStoragePaths.offlineMemosPath())
 
-      listOf("", "   ", "prod", " PROD ").forEach { environment ->
-        System.setProperty(envProperty, environment)
+    listOf("", "   ", "prod", " PROD ").forEach { environment ->
+      System.setProperty(envProperty, environment)
 
-        assertEquals(File(home, "Documents/Vibits/memos.json").path, DesktopStoragePaths.offlineMemosPath(), "'$environment'")
-      }
+      assertEquals(File(temporaryHome, "Documents/Vibits/memos.json").path, DesktopStoragePaths.offlineMemosPath(), "'$environment'")
     }
+  }
 
   @Test
-  fun `when environment is dev then offlineMemosPath is in a folder of its own`() =
-    withTemporaryHome { home ->
-      System.setProperty(envProperty, "dev")
+  fun `when environment is dev then offlineMemosPath is in a folder of its own`() {
+    System.setProperty(envProperty, "dev")
 
-      assertEquals(File(home, "Documents/Vibits-dev/memos.json").path, DesktopStoragePaths.offlineMemosPath())
-    }
+    assertEquals(File(temporaryHome, "Documents/Vibits-dev/memos.json").path, DesktopStoragePaths.offlineMemosPath())
+  }
 
   @Test
-  fun `when offlineMemosPath called then creates no folder`() =
-    withTemporaryHome { home ->
-      System.setProperty(envProperty, "dev")
+  fun `when offlineMemosPath called then creates no folder`() {
+    System.setProperty(envProperty, "dev")
 
-      DesktopStoragePaths.offlineMemosPath()
+    DesktopStoragePaths.offlineMemosPath()
 
-      assertEquals(emptyList(), home.list()?.toList())
-    }
+    assertEquals(emptyList(), temporaryHome.list()?.toList())
+  }
 
-  private fun withTemporaryHome(block: (File) -> Unit) {
-    val originalHome = System.getProperty("user.home")
-    val home = createTempDirectory("vibits-storage-paths").toFile()
-    System.setProperty("user.home", home.path)
-    try {
-      block(home)
-    } finally {
-      System.setProperty("user.home", originalHome)
-      home.deleteRecursively()
-    }
+  private fun assertCreatedFolder(name: String) {
+    val folder = DesktopStoragePaths.appDataDir().toFile()
+
+    assertEquals(name, folder.name)
+    assertTrue(folder.startsWith(temporaryHome), "$folder is not in the home of the test")
+    assertTrue(folder.isDirectory)
+  }
+
+  private fun restore(
+    property: String,
+    value: String?,
+  ) {
+    if (value == null) System.clearProperty(property) else System.setProperty(property, value)
   }
 }

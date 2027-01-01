@@ -19,6 +19,11 @@ kotlin {
         implementation(libs.ktor.client.mock)
       }
     }
+    getByName("desktopTest") {
+      dependencies {
+        implementation(projects.core.platform.testing)
+      }
+    }
     androidMain {
       dependencies {
         implementation(libs.androidx.core.ktx)

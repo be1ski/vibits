@@ -12,6 +12,11 @@ kotlin {
         implementation(projects.feature.auth.domain)
       }
     }
+    getByName("desktopTest") {
+      dependencies {
+        implementation(projects.core.platform.testing)
+      }
+    }
     wasmJsMain {
       dependencies {
         implementation(libs.kotlinx.browser)

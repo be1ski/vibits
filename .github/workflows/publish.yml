@@ -136,6 +136,7 @@ jobs:
 
             zap trash: [
               "~/Library/Application Support/Memos-prod",
+              "~/Library/Application Support/Vibits-prod",
               "~/Library/Application Support/Vibits",
               "~/Library/Preferences/space.be1ski.vibits.plist",
             ]

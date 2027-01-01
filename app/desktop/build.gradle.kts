@@ -15,6 +15,7 @@ kotlin {
         implementation(libs.compose.resources)
         implementation(libs.compose.ui)
         implementation(libs.kotlinx.coroutines.swing)
+        implementation(project(":core:platform"))
         implementation(project(":core:strings"))
         implementation(project(":feature:homescreen"))
       }
@@ -22,6 +23,7 @@ kotlin {
     getByName("desktopTest") {
       dependencies {
         implementation(kotlin("test"))
+        implementation(project(":core:platform:testing"))
       }
     }
   }
@@ -37,7 +39,7 @@ compose.desktop {
       )
       packageName = "Vibits"
       packageVersion = appVersion
-      jvmArgs += "-Dmemos.version=$appVersion"
+      jvmArgs += "-Dvibits.version=$appVersion"
 
       macOS {
         iconFile.set(project.file("src/desktopMain/resources/icon.icns"))
@@ -52,13 +54,17 @@ compose.desktop {
   }
 }
 
+tasks.withType<Test>().configureEach {
+  inputs.file("build.gradle.kts").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 tasks.withType<JavaExec>().configureEach {
-  val memosEnv = providers.systemProperty("memos.env").getOrElse("dev")
-  require(memosEnv.trim().lowercase() !in setOf("", "prod")) {
-    "memos.env='$memosEnv': a run from sources must not use the production storage"
+  val vibitsEnv = providers.systemProperty("vibits.env").getOrElse("dev")
+  require(vibitsEnv.trim().lowercase() !in setOf("", "prod")) {
+    "vibits.env='$vibitsEnv': a run from sources must not use the production storage"
   }
-  systemProperty("memos.env", memosEnv)
-  systemProperty("memos.version", appVersion)
+  systemProperty("vibits.env", vibitsEnv)
+  systemProperty("vibits.version", appVersion)
   if (org.gradle.internal.os.OperatingSystem
       .current()
       .isMacOsX

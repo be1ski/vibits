@@ -18,10 +18,8 @@ internal interface PreferencesStore {
 @ContributesBinding(AppScope::class)
 internal class PreferencesStoreImpl(
   private val store: KeyValueStore,
-  private val migration: PreferencesKeyMigration = PreferencesKeyMigration(store),
 ) : PreferencesStore {
   override fun load(): LocalUserPreferences {
-    migration.runOnce(KEY_LEGACY_TAB)
     val defaultTab = LocalUserPreferences.DEFAULT_TIME_RANGE_TAB
     val defaultLanguage = LocalUserPreferences.DEFAULT_LANGUAGE
     val defaultTheme = LocalUserPreferences.DEFAULT_THEME
@@ -49,7 +47,6 @@ internal class PreferencesStoreImpl(
   }
 
   private companion object {
-    const val KEY_LEGACY_TAB = "ui_time_range_tab"
     const val KEY_POSTS_TAB = "ui_posts_time_range_tab"
     const val KEY_LANGUAGE = "ui_language"
     const val KEY_THEME = "ui_theme"

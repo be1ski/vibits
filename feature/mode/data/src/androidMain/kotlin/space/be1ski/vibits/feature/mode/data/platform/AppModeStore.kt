@@ -9,7 +9,7 @@ import space.be1ski.vibits.feature.mode.data.LocalAppMode
 actual fun createAppModeStore(): AppModeStore = AndroidAppModeStore()
 
 private class AndroidAppModeStore : AppModeStore {
-  private val prefsName = "memos_app_mode"
+  private val prefsName = "vibits_mode"
   private val keyMode = "app_mode"
 
   override fun load(): LocalAppMode {
@@ -28,7 +28,7 @@ private class AndroidAppModeStore : AppModeStore {
     }
     val prefs = AndroidContextHolder.context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
     prefs.edit {
-      putString(keyMode, mode.mode.name)
+      if (mode.mode == AppMode.NOT_SELECTED) remove(keyMode) else putString(keyMode, mode.mode.name)
     }
   }
 }

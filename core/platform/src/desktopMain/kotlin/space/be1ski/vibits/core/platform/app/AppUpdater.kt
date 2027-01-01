@@ -9,6 +9,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.system.exitProcess
 
+/** Set for the process that [AppUpdater.restart] starts: the old one is still about to end then. */
+const val RESTART_VARIABLE = "VIBITS_RESTART"
+
 private val BREW_PATHS = listOf("/opt/homebrew/bin/brew", "/usr/local/bin/brew")
 private const val TAG = "AppUpdater"
 private const val MAX_OUTPUT_LINES = 80
@@ -123,7 +126,7 @@ actual class AppUpdater {
       val arguments = info.arguments().orElse(null)
       val fullCommand =
         if (arguments != null) listOf(command) + arguments.toList() else listOf(command)
-      ProcessBuilder(fullCommand).start()
+      ProcessBuilder(fullCommand).apply { environment()[RESTART_VARIABLE] = "true" }.start()
     } finally {
       exitProcess(0)
     }
