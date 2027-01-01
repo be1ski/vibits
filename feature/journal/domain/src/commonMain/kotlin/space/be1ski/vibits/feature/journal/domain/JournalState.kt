@@ -59,7 +59,7 @@ sealed interface Held {
     val now: HabitList?,
   ) : Held
 
-  /** [error] is null for a code this version does not know. */
+  /** [error] is null when it does not read, as with a [code] this version does not know. Without a code that is `unknown`. */
   data class Refused(
     val code: String,
     val error: ApiError?,
