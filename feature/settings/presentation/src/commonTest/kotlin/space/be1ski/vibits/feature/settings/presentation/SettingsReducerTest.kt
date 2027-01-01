@@ -83,7 +83,9 @@ class SettingsReducerTest {
       assertState { exportResult == ExportResult.Failure }
       assertNoEffects()
 
-      send(SettingsAction.Export.HideResult)
+      send(SettingsAction.Export.HideResult(1))
+      assertState { exportResult == ExportResult.Failure }
+      send(SettingsAction.Export.HideResult(2))
       assertState { exportResult == null }
       assertNoEffects()
     }

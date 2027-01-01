@@ -27,8 +27,10 @@ internal val exportReducer: Reducer<SettingsAction.Export, SettingsState, Settin
         }
       }
 
-      SettingsAction.Export.HideResult -> {
-        state { state.copy(exportResult = null) }
+      is SettingsAction.Export.HideResult -> {
+        if (action.exportId == state.exportId) {
+          state { state.copy(exportResult = null) }
+        }
       }
     }
   }

@@ -105,7 +105,7 @@ class LocalModesTest {
     }
 
   @Test
-  fun `when the app is reset during a write then the next graph begins after it`() =
+  fun `when Offline is entered after a reset while the change before it is still written then it is read after that`() =
     onMainThread {
       start(AppMode.OFFLINE)
       val onboarding = dependencies.onboardingDependencies
@@ -117,13 +117,15 @@ class LocalModesTest {
         }
       }
 
-      val reset = launch { AppGraph.resetGraph() }
+      // Twice: the second graph is left before it has read anything
+      repeat(2) { AppGraph.resetGraph() }
+      val offline = start(AppMode.OFFLINE)
       delay(200)
-      assertTrue(reset.isActive)
+      val isReadEarly = offline.feed.state.value.initialDataLoaded
       diskAnswers.complete(Unit)
-      reset.join()
 
-      assertEquals(listOf("Gym"), start(AppMode.OFFLINE).journal().lists.flatMap { list -> list.habits.map { it.label } })
+      assertFalse(isReadEarly)
+      assertEquals(listOf("Gym"), offline.journal().lists.flatMap { list -> list.habits.map { it.label } })
     }
 
   @Test

@@ -540,7 +540,7 @@ private fun ActionsRow(
   dispatch: (SettingsAction) -> Unit,
 ) {
   Column {
-    state.exportResult?.let { ExportStatus(it, dispatch) }
+    state.exportResult?.let { ExportStatus(state.exportId, it, dispatch) }
     FlowRow(
       horizontalArrangement = Arrangement.SpaceEvenly,
       modifier = Modifier.fillMaxWidth(),
@@ -558,12 +558,13 @@ private fun ActionsRow(
 
 @Composable
 private fun ExportStatus(
+  exportId: Int,
   result: ExportResult,
   dispatch: (SettingsAction) -> Unit,
 ) {
-  LaunchedEffect(result) {
+  LaunchedEffect(exportId) {
     delay(TOAST_DURATION_MS * 2)
-    dispatch(SettingsAction.Export.HideResult)
+    dispatch(SettingsAction.Export.HideResult(exportId))
   }
   val (text, color) =
     when (result) {

@@ -49,6 +49,22 @@ class SettingsExportUiTest {
     }
 
   @Test
+  fun `when the export fails again then its message has its own time`() =
+    settingsTest(AppMode.OFFLINE) { fakes ->
+      fakes.files.isFailing = true
+      choose("Export logs")
+      mainClock.advanceTimeBy(2_000)
+
+      choose("Export logs")
+      mainClock.advanceTimeBy(2_000)
+      onNodeWithText("Export failed").assertExists()
+
+      mainClock.advanceTimeBy(1_100)
+      waitForIdle()
+      onNodeWithText("Export failed").assertDoesNotExist()
+    }
+
+  @Test
   fun `when the app is in another mode then only the log can be exported`() {
     listOf(AppMode.ONLINE, AppMode.DEMO).forEach { mode ->
       settingsTest(mode) { fakes ->

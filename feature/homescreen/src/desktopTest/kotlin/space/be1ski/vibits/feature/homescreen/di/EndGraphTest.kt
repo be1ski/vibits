@@ -37,7 +37,13 @@ class EndGraphTest {
   }
 
   @Test
-  fun `when the app ends during a write then endGraph returns only after the write`() =
+  fun `when the app ends during a write then endGraph returns only after the write`() = assertEndWaitsForWrite(beforeEnd = {})
+
+  @Test
+  fun `when the app is reset during a write and ends then endGraph returns only after the write`() =
+    assertEndWaitsForWrite(beforeEnd = AppGraph::resetGraph)
+
+  private fun assertEndWaitsForWrite(beforeEnd: () -> Unit) =
     runBlocking {
       val scope = AppGraph.getGraph().appCoroutineScope
       val file = File(home, "queue.json")
@@ -51,13 +57,15 @@ class EndGraphTest {
         }
       }
       withContext(Dispatchers.IO) { writeBegan.await() }
+      withContext(Dispatchers.Main) { beforeEnd() }
 
       val ending = async(Dispatchers.Default) { AppGraph.endGraph() }
       Thread.sleep(200)
-      assertFalse(ending.isCompleted)
+      val isEarly = ending.isCompleted
       diskAnswers.countDown()
       ending.await()
 
+      assertFalse(isEarly)
       assertEquals("written", file.readText())
     }
 

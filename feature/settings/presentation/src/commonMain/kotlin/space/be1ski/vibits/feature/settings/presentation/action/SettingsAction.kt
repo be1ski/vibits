@@ -138,7 +138,9 @@ sealed interface SettingsAction : Action {
       val result: ExportResult,
     ) : Export
 
-    data object HideResult : Export
+    data class HideResult(
+      val exportId: Int,
+    ) : Export
   }
 
   /**

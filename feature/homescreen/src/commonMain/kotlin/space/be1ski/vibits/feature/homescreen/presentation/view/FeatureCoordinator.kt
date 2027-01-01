@@ -35,7 +35,7 @@ internal fun ObserveOnboardingNotifications(
   }
 }
 
-private suspend fun handleNotification(
+private fun handleNotification(
   effect: SettingsEffect.Notification,
   features: AppFeatures,
   callbacks: AppContentCallbacks,
