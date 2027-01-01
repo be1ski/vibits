@@ -16,8 +16,20 @@ interface Documents {
 
 enum class DocumentName { HABITS, THOUGHTS, QUEUE, OFFLINE }
 
-class MemoryDocuments : Documents {
-  private val texts = mutableMapOf<DocumentName, String>()
+/** Under another name the app would not find what it has written before. */
+internal val DocumentName.storedName: String
+  get() =
+    when (this) {
+      DocumentName.HABITS -> "habits"
+      DocumentName.THOUGHTS -> "thoughts"
+      DocumentName.QUEUE -> "queue"
+      DocumentName.OFFLINE -> "offline"
+    }
+
+class MemoryDocuments internal constructor(
+  private val texts: MutableMap<DocumentName, String>,
+) : Documents {
+  constructor() : this(mutableMapOf())
 
   override suspend fun read(name: DocumentName): String? = texts[name]
 

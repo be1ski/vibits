@@ -46,8 +46,8 @@ fun Unsent.held(): Held? {
   return read ?: Held.Refused(codeOf(answered), error = null)
 }
 
-/** Null for the commands that the app never gets a conflict for. */
-private fun Command.changed(now: JsonElement): Held? =
+/** What a conflict of this command found. Throws when [now] is no thing of its kind. Null for the commands that the app gets none for. */
+fun Command.changed(now: JsonElement): Held? =
   when (this) {
     is ThoughtCommand -> Held.ThoughtChanged(json.decodeFromJsonElement<String?>(now))
     is PutHabitList, is DeleteHabitList -> Held.ListChanged(json.decodeFromJsonElement<HabitList?>(now))
