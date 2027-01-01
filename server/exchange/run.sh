@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The server, the released app and a throwaway Memos on the same records.
+# The server, the journal of the app, the released app and a throwaway Memos on the same records.
 # Usage: server/exchange/run.sh <version of Memos> [seed of the random test]
 set -euo pipefail
 
@@ -63,13 +63,17 @@ jq --null-input --arg memos "$EXCHANGE_MEMOS" --arg dir "$dir" --argjson port "$
 java -cp "server/build/install/vibits-server-desktop/lib/*" space.be1ski.vibits.server.MainKt "$dir/config.json" > "$dir/server.log" 2>&1 &
 server=$!
 EXCHANGE_SERVER="http://127.0.0.1:$port"
-answer_of --retry 30 --retry-delay 1 --retry-all-errors --header "Authorization: Bearer $(< "$EXCHANGE_KEY_FILE")" \
-  "$EXCHANGE_SERVER/api/v1/meta" | jq --exit-status --compact-output 'select(.storage == "ok")'
+meta=$(answer_of --retry 30 --retry-delay 1 --retry-all-errors --header "Authorization: Bearer $(< "$EXCHANGE_KEY_FILE")" \
+  "$EXCHANGE_SERVER/api/v1/meta" | jq --exit-status --compact-output 'select(.storage == "ok")')
+echo "$meta"
+EXCHANGE_ACCOUNT=$(jq --raw-output .account <<< "$meta")
 
-# Each test finds the address of the server in EXCHANGE_SERVER and a file with a key for it in EXCHANGE_KEY_FILE, the Memos
-# behind it in EXCHANGE_MEMOS and a file with its token in EXCHANGE_TOKEN_FILE.
+# Each test finds the address of the server in EXCHANGE_SERVER and a file with a key for it in EXCHANGE_KEY_FILE, the account it
+# names in EXCHANGE_ACCOUNT, the Memos behind it in EXCHANGE_MEMOS and a file with its token in EXCHANGE_TOKEN_FILE.
 # A test empties the Memos before it begins, so they run one after the other.
-export EXCHANGE_MEMOS EXCHANGE_TOKEN_FILE EXCHANGE_SERVER EXCHANGE_KEY_FILE
+export EXCHANGE_MEMOS EXCHANGE_TOKEN_FILE EXCHANGE_SERVER EXCHANGE_KEY_FILE EXCHANGE_ACCOUNT
+# First, as it empties by commands, and none of them deletes a thought with a comment, which the others can leave.
+run_test . :feature:journal:data:desktopTest space.be1ski.vibits.feature.journal.data.exchange.JournalExchangeTest
 for class in RealMemosFactsTest RealMemosTest; do
   run_test . :server:desktopTest "space.be1ski.vibits.server.$class"
 done

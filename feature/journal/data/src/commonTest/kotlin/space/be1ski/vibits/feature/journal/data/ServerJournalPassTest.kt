@@ -487,6 +487,20 @@ class ServerJournalPassTest {
       assertFalse(Log.export().contains("secret-text"))
     }
 
+  @Test
+  fun `when the storage is down then the log names only a reason of the contract`() =
+    runTest {
+      val known = listOf("unreachable", "refused", "unexpected", "limited", "busy", "disk")
+      Log.clear()
+      for (reason in known + "secret-text") {
+        server.meta = goodMeta.copy(storage = reason, account = null)
+        TestDevice(this, server.api).journal.synchronize()
+      }
+
+      val lines = Log.logs.map { it.message }.reversed()
+      assertEquals((known + "other").map { "A pass ended: Storage(reason=$it)" }, lines)
+    }
+
   private suspend fun TestScope.synchronized() = TestDevice(this, server.api, documents).also { it.journal.synchronize() }
 
   private fun thoughtOf(
