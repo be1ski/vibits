@@ -26,7 +26,6 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
-import space.be1ski.vibits.feature.habits.domain.habitListOf
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
@@ -38,9 +37,8 @@ import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
+import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import java.io.IOException
@@ -48,7 +46,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class HabitDialogsUiTest {
@@ -64,13 +61,13 @@ class HabitDialogsUiTest {
       day = null,
       inRange = true,
     )
-  private val configMemo =
-    Memo("memos/config", "#habits/config\n\nGym | #habits/gym\nRead | #habits/read\n", createTime = Instant.parse("2026-12-20T12:00:00Z"))
-  private val list = habitListOf(configMemo)
+  private val list = habitList("2026-12-20T12:00:00Z", "gym" to "Gym", "read" to "Read", id = "config")
+  private val records = journal(lists = listOf(list))
+  private val listMemos = loadedFeed(records, AppMode.OFFLINE).memos
 
   private val openDay = HabitsAction.Editor.OpenEditor(day, habits, owner = "offline")
   private val daySave = listOf(openDay, HabitsAction.Editor.ToggleHabit("gym", true), HabitsAction.Editor.ConfirmEditor)
-  private val openList = HabitsAction.Config.OpenConfigDialog(journal(lists = listOf(list)), owner = "offline", list)
+  private val openList = HabitsAction.Config.OpenConfigDialog(records, owner = "offline", list)
   private val listSave =
     listOf(openList, HabitsAction.Config.SaveConfigDialog, HabitsAction.ConfigWarning.CreateNewConfigInstead)
   private val listDelete = listOf(openList, HabitsAction.ConfigDelete.RequestDeleteConfig, HabitsAction.ConfigDelete.ConfirmDeleteConfig)
@@ -210,8 +207,8 @@ class HabitDialogsUiTest {
       runWideUiTest {
         val answer = CompletableDeferred<Unit>()
         val fakes = AppFakes(AppMode.ONLINE)
-        fakes.repository.cachedMemosResult = listOf(configMemo)
-        fakes.engine.performSyncResult = SyncResult.Success(listOf(configMemo), conflicts = emptyList())
+        fakes.repository.cachedMemosResult = listMemos
+        fakes.engine.performSyncResult = SyncResult.Success(listMemos, conflicts = emptyList())
         fakes.accounts.clear()
         fakes.connectionGate = answer
         val graph = TestFeaturesGraph(fakes)
@@ -320,7 +317,7 @@ class HabitDialogsUiTest {
     block: ComposeUiTest.(TestFeaturesGraph) -> Unit,
   ) = withLocale(language) {
     runDesktopComposeUiTest(width = 900, height = height) {
-      val graph = TestFeaturesGraph(AppFakes(AppMode.OFFLINE).apply { repository.cachedMemosResult = listOf(configMemo) })
+      val graph = TestFeaturesGraph(AppFakes(AppMode.OFFLINE).apply { repository.cachedMemosResult = listMemos })
       try {
         setContent { VibitsTheme(wideLayout = true) { TestAppRoot(graph) } }
         waitForIdle()
@@ -339,7 +336,7 @@ class HabitDialogsUiTest {
   ) = withEnglishLocale {
     runDesktopComposeUiTest(width = 900, height = height) {
       val appState = AppState(appMode = AppMode.OFFLINE, selectedScreen = screen, periodStartDate = monday)
-      val features = testFeatures(appState, MemosState(initialDataLoaded = true), habitsState)
+      val features = testFeatures(appState, loadedFeed(journal(), AppMode.OFFLINE), habitsState)
       setVibitsAppForTest(features, today = { monday }, clock = { monday }, wideLayout = true)
       waitForIdle()
       block { (features.habits as RecordingFeature).actions }

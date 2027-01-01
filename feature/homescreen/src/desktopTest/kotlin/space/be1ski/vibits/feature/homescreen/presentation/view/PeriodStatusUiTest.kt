@@ -22,7 +22,6 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.feature.habits.domain.dateIn
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -42,8 +41,11 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
-import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
@@ -57,22 +59,20 @@ class PeriodStatusUiTest {
   private val today = LocalDate(2026, 11, 30)
   private val week = ActivityRange.Week(today)
   private val revision = 5
-  private val habitMemos =
-    listOf(
-      noonUtcMemo(
-        "memos/c1",
-        "#habits/config\n\nExercise | #habits/exercise | #4CAF50\nWater | #habits/water | #2196F3",
-        LocalDate(2026, 11, 1),
-      ),
-      noonUtcMemo("memos/d30", "#habits/daily 2026-11-30\n\n#habits/exercise", today),
+  private val habitRecords =
+    journal(
+      lists = listOf(habitList("2026-11-01T12:00:00Z", "exercise" to "Exercise", "water" to "Water", id = "c1")),
+      days = listOf(day("2026-11-30", "exercise")),
     )
-  private val postMemos =
-    habitMemos +
-      listOf(
-        noonUtcMemo("memos/p1", "Morning walk notes", today),
-        noonUtcMemo("memos/p2", "Lunch idea", LocalDate(2026, 12, 1)),
-        noonUtcMemo("memos/p3", "Evening reading", LocalDate(2026, 12, 2)),
-      )
+  private val postRecords =
+    habitRecords.copy(
+      thoughts =
+        listOf(
+          thought("Morning walk notes", "2026-11-30T12:00:00Z", id = "p1"),
+          thought("Lunch idea", "2026-12-01T12:00:00Z", id = "p2"),
+          thought("Evening reading", "2026-12-02T12:00:00Z", id = "p3"),
+        ),
+    )
   private val inPeriod = hasAnyAncestor(hasTestTag(StatsTestTags.STATS_SCREEN))
   private val loadFailure = ServerFailure(503, ServerFailure.Retry.LOAD)
   private val spinner = SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
@@ -82,7 +82,7 @@ class PeriodStatusUiTest {
   @Test
   fun `when the period is loading then the header stays and only the indicator shows`() =
     inBothLayouts { wideLayout ->
-      startApp(habitsApp(AppMode.DEMO), memos(), loadingHabits(AppMode.DEMO), wideLayout)
+      startApp(habitsApp(AppMode.DEMO), memos(AppMode.DEMO), loadingHabits(AppMode.DEMO), wideLayout)
 
       onNodeWithTag(AppShellTestTags.PERIOD_LABEL).assertExists()
       onNodeWithText("Weeks").assertExists()
@@ -111,7 +111,7 @@ class PeriodStatusUiTest {
             singleToggleHabitTag = "exercise",
             singleToggleHabitLabel = "Exercise",
           )
-        val features = startApp(appState, memos(), habitsState, wideLayout = true)
+        val features = startApp(appState, memos(AppMode.DEMO), habitsState, wideLayout = true)
 
         val appActions = (features.app as RecordingFeature).actions
         assertTrue(AppAction.UI.SetSelectedHabitTag(null) !in appActions, "recorded: $appActions")
@@ -123,7 +123,7 @@ class PeriodStatusUiTest {
   @Test
   fun `when the period is loading while refreshing then both show`() =
     inBothLayouts { wideLayout ->
-      startApp(habitsApp(AppMode.ONLINE), memos(remoteLoadsInFlight = 1), loadingHabits(AppMode.ONLINE), wideLayout)
+      startApp(habitsApp(AppMode.ONLINE), memos(AppMode.ONLINE, remoteLoadsInFlight = 1), loadingHabits(AppMode.ONLINE), wideLayout)
 
       assertSpinnerIn(StatsTestTags.PERIOD_LOADING)
       assertSpinnerIn(AppShellTestTags.STATUS_REFRESHING)
@@ -134,7 +134,7 @@ class PeriodStatusUiTest {
   fun `when data is shown while refreshing then the data stays usable`() =
     inBothLayouts { wideLayout ->
       val features =
-        startApp(habitsApp(AppMode.ONLINE), memos(remoteLoadsInFlight = 1), cachedHabits(AppMode.ONLINE), wideLayout)
+        startApp(habitsApp(AppMode.ONLINE), memos(AppMode.ONLINE, remoteLoadsInFlight = 1), cachedHabits(AppMode.ONLINE), wideLayout)
 
       onNodeWithTag(AppShellTestTags.STATUS_REFRESHING).assertExists()
       onNodeWithTag(StatsTestTags.WEEK_MATRIX).assertExists()
@@ -155,7 +155,7 @@ class PeriodStatusUiTest {
     inBothLayouts { wideLayout ->
       startApp(
         habitsApp(AppMode.ONLINE),
-        memos(lastRemoteRevision = 5),
+        memos(AppMode.ONLINE, lastRemoteRevision = 5),
         cachedHabits(AppMode.ONLINE).copy(lastSucceededPrewarmRevision = 4),
         wideLayout,
       )
@@ -166,7 +166,7 @@ class PeriodStatusUiTest {
   @Test
   fun `when nothing is refreshing then no refreshing line`() =
     inBothLayouts { wideLayout ->
-      startApp(habitsApp(AppMode.OFFLINE), memos(remoteLoadsInFlight = 1), cachedHabits(AppMode.OFFLINE), wideLayout)
+      startApp(habitsApp(AppMode.OFFLINE), memos(AppMode.OFFLINE, remoteLoadsInFlight = 1), cachedHabits(AppMode.OFFLINE), wideLayout)
 
       onNodeWithTag(StatsTestTags.WEEK_MATRIX).assertExists()
       onNodeWithTag(AppShellTestTags.STATUS_REFRESHING).assertDoesNotExist()
@@ -175,7 +175,7 @@ class PeriodStatusUiTest {
   @Test
   fun `when the calculation failed then neither indicator nor zeros show`() =
     inBothLayouts { wideLayout ->
-      startApp(habitsApp(AppMode.DEMO), memos(), failedHabits(AppMode.DEMO), wideLayout)
+      startApp(habitsApp(AppMode.DEMO), memos(AppMode.DEMO), failedHabits(AppMode.DEMO), wideLayout)
 
       onNodeWithTag(AppShellTestTags.STATUS_CALC_FAILED).assertExists()
       onNodeWithTag(StatsTestTags.PERIOD_LOADING).assertDoesNotExist()
@@ -192,7 +192,7 @@ class PeriodStatusUiTest {
     inBothLayouts { wideLayout ->
       startApp(
         habitsApp(AppMode.ONLINE),
-        memos(remoteLoadsInFlight = 1).copy(writeFailure = WriteFailure.SAVE),
+        memos(AppMode.ONLINE, remoteLoadsInFlight = 1).copy(writeFailure = WriteFailure.SAVE),
         failedHabits(AppMode.ONLINE),
         wideLayout,
       )
@@ -206,7 +206,12 @@ class PeriodStatusUiTest {
   fun `when a server load failed over earlier data then the localized failure, the last-data mark and Retry show`() =
     inBothLayouts { wideLayout ->
       val features =
-        startApp(habitsApp(AppMode.ONLINE), memos().copy(serverFailure = loadFailure), cachedHabits(AppMode.ONLINE), wideLayout)
+        startApp(
+          habitsApp(AppMode.ONLINE),
+          memos(AppMode.ONLINE).copy(serverFailure = loadFailure),
+          cachedHabits(AppMode.ONLINE),
+          wideLayout,
+        )
 
       onNodeWithText("Couldn't refresh data from the server (HTTP 503)").assertExists()
       onNodeWithText("Showing the last loaded data").assertExists()
@@ -218,7 +223,7 @@ class PeriodStatusUiTest {
   fun `when a server load failed without a status then the generic failure shows`() =
     inBothLayouts { wideLayout ->
       val failure = ServerFailure(null, ServerFailure.Retry.LOAD)
-      startApp(habitsApp(AppMode.ONLINE), memos().copy(serverFailure = failure), cachedHabits(AppMode.ONLINE), wideLayout)
+      startApp(habitsApp(AppMode.ONLINE), memos(AppMode.ONLINE).copy(serverFailure = failure), cachedHabits(AppMode.ONLINE), wideLayout)
 
       onNodeWithText("Couldn't refresh data from the server").assertExists()
       onNode(hasText("HTTP", substring = true)).assertDoesNotExist()
@@ -227,7 +232,7 @@ class PeriodStatusUiTest {
   @Test
   fun `when the retried request is in flight then Retry is disabled`() =
     inBothLayouts { wideLayout ->
-      val memosState = memos(remoteLoadsInFlight = 1).copy(serverFailure = loadFailure)
+      val memosState = memos(AppMode.ONLINE, remoteLoadsInFlight = 1).copy(serverFailure = loadFailure)
       startApp(habitsApp(AppMode.ONLINE), memosState, cachedHabits(AppMode.ONLINE), wideLayout)
 
       onNodeWithText("Retry").assertIsNotEnabled()
@@ -236,7 +241,7 @@ class PeriodStatusUiTest {
   @Test
   fun `when a load returned no memos and the next load fails then the failure and the last-data mark show`() =
     inBothLayouts { wideLayout ->
-      val emptyLoad = MemosState(memosRevision = revision, initialDataLoaded = true)
+      val emptyLoad = loadedFeed(journal(), AppMode.ONLINE).copy(memosRevision = revision)
       val features = startApp(habitsApp(AppMode.ONLINE), emptyLoad, HabitsState(), wideLayout)
       onNodeWithText("No habits configured yet.").assertExists()
 
@@ -251,7 +256,7 @@ class PeriodStatusUiTest {
   fun `when the feed is open while refreshing then the line shows there too`() =
     inBothLayouts { wideLayout ->
       val appState = AppState(appMode = AppMode.ONLINE, selectedScreen = Screen.FEED, periodStartDate = today)
-      startApp(appState, memos(remoteLoadsInFlight = 1), HabitsState(), wideLayout)
+      startApp(appState, memos(AppMode.ONLINE, remoteLoadsInFlight = 1), HabitsState(), wideLayout)
 
       onNodeWithTag(AppShellTestTags.STATUS_REFRESHING).assertExists()
     }
@@ -259,7 +264,7 @@ class PeriodStatusUiTest {
   @Test
   fun `when memos are empty after load then the stale cache is not shown`() =
     inBothLayouts { wideLayout ->
-      startApp(habitsApp(AppMode.DEMO), MemosState(initialDataLoaded = true), cachedHabits(AppMode.DEMO), wideLayout)
+      startApp(habitsApp(AppMode.DEMO), loadedFeed(journal(), AppMode.DEMO), cachedHabits(AppMode.DEMO), wideLayout)
 
       onNodeWithTag(StatsTestTags.WEEK_MATRIX).assertDoesNotExist()
       onNode(hasText("%", substring = true)).assertDoesNotExist()
@@ -269,7 +274,7 @@ class PeriodStatusUiTest {
   @Test
   fun `when fresh memos lost the habits config then the matrix goes at once and the badge stays until the statistics are rebuilt`() =
     inBothLayouts { wideLayout ->
-      startApp(habitsApp(AppMode.DEMO), memos(habitMemos.filterNot { it.name == "memos/c1" }), cachedHabits(AppMode.DEMO), wideLayout)
+      startApp(habitsApp(AppMode.DEMO), memos(AppMode.DEMO, habitRecords.copy(lists = emptyList())), cachedHabits(AppMode.DEMO), wideLayout)
 
       onNodeWithTag(StatsTestTags.WEEK_MATRIX).assertDoesNotExist()
       onNodeWithText("No habits configured yet.").assertExists()
@@ -280,9 +285,9 @@ class PeriodStatusUiTest {
   @Test
   fun `when only the list of tomorrow has no habits then the badge shows`() =
     inBothLayouts { wideLayout ->
-      val records = habitMemos + noonUtcMemo("memos/c2", "#habits/config\n\n", LocalDate(2026, 12, 1))
+      val records = habitRecords.copy(lists = habitRecords.lists + habitList("2026-12-01T12:00:00Z", id = "c2"))
       val habitsState = HabitsState(activityDataCache = mapOf(cache(records, ActivityMode.HABITS, AppMode.DEMO)))
-      startApp(habitsApp(AppMode.DEMO), memos(records), habitsState, wideLayout)
+      startApp(habitsApp(AppMode.DEMO), memos(AppMode.DEMO, records), habitsState, wideLayout)
 
       onNodeWithText("50%").assertExists()
     }
@@ -290,9 +295,9 @@ class PeriodStatusUiTest {
   @Test
   fun `when the cached config has no habits then no badge shows`() =
     inBothLayouts { wideLayout ->
-      val records = habitMemos + noonUtcMemo("memos/c2", "#habits/config\n\n", LocalDate(2026, 11, 20))
+      val records = habitRecords.copy(lists = habitRecords.lists + habitList("2026-11-20T12:00:00Z", id = "c2"))
       val habitsState = HabitsState(activityDataCache = mapOf(cache(records, ActivityMode.HABITS, AppMode.DEMO)))
-      startApp(habitsApp(AppMode.DEMO), memos(records), habitsState, wideLayout)
+      startApp(habitsApp(AppMode.DEMO), memos(AppMode.DEMO, records), habitsState, wideLayout)
 
       onNodeWithText("No habits configured yet.").assertExists()
       onNode(hasText("%", substring = true)).assertDoesNotExist()
@@ -305,7 +310,7 @@ class PeriodStatusUiTest {
   @Test
   fun `when posts are loading then the posts loading text shows`() =
     inBothLayouts { wideLayout ->
-      val features = startApp(postsApp(), memos(postMemos), loadingHabits(AppMode.DEMO), wideLayout)
+      val features = startApp(postsApp(), memos(AppMode.DEMO, postRecords), loadingHabits(AppMode.DEMO), wideLayout)
 
       onNodeWithTag(StatsTestTags.PERIOD_LOADING).assertExists()
       onNodeWithText("Loading your data").assertExists()
@@ -314,7 +319,7 @@ class PeriodStatusUiTest {
       onNode(hasText("1 memo today") and inPeriod).assertDoesNotExist()
       onNode(hasText("Show memos") and inPeriod).assertDoesNotExist()
 
-      val statistics = mapOf(cache(postMemos, ActivityMode.POSTS, AppMode.DEMO))
+      val statistics = mapOf(cache(postRecords, ActivityMode.POSTS, AppMode.DEMO))
       (features.habits as RecordingFeature).setState(HabitsState(activityDataCache = statistics))
       waitForIdle()
 
@@ -324,7 +329,7 @@ class PeriodStatusUiTest {
   @Test
   fun `when posts calculation failed then the heatmap and list are gone`() =
     inBothLayouts { wideLayout ->
-      startApp(postsApp(), memos(postMemos), failedHabits(AppMode.DEMO), wideLayout)
+      startApp(postsApp(), memos(AppMode.DEMO, postRecords), failedHabits(AppMode.DEMO), wideLayout)
 
       onNodeWithTag(StatsTestTags.PERIOD_LOADING).assertDoesNotExist()
       onNodeWithText("Night").assertDoesNotExist()
@@ -335,8 +340,8 @@ class PeriodStatusUiTest {
   @Test
   fun `when posts data is shown then the heatmap and list stay`() =
     inBothLayouts { wideLayout ->
-      val habitsState = HabitsState(activityDataCache = mapOf(cache(postMemos, ActivityMode.POSTS, AppMode.DEMO)))
-      startApp(postsApp(), memos(postMemos), habitsState, wideLayout)
+      val habitsState = HabitsState(activityDataCache = mapOf(cache(postRecords, ActivityMode.POSTS, AppMode.DEMO)))
+      startApp(postsApp(), memos(AppMode.DEMO, postRecords), habitsState, wideLayout)
 
       onNode(hasText("Night") and inPeriod).assertExists()
       onNode(hasText("Show memos") and inPeriod).assertExists()
@@ -347,9 +352,9 @@ class PeriodStatusUiTest {
     withLocale("ru") {
       mapOf(1 to "1 воспоминание", 2 to "2 воспоминания", 5 to "5 воспоминаний").forEach { (count, text) ->
         runCompactUiTest {
-          val posts = List(count) { noonUtcMemo("memos/p$it", "Прогулка", today) }
+          val posts = journal(thoughts = List(count) { thought("Прогулка", "${today}T12:00:00Z", id = "p$it") })
           val habitsState = HabitsState(activityDataCache = mapOf(cache(posts, ActivityMode.POSTS, AppMode.DEMO)))
-          startApp(postsApp(), memos(posts), habitsState, wideLayout = false)
+          startApp(postsApp(), memos(AppMode.DEMO, posts), habitsState, wideLayout = false)
 
           onNode(hasText(text) and inPeriod).assertExists()
         }
@@ -393,13 +398,12 @@ class PeriodStatusUiTest {
     )
 
   private fun memos(
-    memos: List<Memo> = habitMemos,
+    appMode: AppMode,
+    records: Journal = habitRecords,
     remoteLoadsInFlight: Int = 0,
     lastRemoteRevision: Int = 0,
-  ) = MemosState(
-    memos = memos,
+  ) = loadedFeed(records, appMode).copy(
     memosRevision = revision,
-    initialDataLoaded = true,
     remoteLoadsInFlight = remoteLoadsInFlight,
     lastRemoteRevision = lastRemoteRevision,
   )
@@ -411,7 +415,7 @@ class PeriodStatusUiTest {
   private fun failedHabits(appMode: AppMode) =
     HabitsState(lastStartedPrewarm = inputs(appMode), lastFinishedPrewarm = PrewarmOutcome(inputs(appMode), failed = true))
 
-  private fun cachedHabits(appMode: AppMode) = HabitsState(activityDataCache = mapOf(cache(habitMemos, ActivityMode.HABITS, appMode)))
+  private fun cachedHabits(appMode: AppMode) = HabitsState(activityDataCache = mapOf(cache(habitRecords, ActivityMode.HABITS, appMode)))
 
   private fun todayDay() =
     ContributionDay(
@@ -429,11 +433,10 @@ class PeriodStatusUiTest {
     )
 
   private fun cache(
-    memos: List<Memo>,
+    journal: Journal,
     mode: ActivityMode,
     appMode: AppMode,
   ): Pair<ActivityCacheKey, CachedActivity> {
-    val journal = journalOf(memos)
     val weekData =
       BuildActivityDataUseCase(BuildDayDataUseCase()).buildWeekData(
         lists = journal.lists,

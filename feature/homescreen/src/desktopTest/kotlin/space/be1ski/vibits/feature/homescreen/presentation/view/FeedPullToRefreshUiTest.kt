@@ -14,10 +14,11 @@ import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.view.FeedTestTags
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,27 +26,27 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class FeedPullToRefreshUiTest {
   private val today = LocalDate(2026, 12, 30)
-  private val notes = listOf(Memo(name = "memos/1", content = "note"))
+  private val notes = journal(thoughts = listOf(thought("note", "2026-12-30T12:00:00Z", id = "1")))
 
   @Test
   fun `when a feed is pulled down below its only card then the memos are loaded once`() = assertPullLoadsOnce(notes, PostFilter.ALL)
 
   @Test
   fun `when an empty feed is pulled down then the memos are loaded once`() =
-    assertPullLoadsOnce(emptyList(), PostFilter.ALL) { onNodeWithTag(FeedTestTags.FEED_EMPTY_STATE).assertIsDisplayed() }
+    assertPullLoadsOnce(journal(), PostFilter.ALL) { onNodeWithTag(FeedTestTags.FEED_EMPTY_STATE).assertIsDisplayed() }
 
   @Test
   fun `when a filter without memos is pulled down then the memos are loaded once`() =
     assertPullLoadsOnce(notes, PostFilter.CONFIG) { onNodeWithTag(FeedTestTags.FEED_EMPTY_STATE).assertIsDisplayed() }
 
   private fun assertPullLoadsOnce(
-    memos: List<Memo>,
+    records: Journal,
     filter: PostFilter,
     assertBefore: ComposeUiTest.() -> Unit = {},
   ) = withEnglishLocale {
     runCompactUiTest {
       val memosState =
-        MemosState(memos = memos, activePostFilter = filter, initialDataLoaded = true, baseUrl = "https://memos.example", token = "token")
+        loadedFeed(records, AppMode.ONLINE).copy(activePostFilter = filter, baseUrl = "https://memos.example", token = "token")
       val features =
         testFeatures(AppState(appMode = AppMode.ONLINE, periodStartDate = today, selectedScreen = Screen.FEED), memosState, HabitsState())
       setVibitsAppForTest(features, { today }, { today }, wideLayout = false)

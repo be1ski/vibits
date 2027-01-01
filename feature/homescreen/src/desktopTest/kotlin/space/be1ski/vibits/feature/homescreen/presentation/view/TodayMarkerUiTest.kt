@@ -18,7 +18,6 @@ import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.domain.dateIn
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -31,8 +30,8 @@ import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
-import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -41,14 +40,8 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class TodayMarkerUiTest {
   private val today = LocalDate(2026, 12, 2)
-  private val memos =
-    listOf(
-      noonUtcMemo(
-        "memos/c1",
-        "#habits/config\n\nExercise | #habits/exercise | #4CAF50\nWater | #habits/water | #2196F3",
-        LocalDate(2026, 11, 1),
-      ),
-    )
+  private val records =
+    journal(lists = listOf(habitList("2026-11-01T12:00:00Z", "exercise" to "Exercise", "water" to "Water", id = "c1")))
   private val todayMarker = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Today")
 
   @Test
@@ -110,7 +103,7 @@ class TodayMarkerUiTest {
             habitsTimeRangeTab = TimeRangeTab.WEEKS,
             periodStartDate = week.startDate,
           ),
-        memosState = MemosState(memos = memos, initialDataLoaded = true),
+        memosState = loadedFeed(records, AppMode.DEMO),
         habitsState = HabitsState(activityDataCache = mapOf(weekCache(week, today()))),
       )
     setVibitsAppForTest(features, today = today, clock = today, wideLayout = wideLayout)
@@ -122,12 +115,11 @@ class TodayMarkerUiTest {
     week: ActivityRange.Week,
     today: LocalDate,
   ): Pair<ActivityCacheKey, CachedActivity> {
-    val journal = journalOf(memos)
     val weekData =
       BuildActivityDataUseCase(BuildDayDataUseCase()).buildWeekData(
-        lists = journal.lists,
+        lists = records.lists,
         timeZone = TimeZone.UTC,
-        days = journal.days.associateBy { it.date },
+        days = records.days.associateBy { it.date },
         counts = emptyMap(),
         range = week,
         mode = ActivityMode.HABITS,
@@ -138,11 +130,11 @@ class TodayMarkerUiTest {
         weekData,
         week,
         today,
-        journal.lists
+        records.lists
           .firstOrNull()
           ?.since
           ?.dateIn(TimeZone.UTC),
       )
-    return ActivityCacheKey(week, ActivityMode.HABITS, AppMode.DEMO) to CachedActivity(weekData, journal.lists, successRate)
+    return ActivityCacheKey(week, ActivityMode.HABITS, AppMode.DEMO) to CachedActivity(weekData, records.lists, successRate)
   }
 }

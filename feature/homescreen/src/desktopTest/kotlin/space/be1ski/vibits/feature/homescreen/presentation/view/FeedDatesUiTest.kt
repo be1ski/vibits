@@ -7,18 +7,19 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
-import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
 class FeedDatesUiTest {
   private val today = LocalDate(2026, 12, 30)
-  private val beforeFirstConfig =
-    noonUtcMemo("memos/d2025", "#habits/daily 2025-12-30\n\n#habits/exercise", LocalDate(2025, 12, 30))
-  private val config =
-    noonUtcMemo("memos/c1", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", LocalDate(2026, 1, 1))
-  private val withConfig = noonUtcMemo("memos/d2026", "#habits/daily 2026-12-30\n\n#habits/exercise", today)
+  private val records =
+    journal(
+      lists = listOf(habitList("2026-01-01T12:00:00Z", "exercise" to "Exercise", id = "c1")),
+      days = listOf(day("2025-12-30", "exercise"), day("2026-12-30", "exercise")),
+    )
 
   @Test
   fun `when two habit days share the day and month then their years tell them apart`() =
@@ -26,7 +27,7 @@ class FeedDatesUiTest {
       val features =
         testFeatures(
           AppState(appMode = AppMode.OFFLINE, selectedScreen = Screen.FEED, periodStartDate = today),
-          MemosState(memos = listOf(withConfig, config, beforeFirstConfig), initialDataLoaded = true),
+          loadedFeed(records, AppMode.OFFLINE),
           HabitsState(),
         )
       setVibitsAppForTest(features, today = { today }, clock = { today }, wideLayout = wideLayout)

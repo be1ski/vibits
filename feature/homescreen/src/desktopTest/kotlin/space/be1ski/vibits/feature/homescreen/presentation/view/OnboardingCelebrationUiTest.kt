@@ -8,7 +8,6 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithTag
-import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.celebration.CELEBRATION_OVERLAY_TEST_TAG
@@ -17,8 +16,9 @@ import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
-import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -29,16 +29,15 @@ class OnboardingCelebrationUiTest {
   fun `when the home screen is entered again after onboarding then the complete day is not celebrated again`() =
     runCompactUiTest {
       val today = currentLocalDate()
-      val timeZone = TimeZoneContext.System.currentTimeZone()
-      val memos =
-        listOf(
-          noonMemo("memos/config", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", today, timeZone),
-          noonMemo("memos/daily", "#habits/daily $today\n\n#habits/exercise", today, timeZone),
+      val records =
+        journal(
+          lists = listOf(habitList(noon("$today"), "exercise" to "Exercise", id = "config")),
+          days = listOf(day("$today", "exercise")),
         )
       val features =
         testFeatures(
           AppState(appMode = AppMode.OFFLINE, periodStartDate = today),
-          MemosState(memos = memos, initialDataLoaded = true),
+          loadedFeed(records, AppMode.OFFLINE),
           HabitsState(),
         )
       var justFinishedOnboarding by mutableStateOf(true)
