@@ -79,8 +79,8 @@ class ParityTest {
     java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(ZoneId.of(settings.text("zone"))))
     assertSameAccount()
     val records = memos.all()
-    // A read of the server takes a call for each page of records and one for the owner of the token.
-    val pause = TIME_OF_A_CALL * (memos.pages + 1)
+    // A read of the server takes a call for each page of records and one for the owner of the token. The records may grow by a page.
+    val pause = TIME_OF_A_CALL * (memos.pages + 2)
     delay(pause * 2)
     val prefix = part("elapsed").text("prefix")
     val old = readByReleasedApp(records, otherHeaders = setOf("#$prefix/config", "#$prefix/log"))
