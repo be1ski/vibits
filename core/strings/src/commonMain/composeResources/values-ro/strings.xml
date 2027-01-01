@@ -34,6 +34,12 @@
     <string name="action_export">Export</string>
     <string name="action_export_logs">Export loguri</string>
     <string name="action_export_memos">Export note</string>
+    <string name="action_export_data">Exportă datele</string>
+    <string name="action_save_old_data">Salvează datele offline ale versiunii vechi</string>
+    <string name="action_drop_copy">Șterge copia și continuă</string>
+    <string name="action_use_here">Folosește aici</string>
+    <string name="action_edit">Editează</string>
+    <string name="action_discard">Renunță</string>
     <string name="action_go_to_dashboard">Mergi la panou</string>
     <string name="msg_export_success">Exportat în %1$s</string>
     <string name="msg_export_failed">Eroare la export</string>
@@ -91,7 +97,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Adăugați configurația obiceiurilor pentru a începe urmărirea.</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">Numele obiceiului</string>
     <string name="hint_write_memo">Scrie o notă...</string>
 
@@ -99,7 +105,8 @@
     <string name="label_access_token">Token de acces</string>
     <string name="label_all_habits">Toate</string>
     <string name="label_app_mode">Mod aplicație</string>
-    <string name="label_base_url">Base URL</string>
+    <string name="label_base_url">Adresa serverului</string>
+    <string name="label_server_key">Cheie</string>
     <string name="label_credentials">Credențiale</string>
     <string name="label_environment">Mediu</string>
     <string name="label_habits_config">Configurare obiceiuri</string>
@@ -120,6 +127,8 @@
     <string name="label_time_night">Noapte</string>
     <string name="label_today">Astăzi</string>
     <string name="label_version">Versiune</string>
+    <string name="label_server_version">Versiunea serverului</string>
+    <string name="label_memos_version">Versiunea Memos</string>
 
     <!-- Filter options -->
     <string name="filter_all">Toate</string>
@@ -136,9 +145,16 @@
     <string name="format_active_since">Activ din %1$s</string>
     <string name="msg_connection_failed">Conexiune eșuată</string>
     <string name="msg_https_required">Această adresă folosește http. Pe acest dispozitiv, Vibits are nevoie de https.</string>
+    <string name="msg_no_server_here">La această adresă nu răspunde niciun server Vibits.</string>
+    <string name="msg_key_unknown">Serverul nu cunoaște această cheie.</string>
+    <string name="msg_storage_down">Serverul funcționează, dar nu poate accesa stocarea sa (%1$s).</string>
+    <string name="msg_other_data">Această adresă duce acum la alte date. Pe acest dispozitiv se află o copie a datelor anterioare și modificări netrimise: %1$d.</string>
+    <string name="msg_open_in_other_tab">Vibits este deschis în altă filă. Folosește-l aici; dacă fila respectivă nu îl eliberează, închide-o.</string>
+    <string name="msg_new_config_replaces_newest">Cea mai nouă configurație (%1$s) va fi înlocuită cu aceasta.</string>
+    <string name="msg_deleted_elsewhere">Acest element a fost șters pe alt dispozitiv.</string>
     <string name="msg_edit_config_warning">Editarea acestei configurații va afecta toate datele istorice. Obiceiurile noi vor apărea ca «nefinalizat» pentru zilele trecute.</string>
     <string name="msg_edit_config_warning_detail">Cea mai bună practică: creează o configurație nouă. Datele istorice vor păstra configurația veche, iar datele noi vor folosi configurația nouă.</string>
-    <string name="msg_delete_config_warning">Sigur doriți să ștergeți această configurație? Aceasta va elimina definitiv postarea de configurare din notele dvs.</string>
+    <string name="msg_delete_config_warning">Sigur doriți să ștergeți această configurație? Aceasta va elimina definitiv postarea de configurare.</string>
     <string name="msg_checkins_calc_failed">Verificările nu au putut fi calculate</string>
     <string name="msg_memo_save_failed">Nota nu a putut fi salvată. Încearcă din nou.</string>
     <string name="msg_memo_delete_failed">Nota nu a putut fi ștearsă. Încearcă din nou.</string>
@@ -199,7 +215,7 @@
     <string name="mode_select_title">Selectați modul</string>
     <string name="mode_select_subtitle">Cum doriți să utilizați aplicația?</string>
     <string name="mode_online_title">Online</string>
-    <string name="mode_online_desc">Conectați-vă la serverul Memos pentru sincronizare completă</string>
+    <string name="mode_online_desc">Conectați-vă la serverul dvs. Vibits</string>
     <string name="mode_offline_title">Offline</string>
     <string name="mode_offline_desc">Stocați datele local fără conexiune la server</string>
     <string name="mode_demo_title">Demo</string>
@@ -256,7 +272,7 @@
     <string name="demo_habit_early_sleep">Somn până la 23:00</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">Verifică URL-ul și tokenul de acces, apoi încearcă din nou.</string>
+    <string name="msg_connection_failed_hint">Verifică adresa și cheia, apoi încearcă din nou.</string>
     <string name="msg_credentials_stored_locally">Datele tale de autentificare sunt stocate pe acest dispozitiv.</string>
     <string name="msg_feed_empty_all">Amintirile tale vor apărea aici după creare.</string>
     <string name="msg_feed_empty_filtered">Nicio amintire nu corespunde acestui filtru.</string>
@@ -289,10 +305,16 @@
     <string name="msg_refused_text_too_long">Un text este prea lung pentru server</string>
     <string name="msg_refused_changes_list">Serverul nu a acceptat aceste modificări.</string>
     <string name="hint_refused_text_too_long">Prea lung pentru server. Scurtați-l și va fi trimis din nou.</string>
-    <string name="hint_refused_day_too_long">Această zi este prea lungă pentru server. Scurtați-i textul în Memos, apoi trimiteți din nou.</string>
+    <string name="hint_refused_day_too_long">Această zi este prea lungă pentru server. Scurtați-i textul în stocare, apoi trimiteți din nou.</string>
     <string name="hint_refused_leftover_too_long">Prea lung pentru server. Copiați textul și salvați-l din nou, mai scurt.</string>
     <string name="hint_refused_leftover_text">Nu poate fi trimis din nou. Copiați textul dacă mai aveți nevoie de el.</string>
     <string name="hint_refused_leftover_delete">Nu poate fi trimis din nou.</string>
+    <string name="hint_held_clock">Ceasul acestui dispozitiv o lua înainte (pe server: %1$s). Potriviți-l, apoi renunțați la această modificare și faceți-o din nou.</string>
+    <string name="hint_held_hidden_content">Această înregistrare are în stocare fișiere, comentarii sau legături. Poate fi ștearsă doar acolo.</string>
+    <string name="hint_held_reserved_text">Serverul păstrează acest început sau această etichetă pentru propriile înregistrări.</string>
+    <string name="hint_held_list_conflict">Lista de obiceiuri a fost modificată pe alt dispozitiv. Renunțați la această modificare și faceți-o din nou.</string>
+    <string name="hint_held_unknown_habit">Acest obicei nu mai există în nicio listă de obiceiuri.</string>
+    <string name="hint_held_other">Serverul nu a acceptat această modificare (%1$s).</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s disponibilă</string>
     <string name="action_upgrade">Actualizare</string>

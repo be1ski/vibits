@@ -62,7 +62,7 @@ import space.be1ski.vibits.feature.settings.presentation.view.SettingsPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-private const val SERVER_ADDRESS = "Base URL"
+private const val SERVER_ADDRESS = "Server address"
 private const val ACCESS_TOKEN = "Access token"
 private const val SAVE = "Save"
 private const val ONE_FRAME_MS = 16L

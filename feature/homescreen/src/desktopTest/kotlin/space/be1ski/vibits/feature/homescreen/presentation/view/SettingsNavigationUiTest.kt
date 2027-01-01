@@ -196,7 +196,7 @@ class SettingsNavigationUiTest {
     )
   }
 
-  private fun ComposeUiTest.addressField() = onNode(hasSetTextAction() and hasText("Base URL"))
+  private fun ComposeUiTest.addressField() = onNode(hasSetTextAction() and hasText("Server address"))
 
   private fun appTest(
     wide: Boolean = true,

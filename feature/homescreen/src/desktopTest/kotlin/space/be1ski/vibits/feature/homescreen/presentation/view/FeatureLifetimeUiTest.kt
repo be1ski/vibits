@@ -117,7 +117,7 @@ class FeatureLifetimeUiTest {
         screen.features.openSettings()
         screen.features.settings.send(SettingsAction.Input.SelectMode(AppMode.ONLINE))
       }
-      credentialField("Base URL").performTextReplacement("https://typed.example")
+      credentialField("Server address").performTextReplacement("https://typed.example")
       credentialField("Access token").performTextReplacement("typed-token")
       waitForIdle()
 
@@ -125,7 +125,7 @@ class FeatureLifetimeUiTest {
       screen.wideLayout = true
       recreate(screen)
 
-      credentialField("Base URL").assertTextContains("https://typed.example")
+      credentialField("Server address").assertTextContains("https://typed.example")
       assertEquals("typed-token", screen.features.settings.state.value.editToken)
       assertEquals(AppMode.ONLINE, screen.features.settings.state.value.appMode)
     }

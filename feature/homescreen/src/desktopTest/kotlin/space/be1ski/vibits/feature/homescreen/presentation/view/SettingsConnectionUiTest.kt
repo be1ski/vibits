@@ -87,7 +87,7 @@ class SettingsConnectionUiTest {
 
       questionButton(DISCARD).assertIsNotEnabled()
       questionButton(CANCEL).assertIsNotEnabled()
-      field("Base URL").assertIsNotEnabled()
+      field("Server address").assertIsNotEnabled()
       field("Access token").assertIsNotEnabled()
     }
 
@@ -97,13 +97,13 @@ class SettingsConnectionUiTest {
       listOf(form.copy(checked = checked, isConnecting = true), form.copy(isResetting = true)).forEach { busy ->
         startSettings(busy, loaded, wideLayout)
 
-        field("Base URL").assertIsNotEnabled()
+        field("Server address").assertIsNotEnabled()
         field("Access token").assertIsNotEnabled()
       }
 
       startSettings(form, loaded, wideLayout)
 
-      field("Base URL").assertIsEnabled()
+      field("Server address").assertIsEnabled()
       field("Access token").assertIsEnabled()
     }
 

@@ -35,6 +35,12 @@
     <string name="action_export">Exportar</string>
     <string name="action_export_logs">Exportar logs</string>
     <string name="action_export_memos">Exportar notas</string>
+    <string name="action_export_data">Exportar dados</string>
+    <string name="action_save_old_data">Salvar os dados offline da versão antiga</string>
+    <string name="action_drop_copy">Excluir a cópia e continuar</string>
+    <string name="action_use_here">Usar aqui</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_discard">Descartar</string>
     <string name="msg_export_success">Exportado para %1$s</string>
     <string name="msg_export_failed">Falha ao exportar</string>
 
@@ -91,7 +97,7 @@
 
     <!-- Hints -->
     <string name="hint_add_habits_config">Adicione uma nota de configuração de hábitos para começar a rastrear.</string>
-    <string name="hint_base_url">https://memos.example.com</string>
+    <string name="hint_base_url">https://vibits.example.com</string>
     <string name="hint_habit_name">ex., Exercício matinal</string>
     <string name="hint_write_memo">Escreva uma nota...</string>
 
@@ -99,7 +105,8 @@
     <string name="label_access_token">Token de acesso</string>
     <string name="label_all_habits">Todos</string>
     <string name="label_app_mode">Modo do app</string>
-    <string name="label_base_url">URL base</string>
+    <string name="label_base_url">Endereço do servidor</string>
+    <string name="label_server_key">Chave</string>
     <string name="label_credentials">Credenciais</string>
     <string name="label_environment">Ambiente</string>
     <string name="label_habits_config">Configuração de hábitos</string>
@@ -120,6 +127,8 @@
     <string name="label_time_night">Noite</string>
     <string name="label_today">Hoje</string>
     <string name="label_version">Versão</string>
+    <string name="label_server_version">Versão do servidor</string>
+    <string name="label_memos_version">Versão do Memos</string>
 
     <!-- Filter options -->
     <string name="filter_all">Todos</string>
@@ -136,9 +145,16 @@
     <string name="format_active_since">Ativo desde %1$s</string>
     <string name="msg_connection_failed">Falha na conexão</string>
     <string name="msg_https_required">Este endereço usa http. Neste dispositivo, o Vibits precisa de https.</string>
+    <string name="msg_no_server_here">Nenhum servidor Vibits responde neste endereço.</string>
+    <string name="msg_key_unknown">O servidor não conhece esta chave.</string>
+    <string name="msg_storage_down">O servidor está funcionando, mas não consegue acessar o armazenamento dele (%1$s).</string>
+    <string name="msg_other_data">Este endereço agora leva a outros dados. Este dispositivo guarda uma cópia dos anteriores e alterações não enviadas: %1$d.</string>
+    <string name="msg_open_in_other_tab">O Vibits está aberto em outra aba. Use aqui; se a outra aba não liberar, feche-a.</string>
+    <string name="msg_new_config_replaces_newest">A configuração mais recente (%1$s) será substituída por esta.</string>
+    <string name="msg_deleted_elsewhere">Isto foi excluído em outro dispositivo.</string>
     <string name="msg_edit_config_warning">Editar esta configuração afetará todos os dados históricos. Novos hábitos aparecerão como "não concluído" nos dias anteriores.</string>
     <string name="msg_edit_config_warning_detail">Melhor prática: crie uma nova configuração. Os dados históricos manterão a configuração antiga, e os dados novos usarão a nova.</string>
-    <string name="msg_delete_config_warning">Tem certeza de que deseja excluir esta configuração? Isso removerá permanentemente a publicação de configuração de suas notas.</string>
+    <string name="msg_delete_config_warning">Tem certeza de que deseja excluir esta configuração? Isso removerá permanentemente a publicação de configuração.</string>
     <string name="msg_checkins_calc_failed">Não foi possível calcular os check-ins</string>
     <string name="msg_memo_save_failed">Não foi possível salvar a nota. Tente novamente.</string>
     <string name="msg_memo_delete_failed">Não foi possível excluir a nota. Tente novamente.</string>
@@ -199,7 +215,7 @@
     <string name="mode_select_title">Selecionar modo</string>
     <string name="mode_select_subtitle">Escolha como deseja usar o app</string>
     <string name="mode_online_title">Online</string>
-    <string name="mode_online_desc">Conecte ao seu servidor Memos para sincronização completa</string>
+    <string name="mode_online_desc">Conecte-se ao seu servidor Vibits</string>
     <string name="mode_offline_title">Offline</string>
     <string name="mode_offline_desc">Armazene dados localmente sem conexão com servidor</string>
     <string name="mode_demo_title">Demo</string>
@@ -256,7 +272,7 @@
     <string name="demo_habit_early_sleep">Dormir até 23h</string>
 
     <!-- State panels -->
-    <string name="msg_connection_failed_hint">Verifique a URL e o token de acesso e tente novamente.</string>
+    <string name="msg_connection_failed_hint">Verifique o endereço e a chave e tente novamente.</string>
     <string name="msg_credentials_stored_locally">Suas credenciais são armazenadas neste dispositivo.</string>
     <string name="msg_feed_empty_all">Suas memórias aparecerão aqui após serem criadas.</string>
     <string name="msg_feed_empty_filtered">Nenhuma memória corresponde a este filtro.</string>
@@ -289,10 +305,16 @@
     <string name="msg_refused_text_too_long">Um texto é longo demais para o servidor</string>
     <string name="msg_refused_changes_list">O servidor não aceitou estas alterações.</string>
     <string name="hint_refused_text_too_long">Longo demais para o servidor. Encurte-o e ele será enviado novamente.</string>
-    <string name="hint_refused_day_too_long">Este dia é longo demais para o servidor. Encurte o texto dele no Memos e envie novamente.</string>
+    <string name="hint_refused_day_too_long">Este dia é longo demais para o servidor. Encurte o texto dele no armazenamento e envie novamente.</string>
     <string name="hint_refused_leftover_too_long">Longo demais para o servidor. Copie o texto e salve-o de novo, mais curto.</string>
     <string name="hint_refused_leftover_text">Não é possível enviar novamente. Copie o texto se ainda precisar dele.</string>
     <string name="hint_refused_leftover_delete">Não é possível enviar novamente.</string>
+    <string name="hint_held_clock">O relógio deste dispositivo estava adiantado (no servidor: %1$s). Acerte o relógio, descarte esta alteração e faça-a novamente.</string>
+    <string name="hint_held_hidden_content">Este registro tem arquivos, comentários ou relações no armazenamento. Só é possível excluí-lo lá.</string>
+    <string name="hint_held_reserved_text">O servidor reserva este começo ou esta tag para os próprios registros.</string>
+    <string name="hint_held_list_conflict">A lista de hábitos foi alterada em outro dispositivo. Descarte esta alteração e faça-a novamente.</string>
+    <string name="hint_held_unknown_habit">Este hábito não está mais em nenhuma lista de hábitos.</string>
+    <string name="hint_held_other">O servidor não aceitou esta alteração (%1$s).</string>
     <!-- Update -->
     <string name="label_update_available">v%1$s disponível</string>
     <string name="action_upgrade">Atualizar</string>
