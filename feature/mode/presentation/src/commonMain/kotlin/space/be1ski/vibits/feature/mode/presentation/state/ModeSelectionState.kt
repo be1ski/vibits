@@ -7,6 +7,8 @@ import space.be1ski.vibits.feature.auth.domain.model.trimmed
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 
 data class ModeSelectionState(
+  /** The app is here because of a reset that left something behind. */
+  val isResetFailed: Boolean = false,
   val showCredentialsDialog: Boolean = false,
   val showQuickOnlineDialog: Boolean = false,
   val baseUrl: String = "",
@@ -19,7 +21,8 @@ data class ModeSelectionState(
   /** The pair of the running connect step or of the open question. */
   val checked: CheckedCredentials? = null,
   val isConnecting: Boolean = false,
-  val showDiscardQuestion: Boolean = false,
+  /** The open question: how many unsent changes would go with the copy of the other account. */
+  val unsentToDrop: Int? = null,
   /** Stays true once the mode is stored: a choice made before the app has left would be stored but not shown. */
   val isSavingMode: Boolean = false,
   /** The choice that could not be stored. Its card says so. */
@@ -40,7 +43,7 @@ data class ModeSelectionState(
 
 /** The question goes together with the pair it is about. */
 internal fun ModeSelectionState.withoutConnection(): ModeSelectionState =
-  copy(submittedCredentials = null, checked = null, isConnecting = false, showDiscardQuestion = false)
+  copy(submittedCredentials = null, checked = null, isConnecting = false, unsentToDrop = null)
 
 /** The fields take a text that was not typed only with a new fill id. */
 internal fun ModeSelectionState.withCredentialsDialogClosed(): ModeSelectionState =

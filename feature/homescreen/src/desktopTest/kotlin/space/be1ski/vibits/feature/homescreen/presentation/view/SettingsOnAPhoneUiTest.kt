@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_copied
@@ -45,12 +46,11 @@ import kotlin.test.assertTrue
 class SettingsOnAPhoneUiTest {
   private val valuesByMode =
     mapOf(
-      AppMode.ONLINE to listOf("android", "SharedPreferences(memos_credentials)", "...i.vibits/databases/memos.db", "1.8.2"),
+      AppMode.ONLINE to listOf("android", "SharedPreferences(memos_credentials)", "1.0.7", "0.30.4", "1.8.2"),
       AppMode.OFFLINE to listOf("android", ".../files/Documents/memos.json", "1.8.2"),
     )
   private val wholePaths =
     mapOf(
-      "...i.vibits/databases/memos.db" to "/data/user/0/space.be1ski.vibits/databases/memos.db",
       ".../files/Documents/memos.json" to "/storage/emulated/0/Android/data/space.be1ski.vibits/files/Documents/memos.json",
     )
   private val contentWidth = 272f
@@ -144,6 +144,8 @@ class SettingsOnAPhoneUiTest {
       }
     }
 
+  private val meta = Meta(api = 1, server = "1.0.7", storage = "ok", account = "account-1", memos = "0.30.4")
+
   private fun onAPhone(
     languages: List<String> = LANGUAGES,
     fontScale: Float = 1f,
@@ -160,7 +162,7 @@ class SettingsOnAPhoneUiTest {
     fontScale: Float = 1f,
     block: suspend ComposeUiTest.() -> Unit,
   ) = runDesktopComposeUiTest(width = 448, height = 997) {
-    val state = SettingsState(isOpen = true, appMode = mode, appDetails = androidAppDetails)
+    val state = SettingsState(isOpen = true, appMode = mode, appDetails = androidAppDetails, meta = meta)
     val direction = if (Locale.getDefault().language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
     setThemedContent(wideLayout = false) {
       CompositionLocalProvider(

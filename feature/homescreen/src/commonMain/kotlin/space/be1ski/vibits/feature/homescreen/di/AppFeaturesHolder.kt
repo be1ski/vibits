@@ -33,6 +33,9 @@ class AppFeaturesHolder(
   private var features: AppFeatures? = null
   private var released = false
 
+  /** The app is on the mode screen because of a reset that left something behind. Until a mode is chosen that screen says so. */
+  var isResetFailed = false
+
   /** The current features. [savedDrafts] is used only if this call creates the first ones, and ignored otherwise. */
   fun current(savedDrafts: String?): AppFeatures {
     val hasStoredMode = loadAppMode() != AppMode.NOT_SELECTED
@@ -62,5 +65,6 @@ class AppFeaturesHolder(
     featuresScope.coroutineContext.cancelChildren()
     features = null
     released = true
+    isResetFailed = false
   }
 }

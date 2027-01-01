@@ -23,6 +23,7 @@ import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.height
@@ -32,16 +33,21 @@ import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_cancel
-import space.be1ski.vibits.core.strings.generated.action_discard_and_switch
+import space.be1ski.vibits.core.strings.generated.action_drop_copy
 import space.be1ski.vibits.core.strings.generated.action_use_saved
 import space.be1ski.vibits.core.strings.generated.mode_demo_desc
 import space.be1ski.vibits.core.strings.generated.mode_offline_desc
-import space.be1ski.vibits.core.strings.generated.msg_connection_failed
 import space.be1ski.vibits.core.strings.generated.msg_connection_failed_hint
-import space.be1ski.vibits.core.strings.generated.msg_https_required
+import space.be1ski.vibits.core.strings.generated.msg_data_load_failure
+import space.be1ski.vibits.core.strings.generated.msg_key_unknown
+import space.be1ski.vibits.core.strings.generated.msg_no_server_here
+import space.be1ski.vibits.core.strings.generated.msg_other_data
+import space.be1ski.vibits.core.strings.generated.msg_reset_failed
 import space.be1ski.vibits.core.strings.generated.msg_save_failed
+import space.be1ski.vibits.core.strings.generated.msg_storage_down
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
-import space.be1ski.vibits.core.ui.form.DISCARD_UNSENT_CHANGES_TEST_TAG
+import space.be1ski.vibits.core.ui.form.OTHER_DATA_TEST_TAG
+import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.test.setThemedContent
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
@@ -60,17 +66,17 @@ class ModeSelectionConnectionUiTest {
   private val both = listOf(credentialsDialog, quickEntry)
 
   @Test
-  fun `when unsent changes would be lost then the question lies on top and each button sends only its answer`() =
+  fun `when the address leads to other data then the question with its count lies on top and each button sends only its answer`() =
     inBothLayouts { wideLayout ->
       mapOf(
-        Res.string.action_discard_and_switch to ModeSelectionAction.Connection.ConfirmDiscard,
+        Res.string.action_drop_copy to ModeSelectionAction.Connection.ConfirmDiscard,
         Res.string.action_cancel to ModeSelectionAction.Connection.CancelDiscard,
       ).forEach { (label, answer) ->
         both.forEach { dialog ->
-          val feature = start(dialog.copy(showDiscardQuestion = true), wideLayout)
-          onNodeWithTag(DISCARD_UNSENT_CHANGES_TEST_TAG).assertIsDisplayed()
+          val feature = start(dialog.copy(unsentToDrop = 3), wideLayout)
+          onNode(hasText(getString(Res.string.msg_other_data, 3)) and hasAnyAncestor(hasTestTag(OTHER_DATA_TEST_TAG))).assertIsDisplayed()
 
-          textIn(DISCARD_UNSENT_CHANGES_TEST_TAG, label).assertIsDisplayed().performClick()
+          textIn(OTHER_DATA_TEST_TAG, label).assertIsDisplayed().performClick()
           waitForIdle()
 
           assertEquals(listOf<ModeSelectionAction>(answer), feature.actions)
@@ -119,7 +125,7 @@ class ModeSelectionConnectionUiTest {
     inBothLayouts { wideLayout ->
       listOf<ModeSelectionState.() -> ModeSelectionState>(
         { copy(isConnecting = true) },
-        { copy(isConnecting = true, showDiscardQuestion = true) },
+        { copy(isConnecting = true, unsentToDrop = 3) },
       ).forEach { busy ->
         start(credentialsDialog.busy(), wideLayout)
         buttonsIn(ModeSelectionTestTags.CREDENTIALS_DIALOG).assertCountEquals(2).assertAll(isNotEnabled())
@@ -128,7 +134,7 @@ class ModeSelectionConnectionUiTest {
         start(quickEntry.busy(), wideLayout)
         buttonsIn(ModeSelectionTestTags.QUICK_ONLINE_DIALOG).assertCountEquals(2).assertAll(isNotEnabled())
       }
-      buttonsIn(DISCARD_UNSENT_CHANGES_TEST_TAG).assertCountEquals(2).assertAll(isNotEnabled())
+      buttonsIn(OTHER_DATA_TEST_TAG).assertCountEquals(2).assertAll(isNotEnabled())
     }
 
   @Test
@@ -146,8 +152,10 @@ class ModeSelectionConnectionUiTest {
   fun `when the quick entry failed then its dialog says why and Use saved tries again`() =
     inBothLayouts { wideLayout ->
       mapOf(
-        CredentialValidationError.CONNECTION_FAILED to Res.string.msg_connection_failed,
-        CredentialValidationError.SAVE_FAILED to Res.string.msg_save_failed,
+        CredentialValidationError.NoServer to Res.string.msg_no_server_here,
+        CredentialValidationError.UnknownKey to Res.string.msg_key_unknown,
+        CredentialValidationError.Unreadable to Res.string.msg_data_load_failure,
+        CredentialValidationError.SaveFailed to Res.string.msg_save_failed,
       ).forEach { (error, message) ->
         val feature = start(quickEntry.copy(error = error), wideLayout)
         textIn(ModeSelectionTestTags.QUICK_ONLINE_DIALOG, message).assertIsDisplayed()
@@ -160,17 +168,55 @@ class ModeSelectionConnectionUiTest {
     }
 
   @Test
-  fun `when the platform refuses an http address then both dialogs ask for https without the hint about address and token`() =
+  fun `when the check fails then only an address or a key that can be wrong gets the hint about both`() =
     inBothLayouts { wideLayout ->
       mapOf(
-        ModeSelectionTestTags.CREDENTIALS_DIALOG to credentialsDialog,
-        ModeSelectionTestTags.QUICK_ONLINE_DIALOG to quickEntry,
-      ).forEach { (dialogTag, dialog) ->
-        start(dialog.copy(error = CredentialValidationError.HTTPS_REQUIRED), wideLayout)
+        CredentialValidationError.NoServer to true,
+        CredentialValidationError.UnknownKey to true,
+        CredentialValidationError.StorageDown("busy") to false,
+        CredentialValidationError.HttpsRequired to false,
+      ).forEach { (error, hasHint) ->
+        mapOf(
+          ModeSelectionTestTags.CREDENTIALS_DIALOG to credentialsDialog,
+          ModeSelectionTestTags.QUICK_ONLINE_DIALOG to quickEntry,
+        ).forEach { (dialogTag, dialog) ->
+          start(dialog.copy(error = error), wideLayout)
 
-        textIn(dialogTag, Res.string.msg_https_required).assertIsDisplayed()
-        textIn(dialogTag, Res.string.msg_connection_failed_hint).assertDoesNotExist()
+          val hint = textIn(dialogTag, Res.string.msg_connection_failed_hint)
+          if (hasHint) hint.assertIsDisplayed() else hint.assertDoesNotExist()
+        }
       }
+    }
+
+  @Test
+  fun `when the storage of the server is down then both dialogs say so with its reason`() =
+    inBothLayouts { wideLayout ->
+      val message = getString(Res.string.msg_storage_down, "busy")
+      both.forEach { dialog ->
+        start(dialog.copy(error = CredentialValidationError.StorageDown("busy")), wideLayout)
+
+        onNode(hasText(message)).assertIsDisplayed()
+      }
+    }
+
+  @Test
+  fun `when a reset left something behind then the screen says so and every mode can be chosen`() =
+    inBothLayouts { wideLayout ->
+      start(ModeSelectionState(), wideLayout)
+      onNode(hasText(getString(Res.string.msg_reset_failed))).assertDoesNotExist()
+
+      val feature = start(ModeSelectionState(isResetFailed = true), wideLayout)
+
+      onNode(hasText(getString(Res.string.msg_reset_failed))).assertIsDisplayed()
+      (if (wideLayout) cards.values else buttons).forEach { onNodeWithTag(it).assertIsDisplayed().performClick() }
+      waitForIdle()
+      val chosen =
+        listOf(
+          ModeSelectionAction.Dialog.Show,
+          ModeSelectionAction.Selection.SelectMode(AppMode.OFFLINE),
+          ModeSelectionAction.Selection.SelectMode(AppMode.DEMO),
+        )
+      assertEquals<List<ModeSelectionAction>>(chosen, feature.actions)
     }
 
   /** In Russian the descriptions take two lines on a phone and the message takes one. */
@@ -209,12 +255,25 @@ class ModeSelectionConnectionUiTest {
       assertTrue(messageIn(ModeSelectionTestTags.DEMO_CARD).getUnclippedBoundsInRoot().bottom <= buttonTop)
     }
 
+  @Test
+  fun `when the window is too low then the last mode is reached by scrolling and works`() =
+    runDesktopComposeUiTest(width = 640, height = 400) {
+      val feature = start(ModeSelectionState(isResetFailed = true), wideLayout = false)
+
+      onNodeWithTag(ModeSelectionTestTags.DEMO_BUTTON).performScrollTo().performClick()
+
+      assertEquals(listOf<ModeSelectionAction>(ModeSelectionAction.Selection.SelectMode(AppMode.DEMO)), feature.actions)
+    }
+
   private val cards =
     mapOf(
       AppMode.ONLINE to ModeSelectionTestTags.ONLINE_CARD,
       AppMode.OFFLINE to ModeSelectionTestTags.OFFLINE_CARD,
       AppMode.DEMO to ModeSelectionTestTags.DEMO_CARD,
     )
+
+  private val buttons =
+    listOf(ModeSelectionTestTags.ONLINE_BUTTON, ModeSelectionTestTags.OFFLINE_BUTTON, ModeSelectionTestTags.DEMO_BUTTON)
 
   private fun ComposeUiTest.cardBounds() = cards.mapValues { (_, card) -> onNodeWithTag(card).getUnclippedBoundsInRoot() }
 
@@ -236,7 +295,7 @@ class ModeSelectionConnectionUiTest {
   }
 
   private fun inBothLayouts(test: suspend ComposeUiTest.(Boolean) -> Unit) =
-    listOf(true, false).forEach { wideLayout -> runWideUiTest { test(wideLayout) } }
+    listOf(true, false).forEach { wideLayout -> if (wideLayout) runWideUiTest { test(true) } else runCompactUiTest { test(false) } }
 
   private fun ComposeUiTest.start(
     state: ModeSelectionState,

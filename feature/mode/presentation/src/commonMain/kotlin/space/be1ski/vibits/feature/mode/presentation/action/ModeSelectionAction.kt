@@ -48,13 +48,17 @@ sealed interface ModeSelectionAction : Action {
     ) : Validation
   }
 
-  /** Connect step after a successful check, and its question about unsent changes. */
+  /** Connect step after a successful check, and its question about the data of another account. */
   sealed interface Connection : ModeSelectionAction {
     data object Connected : Connection
 
-    data object UnsentChangesFound : Connection
+    data class OtherDataFound(
+      val unsent: Int,
+    ) : Connection
 
-    data object Failed : Connection
+    data class Failed(
+      val error: CredentialValidationError,
+    ) : Connection
 
     data object ConfirmDiscard : Connection
 

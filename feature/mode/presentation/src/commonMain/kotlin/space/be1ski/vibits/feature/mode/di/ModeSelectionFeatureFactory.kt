@@ -22,8 +22,8 @@ fun createModeSelectionFeature(
       ModeSelectionEffectHandler(
         credentialsHandler =
           ModeSelectionCredentialsEffectHandler(
-            checkConnection = dependencies.checkConnection,
-            connectOnline = dependencies.connectOnline,
+            checkServer = dependencies.checkServer,
+            connectServer = dependencies.connectServer,
             loadStoredOrConfiguredCredentials = dependencies.loadStoredOrConfiguredCredentials,
           ),
         modeHandler =
@@ -31,5 +31,6 @@ fun createModeSelectionFeature(
             saveAppMode = dependencies.saveAppMode,
           ),
       ),
-    initialCommands = listOf(ModeSelectionEffect.Command.InitializeFromLocalConfig),
+    // The offer of a pair that a reset has left would cover what the screen says about that reset.
+    initialCommands = if (initialState.isResetFailed) emptyList() else listOf(ModeSelectionEffect.Command.InitializeFromLocalConfig),
   )

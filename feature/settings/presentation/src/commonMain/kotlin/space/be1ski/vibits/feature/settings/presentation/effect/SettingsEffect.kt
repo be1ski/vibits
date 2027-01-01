@@ -25,7 +25,7 @@ sealed interface SettingsEffect {
 
     data class Connect(
       val checked: CheckedCredentials,
-      val discardUnsent: Boolean,
+      val dropCopy: Boolean,
     ) : Credentials
 
     data class SwitchMode(
@@ -36,9 +36,9 @@ sealed interface SettingsEffect {
       val checkId: Int,
     ) : Mode
 
-    data object ResetApp : Mode
-
-    data object ResetAppWithMemos : Mode
+    data class ResetApp(
+      val everything: Boolean,
+    ) : Mode
 
     data class SaveLanguage(
       val language: AppLanguage,
@@ -62,6 +62,8 @@ sealed interface SettingsEffect {
     ) : Notification
 
     data object ResetCompleted : Notification
+
+    data object ResetIncomplete : Notification
 
     data class OnlineConnected(
       val credentials: Credentials,

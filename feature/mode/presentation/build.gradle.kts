@@ -14,9 +14,8 @@ kotlin {
       dependencies {
         implementation(projects.core.platform.testing)
         implementation(projects.feature.auth.domain.testing)
-        implementation(projects.feature.memos.domain)
+        implementation(projects.feature.journal.domain.testing)
         implementation(projects.feature.mode.domain.testing)
-        implementation(projects.feature.sync.domain.testing)
       }
     }
   }

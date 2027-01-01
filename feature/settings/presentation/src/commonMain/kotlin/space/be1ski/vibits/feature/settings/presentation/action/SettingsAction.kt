@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.settings.presentation.action
 
+import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.core.elm.Action
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -19,6 +20,10 @@ sealed interface SettingsAction : Action {
       val language: AppLanguage,
       val theme: AppTheme,
       val syncDebounceSeconds: Int,
+      /** What the server said last, null when it has said nothing. */
+      val meta: Meta?,
+      /** The stored pair leads to other data than this device holds. */
+      val isOtherData: Boolean,
     ) : Dialog
 
     data object Dismiss : Dialog
@@ -73,16 +78,20 @@ sealed interface SettingsAction : Action {
   }
 
   /**
-   * Connect step after a successful check, and its question about unsent changes.
+   * Connect step after a successful check, and its question about the data of another account.
    */
   sealed interface Connection : SettingsAction {
     data class Connected(
       val accountChanged: Boolean,
     ) : Connection
 
-    data object UnsentChangesFound : Connection
+    data class OtherDataFound(
+      val unsent: Int,
+    ) : Connection
 
-    data object Failed : Connection
+    data class Failed(
+      val error: CredentialValidationError,
+    ) : Connection
 
     data object ConfirmDiscard : Connection
 
@@ -100,14 +109,18 @@ sealed interface SettingsAction : Action {
       val hasUnsentChanges: Boolean,
     ) : Reset
 
-    data object ConfirmReset : Reset
-
-    data object ConfirmResetWithMemos : Reset
+    data class ConfirmReset(
+      val everything: Boolean,
+    ) : Reset
 
     data object CancelReset : Reset
 
     data object ResetCompleted : Reset
 
+    /** The mode is gone, but something else is still there. */
+    data object ResetIncomplete : Reset
+
+    /** Nothing was changed. */
     data object ResetFailed : Reset
   }
 

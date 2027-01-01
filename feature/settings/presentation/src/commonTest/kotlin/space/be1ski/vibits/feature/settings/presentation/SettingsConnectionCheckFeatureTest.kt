@@ -6,24 +6,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.core.elm.FeatureImpl
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
-import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
-import space.be1ski.vibits.feature.memos.domain.repository.ConnectionTester
+import space.be1ski.vibits.feature.journal.domain.Checked
+import space.be1ski.vibits.feature.journal.domain.Kept
+import space.be1ski.vibits.feature.journal.domain.ServerCheck
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoStorageManager
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
-import space.be1ski.vibits.feature.mode.domain.usecase.CheckConnectionUseCase
-import space.be1ski.vibits.feature.mode.domain.usecase.ConnectOnlineUseCase
-import space.be1ski.vibits.feature.mode.domain.usecase.LearnOnlineAccountUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.CheckServerUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.ConnectServerUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.ForgetConnectionUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
-import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppWithMemosUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.SwitchAppModeUseCase
 import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
@@ -54,12 +55,16 @@ class SettingsConnectionCheckFeatureTest {
   private val credentialsRepository = FakeCredentialsRepository()
   private val appModeRepository = FakeAppModeRepository(AppMode.DEMO)
   private val preferencesRepository = FakePreferencesRepository()
-  private val onlineAccountStore = FakeOnlineAccountStore()
-  private val offlineFirstMemoOperations = FakeOfflineFirstMemoOperations()
-  private val pendingChecks = mutableListOf<CompletableDeferred<Result<ServerUser?>>>()
+  private var kept = Kept(account = null, unsent = 0)
+  private val journal = FakeJournalRepository().apply { keptResult = { kept } }
+  private val pendingChecks = mutableListOf<CompletableDeferred<Checked>>()
   private val checkedBaseUrls = mutableListOf<String>()
   private val notifications = mutableListOf<SettingsEffect.Notification>()
-  private val alice = OnlineAccount("https://a.example", ServerUser("users/alice", createTime = null))
+  private val alice = accepted("alice")
+  private val bob = accepted("bob")
+
+  private fun accepted(account: String) =
+    Checked.Ready(Meta(api = 1, server = "1.0.0", storage = "ok", account = account, memos = "0.30.0"))
 
   @Test
   fun `when a check succeeds after Cancel then mode and saved connection stay as they were`() =
@@ -69,7 +74,7 @@ class SettingsConnectionCheckFeatureTest {
       feature.send(SettingsAction.Dialog.Dismiss)
       runCurrent()
 
-      pendingChecks.single().complete(Result.success(null))
+      pendingChecks.single().complete(alice)
       runCurrent()
 
       assertEquals(AppMode.DEMO, appModeRepository.storedMode)
@@ -87,7 +92,7 @@ class SettingsConnectionCheckFeatureTest {
       feature.send(SettingsAction.Dialog.Dismiss)
       runCurrent()
 
-      pendingChecks.single().complete(Result.failure(IllegalStateException("timeout")))
+      pendingChecks.single().complete(Checked.NoServer)
       runCurrent()
 
       assertNull(feature.state.value.validationError)
@@ -103,7 +108,7 @@ class SettingsConnectionCheckFeatureTest {
       feature.startCheck("https://new.example")
       runCurrent()
 
-      pendingChecks.first().complete(Result.success(null))
+      pendingChecks.first().complete(alice)
       runCurrent()
 
       assertEquals(listOf("https://old.example", "https://new.example"), checkedBaseUrls)
@@ -122,7 +127,7 @@ class SettingsConnectionCheckFeatureTest {
       feature.startCheck("https://new.example")
       runCurrent()
 
-      pendingChecks.first().complete(Result.failure(IllegalStateException("timeout")))
+      pendingChecks.first().complete(Checked.NoServer)
       runCurrent()
 
       assertTrue(feature.state.value.isValidating)
@@ -137,10 +142,10 @@ class SettingsConnectionCheckFeatureTest {
       feature.send(SettingsAction.Dialog.Dismiss)
       feature.startCheck("https://new.example")
       runCurrent()
-      pendingChecks.first().complete(Result.success(null))
+      pendingChecks.first().complete(alice)
       runCurrent()
 
-      pendingChecks.last().complete(Result.success(null))
+      pendingChecks.last().complete(alice)
       runCurrent()
 
       assertEquals(Credentials(baseUrl = "https://new.example", token = "token"), credentialsRepository.stored)
@@ -156,7 +161,7 @@ class SettingsConnectionCheckFeatureTest {
       feature.send(SettingsAction.Input.UpdateBaseUrl("https://unchecked.example"))
       runCurrent()
 
-      pendingChecks.single().complete(Result.success(null))
+      pendingChecks.single().complete(alice)
       runCurrent()
 
       assertEquals(0, credentialsRepository.saveCount)
@@ -175,11 +180,11 @@ class SettingsConnectionCheckFeatureTest {
       feature.send(SettingsAction.Input.SelectMode(AppMode.OFFLINE))
       runCurrent()
 
-      pendingChecks.single().complete(Result.success(null))
+      pendingChecks.single().complete(alice)
       runCurrent()
 
       assertEquals(0, credentialsRepository.saveCount)
-      assertEquals(0, offlineFirstMemoOperations.clearOnlineDataCalls)
+      assertEquals(emptyList(), journal.calls)
       assertEquals(0, appModeRepository.saveCalls)
       assertTrue(feature.state.value.isOpen)
       assertEquals(AppMode.OFFLINE, feature.state.value.appMode)
@@ -199,7 +204,7 @@ class SettingsConnectionCheckFeatureTest {
       assertEquals(firstValidationId + 1, feature.state.value.validationId)
       assertEquals(listOf("https://test.example", "https://test.example"), checkedBaseUrls)
 
-      pendingChecks.first().complete(Result.success(null))
+      pendingChecks.first().complete(alice)
       runCurrent()
 
       assertEquals(0, credentialsRepository.saveCount)
@@ -207,7 +212,7 @@ class SettingsConnectionCheckFeatureTest {
       assertTrue(feature.state.value.isOpen)
       assertTrue(feature.state.value.isValidating)
 
-      pendingChecks.last().complete(Result.success(null))
+      pendingChecks.last().complete(alice)
       runCurrent()
 
       assertEquals(Credentials(baseUrl = "https://test.example", token = "token"), credentialsRepository.stored)
@@ -223,13 +228,13 @@ class SettingsConnectionCheckFeatureTest {
       feature.startCheck("https://test.example")
       runCurrent()
 
-      pendingChecks.single().complete(Result.success(null))
+      pendingChecks.single().complete(alice)
       runCurrent()
 
       assertEquals(Credentials(baseUrl = "https://test.example", token = "token"), credentialsRepository.stored)
       assertEquals(AppMode.ONLINE, appModeRepository.storedMode)
       assertFalse(feature.state.value.isOpen)
-      val connected = SettingsEffect.Notification.OnlineConnected(Credentials("https://test.example", "token"), accountChanged = true)
+      val connected = SettingsEffect.Notification.OnlineConnected(Credentials("https://test.example", "token"), accountChanged = false)
       assertTrue(connected in notifications)
     }
 
@@ -240,10 +245,10 @@ class SettingsConnectionCheckFeatureTest {
       feature.startCheck("https://test.example")
       feature.send(SettingsAction.Reset.RequestReset)
       runCurrent()
-      feature.send(SettingsAction.Reset.ConfirmReset)
+      feature.send(SettingsAction.Reset.ConfirmReset(everything = false))
       runCurrent()
 
-      pendingChecks.single().complete(Result.success(null))
+      pendingChecks.single().complete(alice)
       runCurrent()
 
       assertEquals(Credentials(baseUrl = "", token = ""), credentialsRepository.stored)
@@ -258,7 +263,7 @@ class SettingsConnectionCheckFeatureTest {
       feature.send(SettingsAction.Input.SelectTheme(AppTheme.DARK))
       feature.send(SettingsAction.SaveAndLogs.Save)
       runCurrent()
-      pendingChecks.forEach { it.complete(Result.failure(IllegalStateException("timeout"))) }
+      pendingChecks.forEach { it.complete(Checked.NoServer) }
       runCurrent()
 
       assertEquals(AppTheme.DARK, preferencesRepository.stored.theme)
@@ -283,158 +288,321 @@ class SettingsConnectionCheckFeatureTest {
     }
 
   @Test
-  fun `when the user goes to another account after unsent changes and Demo then discarding them connects it`() =
+  fun `when the person goes to another account after Demo then dropping the copy connects it`() =
     runTest {
-      val feature = askAboutUnsentChangesOfAlice()
+      listOf(0, 2).forEach { unsent ->
+        val feature = askAboutTheCopyOfAlice(unsent)
 
-      feature.send(SettingsAction.Connection.ConfirmDiscard)
-      runCurrent()
+        feature.send(SettingsAction.Connection.ConfirmDiscard)
+        runCurrent()
 
-      assertEquals(Credentials("https://b.example", "token-b"), credentialsRepository.stored)
-      assertEquals(OnlineAccount("https://b.example", ServerUser("users/bob", createTime = null)), onlineAccountStore.stored)
-      assertEquals(AppMode.ONLINE, appModeRepository.storedMode)
-      assertEquals(emptyList(), offlineFirstMemoOperations.getCachedMemos())
-      assertEquals(1, offlineFirstMemoOperations.clearOnlineDataCalls)
-      assertFalse(feature.state.value.isOpen)
-      val connected = SettingsEffect.Notification.OnlineConnected(Credentials("https://b.example", "token-b"), accountChanged = true)
-      assertEquals(connected, notifications.last())
+        assertEquals(Credentials("https://b.example", "token-b"), credentialsRepository.stored)
+        assertEquals(listOf("dropCopy"), journal.calls)
+        assertEquals(AppMode.ONLINE, appModeRepository.storedMode)
+        assertFalse(feature.state.value.isOpen)
+        val connected = SettingsEffect.Notification.OnlineConnected(Credentials("https://b.example", "token-b"), accountChanged = true)
+        assertEquals(connected, notifications.last())
+      }
     }
 
   @Test
-  fun `when the user keeps the unsent changes then nothing is switched and Save asks again`() =
+  fun `when the person keeps the copy then nothing is switched and Save asks again`() =
     runTest {
-      val feature = askAboutUnsentChangesOfAlice()
+      val feature = askAboutTheCopyOfAlice(unsent = 2)
 
       feature.send(SettingsAction.Connection.CancelDiscard)
       runCurrent()
 
-      assertAliceAndHerChangesAreKept()
+      assertAliceIsKept()
       assertTrue(feature.state.value.isOpen)
-      assertFalse(feature.state.value.showDiscardQuestion)
+      assertNull(feature.state.value.unsentToDrop)
 
-      feature.send(SettingsAction.SaveAndLogs.Save)
-      runCurrent()
-      pendingChecks.last().complete(Result.success(ServerUser("users/bob", createTime = null)))
-      runCurrent()
+      saveAndAnswer(feature, bob)
 
-      assertTrue(feature.state.value.showDiscardQuestion)
-      assertAliceAndHerChangesAreKept()
+      assertEquals(2, feature.state.value.unsentToDrop)
+      assertAliceIsKept()
     }
 
   @Test
-  fun `when the same user takes a new token then the unsent changes stay without a question`() =
+  fun `when the same account gets a new key then the unsent changes stay without a question`() =
     runTest {
-      signInAsAliceWithUnsentChanges()
+      signInAsAlice(unsent = 2)
       val feature = launchFeature()
       feature.open(AppMode.ONLINE)
       feature.send(SettingsAction.Input.UpdateToken("new-token-a"))
-      feature.send(SettingsAction.SaveAndLogs.Save)
-      runCurrent()
 
-      pendingChecks.single().complete(Result.success(ServerUser("users/alice", createTime = null)))
-      runCurrent()
+      saveAndAnswer(feature, alice)
 
       assertEquals(Credentials("https://a.example", "new-token-a"), credentialsRepository.stored)
-      assertEquals(listOf("unsent"), offlineFirstMemoOperations.getCachedMemos().map { it.content })
-      assertEquals(0, offlineFirstMemoOperations.clearOnlineDataCalls)
+      assertEquals(listOf("endPass"), journal.calls)
       assertFalse(feature.state.value.isOpen)
       val connected = SettingsEffect.Notification.OnlineConnected(Credentials("https://a.example", "new-token-a"), accountChanged = false)
       assertEquals(connected, notifications.last())
     }
 
   @Test
-  fun `when the connect step fails then the form shows it and nothing is stored or announced`() =
+  fun `when the unchanged pair leads to other data then Save asks about the copy until it is dropped`() =
     runTest {
-      offlineFirstMemoOperations.clearOnlineDataFailure = IllegalStateException("database locked")
+      listOf(0, 2).forEach { unsent ->
+        signInAsAlice(unsent)
+        val feature = launchFeature()
+        feature.open(AppMode.ONLINE, isOtherData = true)
+
+        saveAndAnswer(feature, bob)
+        assertEquals(unsent, feature.state.value.unsentToDrop)
+        feature.send(SettingsAction.Connection.CancelDiscard)
+        runCurrent()
+        assertTrue(feature.state.value.isOpen)
+        assertEquals(emptyList(), journal.calls)
+
+        saveAndAnswer(feature, bob)
+        journal.isWritten = false
+        feature.send(SettingsAction.Connection.ConfirmDiscard)
+        runCurrent()
+        assertEquals(CredentialValidationError.SaveFailed, feature.state.value.validationError)
+        assertTrue(feature.state.value.isOpen)
+
+        journal.isWritten = true
+        saveAndAnswer(feature, bob)
+        assertEquals(unsent, feature.state.value.unsentToDrop)
+        feature.send(SettingsAction.Connection.ConfirmDiscard)
+        runCurrent()
+
+        assertFalse(feature.state.value.isOpen)
+        assertEquals(listOf("dropCopy", "dropCopy"), journal.calls)
+      }
+    }
+
+  @Test
+  fun `when the connect step failed behind the new pair then the old one is not taken for the stored one`() =
+    runTest {
+      signInAsAlice(unsent = 0)
+      val feature = launchFeature()
+      feature.open(AppMode.ONLINE)
+      feature.type(Credentials("https://b.example", "token-b"))
+      journal.isWritten = false
+      saveAndAnswer(feature, bob)
+      feature.send(SettingsAction.Connection.ConfirmDiscard)
+      runCurrent()
+      assertEquals(Credentials("https://b.example", "token-b"), credentialsRepository.stored)
+
+      feature.type(Credentials("https://a.example", "token-a"))
+      saveAndAnswer(feature, alice)
+
+      assertEquals(Credentials("https://a.example", "token-a"), credentialsRepository.stored)
+      assertFalse(feature.state.value.isOpen)
+    }
+
+  @Test
+  fun `when the copy was not dropped then settings opened again still ask about it until the connection succeeds`() =
+    runTest {
+      signInAsAlice(unsent = 3)
+      val feature = launchFeature()
+      feature.open(AppMode.ONLINE)
+      feature.type(Credentials("https://b.example", "token-b"))
+      journal.isWritten = false
+      saveAndAnswer(feature, bob)
+      feature.send(SettingsAction.Connection.ConfirmDiscard)
+      runCurrent()
+      assertEquals(CredentialValidationError.SaveFailed, feature.state.value.validationError)
+
+      feature.send(SettingsAction.Dialog.Dismiss)
+      feature.open(AppMode.ONLINE, pair = Credentials("https://b.example", "token-b"))
+      saveAndAnswer(feature, bob)
+      assertEquals(3, feature.state.value.unsentToDrop)
+
+      journal.isWritten = true
+      feature.send(SettingsAction.Connection.ConfirmDiscard)
+      runCurrent()
+      assertFalse(feature.state.value.isOpen)
+
+      feature.open(AppMode.ONLINE, pair = Credentials("https://b.example", "token-b"))
+      feature.send(SettingsAction.SaveAndLogs.Save)
+      runCurrent()
+      assertEquals(2, checkedBaseUrls.size)
+      assertFalse(feature.state.value.isOpen)
+    }
+
+  @Test
+  fun `when the copy was not dropped and the old pair was not stored after that then settings opened again still ask`() =
+    runTest {
+      signInAsAlice(unsent = 3)
+      val feature = launchFeature()
+      feature.open(AppMode.ONLINE)
+      feature.type(Credentials("https://b.example", "token-b"))
+      journal.isWritten = false
+      saveAndAnswer(feature, bob)
+      feature.send(SettingsAction.Connection.ConfirmDiscard)
+      runCurrent()
+      credentialsRepository.saveFailure = IllegalStateException("disk full")
+      feature.type(Credentials("https://a.example", "token-a"))
+      saveAndAnswer(feature, alice)
+      assertEquals(CredentialValidationError.SaveFailed, feature.state.value.validationError)
+      assertEquals(Credentials("https://b.example", "token-b"), credentialsRepository.stored)
+
+      credentialsRepository.saveFailure = null
+      feature.send(SettingsAction.Dialog.Dismiss)
+      feature.open(AppMode.ONLINE, pair = credentialsRepository.stored)
+      saveAndAnswer(feature, bob)
+
+      assertEquals(3, feature.state.value.unsentToDrop)
+    }
+
+  @Test
+  fun `when a new key was not stored then settings opened again with the old one save a theme without the server`() =
+    runTest {
+      signInAsAlice(unsent = 0)
+      val feature = launchFeature()
+      feature.open(AppMode.ONLINE)
+      feature.type(Credentials("https://a.example", "token-new"))
+      credentialsRepository.saveFailure = IllegalStateException("disk full")
+      saveAndAnswer(feature, alice)
+      assertEquals(CredentialValidationError.SaveFailed, feature.state.value.validationError)
+
+      feature.send(SettingsAction.Dialog.Dismiss)
+      feature.open(AppMode.ONLINE)
+      feature.send(SettingsAction.Input.SelectTheme(AppTheme.DARK))
+      feature.send(SettingsAction.SaveAndLogs.Save)
+      runCurrent()
+
+      assertEquals(1, checkedBaseUrls.size)
+      assertEquals(AppTheme.DARK, preferencesRepository.stored.theme)
+      assertFalse(feature.state.value.isOpen)
+    }
+
+  @Test
+  fun `when the server does not take the pair then the form says why and nothing is stored`() =
+    runTest {
+      mapOf(
+        Checked.NoServer to CredentialValidationError.NoServer,
+        Checked.UnknownKey to CredentialValidationError.UnknownKey,
+        Checked.StorageDown("busy") to CredentialValidationError.StorageDown("busy"),
+        Checked.HttpsRequired to CredentialValidationError.HttpsRequired,
+      ).forEach { (answer, error) ->
+        val feature = launchFeature()
+        feature.startCheck("https://test.example")
+        runCurrent()
+
+        pendingChecks.last().complete(answer)
+        runCurrent()
+
+        assertEquals(error, feature.state.value.validationError)
+        assertTrue(feature.state.value.isOpen)
+        assertNothingIsStored()
+      }
+    }
+
+  @Test
+  fun `when the queue does not read then the form says so and nothing is stored`() =
+    runTest {
+      journal.keptResult = { error("The queue does not read") }
+      val feature = launchFeature()
+      feature.startCheck("https://test.example")
+      runCurrent()
+
+      pendingChecks.single().complete(alice)
+      runCurrent()
+
+      assertEquals(CredentialValidationError.Unreadable, feature.state.value.validationError)
+      assertTrue(feature.state.value.isOpen)
+      assertNothingIsStored()
+    }
+
+  @Test
+  fun `when the queue does not read for a new pair then the old one is still the stored one and a theme is saved with it`() =
+    runTest {
+      signInAsAlice(unsent = 0)
+      journal.keptResult = { error("The queue does not read") }
+      val feature = launchFeature()
+      feature.open(AppMode.ONLINE)
+      feature.type(Credentials("https://b.example", "token-b"))
+      saveAndAnswer(feature, bob)
+      assertEquals(CredentialValidationError.Unreadable, feature.state.value.validationError)
+
+      feature.type(Credentials("https://a.example", "token-a"))
+      feature.send(SettingsAction.Input.SelectTheme(AppTheme.DARK))
+      feature.send(SettingsAction.SaveAndLogs.Save)
+      runCurrent()
+
+      assertEquals(listOf("https://b.example"), checkedBaseUrls)
+      assertEquals(AppTheme.DARK, preferencesRepository.stored.theme)
+      assertFalse(feature.state.value.isOpen)
+    }
+
+  @Test
+  fun `when a reset is asked for then the queue is counted in every mode and the warning goes only when nothing waits for sure`() =
+    runTest {
+      val counts = mapOf<() -> Int, Boolean>({ 0 } to false, { 2 } to true, { error("The queue does not read") } to true)
+      listOf(AppMode.ONLINE, AppMode.OFFLINE, AppMode.DEMO).forEach { mode ->
+        counts.forEach { (count, isWarned) ->
+          var counted = 0
+          journal.keptResult = {
+            counted++
+            Kept(account = "alice", unsent = count())
+          }
+          val feature = launchFeature()
+          feature.open(mode)
+          feature.send(SettingsAction.Reset.RequestReset)
+          runCurrent()
+
+          assertEquals(1, counted, mode.name)
+          assertEquals(isWarned, feature.state.value.hasUnsentChanges, mode.name)
+          assertTrue(feature.state.value.showResetConfirmation)
+        }
+      }
+    }
+
+  @Test
+  fun `when the mode cannot be stored then the form shows it and nothing is announced and Save connects later`() =
+    runTest {
+      appModeRepository.saveFailure = IllegalStateException("disk full")
       val feature = launchFeature()
       feature.startCheck("https://test.example")
       feature.send(SettingsAction.Input.SelectTheme(AppTheme.DARK))
       feature.send(SettingsAction.Input.SelectLanguage(AppLanguage.FRENCH))
       runCurrent()
 
-      pendingChecks.single().complete(Result.success(null))
+      pendingChecks.single().complete(alice)
       runCurrent()
 
       assertTrue(feature.state.value.isOpen)
       assertFalse(feature.state.value.isConnecting)
-      assertEquals(CredentialValidationError.SAVE_FAILED, feature.state.value.validationError)
+      assertEquals(CredentialValidationError.SaveFailed, feature.state.value.validationError)
       assertEquals(emptyList(), notifications)
       assertEquals(0, preferencesRepository.saveCalls)
-      assertEquals(Credentials(baseUrl = "", token = ""), credentialsRepository.stored)
       assertEquals(AppMode.DEMO, appModeRepository.storedMode)
-    }
 
-  @Test
-  fun `when the account of the stored pair cannot be stored then the form shows an error and a new Save asks no question`() =
-    runTest {
-      signInAsAliceWithUnsentChanges()
-      onlineAccountStore.clear()
-      onlineAccountStore.saveFailure = IllegalStateException("disk full")
-      val feature = launchFeature()
-      feature.open(AppMode.ONLINE)
-      feature.send(SettingsAction.Input.UpdateToken("new-token-a"))
+      appModeRepository.saveFailure = null
+      saveAndAnswer(feature, alice)
 
-      saveAndNameAliceForBothTokens(feature)
-
-      assertEquals(CredentialValidationError.CONNECTION_FAILED, feature.state.value.validationError)
-      assertFalse(feature.state.value.isValidating || feature.state.value.showDiscardQuestion)
-      assertEquals(Credentials("https://a.example", "token-a"), credentialsRepository.stored)
-      assertNull(onlineAccountStore.stored)
-      assertEquals(listOf("unsent"), offlineFirstMemoOperations.getCachedMemos().map { it.content })
-
-      onlineAccountStore.saveFailure = null
-      saveAndNameAliceForBothTokens(feature)
-
-      assertFalse(feature.state.value.isOpen || feature.state.value.showDiscardQuestion)
-      assertEquals(Credentials("https://a.example", "new-token-a"), credentialsRepository.stored)
-      assertEquals(alice, onlineAccountStore.stored)
-      assertEquals(listOf("unsent"), offlineFirstMemoOperations.getCachedMemos().map { it.content })
-      assertEquals(0, offlineFirstMemoOperations.clearOnlineDataCalls)
-    }
-
-  @Test
-  fun `when the stored pair cannot be read then the form shows an error and Save tries again`() =
-    runTest {
-      val feature = launchFeature()
-      credentialsRepository.loadFailure = IllegalStateException("keychain locked")
-      feature.startCheck("https://test.example")
-      runCurrent()
-      pendingChecks.single().complete(Result.success(null))
-      runCurrent()
-
-      assertEquals(CredentialValidationError.CONNECTION_FAILED, feature.state.value.validationError)
-      assertFalse(feature.state.value.isValidating)
-
-      credentialsRepository.loadFailure = null
-      feature.send(SettingsAction.SaveAndLogs.Save)
-      runCurrent()
-      pendingChecks.last().complete(Result.success(null))
-      runCurrent()
-
+      assertEquals(AppMode.ONLINE, appModeRepository.storedMode)
       assertFalse(feature.state.value.isOpen)
-      assertEquals(Credentials("https://test.example", "token"), credentialsRepository.stored)
     }
 
-  /** The new token is asked about first, then the stored one. */
-  private fun TestScope.saveAndNameAliceForBothTokens(feature: SettingsFeature) {
+  private fun TestScope.saveAndAnswer(
+    feature: SettingsFeature,
+    answer: Checked,
+  ) {
     feature.send(SettingsAction.SaveAndLogs.Save)
     runCurrent()
-    repeat(2) {
-      pendingChecks.last().complete(Result.success(alice.user))
-      runCurrent()
-    }
+    pendingChecks.last().complete(answer)
+    runCurrent()
   }
 
-  private suspend fun signInAsAliceWithUnsentChanges() {
+  private fun SettingsFeature.type(pair: Credentials) {
+    send(SettingsAction.Input.UpdateBaseUrl(pair.baseUrl))
+    send(SettingsAction.Input.UpdateToken(pair.token))
+  }
+
+  private fun signInAsAlice(unsent: Int) {
     credentialsRepository.save(Credentials("https://a.example", "token-a"))
-    onlineAccountStore.save(alice)
     appModeRepository.saveMode(AppMode.ONLINE)
-    offlineFirstMemoOperations.createMemoLocally("unsent")
-    offlineFirstMemoOperations.hasUnsentChangesResult = Result.success(true)
+    kept = Kept(account = "alice", unsent = unsent)
+    journal.calls.clear()
   }
 
-  private suspend fun TestScope.askAboutUnsentChangesOfAlice(): SettingsFeature {
-    signInAsAliceWithUnsentChanges()
+  private fun TestScope.askAboutTheCopyOfAlice(unsent: Int): SettingsFeature {
+    signInAsAlice(unsent)
     val feature = launchFeature()
     feature.open(AppMode.ONLINE)
     feature.send(SettingsAction.Input.SelectMode(AppMode.DEMO))
@@ -442,40 +610,46 @@ class SettingsConnectionCheckFeatureTest {
     runCurrent()
     feature.open(AppMode.DEMO)
     feature.send(SettingsAction.Input.SelectMode(AppMode.ONLINE))
-    feature.send(SettingsAction.Input.UpdateBaseUrl("https://b.example"))
-    feature.send(SettingsAction.Input.UpdateToken("token-b"))
-    feature.send(SettingsAction.SaveAndLogs.Save)
-    runCurrent()
+    feature.type(Credentials("https://b.example", "token-b"))
     notifications.clear()
 
-    pendingChecks.single().complete(Result.success(ServerUser("users/bob", createTime = null)))
-    runCurrent()
+    saveAndAnswer(feature, bob)
 
-    assertTrue(feature.state.value.showDiscardQuestion)
-    assertAliceAndHerChangesAreKept()
+    assertEquals(unsent, feature.state.value.unsentToDrop)
+    assertAliceIsKept()
     return feature
   }
 
-  private suspend fun assertAliceAndHerChangesAreKept() {
+  private fun assertAliceIsKept() {
     assertEquals(Credentials("https://a.example", "token-a"), credentialsRepository.stored)
-    assertEquals(alice, onlineAccountStore.stored)
     assertEquals(AppMode.DEMO, appModeRepository.storedMode)
-    assertEquals(listOf("unsent"), offlineFirstMemoOperations.getCachedMemos().map { it.content })
-    assertEquals(0, offlineFirstMemoOperations.clearOnlineDataCalls)
+    assertEquals(emptyList(), journal.calls)
     assertEquals(emptyList(), notifications)
   }
 
-  private fun SettingsFeature.open(appMode: AppMode) =
-    send(
-      SettingsAction.Dialog.Open(
-        baseUrl = "https://a.example",
-        token = "token-a",
-        appMode = appMode,
-        language = AppLanguage.SYSTEM,
-        theme = AppTheme.SYSTEM,
-        syncDebounceSeconds = 30,
-      ),
-    )
+  private fun assertNothingIsStored() {
+    assertEquals(0, credentialsRepository.saveCount)
+    assertEquals(0, appModeRepository.saveCalls)
+    assertEquals(emptyList(), journal.calls)
+    assertEquals(emptyList(), notifications)
+  }
+
+  private fun SettingsFeature.open(
+    appMode: AppMode,
+    isOtherData: Boolean = false,
+    pair: Credentials = Credentials("https://a.example", "token-a"),
+  ) = send(
+    SettingsAction.Dialog.Open(
+      baseUrl = pair.baseUrl,
+      token = pair.token,
+      appMode = appMode,
+      language = AppLanguage.SYSTEM,
+      theme = AppTheme.SYSTEM,
+      syncDebounceSeconds = 30,
+      meta = null,
+      isOtherData = isOtherData,
+    ),
+  )
 
   private fun TestScope.launchFeature(): SettingsFeature {
     val feature =
@@ -499,6 +673,8 @@ class SettingsConnectionCheckFeatureTest {
         language = AppLanguage.SYSTEM,
         theme = AppTheme.SYSTEM,
         syncDebounceSeconds = 30,
+        meta = null,
+        isOtherData = false,
       ),
     )
     send(SettingsAction.Input.SelectMode(AppMode.ONLINE))
@@ -518,42 +694,36 @@ class SettingsConnectionCheckFeatureTest {
         language = AppLanguage.SYSTEM,
         theme = AppTheme.SYSTEM,
         syncDebounceSeconds = 30,
+        meta = null,
+        isOtherData = false,
       ),
     )
   }
 
   private fun effectHandler(): SettingsEffectHandler {
-    val connectionTester =
-      ConnectionTester { baseUrl, _ ->
-        checkedBaseUrls += baseUrl
-        CompletableDeferred<Result<ServerUser?>>().also { pendingChecks += it }.await()
+    val serverCheck =
+      ServerCheck { address, _ ->
+        checkedBaseUrls += address
+        CompletableDeferred<Checked>().also { pendingChecks += it }.await()
       }
-    val resetApp =
-      ResetAppUseCase(
-        appModeRepository,
-        credentialsRepository,
-        preferencesRepository,
-        FakeOnboardingStore(),
-        offlineFirstMemoOperations,
-        onlineAccountStore,
-      )
     return SettingsEffectHandler(
       credentialsHandler =
         SettingsCredentialsEffectHandler(
-          checkConnection =
-            CheckConnectionUseCase(
-              connectionTester,
-              credentialsRepository,
-              LearnOnlineAccountUseCase(connectionTester, credentialsRepository, onlineAccountStore),
-            ),
-          connectOnline = ConnectOnlineUseCase(credentialsRepository, onlineAccountStore, appModeRepository, offlineFirstMemoOperations),
+          checkServer = CheckServerUseCase(serverCheck),
+          connectServer = ConnectServerUseCase(journal, credentialsRepository, appModeRepository),
         ),
       modeHandler =
         SettingsModeEffectHandler(
           switchAppMode = SwitchAppModeUseCase(appModeRepository),
-          resetApp = resetApp,
-          resetAppWithMemos = ResetAppWithMemosUseCase(resetApp, FakeMemoStorageManager()),
-          offlineFirstMemoOperations = offlineFirstMemoOperations,
+          resetApp =
+            ResetAppUseCase(
+              appModeRepository = appModeRepository,
+              memoStorageManager = FakeMemoStorageManager(),
+              forgetConnection = ForgetConnectionUseCase(FakeOfflineFirstMemoOperations(), credentialsRepository, FakeOnlineAccountStore()),
+              preferencesRepository = preferencesRepository,
+              onboardingStore = FakeOnboardingStore(),
+            ),
+          countUnsent = { journal.kept().unsent },
         ),
       preferencesHandler =
         SettingsPreferencesEffectHandler(

@@ -15,29 +15,33 @@ internal val connectionReducer: Reducer<SettingsAction.Connection, SettingsState
     val checked = state.checked ?: return@reducer
     when (action) {
       is SettingsAction.Connection.Connected -> {
-        state { state.withoutConnection().copy(isOpen = false, appMode = AppMode.ONLINE) }
+        state { state.withoutConnection().copy(isOpen = false, appMode = AppMode.ONLINE, unfinishedCredentials = emptySet()) }
         savePreferences(state)
         notify(SettingsEffect.Notification.OnlineConnected(checked.credentials, action.accountChanged))
       }
 
-      is SettingsAction.Connection.UnsentChangesFound -> {
+      is SettingsAction.Connection.OtherDataFound -> {
         // Text typed during the connect step was not checked: the question would be about a pair that is not on the screen.
         val isCheckedPairOnScreen = Credentials(state.editBaseUrl, state.editToken).trimmed() == checked.credentials
         if (isCheckedPairOnScreen) {
-          state { state.copy(isConnecting = false, showDiscardQuestion = true, showLogsDialog = false) }
+          state { state.copy(isConnecting = false, unsentToDrop = action.unsent, showLogsDialog = false) }
         } else {
           state { state.withoutConnection() }
         }
       }
 
       is SettingsAction.Connection.Failed -> {
-        state { state.withoutConnection().copy(validationError = CredentialValidationError.SAVE_FAILED) }
+        val failed = state.withoutConnection().copy(validationError = action.error)
+        // The queue is read before the first write.
+        val isNothingWritten = action.error == CredentialValidationError.Unreadable
+        val unfinished = state.unfinishedCredentials + checked.credentials
+        state { if (isNothingWritten) failed else failed.copy(openedCredentials = noPair, unfinishedCredentials = unfinished) }
       }
 
       is SettingsAction.Connection.ConfirmDiscard -> {
-        if (state.showDiscardQuestion && !state.isConnecting) {
+        if (state.unsentToDrop != null && !state.isConnecting) {
           state { state.copy(isConnecting = true) }
-          command(SettingsEffect.Command.Connect(checked, discardUnsent = true))
+          command(SettingsEffect.Command.Connect(checked, dropCopy = true))
         }
       }
 
@@ -49,5 +53,7 @@ internal val connectionReducer: Reducer<SettingsAction.Connection, SettingsState
     }
   }
 
+private val noPair = Credentials(baseUrl = "", token = "")
+
 /** The question goes together with the pair it is about: a late answer finds nothing to connect. */
-internal fun SettingsState.withoutConnection(): SettingsState = copy(checked = null, isConnecting = false, showDiscardQuestion = false)
+internal fun SettingsState.withoutConnection(): SettingsState = copy(checked = null, isConnecting = false, unsentToDrop = null)

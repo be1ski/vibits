@@ -2,11 +2,7 @@ package space.be1ski.vibits.feature.homescreen.di
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +24,7 @@ import space.be1ski.vibits.feature.homescreen.domain.usecase.LoadAppDetailsUseCa
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.view.AppContent
 import space.be1ski.vibits.feature.homescreen.presentation.view.AppContentCallbacks
+import space.be1ski.vibits.feature.homescreen.presentation.view.AppRootState
 import space.be1ski.vibits.feature.homescreen.presentation.view.FeaturesState
 import space.be1ski.vibits.feature.homescreen.presentation.view.SyncAppMode
 import space.be1ski.vibits.feature.homescreen.presentation.view.rememberFeaturesState
@@ -48,10 +45,10 @@ import space.be1ski.vibits.feature.mode.di.ModeSelectionDependencies
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
 import space.be1ski.vibits.feature.mode.domain.usecase.CheckConnectionUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ConnectOnlineUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.ForgetConnectionUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.LearnOnlineAccountUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.LoadAppModeUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
-import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppWithMemosUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.SaveAppModeUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.SwitchAppModeUseCase
 import space.be1ski.vibits.feature.onboarding.data.HabitPresetsDataSourceImpl
@@ -94,6 +91,7 @@ internal class AppFakes(
   val repository = FakeMemosRepository()
   val engine = FakeSyncEngine()
   val offlineFirst = FakeOfflineFirstMemoOperations()
+  val memoStorage = FakeMemoStorageManager()
   val syncStatus = MutableStateFlow(SyncStatus())
   val clock = FakeClock()
 
@@ -116,6 +114,9 @@ internal class AppFakes(
 
   /** The switch to another account waits for it when the stores are written already. */
   var connectedGate = CompletableDeferred(Unit)
+
+  /** A reset waits for it when the mode is gone already. */
+  var resetGate = CompletableDeferred(Unit)
 
   /** The reads of the stored memos and the syncs in their order, without the reads of the onboarding check. */
   val calls = mutableListOf<String>()
@@ -160,6 +161,11 @@ internal class AppFakes(
     object : OfflineFirstMemoOperations by offlineFirst {
       override suspend fun clearOnlineDataIfSent(afterwards: () -> Unit): Boolean =
         offlineFirst.clearOnlineDataIfSent(afterwards).also { connectedGate.await() }
+
+      override suspend fun clearOnlineData(afterwards: () -> Unit) {
+        resetGate.await()
+        offlineFirst.clearOnlineData(afterwards)
+      }
     }
   val recordingEngine =
     object : SyncEngine by engine {
@@ -200,8 +206,8 @@ internal class TestFeaturesGraph(
 
   val modeSelectionDependencies =
     ModeSelectionDependencies(
-      checkConnection = checkConnection,
-      connectOnline = connectOnline,
+      checkServer = checkConnection,
+      connectServer = connectOnline,
       loadStoredOrConfiguredCredentials =
         LoadStoredOrConfiguredCredentialsUseCase(LoadCredentialsUseCase(fakes.credentials), localConfigProvider = { null }),
       saveAppMode = SaveAppModeUseCase(fakes.modes),
@@ -262,49 +268,58 @@ internal class TestFeaturesGraph(
       clock = fakes.clock,
     )
 
-  private fun settingsDependencies(): SettingsDependencies {
-    val offlineFirst = fakes.gatedOfflineFirst
-    val resetApp =
-      ResetAppUseCase(fakes.modes, fakes.credentials, fakes.preferences, fakes.onboardingStore, offlineFirst, fakes.accounts)
-    return SettingsDependencies(
-      checkConnection = checkConnection,
-      connectOnline = connectOnline,
+  private fun settingsDependencies() =
+    SettingsDependencies(
+      checkServer = checkConnection,
+      connectServer = connectOnline,
       switchAppMode = SwitchAppModeUseCase(fakes.modes),
-      resetApp = resetApp,
-      resetAppWithMemos = ResetAppWithMemosUseCase(resetApp, FakeMemoStorageManager()),
-      offlineFirstMemoOperations = offlineFirst,
+      resetApp =
+        ResetAppUseCase(
+          appModeRepository = fakes.modes,
+          memoStorageManager = fakes.memoStorage,
+          forgetConnection = ForgetConnectionUseCase(fakes.gatedOfflineFirst, fakes.credentials, fakes.accounts),
+          preferencesRepository = fakes.preferences,
+          onboardingStore = fakes.onboardingStore,
+        ),
+      countUnsent = { if (fakes.gatedOfflineFirst.hasUnsentChanges()) 1 else 0 },
       saveLanguage = SaveLanguageUseCase(fakes.preferences, LocaleProvider()),
       saveTheme = SaveThemeUseCase(fakes.preferences),
       saveSyncDebounce = SaveSyncDebounceUseCase(fakes.preferences),
       exportService = testConfig().exportService,
     )
-  }
 }
 
-/** `AppRoot` over [graph], without the theme and the language. */
+/** `AppRoot` over [graph], which shows neither the theme nor the language. */
 @Composable
 internal fun TestAppRoot(graph: TestFeaturesGraph) {
-  var featuresVersion by remember { mutableIntStateOf(0) }
-  var appMode by remember { mutableStateOf(graph.fakes.modes.storedMode) }
-  val onboarding = rememberOnboardingVisibility(appMode) { graph.shouldShowOnboarding() }
+  val rootState =
+    remember {
+      AppRootState(
+        initialMode = graph.fakes.modes.storedMode,
+        initialTheme = graph.fakes.preferences.stored.theme,
+        initialLanguage = graph.fakes.preferences.stored.language,
+        currentVersion = "",
+      )
+    }
+  val onboarding = rememberOnboardingVisibility(rootState.appMode) { graph.shouldShowOnboarding() }
   val config = remember { testConfig() }
   val featuresState =
     rememberFeaturesState(
       modeSelectionDependencies = graph.modeSelectionDependencies,
       onboardingDependencies = graph.onboardingDependencies,
       featuresHolder = { graph.holder },
-      featuresVersion = featuresVersion,
+      featuresVersion = rootState.featuresVersion,
       onModeSelected = {
-        featuresVersion++
-        appMode = it
+        rootState.featuresVersion++
+        rootState.appMode = it
       },
       onOnboardingCompleted = onboarding::end,
     )
   SideEffect { graph.shown = featuresState }
 
-  SyncAppMode(featuresState, appMode) { appMode = it }
+  SyncAppMode(featuresState, rootState.appMode) { rootState.appMode = it }
   AppContent(
-    appMode = appMode,
+    appMode = rootState.appMode,
     showOnboarding = onboarding.isShown,
     justFinishedOnboarding = false,
     featuresState = featuresState,
@@ -312,11 +327,10 @@ internal fun TestAppRoot(graph: TestFeaturesGraph) {
     callbacks =
       AppContentCallbacks(
         onHomeScreenShown = {},
-        onResetApp = {
+        onResetApp = { isComplete ->
           graph.resetAppCalls++
           graph.reset()
-          featuresVersion++
-          appMode = AppMode.NOT_SELECTED
+          rootState.leaveAfterReset(graph.holder, graph.fakes.preferences.stored, isComplete)
         },
         onThemeChanged = {},
         onLanguageChanged = {},

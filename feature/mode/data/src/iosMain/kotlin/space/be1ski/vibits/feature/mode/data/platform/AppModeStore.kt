@@ -23,4 +23,9 @@ private class IosAppModeStore : AppModeStore {
       defaults.setObject(mode.mode.name, forKey = keyMode)
     }
   }
+
+  override fun saveOnDisk(mode: LocalAppMode) {
+    save(mode)
+    check(defaults.synchronize()) { "The disk did not take the mode" }
+  }
 }

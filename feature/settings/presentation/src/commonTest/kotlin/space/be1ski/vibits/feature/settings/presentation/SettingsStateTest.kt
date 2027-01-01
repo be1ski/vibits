@@ -28,7 +28,7 @@ class SettingsStateTest {
   fun `when a reset or a connect step runs then settings are busy`() {
     assertTrue(SettingsState(isResetting = true).isBusy)
     assertTrue(SettingsState(isConnecting = true).isBusy)
-    assertFalse(SettingsState(isValidating = true, showDiscardQuestion = true).isBusy)
+    assertFalse(SettingsState(isValidating = true, unsentToDrop = 3).isBusy)
   }
 
   @Test

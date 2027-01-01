@@ -600,7 +600,7 @@ class SavedDraftsUiTest {
   private fun AppFeatures.confirmReset() {
     openSettings()
     settings.send(SettingsAction.Reset.RequestReset)
-    settings.send(SettingsAction.Reset.ConfirmReset)
+    settings.send(SettingsAction.Reset.ConfirmReset(everything = false))
   }
 
   /** In the place of the features of [draftsTest]: Offline. */

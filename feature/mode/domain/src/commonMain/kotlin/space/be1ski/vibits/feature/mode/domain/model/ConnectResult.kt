@@ -5,8 +5,13 @@ sealed interface ConnectResult {
     val accountChanged: Boolean,
   ) : ConnectResult
 
-  /** The unsent changes belong to another account. Nothing was changed, the user has to be asked. */
-  data object UnsentChanges : ConnectResult
+  /** This device holds the data of another account, [unsent] changes of it too. Nothing was changed, the person has to be asked. */
+  data class OtherData(
+    val unsent: Int,
+  ) : ConnectResult
+
+  /** The unsent changes of this device cannot be read, and nothing was changed. */
+  data object Unreadable : ConnectResult
 
   data object Failed : ConnectResult
 }
