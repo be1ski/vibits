@@ -9,12 +9,10 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.plus
 import space.be1ski.vibits.core.platform.di.AppScope
 import space.be1ski.vibits.core.platform.mode.AppMode
-import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.repository.OnlineAccountStore
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
+import space.be1ski.vibits.feature.feed.presentation.state.saveDrafts
 import space.be1ski.vibits.feature.homescreen.domain.usecase.LoadAppDetailsUseCase
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
-import space.be1ski.vibits.feature.memos.presentation.state.saveDrafts
 import space.be1ski.vibits.feature.mode.domain.usecase.LoadAppModeUseCase
 
 /** The features of the app. They live until [release] or a reset of the graph, not as long as a screen. */
@@ -26,7 +24,6 @@ class AppFeaturesHolder(
   private val loadAppDetails: LoadAppDetailsUseCase,
   private val loadAppMode: LoadAppModeUseCase,
   private val loadCredentials: LoadCredentialsUseCase,
-  private val onlineAccountStore: OnlineAccountStore,
 ) {
   // A child of the app scope: a reset cancels that one, and release() must stop nothing else in it
   private val featuresScope = appScope + SupervisorJob(appScope.coroutineContext.job)
@@ -53,12 +50,11 @@ class AppFeaturesHolder(
   fun isBehindStores(): Boolean =
     features?.run {
       val mode = app.state.value.appMode
-      val pair = memos.state.value.run { Credentials(baseUrl, token) }
-      mode != loadAppMode() || (mode == AppMode.ONLINE && pair != loadCredentials())
+      mode != loadAppMode() || (mode == AppMode.ONLINE && knownCredentials != loadCredentials())
     } ?: false
 
   /** The unsaved texts of the current features for the next process, or null when there are none. */
-  fun saveDrafts(): String? = features?.run { memos.state.value.saveDrafts(onlineAccountStore.load()?.user) }
+  fun saveDrafts(): String? = features?.run { feed.state.value.saveDrafts() }
 
   /** Stops the current features; the next [current] creates new ones, without saved drafts: those are from before. */
   fun release() {

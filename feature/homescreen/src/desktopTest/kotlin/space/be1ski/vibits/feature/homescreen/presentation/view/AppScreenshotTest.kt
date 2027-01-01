@@ -18,7 +18,14 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import space.be1ski.vibits.contract.Command
+import space.be1ski.vibits.contract.DeleteThought
+import space.be1ski.vibits.contract.Mark
 import space.be1ski.vibits.contract.Meta
+import space.be1ski.vibits.contract.PutThought
+import space.be1ski.vibits.contract.SetMarks
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.logging.LogLevel
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -37,13 +44,15 @@ import space.be1ski.vibits.feature.changelog.domain.test.FakeInstallationSource
 import space.be1ski.vibits.feature.changelog.domain.test.FakeLastSeenVersionStore
 import space.be1ski.vibits.feature.changelog.domain.usecase.CheckForUpdateUseCase
 import space.be1ski.vibits.feature.changelog.domain.usecase.GetChangelogUseCase
+import space.be1ski.vibits.feature.feed.presentation.PostFilter
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.domain.dateIn
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
+import space.be1ski.vibits.feature.habits.domain.toHabitConfigs
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateSuccessRateUseCase
@@ -53,27 +62,18 @@ import space.be1ski.vibits.feature.habits.presentation.state.EditableHabit
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
-import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
-import space.be1ski.vibits.feature.homescreen.presentation.testOwners
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.Unsent
+import space.be1ski.vibits.feature.journal.domain.emptyJournal
+import space.be1ski.vibits.feature.journal.domain.test.moment
+import space.be1ski.vibits.feature.journal.domain.unreadView
 import space.be1ski.vibits.feature.memos.domain.model.ExportResult
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
-import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
-import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import space.be1ski.vibits.feature.settings.presentation.view.SettingsTestTags
-import space.be1ski.vibits.feature.sync.domain.model.DayMarks
-import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
-import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
-import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
-import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
-import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 import kotlin.test.Test
 
 private const val CELEBRATION_SCREENSHOT_PROGRESS = 0.25f
@@ -83,7 +83,7 @@ internal const val LOTTIE_LOAD_TIMEOUT_MS = 30_000L
 class AppScreenshotTest {
   private val timeZone = TimeZone.UTC
   private val today = DemoYear.lastDay
-  private val allHabits = DemoYear.habits
+  private val allHabits = DemoYear.habits.toHabitConfigs()
 
   private val fakeExportService =
     object : ExportService {
@@ -94,18 +94,17 @@ class AppScreenshotTest {
 
   private val fakeGetChangelog = GetChangelogUseCase(FakeChangelogRepository(), FakeLastSeenVersionStore())
 
-  private val demoMemos = DemoYear.memos
+  private val demoFeed = loadedFeed(DemoYear.journal, AppMode.ONLINE)
   private val buildActivityData = BuildActivityDataUseCase(BuildDayDataUseCase())
 
   // region Demo data
 
   private fun computeCache(
-    memos: List<Memo>,
     range: ActivityRange,
     mode: ActivityMode,
-    appMode: AppMode = AppMode.DEMO,
+    appMode: AppMode = AppMode.ONLINE,
   ): Pair<ActivityCacheKey, CachedActivity> {
-    val journal = journalOf(memos)
+    val journal = DemoYear.journal
     val weekData =
       buildActivityData.buildWeekData(
         lists = journal.lists,
@@ -138,7 +137,7 @@ class AppScreenshotTest {
 
   private fun ComposeUiTest.setVibitsApp(
     appState: AppState,
-    memosState: MemosState = MemosState(memos = demoMemos, initialDataLoaded = true),
+    feedState: FeedState = demoFeed,
     habitsState: HabitsState = HabitsState(),
     settingsState: SettingsState = SettingsState(),
     darkTheme: Boolean = false,
@@ -148,15 +147,7 @@ class AppScreenshotTest {
     checkForUpdate: CheckForUpdateUseCase? = null,
     testLogs: List<LogEntry>? = null,
   ) {
-    val features =
-      AppFeatures(
-        app = RecordingFeature(appState),
-        memos = RecordingFeature(memosState),
-        habits = RecordingFeature(habitsState),
-        settings = RecordingFeature(settingsState),
-        loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
-        owners = testOwners,
-      )
+    val features = testFeatures(appState, feedState, habitsState, settingsState)
     setContent {
       VibitsTheme(darkTheme = darkTheme, wideLayout = wideLayout) {
         VibitsApp(
@@ -180,7 +171,7 @@ class AppScreenshotTest {
   private fun ComposeUiTest.captureApp(
     name: String,
     appState: AppState,
-    memosState: MemosState = MemosState(memos = demoMemos, initialDataLoaded = true),
+    feedState: FeedState = demoFeed,
     habitsState: HabitsState = HabitsState(),
     settingsState: SettingsState = SettingsState(),
     wideLayout: Boolean = true,
@@ -193,7 +184,7 @@ class AppScreenshotTest {
     val platform = if (wideLayout) "wide" else "compact"
     setVibitsApp(
       appState,
-      memosState,
+      feedState,
       habitsState,
       settingsState,
       darkTheme = false,
@@ -206,7 +197,7 @@ class AppScreenshotTest {
     saveScreenshot("${platform}_light_$name", hero = hero)
     setVibitsApp(
       appState,
-      memosState,
+      feedState,
       habitsState,
       settingsState,
       darkTheme = true,
@@ -222,7 +213,7 @@ class AppScreenshotTest {
   private fun captureAppAllVariants(
     name: String,
     appState: AppState,
-    memosState: MemosState = MemosState(memos = demoMemos, initialDataLoaded = true),
+    feedState: FeedState = demoFeed,
     habitsState: HabitsState = HabitsState(),
     settingsState: SettingsState = SettingsState(),
     hero: Boolean = false,
@@ -234,7 +225,7 @@ class AppScreenshotTest {
       captureApp(
         name,
         appState,
-        memosState,
+        feedState,
         habitsState,
         settingsState,
         hero = hero,
@@ -247,7 +238,7 @@ class AppScreenshotTest {
       captureApp(
         name,
         appState,
-        memosState,
+        feedState,
         habitsState,
         settingsState,
         wideLayout = false,
@@ -263,7 +254,7 @@ class AppScreenshotTest {
     tab: TimeRangeTab = TimeRangeTab.WEEKS,
     periodStartDate: LocalDate = LocalDate(2024, 12, 9),
   ) = AppState(
-    appMode = AppMode.DEMO,
+    appMode = AppMode.ONLINE,
     selectedScreen = Screen.HABITS,
     habitsTimeRangeTab = tab,
     periodStartDate = periodStartDate,
@@ -273,42 +264,36 @@ class AppScreenshotTest {
     tab: TimeRangeTab = TimeRangeTab.WEEKS,
     periodStartDate: LocalDate = LocalDate(2024, 12, 9),
   ) = AppState(
-    appMode = AppMode.DEMO,
+    appMode = AppMode.ONLINE,
     selectedScreen = Screen.STATS,
     postsTimeRangeTab = tab,
     periodStartDate = periodStartDate,
   )
 
-  private val refusedText =
-    SyncOperation(
-      id = "op-text",
-      type = SyncOperationType.CREATE,
-      memoName = "memos/local",
-      content = "A long line of a note that is over the limit of the server.\n".repeat(150),
-      status = SyncOperationStatus.TOO_LONG,
+  private val heldText =
+    heldFor(
+      "too_long",
+      PutThought(
+        id = "op-text",
+        thought = "new note",
+        text = "A long line of a note that is over the limit of the server.\n".repeat(150),
+        writtenAt = moment("2024-12-15T12:00:00Z"),
+        base = null,
+      ),
     )
-  private val refusedDelete =
-    SyncOperation(
-      id = "op-delete",
-      type = SyncOperationType.DELETE,
-      memoName = "memos/deleted",
-      baseContent = "Notes from the meeting",
-      status = SyncOperationStatus.FAILED,
-    )
-  private val refusedMarks =
-    SyncOperation(
-      id = "op-marks",
-      type = SyncOperationType.MARKS,
-      memoName = "memos/day",
-      content = DayMarks(LocalDate(2024, 12, 14), mapOf("#habits/water" to true)).toContent(),
-      status = SyncOperationStatus.TOO_LONG,
-    )
+  private val heldDeletion = heldFor("hidden_content", DeleteThought("op-delete", "deleted note", base = "Notes from the meeting"))
+  private val heldMarks = heldFor("too_long", SetMarks("op-marks", LocalDate(2024, 12, 14), listOf(Mark("water", done = true))))
 
-  private fun onlineFeedAppState() = feedAppState().copy(appMode = AppMode.ONLINE)
+  private fun heldFor(
+    code: String,
+    command: Command,
+  ) = Unsent(command, madeAt = moment("2024-12-15T12:00:00Z"), error = buildJsonObject { put("code", code) })
+
+  private fun feedHolding(vararg held: Unsent): FeedState = demoFeed.copy(view = demoFeed.view.copy(unsent = held.toList()))
 
   private fun feedAppState() =
     AppState(
-      appMode = AppMode.DEMO,
+      appMode = AppMode.ONLINE,
       selectedScreen = Screen.FEED,
       periodStartDate = LocalDate(2024, 12, 9),
     )
@@ -316,11 +301,8 @@ class AppScreenshotTest {
   private fun habitsStateWithCache(
     range: ActivityRange,
     mode: ActivityMode = ActivityMode.HABITS,
-    extraCache: Map<ActivityCacheKey, CachedActivity> = emptyMap(),
-  ): HabitsState {
-    val (key, cached) = computeCache(demoMemos, range, mode)
-    return HabitsState(activityDataCache = extraCache + (key to cached))
-  }
+    appMode: AppMode = AppMode.ONLINE,
+  ): HabitsState = HabitsState(activityDataCache = mapOf(computeCache(range, mode, appMode)))
 
   // endregion
 
@@ -328,15 +310,7 @@ class AppScreenshotTest {
 
   @Test
   fun `when app is loading then captures loading screen`() {
-    val features =
-      AppFeatures(
-        app = RecordingFeature(AppState(appMode = AppMode.DEMO, periodStartDate = today)),
-        memos = RecordingFeature(MemosState(initialDataLoaded = false)),
-        habits = RecordingFeature(HabitsState()),
-        settings = RecordingFeature(SettingsState()),
-        loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
-        owners = testOwners,
-      )
+    val features = testFeatures(AppState(appMode = AppMode.DEMO, periodStartDate = today), FeedState(), HabitsState())
     captureAllVariants(
       "app_loading",
       assertions = { onNodeWithTag(AppShellTestTags.LOADING_SCREEN).assertIsDisplayed() },
@@ -388,15 +362,9 @@ class AppScreenshotTest {
     settingsState: SettingsState,
     displayedTag: String,
   ) {
-    val features =
-      AppFeatures(
-        app = RecordingFeature(AppState(appMode = AppMode.ONLINE, periodStartDate = today)),
-        memos = RecordingFeature(MemosState(serverFailure = ServerFailure(503, ServerFailure.Retry.LOAD))),
-        habits = RecordingFeature(HabitsState()),
-        settings = RecordingFeature(settingsState),
-        loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
-        owners = testOwners,
-      )
+    val unreached = unreadView.copy(owner = ownerOf(AppMode.ONLINE), state = SyncState.NoConnection)
+    val appState = AppState(appMode = AppMode.ONLINE, periodStartDate = today)
+    val features = testFeatures(appState, FeedState(unreached), HabitsState(), settingsState)
     captureAllVariants(
       name,
       assertions = { onNodeWithTag(displayedTag).assertIsDisplayed() },
@@ -455,22 +423,22 @@ class AppScreenshotTest {
 
   @Test
   fun `when refreshing over data then captures refreshing`() {
-    val (key, cached) = computeCache(demoMemos, ActivityRange.Week(LocalDate(2024, 12, 9)), ActivityMode.HABITS, AppMode.ONLINE)
+    val (key, cached) = computeCache(ActivityRange.Week(LocalDate(2024, 12, 9)), ActivityMode.HABITS)
     captureAppAllVariants(
       name = "app_habits_refreshing",
-      appState = habitsAppState().copy(appMode = AppMode.ONLINE),
-      memosState = MemosState(memos = demoMemos, initialDataLoaded = true, remoteLoadsInFlight = 1),
+      appState = habitsAppState(),
+      feedState = demoFeed.copy(view = demoFeed.view.copy(state = SyncState.Running)),
       habitsState = HabitsState(activityDataCache = mapOf(key to cached)),
     )
   }
 
   @Test
   fun `when a server load failed over data then captures the failure line`() {
-    val (key, cached) = computeCache(demoMemos, ActivityRange.Week(LocalDate(2024, 12, 9)), ActivityMode.HABITS, AppMode.ONLINE)
+    val (key, cached) = computeCache(ActivityRange.Week(LocalDate(2024, 12, 9)), ActivityMode.HABITS)
     captureAppAllVariants(
       name = "app_habits_server_failure",
-      appState = habitsAppState().copy(appMode = AppMode.ONLINE),
-      memosState = MemosState(memos = demoMemos, initialDataLoaded = true, serverFailure = ServerFailure(503, ServerFailure.Retry.LOAD)),
+      appState = habitsAppState(),
+      feedState = demoFeed.copy(view = demoFeed.view.copy(state = SyncState.NoConnection)),
       habitsState = HabitsState(activityDataCache = mapOf(key to cached)),
     )
   }
@@ -527,7 +495,7 @@ class AppScreenshotTest {
     captureAppAllVariants(
       name = "app_feed_tracking",
       appState = feedAppState(),
-      memosState = MemosState(memos = demoMemos, initialDataLoaded = true, activePostFilter = PostFilter.HABIT_TRACKING),
+      feedState = demoFeed.copy(activePostFilter = PostFilter.HABIT_TRACKING),
       hero = true,
     )
 
@@ -536,7 +504,7 @@ class AppScreenshotTest {
     captureAppAllVariants(
       name = "app_feed_empty",
       appState = feedAppState(),
-      memosState = MemosState(memos = emptyList(), initialDataLoaded = true),
+      feedState = loadedFeed(emptyJournal, AppMode.ONLINE),
     )
 
   // endregion
@@ -724,9 +692,10 @@ class AppScreenshotTest {
     val range = ActivityRange.Week(LocalDate(2024, 12, 9))
     captureAppAllVariants(
       name = "app_habits_config",
-      appState = habitsAppState(),
+      appState = habitsAppState().copy(appMode = AppMode.DEMO),
+      feedState = loadedFeed(DemoYear.journal, AppMode.DEMO),
       habitsState =
-        habitsStateWithCache(range).copy(
+        habitsStateWithCache(range, appMode = AppMode.DEMO).copy(
           showConfigDialog = true,
           editingHabits =
             allHabits.mapIndexed { i, h ->
@@ -827,85 +796,32 @@ class AppScreenshotTest {
   }
 
   @Test
-  fun `when changes are refused then captures the line under a failure line and alone`() {
-    val refused = SyncStatus(refused = listOf(refusedText, refusedDelete))
-    val memosState = MemosState(memos = demoMemos, initialDataLoaded = true, syncStatus = refused)
-    captureAppAllVariants(name = "app_refused_line_too_long", appState = onlineFeedAppState(), memosState = memosState)
+  fun `when changes are held then captures the line alone and under a failure line`() {
+    captureAppAllVariants(name = "app_held_line", appState = feedAppState(), feedState = feedHolding(heldText, heldDeletion))
+    val alsoUnreached = feedHolding(heldDeletion)
     captureAppAllVariants(
-      name = "app_refused_line_under_failure",
-      appState = onlineFeedAppState(),
-      memosState =
-        memosState.copy(
-          syncStatus = SyncStatus(refused = listOf(refusedDelete)),
-          serverFailure = ServerFailure(503, ServerFailure.Retry.LOAD),
-        ),
+      name = "app_held_line_under_failure",
+      appState = feedAppState(),
+      feedState = alsoUnreached.copy(view = alsoUnreached.view.copy(state = SyncState.NoConnection)),
     )
   }
 
   @Test
-  fun `when refused changes are shown then captures a text over the limit, a delete and marks, also in a language with long words`() {
-    val refused = listOf(refusedMarks, refusedDelete, refusedText)
-    val memosState =
-      MemosState(memos = demoMemos, initialDataLoaded = true, syncStatus = SyncStatus(refused = refused), openRefusals = refused)
-    captureAppAllVariants(name = "app_refused_dialog", appState = onlineFeedAppState(), memosState = memosState)
+  fun `when held changes are shown then captures marks, a deletion and a text over the limit, also in a language with long words`() {
+    val feedState = feedHolding(heldMarks, heldDeletion, heldText).copy(showHeldDialog = true)
+    captureAppAllVariants(name = "app_held_dialog", appState = feedAppState(), feedState = feedState)
     withLocale("tg") {
-      captureAppAllVariants(name = "app_refused_dialog_tajik", appState = onlineFeedAppState(), memosState = memosState)
+      captureAppAllVariants(name = "app_held_dialog_tajik", appState = feedAppState(), feedState = feedState)
     }
   }
-
-  @Test
-  fun `when only leftovers are refused then captures the dialog without Send again`() {
-    val leftoverEdit =
-      refusedText.copy(
-        type = SyncOperationType.UPDATE,
-        content = "Buy milk and bread",
-        status = SyncOperationStatus.FAILED,
-      )
-    val refused = listOf(leftoverEdit, refusedDelete.copy(baseContent = null))
-    captureAppAllVariants(
-      name = "app_refused_dialog_leftovers",
-      appState = onlineFeedAppState(),
-      memosState =
-        MemosState(memos = demoMemos, initialDataLoaded = true, syncStatus = SyncStatus(refused = refused), openRefusals = refused),
-    )
-  }
-
-  @Test
-  fun `when sync conflict dialog shown then captures conflict dialog`() =
-    captureAppAllVariants(
-      name = "app_sync_conflict",
-      appState = feedAppState(),
-      memosState =
-        MemosState(
-          memos = demoMemos,
-          initialDataLoaded = true,
-          showConflictDialog = true,
-          syncConflicts =
-            listOf(
-              SyncConflict(
-                operation =
-                  SyncOperation(
-                    id = "op1",
-                    type = SyncOperationType.UPDATE,
-                    memoName = demoMemos.first().name,
-                  ),
-                operationIds = setOf("op1"),
-                localMemo = demoMemos.first(),
-                serverMemo = demoMemos.first(),
-              ),
-            ),
-        ),
-    )
 
   @Test
   fun `when creating a memo failed then captures create dialog with text and error`() =
     captureAppAllVariants(
       name = "app_create_memo_failed",
       appState = feedAppState(),
-      memosState =
-        MemosState(
-          memos = demoMemos,
-          initialDataLoaded = true,
+      feedState =
+        demoFeed.copy(
           showCreateDialog = true,
           createDialogContent = "Buy milk on the way home",
           createDialogFailed = true,
@@ -940,15 +856,7 @@ class AppScreenshotTest {
     for (darkTheme in listOf(false, true)) {
       val theme = if (darkTheme) "dark" else "light"
       var animation by mutableStateOf<CelebrationAnimation?>(null)
-      val features =
-        AppFeatures(
-          app = RecordingFeature(appState),
-          memos = RecordingFeature(MemosState(memos = demoMemos, initialDataLoaded = true)),
-          habits = RecordingFeature(habitsState),
-          settings = RecordingFeature(SettingsState()),
-          loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
-          owners = testOwners,
-        )
+      val features = testFeatures(appState, demoFeed, habitsState)
       setContent {
         VibitsTheme(darkTheme = darkTheme, wideLayout = wideLayout) {
           VibitsApp(

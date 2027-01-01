@@ -9,39 +9,39 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.contract.Thought
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runWideUiTest
-import space.be1ski.vibits.feature.habits.domain.journalOf
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.effect.FeedEffect
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.effect.AppEffect
-import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
-import space.be1ski.vibits.feature.homescreen.presentation.testOwners
+import space.be1ski.vibits.feature.homescreen.presentation.testJournals
+import space.be1ski.vibits.feature.homescreen.presentation.testStoredSettings
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.moment
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
-import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class FeedDeleteUiTest {
   private val today = LocalDate(2026, 11, 30)
-  private val memos = List(3) { noonUtcMemo("memos/$it", "Memo $it", today) }
+  private val thoughts = List(3) { thought("Memo $it", "${today}T12:00:00Z", id = "$it") }
   private val feed = AppState(appMode = AppMode.OFFLINE, selectedScreen = Screen.FEED, periodStartDate = today)
   private val appFeature = RecordingFeature<AppAction, AppState, AppEffect, Nothing>(feed)
-  private val memosFeature =
-    RecordingFeature<MemosAction, MemosState, MemosEffect, Nothing>(MemosState(memos = memos, initialDataLoaded = true))
+  private val feedFeature =
+    RecordingFeature<FeedAction, FeedState, FeedEffect, Nothing>(loadedFeed(journal(thoughts = thoughts), AppMode.OFFLINE))
   private val settingsFeature =
     RecordingFeature<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>(SettingsState())
   private var wideLayout by mutableStateOf(false)
@@ -57,7 +57,7 @@ class FeedDeleteUiTest {
       wideLayout = false
       confirmDelete()
 
-      assertDeleted(memos[1])
+      assertDeleted(thoughts[1])
       assertQuestionClosed()
     }
 
@@ -107,7 +107,7 @@ class FeedDeleteUiTest {
       askToDeleteSecondMemo()
 
       wideLayout = true
-      showMemos(memos[0], memos[1].copy(content = "Memo 1, longer"), memos[2])
+      showThoughts(thoughts[0], thoughts[1].copy(text = "Memo 1, longer"), thoughts[2])
 
       assertQuestionClosed()
     }
@@ -117,9 +117,9 @@ class FeedDeleteUiTest {
     runFeedTest {
       askToDeleteSecondMemo()
 
-      showMemos(memos[0], memos[2])
+      showThoughts(thoughts[0], thoughts[2])
       assertQuestionClosed()
-      showMemos(memos[0], memos[1], memos[2])
+      showThoughts(thoughts[0], thoughts[1], thoughts[2])
 
       assertQuestionClosed()
     }
@@ -129,8 +129,8 @@ class FeedDeleteUiTest {
     runFeedTest {
       askToDeleteSecondMemo()
 
-      val touched = memos[1].copy(updateTime = Instant.parse("2026-11-30T15:00:00Z"))
-      showMemos(memos[0], touched, memos[2])
+      val touched = thoughts[1].copy(writtenAt = moment("2026-11-30T15:00:00Z"))
+      showThoughts(thoughts[0], touched, thoughts[2])
       confirmDelete()
 
       assertDeleted(touched)
@@ -141,10 +141,10 @@ class FeedDeleteUiTest {
     runFeedTest {
       askToDeleteSecondMemo()
 
-      showMemos(memos[0].copy(content = "Memo 0, longer"), memos[1])
+      showThoughts(thoughts[0].copy(text = "Memo 0, longer"), thoughts[1])
       confirmDelete()
 
-      assertDeleted(memos[1])
+      assertDeleted(thoughts[1])
     }
 
   private fun runFeedTest(block: ComposeUiTest.() -> Unit) =
@@ -153,11 +153,11 @@ class FeedDeleteUiTest {
         val features =
           AppFeatures(
             app = appFeature,
-            memos = memosFeature,
+            feed = feedFeature,
             habits = RecordingFeature(HabitsState()),
             settings = settingsFeature,
-            loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
-            owners = testOwners,
+            storedSettings = testStoredSettings(),
+            journals = testJournals(),
           )
         setContent { VibitsAppForTest(features, today, { today }, wideLayout) }
         block()
@@ -169,8 +169,10 @@ class FeedDeleteUiTest {
     onNodeWithText("Delete memo?").assertExists()
   }
 
-  private fun showMemos(vararg shown: Memo) =
-    memosFeature.setState(memosFeature.state.value.copy(memos = shown.toList(), journal = journalOf(shown.toList())))
+  private fun showThoughts(vararg shown: Thought) {
+    val state = feedFeature.state.value
+    feedFeature.setState(state.copy(view = state.view.copy(journal = journal(thoughts = shown.toList()))))
+  }
 
   private fun ComposeUiTest.confirmDelete() {
     waitForIdle()
@@ -184,9 +186,9 @@ class FeedDeleteUiTest {
     onNodeWithText("Delete memo?").assertDoesNotExist()
   }
 
-  private fun assertDeleted(vararg expected: Memo) =
+  private fun assertDeleted(vararg expected: Thought) =
     assertEquals(
-      expected.map { MemosAction.Crud.DeleteMemo(it) },
-      memosFeature.actions.filterIsInstance<MemosAction.Crud.DeleteMemo>(),
+      expected.map { FeedAction.Crud.DeleteThought(it, "offline") },
+      feedFeature.actions.filterIsInstance<FeedAction.Crud.DeleteThought>(),
     )
 }

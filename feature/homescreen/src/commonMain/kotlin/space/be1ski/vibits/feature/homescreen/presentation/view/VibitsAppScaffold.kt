@@ -20,6 +20,8 @@ import space.be1ski.vibits.core.strings.generated.action_track_today
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.icons.Icons
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
+import space.be1ski.vibits.feature.feed.presentation.view.FeedScreenState
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.usecase.FirstDayUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.IsActivityRangeBeforeUseCase
@@ -32,20 +34,18 @@ import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.homescreen.presentation.currentRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.minRangeForTab
 import space.be1ski.vibits.feature.homescreen.presentation.resolveStatusLine
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.view.FeedScreenState
 
 @Composable
 internal fun VibitsAppScaffold(
   features: AppFeatures,
   appState: AppState,
-  memosState: MemosState,
+  feedState: FeedState,
   habitsState: HabitsState,
   today: LocalDate,
   clock: () -> LocalDate,
-  feedState: FeedScreenState,
+  feedScreenState: FeedScreenState,
 ) {
-  val shell = rememberAppShellState(features, appState, memosState, habitsState, today, clock, feedState)
+  val shell = rememberAppShellState(features, appState, feedState, habitsState, today, clock, feedScreenState)
 
   Scaffold(
     floatingActionButton = { AppFab(appState, shell.todayHabits, shell.callbacks) },
@@ -57,15 +57,14 @@ internal fun VibitsAppScaffold(
       padding = padding,
       features = features,
       appState = appState,
-      memosState = memosState,
-      owner = shell.owner,
+      feedState = feedState,
       habitsState = habitsState,
       activityRange = shell.activityRange,
       timeZone = shell.timeZone,
       today = shell.today,
       prewarmInputs = shell.prewarmInputs,
       callbacks = shell.callbacks,
-      feedState = shell.feedState,
+      feedScreenState = shell.feedScreenState,
       dateFormatter = shell.dateFormatter,
     )
   }
@@ -98,20 +97,19 @@ private fun ScaffoldContent(
   padding: PaddingValues,
   features: AppFeatures,
   appState: AppState,
-  memosState: MemosState,
-  owner: String?,
+  feedState: FeedState,
   habitsState: HabitsState,
   activityRange: ActivityRange,
   timeZone: TimeZone,
   today: LocalDate,
   prewarmInputs: PrewarmInputs,
   callbacks: ScaffoldCallbacks,
-  feedState: FeedScreenState,
+  feedScreenState: FeedScreenState,
   dateFormatter: DateFormatter,
 ) {
   val selectedTab = appState.currentTimeRangeTab
   val currentRange = currentRangeForTab(selectedTab, today)
-  val firstDay = remember(memosState.journal) { FirstDayUseCase(memosState.journal, timeZone) }
+  val firstDay = remember(feedState.journal) { FirstDayUseCase(feedState.journal, timeZone) }
   val minRange = minRangeForTab(selectedTab, firstDay)
   val canGoBack = minRange?.let { IsActivityRangeBeforeUseCase(it, activityRange) } ?: true
   val canGoForward = IsActivityRangeBeforeUseCase(activityRange, currentRange)
@@ -120,11 +118,11 @@ private fun ScaffoldContent(
     modifier = Modifier.padding(padding).padding(Indent.m).fillMaxSize(),
     verticalArrangement = Arrangement.spacedBy(Indent.s),
   ) {
-    MemosHeader(memosState, features.memos::send, features::openSettings)
-    StatusLines(memosState, resolveStatusLine(memosState, habitsState, prewarmInputs), features.memos::send)
+    MemosHeader(appState.isOnline, feedState, features.feed::send, features::openSettings)
+    StatusLines(feedState, resolveStatusLine(feedState, habitsState, prewarmInputs), features.feed::send)
 
     if (appState.selectedScreen != Screen.FEED) {
-      val successPercent = rememberSuccessPercentIfNeeded(appState, activityRange, memosState, habitsState, prewarmInputs)
+      val successPercent = rememberSuccessPercentIfNeeded(appState, activityRange, feedState, habitsState, prewarmInputs)
       TimeRangeControls(
         selectedTab = selectedTab,
         rangeLabel = formatRangeLabel(activityRange, dateFormatter, today),
@@ -138,8 +136,7 @@ private fun ScaffoldContent(
     }
 
     SwipeableTabContent(
-      memosState = memosState,
-      owner = owner,
+      feedState = feedState,
       appState = appState,
       currentRange = currentRange,
       minRange = minRange,
@@ -148,8 +145,8 @@ private fun ScaffoldContent(
       onHabitsAction = features.habits::send,
       onAppAction = features.app::send,
       dateFormatter = dateFormatter,
-      dispatchMemos = features.memos::send,
-      feedState = feedState,
+      dispatchFeed = features.feed::send,
+      feedScreenState = feedScreenState,
       today = today,
       prewarmInputs = prewarmInputs,
       onTrackToday = callbacks.onOpenTodayEditor,

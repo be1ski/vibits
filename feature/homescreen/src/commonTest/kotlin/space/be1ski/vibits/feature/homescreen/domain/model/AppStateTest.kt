@@ -79,30 +79,9 @@ class AppStateTest {
   }
 
   @Test
-  fun `when appMode is DEMO then skipCredentialsCheck is true`() {
-    val state = AppState(appMode = AppMode.DEMO, periodStartDate = testDate)
+  fun `when the appMode changes then isOnline is true only for ONLINE`() {
+    val online = AppMode.entries.filter { AppState(appMode = it, periodStartDate = testDate).isOnline }
 
-    assertTrue(state.skipCredentialsCheck)
-  }
-
-  @Test
-  fun `when appMode is OFFLINE then skipCredentialsCheck is true`() {
-    val state = AppState(appMode = AppMode.OFFLINE, periodStartDate = testDate)
-
-    assertTrue(state.skipCredentialsCheck)
-  }
-
-  @Test
-  fun `when appMode is ONLINE then skipCredentialsCheck is false`() {
-    val state = AppState(appMode = AppMode.ONLINE, periodStartDate = testDate)
-
-    assertFalse(state.skipCredentialsCheck)
-  }
-
-  @Test
-  fun `when appMode is NOT_SELECTED then skipCredentialsCheck is false`() {
-    val state = AppState(appMode = AppMode.NOT_SELECTED, periodStartDate = testDate)
-
-    assertFalse(state.skipCredentialsCheck)
+    assertEquals(listOf(AppMode.ONLINE), online)
   }
 }

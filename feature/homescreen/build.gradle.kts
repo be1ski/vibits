@@ -24,12 +24,12 @@ kotlin {
         api(projects.feature.auth.domain)
         api(projects.feature.changelog.data)
         api(projects.feature.changelog.domain)
+        api(projects.feature.feed.presentation)
         api(projects.feature.habits.domain)
         api(projects.feature.habits.presentation)
         api(projects.feature.journal.domain)
         api(projects.feature.memos.data)
         api(projects.feature.memos.domain)
-        api(projects.feature.memos.presentation)
         api(projects.feature.mode.data)
         api(projects.feature.mode.domain)
         api(projects.feature.mode.presentation)
@@ -57,6 +57,7 @@ kotlin {
     commonTest {
       dependencies {
         implementation(projects.core.elm.test)
+        implementation(projects.feature.auth.domain.testing)
         implementation(projects.feature.changelog.domain.testing)
         implementation(projects.feature.journal.domain.testing)
         implementation(projects.feature.settings.domain.testing)
@@ -67,8 +68,6 @@ kotlin {
       dependencies {
         implementation(projects.core.platform.testing)
         implementation(projects.core.ui.testing)
-        implementation(projects.feature.auth.domain.testing)
-        implementation(projects.feature.feed.presentation)
         implementation(projects.feature.memos.domain.testing)
         implementation(projects.feature.mode.domain.testing)
         implementation(projects.feature.onboarding.domain.testing)

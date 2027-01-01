@@ -18,8 +18,8 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
@@ -31,24 +31,27 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import space.be1ski.vibits.core.platform.di.AppScope
-import space.be1ski.vibits.core.platform.test.FakeClock
+import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.auth.data.LocalCredentials
 import space.be1ski.vibits.feature.auth.data.platform.CredentialsStore
+import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
+import space.be1ski.vibits.feature.auth.domain.model.ServerUser
+import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
+import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
+import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.effect.MemosEffect
-import space.be1ski.vibits.feature.memos.presentation.effect.MemosSyncEffectHandler
-import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
-import space.be1ski.vibits.feature.settings.domain.usecase.LoadSyncDebounceDurationUseCase
+import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
+import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
 import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
 import space.be1ski.vibits.feature.sync.data.platform.SyncOperationStore
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.model.RefusalChoice
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
+import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
 import space.be1ski.vibits.feature.sync.domain.repository.SyncQueueRepository
 import space.be1ski.vibits.feature.sync.domain.test.FakeSyncQueueRepository
@@ -70,7 +73,7 @@ private const val TEXT_TOO_LONG =
     """"reason":"QUOTA_EXCEEDED","domain":"memos.api",""" +
     """"metadata":{"limit":"8192","metric":"MEMO_CONTENT_BYTES","usage":"8193"}}]}"""
 
-/** A whole sync over the real classes, from the effect handler to the HTTP client: what a user attaches to a bug report. */
+/** A whole sync over the real classes, from the journal of the screens to the HTTP client: what a user attaches to a bug report. */
 class SyncLogTest {
   private val day = LocalDate(2026, 12, 30)
   private val server =
@@ -91,7 +94,7 @@ class SyncLogTest {
       val created = phone.offlineFirst.createMemoLocally("marked-created-text")
       phone.offlineFirst.queueMarks(day, mapOf("#habits/marked-read" to true), isDeleteConfirmed = false)
 
-      assertEquals(emptyList(), assertIs<MemosAction.Sync.SyncCompleted>(phone.sync()).conflicts)
+      assertEquals(SyncState.Idle, phone.sync())
 
       assertEquals("marked-new-text", server.memos[NOTE])
       assertContains(server.memos.values, "marked-created-text")
@@ -113,7 +116,9 @@ class SyncLogTest {
       phone.editNote("marked-local-text")
       server.memos[NOTE] = "marked-server-text"
 
-      assertEquals(1, assertIs<MemosAction.Sync.SyncCompleted>(phone.sync()).conflicts.size)
+      assertEquals(SyncState.Idle, phone.sync())
+
+      assertEquals("marked-server-text", server.memos[NOTE])
 
       assertCleanLogWith("Conflict: UPDATE '$NOTE'")
     }
@@ -125,7 +130,7 @@ class SyncLogTest {
       val phone = Phone(server)
       phone.editNote("marked-new-text")
 
-      assertIs<MemosAction.Sync.SyncFailed>(phone.sync())
+      assertEquals(SyncState.NoConnection, phone.sync())
 
       assertCleanLogWith("UPDATE '$NOTE'", "PATCH $ADDRESS/api/$NOTE -> FAILED: JsonConvertException", "Sync failed: JsonConvertException")
     }
@@ -147,7 +152,7 @@ class SyncLogTest {
             .single()
             .id
 
-        assertIs<MemosAction.Sync.SyncCompleted>(phone.sync())
+        assertEquals(SyncState.Idle, phone.sync())
 
         val refused = phone.queue.getAllOperations()
         assertEquals(listOf(operationId to status), refused.map { it.id to it.status })
@@ -158,7 +163,7 @@ class SyncLogTest {
         )
         assertEquals(1, Log.export().lines().count { operationId in it && "HTTP $code" in it })
 
-        assertIs<MemosAction.Sync.SyncCompleted>(phone.sendAgain(refused))
+        assertIs<SyncResult.Success>(phone.sendAgain(refused))
 
         assertEquals(refused, phone.queue.getAllOperations())
         assertCleanLogWith("Stored SEND_AGAIN for 1 of 1 refused operations")
@@ -179,7 +184,7 @@ class SyncLogTest {
       val phone = Phone(server)
       phone.offlineFirst.queueMarks(day, mapOf("#habits/marked-read" to true), isDeleteConfirmed = false)
 
-      assertIs<MemosAction.Sync.SyncCompleted>(phone.sync())
+      assertEquals(SyncState.Idle, phone.sync())
 
       val (oldName, newName) = sentNames.distinct()
       val refused = phone.queue.getAllOperations().single()
@@ -198,7 +203,7 @@ class SyncLogTest {
       val phone = Phone(server, token = "marked-first\nmarked-second")
       phone.editNote("marked-new-text")
 
-      assertIs<MemosAction.Sync.SyncFailed>(phone.sync())
+      assertEquals(SyncState.NoConnection, phone.sync())
 
       assertEquals("marked-old-text", server.memos[NOTE])
       assertCleanLogWith("Queued UPDATE: $NOTE", "GET $ADDRESS/api/memos", "Sync failed: IllegalHeaderValueException")
@@ -212,7 +217,7 @@ class SyncLogTest {
       val created = phone.offlineFirst.createMemoLocally("marked-created-text")
       phone.offlineFirst.deleteMemoLocally(phone.memo(DAY_MEMO))
 
-      assertIs<MemosAction.Sync.SyncCompleted>(phone.sync())
+      assertEquals(SyncState.Idle, phone.sync())
 
       assertEquals(setOf("marked-new-text", "marked-created-text"), server.memos.values.toSet())
       assertCleanLogWith(
@@ -245,8 +250,17 @@ private class Phone(
       operationStore = OperationsInMemory(),
       transaction = NoTransaction,
     )
-  private val handler =
-    MemosSyncEffectHandler(graph.syncEngine, graph.syncQueue, LoadSyncDebounceDurationUseCase(FakePreferencesRepository()), FakeClock())
+  private val stored =
+    object : MemosRepository by FakeMemosRepository() {
+      override suspend fun cachedMemos(): List<Memo> = graph.offlineFirst.getCachedMemos()
+    }
+  private val journal =
+    bridgeTo(
+      stored,
+      modes = FakeAppModeRepository(AppMode.ONLINE),
+      accounts = FakeOnlineAccountStore(OnlineAccount(ADDRESS, ServerUser("users/alice", createTime = null))),
+      engine = graph.syncEngine,
+    )
   val offlineFirst: OfflineFirstMemoOperations = graph.offlineFirst
   val queue: SyncQueueRepository = graph.syncQueue
 
@@ -254,10 +268,13 @@ private class Phone(
 
   suspend fun editNote(content: String) = offlineFirst.updateMemoLocally(memo(NOTE), content)
 
-  suspend fun sync(): MemosAction = handler(MemosEffect.PerformSyncNow).toList().last()
+  /** The one pass that entering the mode starts, and what it left. */
+  suspend fun sync(): SyncState {
+    journal.enter(AppMode.ONLINE)
+    return journal.view.first { it.state != SyncState.Running }.state
+  }
 
-  suspend fun sendAgain(refused: List<SyncOperation>): MemosAction =
-    handler(MemosEffect.AnswerRefused(refused, RefusalChoice.SEND_AGAIN)).toList().last()
+  suspend fun sendAgain(refused: List<SyncOperation>): SyncResult = graph.syncEngine.answerRefused(refused, RefusalChoice.SEND_AGAIN)
 }
 
 /** The part of `AppGraph` that a sync needs. `AppGraph` itself opens the data of the user. */

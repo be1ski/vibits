@@ -5,9 +5,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
+import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,17 +23,16 @@ class WideLayoutIdleUiTest {
   private val today = LocalDate(2026, 12, 30)
 
   @Test
-  fun `when nothing refreshes then the wide layout asks for no frames`() = assertEquals(0, framesAsked(remoteLoadsInFlight = 0))
+  fun `when nothing refreshes then the wide layout asks for no frames`() = assertEquals(0, framesAsked(SyncState.Idle))
 
   @Test
-  fun `when memos load then the refresh icon keeps asking for frames`() =
-    assertEquals(OBSERVED_FRAMES, framesAsked(remoteLoadsInFlight = 1))
+  fun `when memos load then the refresh icon keeps asking for frames`() = assertEquals(OBSERVED_FRAMES, framesAsked(SyncState.Running))
 
-  private fun framesAsked(remoteLoadsInFlight: Int): Int {
+  private fun framesAsked(state: SyncState): Int {
     val features =
       testFeatures(
         appState = AppState(appMode = AppMode.OFFLINE, periodStartDate = today, selectedScreen = Screen.FEED),
-        memosState = loadedFeed(journal(), AppMode.OFFLINE).copy(remoteLoadsInFlight = remoteLoadsInFlight),
+        feedState = FeedState(view = loadedView(journal(), AppMode.OFFLINE).copy(state = state)),
         habitsState = HabitsState(),
       )
     val scene = ImageComposeScene(1000, 700, Density(1f)) { VibitsAppForTest(features, today, { today }, wideLayout = true) }

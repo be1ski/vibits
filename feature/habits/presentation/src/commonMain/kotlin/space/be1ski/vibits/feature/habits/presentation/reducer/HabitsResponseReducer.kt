@@ -18,6 +18,4 @@ internal val responseReducer: Reducer<HabitsAction.Response, HabitsState, Habits
         }
       }
     }
-    // After a failure too: of a day with several records the first ones can be written already.
-    command(HabitsEffect.RefreshMemos)
   }

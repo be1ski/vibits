@@ -110,7 +110,7 @@ class DayEditorSavesTest {
     val repository = OfflineFirstMemosRepository(FakeMemoCache(listOf(stored)), queue, LocalWrites(transaction))
     private val bridge = bridgeTo(FakeMemosRepository(), repository::queueMarks, FakeAppModeRepository(AppMode.ONLINE))
     val journal = RecordingBridge(bridge)
-    val editor = createHabitsFeature(habitsOver(journal), onRefresh = {}).also { it.launchIn(scope.backgroundScope) }
+    val editor = createHabitsFeature(habitsOver(journal)).also { it.launchIn(scope.backgroundScope) }
 
     init {
       open(listOf(stored))

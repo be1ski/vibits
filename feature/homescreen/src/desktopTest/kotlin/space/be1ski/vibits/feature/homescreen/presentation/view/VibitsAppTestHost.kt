@@ -15,9 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
-import kotlinx.datetime.atStartOfDayIn
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.app.AppDetails
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -27,6 +25,7 @@ import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.feature.changelog.domain.test.FakeChangelogRepository
 import space.be1ski.vibits.feature.changelog.domain.test.FakeLastSeenVersionStore
 import space.be1ski.vibits.feature.changelog.domain.usecase.GetChangelogUseCase
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -38,17 +37,19 @@ import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
 import space.be1ski.vibits.feature.homescreen.presentation.noon
-import space.be1ski.vibits.feature.homescreen.presentation.testOwners
+import space.be1ski.vibits.feature.homescreen.presentation.testJournals
+import space.be1ski.vibits.feature.homescreen.presentation.testStoredSettings
+import space.be1ski.vibits.feature.journal.domain.DEMO_OWNER
 import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.JournalView
+import space.be1ski.vibits.feature.journal.domain.OFFLINE_OWNER
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.unreadView
 import space.be1ski.vibits.feature.memos.domain.model.ExportResult
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.ExportService
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
-import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
-import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import java.util.Locale
 import kotlin.test.assertEquals
@@ -129,17 +130,17 @@ fun SemanticsNodeInteraction.assertNothingCut(name: String) {
 
 fun testFeatures(
   appState: AppState,
-  memosState: MemosState,
+  feedState: FeedState,
   habitsState: HabitsState,
   settingsState: SettingsState = SettingsState(),
 ): AppFeatures =
   AppFeatures(
     app = RecordingFeature(appState),
-    memos = RecordingFeature(memosState),
+    feed = RecordingFeature(feedState),
     habits = RecordingFeature(habitsState),
     settings = RecordingFeature(settingsState),
-    loadPreferences = LoadPreferencesUseCase(FakePreferencesRepository()),
-    owners = testOwners,
+    storedSettings = testStoredSettings(),
+    journals = testJournals(),
   )
 
 @OptIn(ExperimentalTestApi::class)
@@ -155,32 +156,26 @@ fun ComposeUiTest.setVibitsAppForTest(
 /** In the zone of the device, in which the screens tell the date. */
 internal fun noon(date: String): String = noon(date, TimeZoneContext.System.currentTimeZone())
 
+/** What the journal of [mode] shows after a pass. */
+fun loadedView(
+  journal: Journal,
+  mode: AppMode,
+): JournalView = unreadView.copy(journal = journal, owner = ownerOf(mode), state = SyncState.Idle, loaded = true)
+
+/** Whose journal [mode] shows; in Online that of the account "alice". */
+fun ownerOf(mode: AppMode): String? =
+  when (mode) {
+    AppMode.OFFLINE -> OFFLINE_OWNER
+    AppMode.DEMO -> DEMO_OWNER
+    AppMode.ONLINE -> "alice"
+    AppMode.NOT_SELECTED -> null
+  }
+
 /** The feed after a read of [journal] in [mode]. */
 fun loadedFeed(
   journal: Journal,
   mode: AppMode,
-): MemosState =
-  MemosState(
-    memos = memosOf(journal),
-    initialDataLoaded = true,
-    isOfflineMode = mode == AppMode.OFFLINE || mode == AppMode.DEMO,
-  )
-
-/** The inverse of `journalOf`, the newest first. */
-private fun memosOf(journal: Journal): List<Memo> {
-  val lists =
-    journal.lists.map { list ->
-      val habits = list.habits.joinToString("") { "${it.label} | #habits/${it.id} | ${it.color}\n" }
-      Memo("memos/${list.id}", "#habits/config\n\n$habits", createTime = list.since.instant)
-    }
-  val days =
-    journal.days.map { day ->
-      val marks = day.marks.joinToString("") { if (it.done) "#habits/${it.habit}\n" else "- [ ] #habits/${it.habit}\n" }
-      Memo("memos/${day.date}", "#habits/daily ${day.date}\n\n$marks", createTime = day.date.atStartOfDayIn(TimeZone.UTC))
-    }
-  val thoughts = journal.thoughts.map { Memo("memos/${it.id}", it.text, createTime = it.writtenAt.instant) }
-  return (lists + days + thoughts).sortedByDescending { it.createTime }
-}
+): FeedState = FeedState(view = loadedView(journal, mode))
 
 /** Opens the period of [tab] around [periodStartDate] with its statistics already calculated from [journal]. */
 @OptIn(ExperimentalTestApi::class)

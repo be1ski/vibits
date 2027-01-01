@@ -17,41 +17,38 @@ import org.jetbrains.compose.resources.stringResource
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_retry
 import space.be1ski.vibits.core.strings.generated.action_show
-import space.be1ski.vibits.core.strings.generated.format_server_failure_http
 import space.be1ski.vibits.core.strings.generated.msg_checkins_calc_failed
-import space.be1ski.vibits.core.strings.generated.msg_fill_all_fields
+import space.be1ski.vibits.core.strings.generated.msg_data_load_failure
+import space.be1ski.vibits.core.strings.generated.msg_key_unknown
 import space.be1ski.vibits.core.strings.generated.msg_memo_delete_failed
 import space.be1ski.vibits.core.strings.generated.msg_memo_save_failed
+import space.be1ski.vibits.core.strings.generated.msg_other_data
 import space.be1ski.vibits.core.strings.generated.msg_refreshing
 import space.be1ski.vibits.core.strings.generated.msg_refused_changes
 import space.be1ski.vibits.core.strings.generated.msg_refused_text_too_long
 import space.be1ski.vibits.core.strings.generated.msg_server_failure
 import space.be1ski.vibits.core.strings.generated.msg_showing_last_loaded_data
+import space.be1ski.vibits.core.strings.generated.msg_storage_down
 import space.be1ski.vibits.core.ui.Indent
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
+import space.be1ski.vibits.feature.feed.presentation.state.WriteFailure
 import space.be1ski.vibits.feature.homescreen.presentation.StatusLine
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.state.ServerFailure
-import space.be1ski.vibits.feature.memos.presentation.state.WriteFailure
-import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
-import space.be1ski.vibits.feature.sync.domain.model.SyncOperationStatus
+import space.be1ski.vibits.feature.journal.domain.Held
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.Unsent
+import space.be1ski.vibits.feature.journal.domain.held
 
 @Composable
 internal fun StatusLines(
-  memosState: MemosState,
+  feedState: FeedState,
   statusLine: StatusLine,
-  dispatchMemos: (MemosAction) -> Unit,
+  dispatchFeed: (FeedAction) -> Unit,
 ) {
-  val errorText =
-    memosState.writeFailure?.let { writeFailureText(it) }
-      ?: if (memosState.credentialsMode && memosState.needsCredentials) stringResource(Res.string.msg_fill_all_fields) else null
-  errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-  memosState.serverFailure?.let {
-    ServerFailureLine(it, memosState.showsLastLoadedData, !memosState.hasRequestInFlight) { dispatchMemos(MemosAction.Loading.Retry) }
-  }
-  // The queue outlives the online mode.
-  if (!memosState.isOfflineMode && memosState.syncStatus.hasRefusedChanges) {
-    RefusedChangesLine(memosState.syncStatus.refused) { dispatchMemos(MemosAction.Sync.ShowRefusedChanges) }
+  feedState.writeFailure?.let { Text(writeFailureText(it), color = MaterialTheme.colorScheme.error) }
+  failureText(feedState)?.let { FailureLine(it, feedState.showsLastLoadedData) { dispatchFeed(FeedAction.Loading.Retry) } }
+  if (feedState.held.isNotEmpty()) {
+    HeldChangesLine(feedState.held) { dispatchFeed(FeedAction.Held.Open) }
   }
   if (statusLine.calcFailed) {
     Text(
@@ -85,15 +82,14 @@ private fun writeFailureText(writeFailure: WriteFailure): String =
   }
 
 @Composable
-private fun ServerFailureLine(
-  serverFailure: ServerFailure,
+private fun FailureLine(
+  text: String,
   showsLastLoadedData: Boolean,
-  retryEnabled: Boolean,
   onRetry: () -> Unit,
 ) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(modifier = Modifier.weight(1f)) {
-      Text(serverFailureText(serverFailure), color = MaterialTheme.colorScheme.error)
+      Text(text, color = MaterialTheme.colorScheme.error)
       if (showsLastLoadedData) {
         Text(
           stringResource(Res.string.msg_showing_last_loaded_data),
@@ -102,17 +98,17 @@ private fun ServerFailureLine(
         )
       }
     }
-    TextButton(onClick = onRetry, enabled = retryEnabled) { Text(stringResource(Res.string.action_retry)) }
+    TextButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
   }
 }
 
 @Composable
-private fun RefusedChangesLine(
-  refused: List<SyncOperation>,
+private fun HeldChangesLine(
+  held: List<Unsent>,
   onShow: () -> Unit,
 ) {
-  val hasTooLong = refused.any { it.status == SyncOperationStatus.TOO_LONG }
-  Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag(AppShellTestTags.STATUS_REFUSED)) {
+  val hasTooLong = held.any { (it.held() as? Held.Refused)?.code == "too_long" }
+  Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag(AppShellTestTags.STATUS_HELD)) {
     Text(
       stringResource(if (hasTooLong) Res.string.msg_refused_text_too_long else Res.string.msg_refused_changes),
       color = MaterialTheme.colorScheme.error,
@@ -122,7 +118,14 @@ private fun RefusedChangesLine(
   }
 }
 
+/** Why the last pass did not bring the data, null when it did or one is running. */
 @Composable
-internal fun serverFailureText(serverFailure: ServerFailure): String =
-  serverFailure.httpStatus?.let { stringResource(Res.string.format_server_failure_http, it) }
-    ?: stringResource(Res.string.msg_server_failure)
+internal fun failureText(feedState: FeedState): String? =
+  when (val state = feedState.view.state) {
+    SyncState.Idle, SyncState.Running -> null
+    SyncState.NoConnection -> stringResource(Res.string.msg_server_failure)
+    SyncState.Key -> stringResource(Res.string.msg_key_unknown)
+    is SyncState.Storage -> stringResource(Res.string.msg_storage_down, state.reason)
+    SyncState.OtherData -> stringResource(Res.string.msg_other_data, feedState.unsent.size)
+    SyncState.Unreadable -> stringResource(Res.string.msg_data_load_failure)
+  }

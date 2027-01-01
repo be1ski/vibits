@@ -229,7 +229,7 @@ class YearTimelineUiTest {
             habitsTimeRangeTab = TimeRangeTab.YEARS,
             periodStartDate = LocalDate(2026, 1, 1),
           ),
-        memosState = loadedFeed(records, AppMode.DEMO),
+        feedState = loadedFeed(records, AppMode.DEMO),
         habitsState = HabitsState(activityDataCache = mapOf(yearCache())),
       )
     setContent {

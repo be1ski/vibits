@@ -18,7 +18,7 @@ object AppShellTestTags {
   const val SIDEBAR_UPDATE_PILL = "desktop_update_pill"
   const val PERIOD_LABEL = "period_label"
   const val PERIOD_PAGER = "period_pager"
-  const val STATUS_REFUSED = "status_refused"
+  const val STATUS_HELD = "status_held"
   const val STATUS_REFRESHING = "status_refreshing"
   const val STATUS_CALC_FAILED = "status_calc_failed"
 

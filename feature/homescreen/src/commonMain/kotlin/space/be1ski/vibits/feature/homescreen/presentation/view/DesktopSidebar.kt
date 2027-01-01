@@ -69,12 +69,12 @@ import space.be1ski.vibits.core.ui.icons.Icons
 import space.be1ski.vibits.core.ui.platform.hoverAware
 import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
+import space.be1ski.vibits.feature.feed.presentation.view.SyncDot
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.view.SyncDot
 
 private val SIDEBAR_WIDTH = 256.dp
 
@@ -82,10 +82,11 @@ private val SIDEBAR_WIDTH = 256.dp
 internal fun DesktopSidebar(
   selectedScreen: Screen?,
   settingsOpen: Boolean,
+  isOnline: Boolean,
   todayHabits: TodayHabits,
-  memosState: MemosState,
+  feedState: FeedState,
   onAppAction: (AppAction) -> Unit,
-  dispatchMemos: (MemosAction) -> Unit,
+  dispatchFeed: (FeedAction) -> Unit,
   callbacks: SidebarCallbacks,
   updateAvailability: UpdateAvailability? = null,
   upgradeState: UpgradeState = UpgradeState.IDLE,
@@ -102,7 +103,7 @@ internal fun DesktopSidebar(
           .width(SIDEBAR_WIDTH)
           .padding(Indent.s),
     ) {
-      SidebarHeader(memosState, dispatchMemos)
+      SidebarHeader(isOnline, feedState, dispatchFeed)
       SidebarNavigation(
         selectedScreen = selectedScreen,
         onAppAction = onAppAction,
@@ -232,8 +233,9 @@ private fun SidebarActions(
 
 @Composable
 private fun SidebarHeader(
-  memosState: MemosState,
-  dispatchMemos: (MemosAction) -> Unit,
+  isOnline: Boolean,
+  feedState: FeedState,
+  dispatchFeed: (FeedAction) -> Unit,
 ) {
   Row(
     modifier = Modifier.fillMaxWidth().padding(start = Indent.xs, bottom = Indent.l),
@@ -244,15 +246,10 @@ private fun SidebarHeader(
       style = MaterialTheme.typography.titleLarge,
     )
     Spacer(modifier = Modifier.weight(1f))
-    if (!memosState.isOfflineMode) {
-      SyncDot(
-        syncStatus = memosState.syncStatus,
-        isSyncing = memosState.isSyncing,
-        hasError = memosState.hasSyncError,
-        onClick = { dispatchMemos(MemosAction.Sync.SyncStatusClicked) },
-      )
+    if (isOnline) {
+      SyncDot(feedState, onClick = { dispatchFeed(FeedAction.Sync.StatusClicked) })
     }
-    val isRefreshing = memosState.hasRequestInFlight
+    val isRefreshing = feedState.isPassRunning
     val rotationAngle =
       if (isRefreshing) {
         rememberInfiniteTransition().animateFloat(
@@ -267,7 +264,7 @@ private fun SidebarHeader(
         null
       }
     IconButton(
-      onClick = { dispatchMemos(MemosAction.Loading.LoadMemos) },
+      onClick = { dispatchFeed(FeedAction.Loading.Retry) },
       enabled = !isRefreshing,
     ) {
       Icon(

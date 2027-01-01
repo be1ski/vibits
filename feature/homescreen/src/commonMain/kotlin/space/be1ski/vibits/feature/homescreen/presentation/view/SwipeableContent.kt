@@ -18,12 +18,15 @@ import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.theme.LocalWideLayout
-import space.be1ski.vibits.feature.habits.domain.habitListOf
+import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
+import space.be1ski.vibits.feature.feed.presentation.state.FeedState
+import space.be1ski.vibits.feature.feed.presentation.view.FeedCallbacks
+import space.be1ski.vibits.feature.feed.presentation.view.FeedScreen
+import space.be1ski.vibits.feature.feed.presentation.view.FeedScreenState
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityRangeDeltaUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.NavigateActivityRangeUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.parseDailyDateFromContent
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
@@ -36,20 +39,10 @@ import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.pagerMinDelta
 import space.be1ski.vibits.feature.homescreen.presentation.resolvePeriodContent
-import space.be1ski.vibits.feature.journal.domain.Journal
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.PostFilter
-import space.be1ski.vibits.feature.memos.domain.usecase.ClassifyPostTypeUseCase
-import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
-import space.be1ski.vibits.feature.memos.presentation.view.FeedCallbacks
-import space.be1ski.vibits.feature.memos.presentation.view.FeedScreen
-import space.be1ski.vibits.feature.memos.presentation.view.FeedScreenState
 
 @Composable
 internal fun SwipeableTabContent(
-  memosState: MemosState,
-  owner: String?,
+  feedState: FeedState,
   appState: AppState,
   currentRange: ActivityRange,
   minRange: ActivityRange?,
@@ -58,8 +51,8 @@ internal fun SwipeableTabContent(
   onHabitsAction: (HabitsAction) -> Unit,
   onAppAction: (AppAction) -> Unit,
   dateFormatter: DateFormatter,
-  dispatchMemos: (MemosAction) -> Unit = {},
-  feedState: FeedScreenState,
+  dispatchFeed: (FeedAction) -> Unit = {},
+  feedScreenState: FeedScreenState,
   today: LocalDate,
   prewarmInputs: PrewarmInputs,
   onTrackToday: () -> Unit,
@@ -67,28 +60,14 @@ internal fun SwipeableTabContent(
   val wideLayout = LocalWideLayout.current
   if (appState.selectedScreen == Screen.FEED) {
     FeedScreen(
-      memos = memosState.memos,
+      journal = feedState.journal,
       dateFormatter = dateFormatter,
-      activeFilter = memosState.activePostFilter,
-      isRefreshing = memosState.isLoading,
+      activeFilter = feedState.activePostFilter,
+      isRefreshing = feedState.isPassRunning,
       enablePullRefresh = !wideLayout,
       demoMode = appState.isDemoMode,
-      callbacks =
-        FeedCallbacks(
-          onFilterChange = { filter -> dispatchMemos(MemosAction.Loading.ChangePostFilter(filter)) },
-          onRefresh = { dispatchMemos(MemosAction.Loading.LoadMemos) },
-          onMemoClick = { memo ->
-            handleMemoClick(
-              memo = memo,
-              journal = memosState.journal,
-              owner = owner,
-              onMemosAction = dispatchMemos,
-              onHabitsAction = onHabitsAction,
-            )
-          },
-          onDeleteMemo = { memo -> dispatchMemos(MemosAction.Crud.DeleteMemo(memo)) },
-        ),
-      state = feedState,
+      callbacks = feedCallbacks(feedState, dispatchFeed, onHabitsAction),
+      state = feedScreenState,
     )
     return
   }
@@ -104,8 +83,7 @@ internal fun SwipeableTabContent(
   // This prevents flickering where old page content is briefly visible
   key(selectedTab) {
     SwipeablePagerContent(
-      memosState = memosState,
-      owner = owner,
+      feedState = feedState,
       appState = appState,
       currentRange = currentRange,
       minRange = minRange,
@@ -123,8 +101,7 @@ internal fun SwipeableTabContent(
 
 @Composable
 private fun SwipeablePagerContent(
-  memosState: MemosState,
-  owner: String?,
+  feedState: FeedState,
   appState: AppState,
   currentRange: ActivityRange,
   minRange: ActivityRange?,
@@ -183,8 +160,7 @@ private fun SwipeablePagerContent(
       val pageRange = NavigateActivityRangeUseCase(currentRange, delta)
       Box(Modifier.testTag(AppShellTestTags.periodPageTag(pageRange))) {
         MemosTabContent(
-          memosState = memosState,
-          owner = owner,
+          feedState = feedState,
           appState = appState,
           activityRange = pageRange,
           habitsState = habitsState,
@@ -202,8 +178,7 @@ private fun SwipeablePagerContent(
 
 @Composable
 private fun MemosTabContent(
-  memosState: MemosState,
-  owner: String?,
+  feedState: FeedState,
   appState: AppState,
   activityRange: ActivityRange,
   habitsState: HabitsState,
@@ -217,15 +192,15 @@ private fun MemosTabContent(
   val wideLayout = LocalWideLayout.current
 
   fun periodContent(mode: ActivityMode) =
-    resolvePeriodContent(ActivityCacheKey(activityRange, mode, appState.appMode), memosState, habitsState, prewarmInputs)
+    resolvePeriodContent(ActivityCacheKey(activityRange, mode, appState.appMode), feedState, habitsState, prewarmInputs)
 
   when (appState.selectedScreen) {
     Screen.HABITS ->
       StatsScreen(
         state =
           StatsScreenState(
-            journal = memosState.journal,
-            owner = owner,
+            journal = feedState.journal,
+            owner = feedState.owner,
             range = activityRange,
             activityMode = ActivityMode.HABITS,
             demoMode = appState.isDemoMode,
@@ -245,8 +220,8 @@ private fun MemosTabContent(
       StatsScreen(
         state =
           StatsScreenState(
-            journal = memosState.journal,
-            owner = owner,
+            journal = feedState.journal,
+            owner = feedState.owner,
             range = activityRange,
             activityMode = ActivityMode.POSTS,
             demoMode = appState.isDemoMode,
@@ -266,23 +241,20 @@ private fun MemosTabContent(
   }
 }
 
-internal fun handleMemoClick(
-  memo: Memo,
-  journal: Journal,
-  owner: String?,
-  onMemosAction: (MemosAction) -> Unit,
+/** A tap is about the journal that was shown, whatever comes before it is handled. */
+private fun feedCallbacks(
+  feedState: FeedState,
+  onFeedAction: (FeedAction) -> Unit,
   onHabitsAction: (HabitsAction) -> Unit,
-) {
-  when (ClassifyPostTypeUseCase(memo)) {
-    PostFilter.CONFIG -> {
-      onHabitsAction(HabitsAction.Config.OpenConfigDialog(journal, owner, habitListOf(memo)))
-    }
-    PostFilter.HABIT_TRACKING -> {
-      val date = parseDailyDateFromContent(memo.content) ?: return
-      openDayAction(journal, owner, date, TimeZoneContext.System.currentTimeZone())?.let(onHabitsAction)
-    }
-    else -> {
-      onMemosAction(MemosAction.EditDialog.ShowEditDialog(memo))
-    }
-  }
+): FeedCallbacks {
+  val journal = feedState.journal
+  val owner = feedState.owner
+  return FeedCallbacks(
+    onFilterChange = { onFeedAction(FeedAction.Loading.ChangePostFilter(it)) },
+    onRefresh = { onFeedAction(FeedAction.Loading.Retry) },
+    onThoughtClick = { onFeedAction(FeedAction.EditDialog.ShowEditDialog(it, owner)) },
+    onListClick = { onHabitsAction(HabitsAction.Config.OpenConfigDialog(journal, owner, it)) },
+    onDayClick = { day -> openDayAction(journal, owner, day.date, TimeZoneContext.System.currentTimeZone())?.let(onHabitsAction) },
+    onDeleteThought = { onFeedAction(FeedAction.Crud.DeleteThought(it, owner)) },
+  )
 }
