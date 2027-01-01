@@ -14,11 +14,13 @@ data class SettingsState(
   val isOpen: Boolean = false,
   val openedMode: AppMode = AppMode.NOT_SELECTED,
   val openedCredentials: Credentials = Credentials(baseUrl = "", token = ""),
+  /** The stored pair leads to other data than this device holds, so an unchanged one is checked too. */
+  val isOtherData: Boolean = false,
   /**
-   * An unchanged pair is checked too: the stored one leads to other data than this device holds, or it is another one
-   * than [openedCredentials] since a connect step that failed.
+   * A connect step has failed halfway: the new pair can be stored beside the copy of the other account. Until a connection
+   * succeeds an unchanged pair is checked too, also when the settings are opened again.
    */
-  val isStoredPairInDoubt: Boolean = false,
+  val isConnectionBroken: Boolean = false,
   val meta: Meta? = null,
   val editBaseUrl: String = "",
   val editToken: String = "",

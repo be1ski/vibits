@@ -20,6 +20,7 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.platform.theme.rememberSystemDarkTheme
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.feature.homescreen.di.AppDependencies
+import space.be1ski.vibits.feature.homescreen.di.AppFeaturesHolder
 import space.be1ski.vibits.feature.homescreen.di.AppGraph
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
@@ -39,7 +40,6 @@ fun AppRoot(
   val featuresState =
     rememberFeaturesState(
       modeSelectionDependencies = dependencies.modeSelectionDependencies,
-      isResetFailed = rootState.isResetFailed,
       onboardingDependencies = dependencies.onboardingDependencies,
       featuresHolder = AppGraph.Companion::getFeaturesHolder,
       featuresVersion = rootState.featuresVersion,
@@ -100,7 +100,6 @@ internal class AppRootState(
   var appLanguage by mutableStateOf(initialLanguage)
   var featuresVersion by mutableIntStateOf(0)
   var justFinishedOnboarding by mutableStateOf(false)
-  var isResetFailed by mutableStateOf(false)
 
   fun buildConfig(dependencies: AppDependencies) =
     AppContentConfig(
@@ -116,7 +115,7 @@ internal class AppRootState(
       onHomeScreenShown = { justFinishedOnboarding = false },
       onResetApp = { isComplete ->
         AppGraph.resetGraph()
-        leaveAfterReset(dependencies.loadPreferences(), isComplete)
+        leaveAfterReset(AppGraph.getFeaturesHolder(), dependencies.loadPreferences(), isComplete)
         dependencies.localeProvider.configureLocale(appLanguage)
       },
       onThemeChanged = { appTheme = it },
@@ -128,12 +127,13 @@ internal class AppRootState(
 
   /** [preferences] are those a reset that is not complete can have left: then they hold on the mode screen too. */
   fun leaveAfterReset(
+    featuresHolder: AppFeaturesHolder,
     preferences: UserPreferences,
     isComplete: Boolean,
   ) {
     appLanguage = preferences.language
     appTheme = preferences.theme
-    isResetFailed = !isComplete
+    featuresHolder.isResetFailed = !isComplete
     featuresVersion++
     appMode = AppMode.NOT_SELECTED
   }

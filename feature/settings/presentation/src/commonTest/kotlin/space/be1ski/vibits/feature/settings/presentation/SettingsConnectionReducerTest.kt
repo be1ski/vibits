@@ -166,15 +166,15 @@ class SettingsConnectionReducerTest {
     }
 
   @Test
-  fun `when the connect step fails then the form stays open with the error and a failed write leaves the stored pair in doubt`() =
+  fun `when the connect step fails then the form stays open with the error and only a failed write breaks the connection`() =
     listOf(connecting, discarding).forEach { running ->
-      listOf(false, true).forEach { wasInDoubt ->
-        val answers = mapOf(CredentialValidationError.Unreadable to wasInDoubt, CredentialValidationError.SaveFailed to true)
-        answers.forEach { (error, isInDoubt) ->
-          settingsReducer.test(running.copy(isStoredPairInDoubt = wasInDoubt)) {
+      listOf(false, true).forEach { wasBroken ->
+        val answers = mapOf(CredentialValidationError.Unreadable to wasBroken, CredentialValidationError.SaveFailed to true)
+        answers.forEach { (error, isBroken) ->
+          settingsReducer.test(running.copy(isConnectionBroken = wasBroken)) {
             send(SettingsAction.Connection.Failed(error))
 
-            assertState(form.copy(validationError = error, isStoredPairInDoubt = isInDoubt))
+            assertState(form.copy(validationError = error, isConnectionBroken = isBroken))
             assertNoEffects()
           }
         }
@@ -182,7 +182,7 @@ class SettingsConnectionReducerTest {
     }
 
   @Test
-  fun `when Save is pressed with the unchanged pair then it is checked only while the stored one is in doubt`() {
+  fun `when Save is pressed with the unchanged pair then it is checked only if it can lead to other data`() {
     val unchanged = form.copy(openedMode = AppMode.ONLINE, openedCredentials = checked.credentials)
 
     settingsReducer.test(unchanged) {
@@ -190,11 +190,13 @@ class SettingsConnectionReducerTest {
 
       assertState { !isOpen && !isValidating }
     }
-    settingsReducer.test(unchanged.copy(isStoredPairInDoubt = true)) {
-      send(SettingsAction.SaveAndLogs.Save)
+    listOf(unchanged.copy(isOtherData = true), unchanged.copy(isConnectionBroken = true)).forEach { doubtful ->
+      settingsReducer.test(doubtful) {
+        send(SettingsAction.SaveAndLogs.Save)
 
-      assertState { isOpen && isValidating }
-      assertCommands(SettingsEffect.Command.ValidateCredentials("https://b.example", "token-b", validationId = 4))
+        assertState { isOpen && isValidating }
+        assertCommands(SettingsEffect.Command.ValidateCredentials("https://b.example", "token-b", validationId = 4))
+      }
     }
   }
 
@@ -203,11 +205,11 @@ class SettingsConnectionReducerTest {
     val meta = Meta(api = 1, server = "1.0.0", storage = "ok", account = "account-1", memos = "0.30.0")
     settingsReducer.test(SettingsState()) {
       send(open.copy(meta = meta, isOtherData = true))
-      assertState { this.meta == meta && isStoredPairInDoubt }
+      assertState { this.meta == meta && isOtherData }
 
       send(SettingsAction.Dialog.Dismiss)
       send(open)
-      assertState { this.meta == null && !isStoredPairInDoubt }
+      assertState { this.meta == null && !isOtherData }
     }
   }
 

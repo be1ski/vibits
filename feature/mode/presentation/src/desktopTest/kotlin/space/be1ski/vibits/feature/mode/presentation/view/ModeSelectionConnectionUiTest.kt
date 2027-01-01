@@ -23,6 +23,7 @@ import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.height
@@ -46,6 +47,7 @@ import space.be1ski.vibits.core.strings.generated.msg_save_failed
 import space.be1ski.vibits.core.strings.generated.msg_storage_down
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.core.ui.form.OTHER_DATA_TEST_TAG
+import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.test.setThemedContent
 import space.be1ski.vibits.feature.mode.presentation.action.ModeSelectionAction
@@ -253,6 +255,16 @@ class ModeSelectionConnectionUiTest {
       assertTrue(messageIn(ModeSelectionTestTags.DEMO_CARD).getUnclippedBoundsInRoot().bottom <= buttonTop)
     }
 
+  @Test
+  fun `when the window is too low then the last mode is reached by scrolling and works`() =
+    runDesktopComposeUiTest(width = 640, height = 400) {
+      val feature = start(ModeSelectionState(isResetFailed = true), wideLayout = false)
+
+      onNodeWithTag(ModeSelectionTestTags.DEMO_BUTTON).performScrollTo().performClick()
+
+      assertEquals(listOf<ModeSelectionAction>(ModeSelectionAction.Selection.SelectMode(AppMode.DEMO)), feature.actions)
+    }
+
   private val cards =
     mapOf(
       AppMode.ONLINE to ModeSelectionTestTags.ONLINE_CARD,
@@ -283,7 +295,7 @@ class ModeSelectionConnectionUiTest {
   }
 
   private fun inBothLayouts(test: suspend ComposeUiTest.(Boolean) -> Unit) =
-    listOf(true, false).forEach { wideLayout -> runWideUiTest { test(wideLayout) } }
+    listOf(true, false).forEach { wideLayout -> if (wideLayout) runWideUiTest { test(true) } else runCompactUiTest { test(false) } }
 
   private fun ComposeUiTest.start(
     state: ModeSelectionState,

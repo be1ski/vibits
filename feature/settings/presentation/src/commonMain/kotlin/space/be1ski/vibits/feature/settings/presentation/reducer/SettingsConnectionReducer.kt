@@ -15,7 +15,7 @@ internal val connectionReducer: Reducer<SettingsAction.Connection, SettingsState
     val checked = state.checked ?: return@reducer
     when (action) {
       is SettingsAction.Connection.Connected -> {
-        state { state.withoutConnection().copy(isOpen = false, appMode = AppMode.ONLINE) }
+        state { state.withoutConnection().copy(isOpen = false, appMode = AppMode.ONLINE, isConnectionBroken = false) }
         savePreferences(state)
         notify(SettingsEffect.Notification.OnlineConnected(checked.credentials, action.accountChanged))
       }
@@ -31,9 +31,8 @@ internal val connectionReducer: Reducer<SettingsAction.Connection, SettingsState
       }
 
       is SettingsAction.Connection.Failed -> {
-        // A write that failed can have left the new pair behind.
-        val isInDoubt = state.isStoredPairInDoubt || action.error == CredentialValidationError.SaveFailed
-        state { state.withoutConnection().copy(validationError = action.error, isStoredPairInDoubt = isInDoubt) }
+        val isBroken = state.isConnectionBroken || action.error == CredentialValidationError.SaveFailed
+        state { state.withoutConnection().copy(validationError = action.error, isConnectionBroken = isBroken) }
       }
 
       is SettingsAction.Connection.ConfirmDiscard -> {

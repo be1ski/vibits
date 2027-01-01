@@ -306,7 +306,6 @@ internal fun TestAppRoot(graph: TestFeaturesGraph) {
   val featuresState =
     rememberFeaturesState(
       modeSelectionDependencies = graph.modeSelectionDependencies,
-      isResetFailed = rootState.isResetFailed,
       onboardingDependencies = graph.onboardingDependencies,
       featuresHolder = { graph.holder },
       featuresVersion = rootState.featuresVersion,
@@ -331,7 +330,7 @@ internal fun TestAppRoot(graph: TestFeaturesGraph) {
         onResetApp = { isComplete ->
           graph.resetAppCalls++
           graph.reset()
-          rootState.leaveAfterReset(graph.fakes.preferences.stored, isComplete)
+          rootState.leaveAfterReset(graph.holder, graph.fakes.preferences.stored, isComplete)
         },
         onThemeChanged = {},
         onLanguageChanged = {},

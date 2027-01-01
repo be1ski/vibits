@@ -394,6 +394,36 @@ class SettingsConnectionCheckFeatureTest {
     }
 
   @Test
+  fun `when the copy was not dropped then settings opened again still ask about it until the connection succeeds`() =
+    runTest {
+      signInAsAlice(unsent = 3)
+      val feature = launchFeature()
+      feature.open(AppMode.ONLINE)
+      feature.type(Credentials("https://b.example", "token-b"))
+      journal.isWritten = false
+      saveAndAnswer(feature, bob)
+      feature.send(SettingsAction.Connection.ConfirmDiscard)
+      runCurrent()
+      assertEquals(CredentialValidationError.SaveFailed, feature.state.value.validationError)
+
+      feature.send(SettingsAction.Dialog.Dismiss)
+      feature.open(AppMode.ONLINE, pair = Credentials("https://b.example", "token-b"))
+      saveAndAnswer(feature, bob)
+      assertEquals(3, feature.state.value.unsentToDrop)
+
+      journal.isWritten = true
+      feature.send(SettingsAction.Connection.ConfirmDiscard)
+      runCurrent()
+      assertFalse(feature.state.value.isOpen)
+
+      feature.open(AppMode.ONLINE, pair = Credentials("https://b.example", "token-b"))
+      feature.send(SettingsAction.SaveAndLogs.Save)
+      runCurrent()
+      assertEquals(2, checkedBaseUrls.size)
+      assertFalse(feature.state.value.isOpen)
+    }
+
+  @Test
   fun `when the server does not take the pair then the form says why and nothing is stored`() =
     runTest {
       mapOf(
@@ -560,10 +590,11 @@ class SettingsConnectionCheckFeatureTest {
   private fun SettingsFeature.open(
     appMode: AppMode,
     isOtherData: Boolean = false,
+    pair: Credentials = Credentials("https://a.example", "token-a"),
   ) = send(
     SettingsAction.Dialog.Open(
-      baseUrl = "https://a.example",
-      token = "token-a",
+      baseUrl = pair.baseUrl,
+      token = pair.token,
       appMode = appMode,
       language = AppLanguage.SYSTEM,
       theme = AppTheme.SYSTEM,

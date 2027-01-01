@@ -403,6 +403,10 @@ class FeatureLifetimeUiTest {
       assertEquals("token-1", screen.fakes.credentials.stored.token)
       onNodeWithTag(ModeSelectionTestTags.QUICK_ONLINE_DIALOG).assertDoesNotExist()
 
+      recreate(screen)
+      onNodeWithText(RESET_FAILED).assertIsDisplayed()
+      onNodeWithTag(ModeSelectionTestTags.QUICK_ONLINE_DIALOG).assertDoesNotExist()
+
       screen.fakes.memoStorage.clearAllFailure = null
       onNodeWithTag(ModeSelectionTestTags.OFFLINE_BUTTON).performClick()
       waitForIdle()

@@ -36,9 +36,17 @@ class DesktopAppModeStoreTest {
     AppMode.entries.forEach { mode ->
       storeOf("first").save(LocalAppMode(mode))
       assertEquals(mode, storeOf("first").load().mode)
+    }
+  }
 
-      storeOf("second").saveOnDisk(LocalAppMode(mode))
-      assertEquals(mode, storeOf("second").load().mode)
+  @Test
+  fun `when a mode is waited for then it is on the disk`() {
+    AppMode.entries.forEach { mode ->
+      storeOf("first").saveOnDisk(LocalAppMode(mode))
+
+      val node = root.node("vibits-first") as MemoryPreferences
+      assertEquals(mode.name.takeIf { mode != AppMode.NOT_SELECTED }, node.onDisk["app_mode"])
+      assertEquals(mode, storeOf("first").load().mode)
     }
   }
 

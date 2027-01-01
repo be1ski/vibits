@@ -28,7 +28,7 @@ private class AndroidAppModeStore : AppModeStore {
   }
 
   override fun saveOnDisk(mode: LocalAppMode) {
-    if (edit(mode)?.commit() == false) throw IOException("The disk did not take the mode")
+    if (edit(mode)?.commit() != true) throw IOException("The disk did not take the mode")
   }
 
   private fun edit(mode: LocalAppMode): SharedPreferences.Editor? {
