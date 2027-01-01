@@ -11,8 +11,37 @@ permissions:
   pull-requests: write
 
 jobs:
+  # A check is skipped only when this job has succeeded and said so: GitHub counts a skipped one as passed.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      app: ${{ steps.compare.outputs.app }}
+      server: ${{ steps.compare.outputs.server }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Test the script
+        run: .github/scripts/changed-test.sh
+
+      - name: Compare with the base
+        id: compare
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ github.base_ref }}
+        # --no-renames: a file moved between server/ and the app counts on both sides.
+        run: git diff -z --no-renames --name-only "origin/$BASE...HEAD" | .github/scripts/changed.sh >> "$GITHUB_OUTPUT"
+
   check-jvm:
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
 
     steps:
       - name: Checkout
@@ -59,6 +88,8 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: build/reports/kover/report.xml
+          flags: app
+          disable_search: true
           fail_ci_if_error: false
 
       - name: Upload test results
@@ -89,6 +120,8 @@ jobs:
 
   check-ios:
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app != 'false') }}
 
     steps:
       - name: Checkout
@@ -105,6 +138,32 @@ jobs:
 
       - name: Run iOS checks
         run: ./gradlew checkIos
+
+  check-server:
+    runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.server != 'false') }}
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the server
+        uses: ./.github/actions/check-server
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: server/build/reports/kover/report.xml
+          flags: server
+          disable_search: true
+          # A pull request of the server alone has no other upload, and the required codecov/patch would never come.
+          fail_ci_if_error: true
 
   update-hero:
     name: Update hero image

@@ -1,0 +1,48 @@
+name: Check the server
+description: Checks contract/ and server/, builds the folder of jars and guards the published examples. Needs a checkout with fetch-depth 0.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK 21
+      uses: actions/setup-java@v6
+      with:
+        java-version: '21.0.13+100000002.0.LTS'
+        distribution: 'temurin'
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+    - name: Run checks
+      shell: bash
+      run: >-
+        ./gradlew
+        :contract:ktlintCheck :contract:detekt :contract:desktopTest
+        :server:ktlintCheck :server:detekt :server:desktopTest
+        checkConventions
+        :server:koverXmlReport
+
+    - name: Build the folder of jars
+      shell: bash
+      run: ./gradlew :server:installDesktopDist
+
+    # Released clients rely on them: a published example is never edited or deleted, new ones may come.
+    - name: Compare the examples with the last published ones
+      shell: bash
+      run: |
+        if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+          echo "::error::The checkout has no history, so the last tag cannot be found"
+          exit 1
+        fi
+        # HEAD^, because a release must not be compared with itself. --always gives a commit when there is no such tag.
+        TAG=$(git describe --tags --abbrev=0 --match 'server-v*' --always HEAD^)
+        if [[ "$TAG" != server-v* ]]; then
+          echo "No server is published yet"
+          exit 0
+        fi
+        CHANGED=$(git diff --no-renames --diff-filter=a --name-only "$TAG" -- contract/examples)
+        if [ -n "$CHANGED" ]; then
+          echo "::error::Examples published with $TAG were edited or deleted:"
+          echo "$CHANGED"
+          exit 1
+        fi
