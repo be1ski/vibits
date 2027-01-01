@@ -1,0 +1,44 @@
+# The tag server-v1.2.3 becomes the image vibits-server:1.2.3. No GitHub release is made: any published one starts publish.yml.
+name: Server release
+
+on:
+  push:
+    tags: ['server-v*']
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Take the version from the tag
+        run: |
+          if ! [[ "$GITHUB_REF_NAME" =~ ^server-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Tag '$GITHUB_REF_NAME' does not have the form server-v1.2.3"
+            exit 1
+          fi
+          echo "VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+
+      - name: Check the server
+        uses: ./.github/actions/check-server
+
+      - name: Try the image
+        run: |
+          docker build --build-arg "VERSION=$VERSION" --tag vibits-server:try server
+          .github/scripts/try-image.sh vibits-server:try "$VERSION"
+
+      - name: Push the image for both architectures
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 --build-arg "VERSION=$VERSION" \
+            --tag "ghcr.io/$GITHUB_REPOSITORY_OWNER/vibits-server:$VERSION" --push server

@@ -47,6 +47,8 @@ core/         — TEA foundation, UI, strings, platform abstractions
 feature/      — feature modules (auth, habits, memos, sync, settings, onboarding, mode)
 build-logic/  — Gradle convention plugins
 app/          — Platform entry points (android, desktop, ios, web)
+server/       — server in front of Memos
+contract/     — Kotlin types of the server API
 ```
 
 ## CI/CD
