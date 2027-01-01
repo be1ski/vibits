@@ -1,0 +1,11 @@
+{
+  "now": "2026-11-01T12:00:10Z",
+  "before": [],
+  "after": [
+    {
+      "id": "elapsed-config",
+      "content": "#elapsed/config\n\nHaircut | #elapsed/haircut | #607D8B | 2026-11-01T12:00:00\n",
+      "createTime": null
+    }
+  ]
+}
