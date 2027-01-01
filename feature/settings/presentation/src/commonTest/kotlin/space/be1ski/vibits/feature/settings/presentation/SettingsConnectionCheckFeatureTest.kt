@@ -424,6 +424,28 @@ class SettingsConnectionCheckFeatureTest {
     }
 
   @Test
+  fun `when a new key was not stored then settings opened again with the old one save a theme without the server`() =
+    runTest {
+      signInAsAlice(unsent = 0)
+      val feature = launchFeature()
+      feature.open(AppMode.ONLINE)
+      feature.type(Credentials("https://a.example", "token-new"))
+      credentialsRepository.saveFailure = IllegalStateException("disk full")
+      saveAndAnswer(feature, alice)
+      assertEquals(CredentialValidationError.SaveFailed, feature.state.value.validationError)
+
+      feature.send(SettingsAction.Dialog.Dismiss)
+      feature.open(AppMode.ONLINE)
+      feature.send(SettingsAction.Input.SelectTheme(AppTheme.DARK))
+      feature.send(SettingsAction.SaveAndLogs.Save)
+      runCurrent()
+
+      assertEquals(1, checkedBaseUrls.size)
+      assertEquals(AppTheme.DARK, preferencesRepository.stored.theme)
+      assertFalse(feature.state.value.isOpen)
+    }
+
+  @Test
   fun `when the server does not take the pair then the form says why and nothing is stored`() =
     runTest {
       mapOf(

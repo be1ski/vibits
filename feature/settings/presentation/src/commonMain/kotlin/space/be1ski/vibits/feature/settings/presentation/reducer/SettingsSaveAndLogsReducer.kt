@@ -50,7 +50,7 @@ internal val saveAndLogsReducer: Reducer<SettingsAction.SaveAndLogs, SettingsSta
 
 /** Nothing is left to ask the server about it. */
 private fun SettingsState.isConnectedWith(credentials: Credentials): Boolean =
-  openedMode == AppMode.ONLINE && credentials == openedCredentials && !isOtherData && !isConnectionBroken
+  openedMode == AppMode.ONLINE && credentials == openedCredentials && credentials != unfinishedCredentials && !isOtherData
 
 internal fun ReducerContext<SettingsState, SettingsEffect.Command, SettingsEffect.Notification>.savePreferences(state: SettingsState) {
   command(SettingsEffect.Command.SaveLanguage(state.selectedLanguage))

@@ -13,14 +13,15 @@ import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_SYNC_DEBOUNCE_S
 data class SettingsState(
   val isOpen: Boolean = false,
   val openedMode: AppMode = AppMode.NOT_SELECTED,
+  /** The stored pair. Empty once a connect step has failed: which one is stored then is known when the settings open again. */
   val openedCredentials: Credentials = Credentials(baseUrl = "", token = ""),
   /** The stored pair leads to other data than this device holds, so an unchanged one is checked too. */
   val isOtherData: Boolean = false,
   /**
-   * A connect step has failed halfway: the new pair can be stored beside the copy of the other account. Until a connection
-   * succeeds an unchanged pair is checked too, also when the settings are opened again.
+   * The pair whose connect step has failed. If it is the stored one, the copy of the other account can still be there, so an
+   * unchanged one is checked too, until a connection succeeds.
    */
-  val isConnectionBroken: Boolean = false,
+  val unfinishedCredentials: Credentials? = null,
   val meta: Meta? = null,
   val editBaseUrl: String = "",
   val editToken: String = "",

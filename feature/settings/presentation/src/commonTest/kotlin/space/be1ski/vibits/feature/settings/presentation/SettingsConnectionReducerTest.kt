@@ -166,17 +166,19 @@ class SettingsConnectionReducerTest {
     }
 
   @Test
-  fun `when the connect step fails then the form stays open with the error and only a failed write breaks the connection`() =
+  fun `when the connect step fails then the form stays open and only a failed write leaves the stored pair unknown`() =
     listOf(connecting, discarding).forEach { running ->
-      listOf(false, true).forEach { wasBroken ->
-        val answers = mapOf(CredentialValidationError.Unreadable to wasBroken, CredentialValidationError.SaveFailed to true)
-        answers.forEach { (error, isBroken) ->
-          settingsReducer.test(running.copy(isConnectionBroken = wasBroken)) {
-            send(SettingsAction.Connection.Failed(error))
+      val opened = running.copy(openedCredentials = Credentials("https://a.example", "token-a"))
+      val stillOpen = form.copy(openedCredentials = opened.openedCredentials)
+      mapOf(
+        CredentialValidationError.Unreadable to stillOpen,
+        CredentialValidationError.SaveFailed to form.copy(unfinishedCredentials = checked.credentials),
+      ).forEach { (error, expected) ->
+        settingsReducer.test(opened) {
+          send(SettingsAction.Connection.Failed(error))
 
-            assertState(form.copy(validationError = error, isConnectionBroken = isBroken))
-            assertNoEffects()
-          }
+          assertState(expected.copy(validationError = error))
+          assertNoEffects()
         }
       }
     }
@@ -190,7 +192,7 @@ class SettingsConnectionReducerTest {
 
       assertState { !isOpen && !isValidating }
     }
-    listOf(unchanged.copy(isOtherData = true), unchanged.copy(isConnectionBroken = true)).forEach { doubtful ->
+    listOf(unchanged.copy(isOtherData = true), unchanged.copy(unfinishedCredentials = checked.credentials)).forEach { doubtful ->
       settingsReducer.test(doubtful) {
         send(SettingsAction.SaveAndLogs.Save)
 
