@@ -76,7 +76,7 @@ private class LiveTab(
 ) {
   private val scope = MainScope()
   private var hasLooked = false
-  private var isAsking = false
+  private var isWaiting = false
 
   /**
    * The ID that the storage must still have when the page gets the lock, and while it works. A start does not write one:
@@ -106,15 +106,18 @@ private class LiveTab(
   private fun useHere() {
     if (work != null) return
     // Before anything that takes time: of several pages the one pressed last has to be the one in the storage
-    val newId = writeNewLiveTabId()
-    if (newId != null) liveId = newId
-    // One request is enough for a page
-    if (isAsking) return
-    isAsking = true
-    launchNow {
-      // Without room for the ID the working tab does not hear of this one, and waiting for it could last for ever
-      if (newId != null) startWithLock(waits = true) else startIfFree()
-      isAsking = false
+    liveId = writeNewLiveTabId()
+    if (liveId == null) {
+      // The working tab does not hear of this one, and waiting for it could last for ever
+      launchNow { startIfFree() }
+    } else if (!isWaiting) {
+      isWaiting = true
+      launchNow {
+        startWithLock(waits = true)
+        isWaiting = false
+      }
+      // A page that started before the request was in the queue has taken the first ID for its own
+      liveId = writeNewLiveTabId()
     }
   }
 

@@ -1,3 +1,5 @@
+import org.jetbrains.compose.desktop.application.tasks.AbstractRunDistributableTask
+
 val appVersion: String = providers.gradleProperty("appVersion").getOrElse("1.0.0")
 
 plugins {
@@ -55,7 +57,15 @@ compose.desktop {
 }
 
 tasks.withType<Test>().configureEach {
-  inputs.file("build.gradle.kts").withPathSensitivity(PathSensitivity.RELATIVE)
+  tasks
+    .named<JavaExec>("run")
+    .get()
+    .systemProperties["vibits.env"]
+    ?.let { systemProperty("vibits.env.of.run", it) }
+}
+
+tasks.withType<AbstractRunDistributableTask>().configureEach {
+  doFirst { throw GradleException("The package works on the stores of the installed app, use :app:desktop:run") }
 }
 
 tasks.withType<JavaExec>().configureEach {
