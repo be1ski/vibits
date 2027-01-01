@@ -75,18 +75,22 @@ class EndGraphTest {
       // All the threads the disk is written from are taken
       val diskAnswers = CountDownLatch(1)
       repeat(maxOf(64, Runtime.getRuntime().availableProcessors())) { launch(Dispatchers.IO) { diskAnswers.await() } }
-      launch(start = CoroutineStart.UNDISPATCHED) {
-        dependencies.onboardingDependencies.createFirstHabit("Gym", DefaultHabitColor)
-      }.cancel()
+      try {
+        launch(start = CoroutineStart.UNDISPATCHED) {
+          dependencies.onboardingDependencies.createFirstHabit("Gym", DefaultHabitColor)
+        }.cancel()
 
-      AppGraph.resetGraph()
-      val ending = launch { AppGraph.endGraph() }
-      delay(200)
-      val isEarly = ending.isCompleted
-      diskAnswers.countDown()
-      ending.join()
+        AppGraph.resetGraph()
+        val ending = launch { AppGraph.endGraph() }
+        delay(200)
+        val isEarly = ending.isCompleted
+        diskAnswers.countDown()
+        ending.join()
 
-      assertFalse(isEarly)
+        assertFalse(isEarly)
+      } finally {
+        diskAnswers.countDown()
+      }
       assertTrue("Gym" in File(dependencies.loadAppDetails().offlineStorage).readText())
     }
 

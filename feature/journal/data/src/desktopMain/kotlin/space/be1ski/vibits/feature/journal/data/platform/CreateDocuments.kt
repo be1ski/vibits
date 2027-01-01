@@ -13,6 +13,14 @@ import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+
+/**
+ * Held by a write. The end of the process, whoever asks for it, waits for this and keeps it, so it cuts no write short. Not for
+ * the coroutine that writes: the thread it goes on in can be the one that ends the process.
+ */
+private val writing = ReentrantLock().also { lock -> Runtime.getRuntime().addShutdownHook(Thread { lock.lock() }) }
 
 actual fun createDocuments(): Documents = FileDocuments(DesktopStoragePaths.appDataDir())
 
@@ -39,15 +47,17 @@ internal class FileDocuments(
   ) {
     val bytes = ByteBuffer.wrap(text.encodeToByteArray(throwOnInvalidSequence = true))
     withContext(Dispatchers.IO) {
-      Files.createDirectories(folder)
-      FileChannel
-        .open(name.newFile, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)
-        .use { channel ->
-          while (bytes.hasRemaining()) channel.write(bytes)
-          // Renamed before it is on the disk, a power cut would leave an empty file under the right name
-          channel.force(true)
-        }
-      Files.move(name.newFile, name.file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+      writing.withLock {
+        Files.createDirectories(folder)
+        FileChannel
+          .open(name.newFile, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)
+          .use { channel ->
+            while (bytes.hasRemaining()) channel.write(bytes)
+            // Renamed before it is on the disk, a power cut would leave an empty file under the right name
+            channel.force(true)
+          }
+        Files.move(name.newFile, name.file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+      }
     }
   }
 

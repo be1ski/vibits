@@ -1,11 +1,15 @@
 package space.be1ski.vibits.feature.journal.data.platform
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.feature.journal.data.DocumentName
 import java.io.IOException
 import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
@@ -17,12 +21,14 @@ import kotlin.io.path.readBytes
 import kotlin.io.path.readText
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
+import kotlin.system.exitProcess
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DesktopDocumentsTest {
   private val home = createTempDirectory("documents-test")
@@ -137,6 +143,22 @@ class DesktopDocumentsTest {
     }
 
   @Test
+  fun `when the process ends during a write then it ends after the write`() {
+    val java = Path.of(System.getProperty("java.home"), "bin", "java")
+    val command = listOf("$java", "-cp", System.getProperty("java.class.path"), EndDuringWrite::class.java.name, "$folder")
+    val process = ProcessBuilder(command).inheritIO().start()
+    try {
+      assertTrue(process.waitFor(30, TimeUnit.SECONDS))
+    } finally {
+      process.destroyForcibly()
+    }
+
+    assertEquals(0, process.exitValue())
+    assertEquals(listOf("offline.json"), files)
+    assertEquals(LONG_TEXT, Files.size(folder.resolve("offline.json")))
+  }
+
+  @Test
   fun `when the app asks for its documents then they lie in the folder of its own data`() =
     runTest {
       val properties = listOf("user.home", "vibits.env").associateWith { System.getProperty(it) }
@@ -150,5 +172,20 @@ class DesktopDocumentsTest {
       } finally {
         properties.forEach { (key, value) -> if (value == null) System.clearProperty(key) else System.setProperty(key, value) }
       }
+    }
+}
+
+private const val LONG_TEXT = 50_000_000L
+
+/** The main class of a process that ends as soon as a write has begun, and in the thread the write goes on in. */
+internal object EndDuringWrite {
+  @JvmStatic
+  fun main(arguments: Array<String>): Unit =
+    runBlocking {
+      val folder = Path.of(arguments.single())
+      val text = "x".repeat(LONG_TEXT.toInt())
+      launch(start = CoroutineStart.UNDISPATCHED) { FileDocuments(folder).write(DocumentName.OFFLINE, text) }
+      while (!folder.resolve("offline.json.tmp").exists()) Thread.onSpinWait()
+      exitProcess(0)
     }
 }

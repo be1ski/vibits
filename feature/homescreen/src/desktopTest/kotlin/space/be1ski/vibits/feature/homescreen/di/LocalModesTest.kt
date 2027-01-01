@@ -124,11 +124,11 @@ class LocalModesTest {
       val written =
         start(AppMode.OFFLINE).run {
           makeFirstHabitAndCheckIn()
-          reset(everything = false)
-          journal()
+          offlineFile.readBytes().also { reset(everything = false) }
         }
 
-      assertEquals(written, start(AppMode.OFFLINE).journal())
+      assertContentEquals(written, offlineFile.readBytes())
+      assertEquals(listOf("Gym"), start(AppMode.OFFLINE).journal().lists.flatMap { list -> list.habits.map { it.label } })
       assertFalse(dependencies.shouldShowOnboarding())
     }
 
