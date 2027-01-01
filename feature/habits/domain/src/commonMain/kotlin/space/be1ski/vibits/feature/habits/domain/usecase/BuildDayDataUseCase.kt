@@ -15,7 +15,6 @@ class BuildDayDataUseCase {
     val day = context.days[context.date]
     val list = context.lists.listOn(context.date, context.timeZone)
     val shown = shownDay(context.date, list, day)
-    val hasHabits = shown.of > 0
     val inRange = context.date in context.bounds.start..context.bounds.end
     val isFuture = context.date > context.today
     val isBeforeFirstList = context.lists.isNotEmpty() && list == null
@@ -24,14 +23,13 @@ class BuildDayDataUseCase {
       date = context.date,
       count =
         when {
-          hasHabits -> shown.done
-          context.mode == ActivityMode.POSTS && inRange -> context.counts[context.date] ?: 0
+          context.mode == ActivityMode.HABITS -> shown.done
+          inRange -> context.counts[context.date] ?: 0
           else -> 0
         },
       totalHabits = shown.of,
       completionRatio = shown.completionRatio,
-      // Without habits of a list the day shows its own marks, and the map of a habit must not count them.
-      habitStatuses = if (hasHabits) shown.toHabitStatuses() else emptyList(),
+      habitStatuses = if (context.mode == ActivityMode.HABITS) shown.toHabitStatuses() else emptyList(),
       day = day,
       inRange = inRange,
       isClickable = !isFuture && !isBeforeFirstList,

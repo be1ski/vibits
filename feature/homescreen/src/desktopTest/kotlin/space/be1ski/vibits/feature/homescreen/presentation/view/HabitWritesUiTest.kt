@@ -105,6 +105,8 @@ class HabitWritesUiTest {
   private fun ComposeUiTest.saveInEditor(habit: String) {
     onNodeWithContentDescription("Track today").performClick()
     waitForIdle()
+    onNode(hasText("Update day") and inEditor).assertExists()
+    onNode(hasText("Delete") and inEditor).assertDoesNotExist()
     onNode(hasText(habit) and isToggleable() and inEditor).performClick()
     onNode(hasText("Update") and inEditor).performClick()
     waitForIdle()

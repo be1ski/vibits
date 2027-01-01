@@ -7,6 +7,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
+import space.be1ski.vibits.contract.listOn
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.date.rememberDateFormatter
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
@@ -112,10 +113,11 @@ internal fun rememberSuccessPercentIfNeeded(
   val key = ActivityCacheKey(activityRange, ActivityMode.HABITS, appState.appMode)
   val shouldCalculate = isHabitsScreen && resolvePeriodContent(key, memosState, habitsState, prewarmInputs) == PeriodContent.DATA
   val cached = habitsState.activityDataCache[key]
+  val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
   val hasHabits =
     cached
       ?.lists
-      ?.lastOrNull()
+      ?.listOn(prewarmInputs.today, timeZone)
       ?.habits
       ?.isNotEmpty() == true
   return if (shouldCalculate && hasHabits) cached.successRate?.percent else null

@@ -2,9 +2,12 @@ package space.be1ski.vibits.feature.habits.domain.usecase
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import space.be1ski.vibits.contract.Day
+import space.be1ski.vibits.contract.Mark
 import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.DayBuildContext
+import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.domain.model.RangeBounds
 import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.habitList
@@ -252,6 +255,31 @@ class BuildDayDataUseCaseTest {
 
     assertEquals(1, result.count)
     assertEquals(1f, result.completionRatio)
+  }
+
+  @Test
+  fun `when the list of a date is empty then the day shows its own marks and counts none`() {
+    val day = Day(configDate, listOf(Mark("morning_run", done = true), Mark("gym", done = false)))
+    val context =
+      DayBuildContext(
+        date = configDate,
+        bounds = bounds,
+        mode = ActivityMode.HABITS,
+        lists = listOf(habitList("2024-01-10T12:00:00Z")),
+        timeZone = TimeZone.UTC,
+        days = mapOf(configDate to day),
+        counts = emptyMap(),
+        today = today,
+      )
+
+    val result = useCase(context)
+
+    assertEquals(
+      listOf(HabitStatus("morning_run", "morning run", done = true), HabitStatus("gym", "gym", done = false)),
+      result.habitStatuses,
+    )
+    assertEquals(0 to 0, result.count to result.totalHabits)
+    assertEquals(emptyList(), useCase(context.copy(mode = ActivityMode.POSTS, lists = emptyList())).habitStatuses)
   }
 
   @Test

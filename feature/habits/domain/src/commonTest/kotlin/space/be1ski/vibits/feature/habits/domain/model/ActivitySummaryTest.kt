@@ -199,6 +199,19 @@ class ActivitySummaryTest {
   }
 
   @Test
+  fun `when a day without a list has a mark of the habit then its map does not count it`() {
+    val data = weekOf(listOf(gymDone))
+    val withoutList = data.copy(weeks = data.weeks.map { week -> week.copy(days = week.days.map { it.copy(count = 0, totalHabits = 0) }) })
+    val gym = HabitConfig(tag = gymDone.tag, label = gymDone.label, color = HabitColor(0L))
+
+    val day = withoutList.forHabit(gym).weeks[0].days[0]
+
+    assertEquals(0 to 0, day.count to day.totalHabits)
+    assertEquals(0f, day.completionRatio)
+    assertEquals(emptyList(), day.habitStatuses)
+  }
+
+  @Test
   fun `when a habit joins the set in the middle of the period then only the days since then are tracked`() {
     val data =
       weekOf(

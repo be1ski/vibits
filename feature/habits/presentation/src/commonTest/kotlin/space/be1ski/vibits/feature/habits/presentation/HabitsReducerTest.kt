@@ -1,7 +1,11 @@
 package space.be1ski.vibits.feature.habits.presentation
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import space.be1ski.vibits.contract.Day
+import space.be1ski.vibits.contract.Mark
 import space.be1ski.vibits.core.elm.test.test
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
@@ -13,6 +17,7 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
+import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
@@ -29,6 +34,8 @@ import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.time.Instant
 
 class HabitsReducerTest {
   private val testDay =
@@ -281,12 +288,27 @@ class HabitsReducerTest {
     }
 
   @Test
-  fun `when ConfirmEditor with nothing changed in memo with only a header then closes editor`() =
+  fun `when ConfirmEditor with nothing changed on a day with no done mark then closes editor`() =
     habitsReducer.test(HabitsState()) {
-      send(open(emptyDay.copy(day = day("2024-01-15"))))
+      send(open(emptyDay.copy(day = Day(LocalDate(2024, 1, 15), listOf(Mark("exercise", done = false))))))
       send(HabitsAction.Editor.ConfirmEditor)
 
       assertState { !isEditorOpen }
+      assertNoEffects()
+    }
+
+  @Test
+  fun `when ConfirmEditor with nothing selected and the memo of the day has only a header then asks for a habit`() =
+    habitsReducer.test(HabitsState()) {
+      val memos =
+        listOf(
+          Memo("memos/list", "#habits/config\n\nExercise", createTime = Instant.parse("2024-01-10T12:00:00Z")),
+          Memo("memos/day", "#habits/daily 2024-01-15\n", createTime = Instant.parse("2024-01-15T12:00:00Z")),
+        )
+      send(assertNotNull(openDayAction(journalOf(memos), LocalDate(2024, 1, 15), TimeZone.UTC)))
+      send(HabitsAction.Editor.ConfirmEditor)
+
+      assertState { dialogError == HabitsDialogError.NOTHING_SELECTED && isEditorOpen && !isEditing }
       assertNoEffects()
     }
 
@@ -556,20 +578,20 @@ class HabitsReducerTest {
   @Test
   fun `when UpdateHabitLabel then updates label only`() =
     habitsReducer.test(
-      HabitsState(showConfigDialog = true, editingHabits = listOf(EditableHabit("habit_1", "", "", HabitColor(0xFF0000L)))),
+      HabitsState(showConfigDialog = true, editingHabits = listOf(EditableHabit("habit_1", null, "", HabitColor(0xFF0000L)))),
     ) {
       send(HabitsAction.Config.UpdateHabitLabel("habit_1", "Morning Run"))
 
       assertState {
         editingHabits.first().label == "Morning Run" &&
-          editingHabits.first().tag == ""
+          editingHabits.first().tag == null
       }
       assertNoEffects()
     }
 
   @Test
-  fun `when toHabitConfig with empty tag then generates tag from label`() {
-    val editable = EditableHabit("habit_1", "", "Morning Run", HabitColor(0xFF0000L))
+  fun `when toHabitConfig without a tag then generates tag from label`() {
+    val editable = EditableHabit("habit_1", null, "Morning Run", HabitColor(0xFF0000L))
     val config = editable.toHabitConfig()
 
     assertEquals("Morning_Run", config.tag)
@@ -587,7 +609,7 @@ class HabitsReducerTest {
 
   @Test
   fun `when toHabitConfig with cyrillic label then generates correct tag`() {
-    val editable = EditableHabit("habit_1", "", "фывфывфывфыв", HabitColor(0xFF0000L))
+    val editable = EditableHabit("habit_1", null, "фывфывфывфыв", HabitColor(0xFF0000L))
     val config = editable.toHabitConfig()
 
     assertEquals("фывфывфывфыв", config.tag)
@@ -719,7 +741,7 @@ class HabitsReducerTest {
         editingHabits =
           listOf(
             EditableHabit("habit_1", "exercise", "Exercise", HabitColor(0xFF0000L)),
-            EditableHabit("habit_2", "", "", HabitColor(0x00FF00L)),
+            EditableHabit("habit_2", null, "", HabitColor(0x00FF00L)),
             EditableHabit("habit_3", "reading", "Reading", HabitColor(0x0000FFL)),
           ),
       ),

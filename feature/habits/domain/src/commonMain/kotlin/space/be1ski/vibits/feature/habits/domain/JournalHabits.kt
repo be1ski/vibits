@@ -16,7 +16,9 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 fun Moment.dateIn(timeZone: TimeZone): LocalDate = instant.toLocalDateTime(timeZone).date
 
 /** The habits of this list, each with its bare id for a tag; none when there is no list. */
-fun HabitList?.toHabitConfigs(): List<HabitConfig> = this?.habits.orEmpty().map(Habit::toHabitConfig)
+fun HabitList?.toHabitConfigs(): List<HabitConfig> = this?.habits.orEmpty().toHabitConfigs()
+
+fun List<Habit>.toHabitConfigs(): List<HabitConfig> = map(Habit::toHabitConfig)
 
 private fun Habit.toHabitConfig() =
   HabitConfig(tag = id, label = label, color = parseHexColor(color)?.let(::HabitColor) ?: DefaultHabitColor)

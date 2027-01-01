@@ -78,6 +78,16 @@ class JournalOfMemosTest {
   }
 
   @Test
+  fun `when one of two memos of a date has only the time of its last change then that time puts it in order`() {
+    val changedFirst =
+      Memo("memos/z", "#habits/daily 2027-01-05\n\n#habits/gym", updateTime = Instant.parse("2027-01-05T08:00:00Z"))
+    val createdLater = memo("a", "#habits/daily 2027-01-05\n\n#habits/water", "2027-01-05T09:00:00Z")
+    val undated = Memo("memos/0", "#habits/daily 2027-01-05\n\n#habits/read")
+
+    assertEquals(listOf(day("2027-01-05", "gym", "water", "read")), journalOf(undated, createdLater, changedFirst).days)
+  }
+
+  @Test
   fun `when a box is not checked then its mark stays as not done`() {
     val journal = journalOf(memo("a", "#habits/daily 2027-01-05\n\n- [ ] #habits/gym\n- [x] #habits/read", "2027-01-05T08:00:00Z"))
 

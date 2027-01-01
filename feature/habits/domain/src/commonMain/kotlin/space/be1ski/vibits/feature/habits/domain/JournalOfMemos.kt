@@ -28,7 +28,7 @@ fun journalOf(memos: List<Memo>): Journal =
     lists =
       memos
         .filter { it.isConfigPost }
-        .mapNotNull { memo -> memo.writtenAt?.let { HabitList(memo.journalId, wholeSeconds(it), habitsOfList(memo)) } }
+        .mapNotNull { memo -> memo.writtenAt?.let { HabitList(memo.journalId, wholeSeconds(it), listedHabits(memo)) } }
         .sortedWith(oldestListFirst),
     days =
       ExtractDailyMemosUseCase(memos)
@@ -44,12 +44,18 @@ fun journalOf(memos: List<Memo>): Journal =
 
 private fun wholeSeconds(instant: Instant) = Moment(Instant.fromEpochSeconds(instant.epochSeconds))
 
-private fun habitsOfList(memo: Memo): List<Habit> =
+/** The habits of the list in this [memo]; none when it has no list. */
+fun listedHabits(memo: Memo): List<Habit> =
   parseConfigFromContent(memo.content).map { Habit(habitIdOf(it.tag), it.label, formatHexColor(it.color)) }
 
 private fun marksOf(dailyMemos: List<Memo>): List<Mark> {
   val done = doneHabitTags(dailyMemos)
-  val tags = dailyMemos.flatMap { habitsFromMemo(it.content) }.map { it.tag }.distinct()
+  val tags =
+    dailyMemos
+      .sortedWith(compareBy(nullsLast()) { it.writtenAt })
+      .flatMap { habitsFromMemo(it.content) }
+      .map { it.tag }
+      .distinct()
   return tags.map { Mark(habitIdOf(it), it in done) }
 }
 

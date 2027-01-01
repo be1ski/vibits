@@ -1,8 +1,10 @@
 package space.be1ski.vibits.feature.habits.domain.usecase
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.Month
 import space.be1ski.vibits.contract.Day
 import space.be1ski.vibits.contract.Mark
+import space.be1ski.vibits.contract.Thought
 import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
@@ -62,6 +64,22 @@ class CalculateActivityDataUseCaseTest {
 
       assertEquals(listOf(true, true, false), day.habitStatuses.map { it.done })
       assertEquals(2, day.count)
+    }
+  }
+
+  @Test
+  fun `when a day is older than the first list and the first thought then the calendar does not have it`() {
+    val days = listOf(day("2024-01-05", "exercise"), day("2024-01-12", "exercise"))
+    val lists = listOf(habitList("2024-01-10T12:00:00Z", "exercise" to "Exercise"))
+    val january = ActivityRange.Month(2024, Month.JANUARY)
+
+    listOf(
+      emptyList<Thought>() to listOf(null, days[1]),
+      listOf(thought("Text", "2024-01-02T12:00:00Z")) to days,
+    ).forEach { (thoughts, shown) ->
+      val calendar = useCase(journal(lists, days, thoughts), today)(january, ActivityMode.POSTS)
+
+      assertEquals(shown, days.map { calendar.day(it.date).day })
     }
   }
 

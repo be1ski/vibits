@@ -18,7 +18,7 @@ import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.theme.LocalWideLayout
-import space.be1ski.vibits.feature.habits.domain.journalId
+import space.be1ski.vibits.feature.habits.domain.listedHabits
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.toHabitConfigs
@@ -270,8 +270,8 @@ internal fun handleMemoClick(
 ) {
   when (ClassifyPostTypeUseCase(memo)) {
     PostFilter.CONFIG -> {
-      val list = journal.lists.find { it.id == memo.journalId } ?: return
-      onHabitsAction(HabitsAction.Config.OpenConfigDialog(list.toHabitConfigs(), todayConfigMemo = null, existingMemo = memo))
+      val habits = listedHabits(memo).toHabitConfigs()
+      onHabitsAction(HabitsAction.Config.OpenConfigDialog(habits, todayConfigMemo = null, existingMemo = memo))
     }
     PostFilter.HABIT_TRACKING -> {
       val date = parseDailyDateFromContent(memo.content) ?: return

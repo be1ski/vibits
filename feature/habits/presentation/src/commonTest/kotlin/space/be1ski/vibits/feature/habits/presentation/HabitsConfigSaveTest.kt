@@ -203,6 +203,18 @@ class HabitsConfigSaveTest {
       "Gym Legs | #habits/gym | #2196F3\nRead books | #habits/Read_books | #2196F3\n",
     )
 
+  @Test
+  fun `when an old habit without a name in its tag gets another color then it keeps that tag`() =
+    habitsReducer.test(HabitsState()) {
+      val old = HabitConfig("", "Reading", blue)
+      send(HabitsAction.Config.OpenConfigDialog(listOf(old), todayConfigMemo = null))
+      send(HabitsAction.Config.UpdateHabitColor(state.editingHabits.single().id, HabitColor(0xFFFF9800L)))
+
+      send(HabitsAction.Config.SaveConfigDialog)
+
+      assertCommands(HabitsEffect.SaveConfig("#habits/config\n\nReading | #habits/ | #FF9800\n", openedMemo = null, saveId = 1))
+    }
+
   private fun HabitsTestScope.renameGymAndAddGym(existingMemo: Memo?) {
     send(HabitsAction.Config.OpenConfigDialog(listOf(gym), todayConfigMemo = null, existingMemo))
     send(HabitsAction.Config.UpdateHabitLabel(state.editingHabits.single().id, "Зал"))
@@ -221,7 +233,7 @@ class HabitsConfigSaveTest {
     send(HabitsAction.Config.UpdateHabitLabel(state.editingHabits.last().id, name))
   }
 
-  private fun new(name: String) = EditableHabit(id = "new", tag = "", label = name, color = blue)
+  private fun new(name: String) = EditableHabit(id = "new", tag = null, label = name, color = blue)
 
   private fun existing(
     tag: String,

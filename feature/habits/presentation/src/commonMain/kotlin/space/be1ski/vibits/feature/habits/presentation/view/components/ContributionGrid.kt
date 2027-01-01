@@ -460,7 +460,7 @@ private fun TooltipContent(
 
 @Composable
 private fun TooltipHabitStatuses(day: ContributionDay) {
-  if (day.totalHabits <= 0) return
+  if (day.habitStatuses.isEmpty()) return
   Column(modifier = Modifier.padding(top = 6.dp)) {
     day.habitStatuses.forEach { status ->
       val color = if (status.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant

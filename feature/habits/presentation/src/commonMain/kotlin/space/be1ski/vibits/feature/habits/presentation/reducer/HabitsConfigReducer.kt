@@ -35,7 +35,7 @@ internal val configReducer: Reducer<HabitsAction.Config, HabitsState, HabitsEffe
       }
 
       is HabitsAction.Config.AddHabit -> {
-        val newHabit = EditableHabit(id = "habit_${Random.nextLong()}", tag = "", label = "", color = DefaultHabitColor)
+        val newHabit = EditableHabit(id = "habit_${Random.nextLong()}", tag = null, label = "", color = DefaultHabitColor)
         state { state.withEditedHabits { it + newHabit } }
       }
 
@@ -79,16 +79,16 @@ private inline fun HabitsState.withEditedHabits(edit: (List<EditableHabit>) -> L
   if (isConfigDialogActive) copy(editingHabits = edit(editingHabits)) else this
 
 /**
- * Existing habits keep their tags, and a new habit (blank tag) gets the tag of its name when no habit has it yet.
+ * Existing habits keep their tags, and a new habit (no tag yet) gets the tag of its name when no habit has it yet.
  * Otherwise it gets the first of `_2`, `_3` and so on that no habit has and no name in the list gives.
  */
 private fun List<EditableHabit>.toHabitsToSave(): List<HabitConfig> {
   val habits = filter { it.label.isNotBlank() }
   val wantedTags = habits.map { it.toHabitConfig().tag }.toSet()
-  val takenTags = habits.map { it.tag }.toMutableSet()
+  val takenTags = habits.mapNotNull { it.tag }.toMutableSet()
   return habits.map { habit ->
     val config = habit.toHabitConfig()
-    if (habit.tag.isNotBlank() || takenTags.add(config.tag)) return@map config
+    if (habit.tag != null || takenTags.add(config.tag)) return@map config
     val numberedTags = generateSequence(2) { it + 1 }.map { "${config.tag}_$it" }
     config.copy(tag = numberedTags.first { it !in wantedTags && takenTags.add(it) })
   }

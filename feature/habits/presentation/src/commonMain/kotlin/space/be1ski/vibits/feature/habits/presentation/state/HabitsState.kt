@@ -18,13 +18,14 @@ import space.be1ski.vibits.feature.memos.domain.model.PostTags
  */
 data class EditableHabit(
   val id: String,
-  val tag: String,
+  /** Null for a new habit, which gets the tag of its name when it is saved. */
+  val tag: HabitTag?,
   val label: String,
   val color: HabitColor,
 ) {
   fun toHabitConfig(): HabitConfig {
     val finalLabel = singleLineLabel(label)
-    val finalTag = tag.ifBlank { normalizeHabitTag(finalLabel).removePrefix(PostTags.HABITS_PREFIX) }
+    val finalTag = tag ?: normalizeHabitTag(finalLabel).removePrefix(PostTags.HABITS_PREFIX)
     return HabitConfig(tag = finalTag, label = finalLabel, color = color)
   }
 

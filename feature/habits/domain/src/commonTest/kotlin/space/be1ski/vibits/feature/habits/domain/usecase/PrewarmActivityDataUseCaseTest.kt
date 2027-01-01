@@ -177,17 +177,18 @@ class PrewarmActivityDataUseCaseTest {
 
       val periods =
         listOf(
-          ActivityRange.Week(monday) to SuccessRate(completed = 6, total = 12),
-          ActivityRange.Month(2026, Month.DECEMBER) to SuccessRate(completed = 4, total = 10),
-          ActivityRange.Quarter(2026, 4) to SuccessRate(completed = 6, total = 22),
-          ActivityRange.Year(2026) to SuccessRate(completed = 6, total = 22),
+          Triple(ActivityRange.Week(monday), SuccessRate(completed = 6, total = 12), 50),
+          Triple(ActivityRange.Month(2026, Month.DECEMBER), SuccessRate(completed = 4, total = 10), 40),
+          Triple(ActivityRange.Quarter(2026, 4), SuccessRate(completed = 6, total = 22), 27),
+          Triple(ActivityRange.Year(2026), SuccessRate(completed = 6, total = 22), 27),
         )
-      periods.forEach { (range, successRate) ->
+      periods.forEach { (range, successRate, percent) ->
         val period = result.period(range)
         assertEquals(listOf(2, 2, 0, 2, 0, 0, 0), period.countsOfWeek(monday), "$range")
         assertEquals(listOf(2, 2, 2, 3, 3, 3, 3), period.daysOfWeek(monday).map { it.totalHabits }, "$range")
         assertEquals(listOf(6, 2, 6), listOf(period.weeklyCount(monday), period.weekData.maxDaily, period.weekData.maxWeekly), "$range")
         assertEquals(successRate, period.successRate, "$range")
+        assertEquals(percent, period.successRate?.percent, "$range")
         assertEquals(
           listOf(LocalDate(2026, 11, 25), LocalDate(2026, 12, 3)),
           period.lists.map {

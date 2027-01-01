@@ -78,6 +78,9 @@ class OpenDayUiTest {
   private val beforeFirstConfig =
     memo("memos/d1020", "#habits/daily 2026-10-20\n\n#habits/morning_run\n- [ ] #habits/gym\n", LocalDate(2026, 10, 20))
 
+  // The calendar starts with the first list or note, and a day before both is not in it
+  private val earlierNote = memo("memos/n1001", "Met Ann", LocalDate(2026, 10, 1))
+
   private val inMatrix = hasAnyAncestor(hasTestTag(StatsTestTags.WEEK_MATRIX))
   private val inSummary = hasAnyAncestor(hasTestTag(StatsTestTags.SUMMARY_MAP))
   private val waterMap = StatsTestTags.habitMap("water")
@@ -455,7 +458,7 @@ class OpenDayUiTest {
 
   @Test
   fun `when a day before the first config is edited then it opens with the tags of its memo`() =
-    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS, october), memos + beforeFirstConfig) {
+    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS, october), memos + beforeFirstConfig + earlierNote) {
       selectDay("20")
       onNodeWithText("Edit day").performClick()
       applyHabitsActions()
@@ -479,6 +482,18 @@ class OpenDayUiTest {
       onNodeWithText("Edit day").assertDoesNotExist()
       onNodeWithText("Create day").assertDoesNotExist()
     }
+
+  @Test
+  fun `when the list of a day has no habits then the tooltip shows the marks of the day`() {
+    val noHabits = memo("memos/c16", "#habits/config\n\n", LocalDate(2026, 11, 16))
+    val marks = memo("memos/d17", "#habits/daily 2026-11-17\n\n#habits/morning_run\n- [ ] #habits/gym\n", LocalDate(2026, 11, 17))
+    runApp(app(Screen.HABITS, TimeRangeTab.MONTHS), listOf(gymAndRead, noHabits, marks, readAndWater)) {
+      selectDay("17")
+
+      onNodeWithText("\u2713 morning run").assertExists()
+      onNodeWithText("\u2022 gym").assertExists()
+    }
+  }
 
   @Test
   fun `when an empty day is tapped in the demo mode then the tooltip offers nothing`() =
@@ -557,6 +572,18 @@ class OpenDayUiTest {
 
       assertEquals(mapOf("gym" to true, "read" to true), habitsState.editorSelections)
     }
+
+  @Test
+  fun `when a list without any time is clicked in the feed then the dialog opens with its habits`() {
+    val undated = gymAndRead.copy(createTime = null, updateTime = null)
+    val opened = mutableListOf<HabitsAction>()
+
+    handleMemoClick(undated, journalOf(listOf(undated, readAndWater)), onMemosAction = {}, onHabitsAction = { opened += it })
+
+    val dialog = opened.single() as HabitsAction.Config.OpenConfigDialog
+    assertEquals(listOf("gym", "read"), dialog.currentConfig.map { it.tag })
+    assertEquals(undated, dialog.existingMemo)
+  }
 
   @Test
   fun `when the clicked memo is no longer in the list then no day opens`() {

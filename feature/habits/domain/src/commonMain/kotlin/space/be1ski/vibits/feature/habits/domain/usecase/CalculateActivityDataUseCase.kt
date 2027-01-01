@@ -22,7 +22,8 @@ class CalculateActivityDataUseCase(
   ): (ActivityRange, ActivityMode) -> CachedActivity {
     val timeZone = TimeZoneContext.System.currentTimeZone()
     val lists = journal.lists
-    val days = journal.days.associateBy { it.date }
+    val firstDay = FirstDayUseCase(journal, timeZone)
+    val days = journal.days.filter { firstDay != null && it.date >= firstDay }.associateBy { it.date }
     val counts = CountDailyPostsUseCase(journal, timeZone)
     val firstListDate = lists.firstOrNull()?.since?.dateIn(timeZone)
     return { range, mode ->
