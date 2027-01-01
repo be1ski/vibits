@@ -18,7 +18,7 @@ private typealias HabitsTestScope = ReducerTestScope<HabitsAction, HabitsState, 
 
 class HabitsConfigSaveTest {
   private val blue = HabitColor(0xFF2196F3L)
-  private val gym = HabitConfig("#habits/gym", "gym", blue)
+  private val gym = HabitConfig("gym", "gym", blue)
   private val configMemo = Memo(name = "memos/config", content = "#habits/config\n\ngym | #habits/gym | #2196F3\n")
 
   @Test
@@ -73,14 +73,14 @@ class HabitsConfigSaveTest {
   @Test
   fun `when the next number is taken too then new habit gets the one after it`() =
     assertSaved(
-      listOf(existing("#habits/gym", "Зал"), new("gym"), existing("#habits/gym_2", "Legs")),
+      listOf(existing("gym", "Зал"), new("gym"), existing("gym_2", "Legs")),
       "Зал | #habits/gym | #2196F3\ngym | #habits/gym_3 | #2196F3\nLegs | #habits/gym_2 | #2196F3\n",
     )
 
   @Test
   fun `when a later new habit has the numbered tag as its name then an earlier one skips that number`() =
     habitsReducer.test(HabitsState()) {
-      renameGymAndDelete("gym 2" to "#habits/gym_2")
+      renameGymAndDelete("gym 2" to "gym_2")
       addHabit("gym")
       addHabit("gym 2")
 
@@ -98,7 +98,7 @@ class HabitsConfigSaveTest {
   @Test
   fun `when an earlier new habit has the numbered tag as its name then a later one skips that number`() =
     habitsReducer.test(HabitsState()) {
-      renameGymAndDelete("gym 2" to "#habits/gym_2")
+      renameGymAndDelete("gym 2" to "gym_2")
       addHabit("gym 2")
       addHabit("gym")
 
@@ -116,7 +116,7 @@ class HabitsConfigSaveTest {
   @Test
   fun `when a later new habit has the numbered tag as its name with two prefixes then an earlier one skips that number`() =
     habitsReducer.test(HabitsState()) {
-      renameGymAndDelete("gym 2" to "#habits/gym_2", "gym 3" to "#habits/gym_3")
+      renameGymAndDelete("gym 2" to "gym_2", "gym 3" to "gym_3")
       addHabit("gym")
       addHabit("gym 2")
       addHabit("#habit/#habit/gym 3")
@@ -136,7 +136,7 @@ class HabitsConfigSaveTest {
   @Test
   fun `when new habit has the tag of an existing one as its name with two prefixes then both are read back`() =
     habitsReducer.test(
-      HabitsState(showConfigDialog = true, editingHabits = listOf(existing("#habits/gym", "Gym"), new("#habit/#habit/gym"))),
+      HabitsState(showConfigDialog = true, editingHabits = listOf(existing("gym", "Gym"), new("#habit/#habit/gym"))),
     ) {
       send(HabitsAction.Config.SaveConfigDialog)
 
@@ -149,7 +149,7 @@ class HabitsConfigSaveTest {
   @Test
   fun `when existing habit is below a new one with its tag then existing habit keeps the tag`() =
     assertSaved(
-      listOf(new("gym"), existing("#habits/gym", "Зал")),
+      listOf(new("gym"), existing("gym", "Зал")),
       "gym | #habits/gym_2 | #2196F3\nЗал | #habits/gym | #2196F3\n",
     )
 
@@ -169,7 +169,7 @@ class HabitsConfigSaveTest {
   fun `when habit with a second habits prefix is deleted and added again in one dialog then it keeps its tag`() =
     habitsReducer.test(HabitsState()) {
       send(
-        HabitsAction.Config.OpenConfigDialog(listOf(HabitConfig("#habits/#habits/x", "#habits/#habits/x", blue)), todayConfigMemo = null),
+        HabitsAction.Config.OpenConfigDialog(listOf(HabitConfig("#habits/x", "#habits/#habits/x", blue)), todayConfigMemo = null),
       )
       send(HabitsAction.Config.DeleteHabit(state.editingHabits.single().id))
       addHabit("#habits/#habits/x")
@@ -183,12 +183,12 @@ class HabitsConfigSaveTest {
 
   @Test
   fun `when namesake is not saved because of its empty label then new habit takes over the tag`() =
-    assertSaved(listOf(existing("#habits/gym", " "), new("gym")), "gym | #habits/gym | #2196F3\n")
+    assertSaved(listOf(existing("gym", " "), new("gym")), "gym | #habits/gym | #2196F3\n")
 
   @Test
   fun `when existing habits already share a tag then both keep it`() =
     assertSaved(
-      listOf(existing("#habits/gym", "Gym"), existing("#habits/gym", "Зал")),
+      listOf(existing("gym", "Gym"), existing("gym", "Зал")),
       "Gym | #habits/gym | #2196F3\nЗал | #habits/gym | #2196F3\n",
     )
 
@@ -199,9 +199,21 @@ class HabitsConfigSaveTest {
   @Test
   fun `when names have line breaks then each habit is one line`() =
     assertSaved(
-      listOf(existing("#habits/gym", "Gym\nLegs"), new("Read\r\n\r\nbooks\n")),
+      listOf(existing("gym", "Gym\nLegs"), new("Read\r\n\r\nbooks\n")),
       "Gym Legs | #habits/gym | #2196F3\nRead books | #habits/Read_books | #2196F3\n",
     )
+
+  @Test
+  fun `when an old habit without a name in its tag gets another color then it keeps that tag`() =
+    habitsReducer.test(HabitsState()) {
+      val old = HabitConfig("", "Reading", blue)
+      send(HabitsAction.Config.OpenConfigDialog(listOf(old), todayConfigMemo = null))
+      send(HabitsAction.Config.UpdateHabitColor(state.editingHabits.single().id, HabitColor(0xFFFF9800L)))
+
+      send(HabitsAction.Config.SaveConfigDialog)
+
+      assertCommands(HabitsEffect.SaveConfig("#habits/config\n\nReading | #habits/ | #FF9800\n", openedMemo = null, saveId = 1))
+    }
 
   private fun HabitsTestScope.renameGymAndAddGym(existingMemo: Memo?) {
     send(HabitsAction.Config.OpenConfigDialog(listOf(gym), todayConfigMemo = null, existingMemo))
@@ -221,7 +233,7 @@ class HabitsConfigSaveTest {
     send(HabitsAction.Config.UpdateHabitLabel(state.editingHabits.last().id, name))
   }
 
-  private fun new(name: String) = EditableHabit(id = "new", tag = "", label = name, color = blue)
+  private fun new(name: String) = EditableHabit(id = "new", tag = null, label = name, color = blue)
 
   private fun existing(
     tag: String,

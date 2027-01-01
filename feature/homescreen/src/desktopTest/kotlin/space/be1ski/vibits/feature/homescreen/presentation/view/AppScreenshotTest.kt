@@ -36,6 +36,8 @@ import space.be1ski.vibits.feature.changelog.domain.test.FakeInstallationSource
 import space.be1ski.vibits.feature.changelog.domain.test.FakeLastSeenVersionStore
 import space.be1ski.vibits.feature.changelog.domain.usecase.CheckForUpdateUseCase
 import space.be1ski.vibits.feature.changelog.domain.usecase.GetChangelogUseCase
+import space.be1ski.vibits.feature.habits.domain.dateIn
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -47,10 +49,7 @@ import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCas
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateSuccessRateUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CountDailyPostsUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
-import space.be1ski.vibits.feature.habits.presentation.state.DeleteConfirmation
 import space.be1ski.vibits.feature.habits.presentation.state.EditableHabit
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
@@ -89,14 +88,14 @@ class AppScreenshotTest {
   private val timeZone = TimeZone.UTC
   private val today = LocalDate(2024, 12, 15)
 
-  private val exerciseConfig = HabitConfig(tag = "#habits/exercise", label = "Exercise", color = HabitColor(0xFF4CAF50))
-  private val waterConfig = HabitConfig(tag = "#habits/water", label = "Water", color = HabitColor(0xFF2196F3))
-  private val readingConfig = HabitConfig(tag = "#habits/reading", label = "Reading", color = HabitColor(0xFFFF9800))
-  private val meditationConfig = HabitConfig(tag = "#habits/meditation", label = "Meditation", color = HabitColor(0xFF9C27B0))
-  private val walkingConfig = HabitConfig(tag = "#habits/walking", label = "Walking", color = HabitColor(0xFF00BCD4))
-  private val learningConfig = HabitConfig(tag = "#habits/learning", label = "Learning", color = HabitColor(0xFFE91E63))
-  private val noSugarConfig = HabitConfig(tag = "#habits/no_sugar", label = "No Sugar", color = HabitColor(0xFFF44336))
-  private val earlySleepConfig = HabitConfig(tag = "#habits/early_sleep", label = "Early Sleep", color = HabitColor(0xFF607D8B))
+  private val exerciseConfig = HabitConfig(tag = "exercise", label = "Exercise", color = HabitColor(0xFF4CAF50))
+  private val waterConfig = HabitConfig(tag = "water", label = "Water", color = HabitColor(0xFF2196F3))
+  private val readingConfig = HabitConfig(tag = "reading", label = "Reading", color = HabitColor(0xFFFF9800))
+  private val meditationConfig = HabitConfig(tag = "meditation", label = "Meditation", color = HabitColor(0xFF9C27B0))
+  private val walkingConfig = HabitConfig(tag = "walking", label = "Walking", color = HabitColor(0xFF00BCD4))
+  private val learningConfig = HabitConfig(tag = "learning", label = "Learning", color = HabitColor(0xFFE91E63))
+  private val noSugarConfig = HabitConfig(tag = "no_sugar", label = "No Sugar", color = HabitColor(0xFFF44336))
+  private val earlySleepConfig = HabitConfig(tag = "early_sleep", label = "Early Sleep", color = HabitColor(0xFF607D8B))
   private val allHabits =
     listOf(
       waterConfig,
@@ -133,7 +132,7 @@ class AppScreenshotTest {
         appendLine("#habits/config")
         appendLine()
         allHabits.forEach { h ->
-          appendLine("${h.label} | ${h.tag} | #${h.color.argb.toString(16).takeLast(6).uppercase()}")
+          appendLine("${h.label} | #habits/${h.tag} | #${h.color.argb.toString(16).takeLast(6).uppercase()}")
         }
       }
     memos.add(Memo(name = "memos/1", content = configContent, createTime = configInstant))
@@ -150,7 +149,7 @@ class AppScreenshotTest {
           buildString {
             appendLine("#habits/daily $dayStr")
             appendLine()
-            completedHabits.forEach { h -> appendLine(h.tag) }
+            completedHabits.forEach { h -> appendLine("#habits/${h.tag}") }
           }
         val dayOffset = cursor.toEpochDays() - configDate.toEpochDays()
         memos.add(
@@ -188,26 +187,30 @@ class AppScreenshotTest {
     mode: ActivityMode,
     appMode: AppMode = AppMode.DEMO,
   ): Pair<ActivityCacheKey, CachedActivity> {
-    val configTimeline = ExtractHabitsConfigUseCase(memos, timeZone)
-    val dailyMemos = ExtractDailyMemosUseCase(memos)
+    val journal = journalOf(memos)
     val weekData =
       buildActivityData.buildWeekData(
-        configTimeline = if (mode == ActivityMode.HABITS) configTimeline else emptyList(),
-        dailyMemos = dailyMemos,
-        counts = CountDailyPostsUseCase(memos, timeZone),
+        lists = journal.lists,
+        timeZone = timeZone,
+        days = journal.days.associateBy { it.date },
+        counts = CountDailyPostsUseCase(journal, timeZone),
         range = range,
         mode = mode,
         today = today,
       )
-    val configStartDate = configTimeline.firstOrNull()?.date
+    val configStartDate =
+      journal.lists
+        .firstOrNull()
+        ?.since
+        ?.dateIn(timeZone)
     val successRate =
-      if (mode == ActivityMode.HABITS && configTimeline.isNotEmpty()) {
+      if (mode == ActivityMode.HABITS && journal.lists.isNotEmpty()) {
         CalculateSuccessRateUseCase(weekData, range, today, configStartDate)
       } else {
         null
       }
     val key = ActivityCacheKey(range, mode, appMode)
-    val cached = CachedActivity(weekData, configTimeline, successRate)
+    val cached = CachedActivity(weekData, journal.lists, successRate)
     return key to cached
   }
 
@@ -765,12 +768,12 @@ class AppScreenshotTest {
         completionRatio = 0.25f,
         habitStatuses =
           listOf(
-            HabitStatus(tag = "#habits/exercise", label = "Exercise", done = true),
-            HabitStatus(tag = "#habits/water", label = "Water", done = false),
-            HabitStatus(tag = "#habits/reading", label = "Reading", done = false),
-            HabitStatus(tag = "#habits/meditation", label = "Meditation", done = false),
+            HabitStatus(tag = "exercise", label = "Exercise", done = true),
+            HabitStatus(tag = "water", label = "Water", done = false),
+            HabitStatus(tag = "reading", label = "Reading", done = false),
+            HabitStatus(tag = "meditation", label = "Meditation", done = false),
           ),
-        dailyMemos = emptyList(),
+        day = null,
         inRange = true,
       )
     val range = ActivityRange.Week(LocalDate(2024, 12, 9))
@@ -784,10 +787,10 @@ class AppScreenshotTest {
           editorConfig = allHabits,
           editorSelections =
             mapOf(
-              "#habits/exercise" to true,
-              "#habits/water" to false,
-              "#habits/reading" to false,
-              "#habits/meditation" to false,
+              "exercise" to true,
+              "water" to false,
+              "reading" to false,
+              "meditation" to false,
             ),
         ),
     )
@@ -811,36 +814,6 @@ class AppScreenshotTest {
   }
 
   @Test
-  fun `when delete confirm shown then captures delete dialog`() {
-    val testDay =
-      ContributionDay(
-        date = today,
-        count = 2,
-        totalHabits = 4,
-        completionRatio = 0.5f,
-        habitStatuses =
-          listOf(
-            HabitStatus(tag = "#habits/exercise", label = "Exercise", done = true),
-            HabitStatus(tag = "#habits/water", label = "Water", done = true),
-            HabitStatus(tag = "#habits/reading", label = "Reading", done = false),
-            HabitStatus(tag = "#habits/meditation", label = "Meditation", done = false),
-          ),
-        dailyMemos = emptyList(),
-        inRange = true,
-      )
-    val range = ActivityRange.Week(LocalDate(2024, 12, 9))
-    captureAppAllVariants(
-      name = "app_habits_delete",
-      appState = habitsAppState(),
-      habitsState =
-        habitsStateWithCache(range).copy(
-          deleteConfirmation = DeleteConfirmation.DELETE_REQUESTED,
-          editorDay = testDay,
-        ),
-    )
-  }
-
-  @Test
   fun `when single toggle shown then captures toggle dialog`() {
     val testDay =
       ContributionDay(
@@ -850,12 +823,12 @@ class AppScreenshotTest {
         completionRatio = 0.25f,
         habitStatuses =
           listOf(
-            HabitStatus(tag = "#habits/exercise", label = "Exercise", done = true),
-            HabitStatus(tag = "#habits/water", label = "Water", done = false),
-            HabitStatus(tag = "#habits/reading", label = "Reading", done = false),
-            HabitStatus(tag = "#habits/meditation", label = "Meditation", done = false),
+            HabitStatus(tag = "exercise", label = "Exercise", done = true),
+            HabitStatus(tag = "water", label = "Water", done = false),
+            HabitStatus(tag = "reading", label = "Reading", done = false),
+            HabitStatus(tag = "meditation", label = "Meditation", done = false),
           ),
-        dailyMemos = emptyList(),
+        day = null,
         inRange = true,
       )
     val range = ActivityRange.Week(LocalDate(2024, 12, 9))
@@ -865,7 +838,7 @@ class AppScreenshotTest {
       habitsState =
         habitsStateWithCache(range).copy(
           singleToggleDay = testDay,
-          singleToggleHabitTag = "#habits/water",
+          singleToggleHabitTag = "water",
           singleToggleHabitLabel = "Water",
           singleToggleConfig = allHabits,
         ),

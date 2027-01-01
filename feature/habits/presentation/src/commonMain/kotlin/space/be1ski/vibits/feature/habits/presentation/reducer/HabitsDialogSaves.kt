@@ -1,6 +1,8 @@
 package space.be1ski.vibits.feature.habits.presentation.reducer
 
+import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.memos.domain.model.PostTags
 
 /** The open dialog now waits for the answer with [saveId], the id its effect has to carry. */
 internal fun HabitsState.withRunningSave(saveId: Int): HabitsState = copy(lastSaveId = saveId, runningSaveId = saveId, dialogError = null)
@@ -14,8 +16,6 @@ internal fun HabitsState.closeDialogs(): HabitsState =
     editorConfig = emptyList(),
     editorSelections = emptyMap(),
     sentHabits = emptySet(),
-    memoToDelete = null,
-    deleteConfirmation = null,
     singleToggleDay = null,
     singleToggleHabitTag = null,
     singleToggleHabitLabel = null,
@@ -28,3 +28,6 @@ internal fun HabitsState.closeDialogs(): HabitsState =
     showDeleteConfigConfirm = false,
     showEditConfigWarning = false,
   )
+
+/** The dialogs have the ids of the journal, the memos the tags made of them: a mark under a bare id would not be read back. */
+internal fun habitTagOf(id: String): HabitTag = PostTags.HABITS_PREFIX + id

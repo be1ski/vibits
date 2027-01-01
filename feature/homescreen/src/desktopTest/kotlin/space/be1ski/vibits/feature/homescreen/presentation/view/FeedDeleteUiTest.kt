@@ -12,6 +12,7 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runWideUiTest
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
@@ -166,7 +167,8 @@ class FeedDeleteUiTest {
     onNodeWithText("Delete memo?").assertExists()
   }
 
-  private fun showMemos(vararg shown: Memo) = memosFeature.setState(memosFeature.state.value.copy(memos = shown.toList()))
+  private fun showMemos(vararg shown: Memo) =
+    memosFeature.setState(memosFeature.state.value.copy(memos = shown.toList(), journal = journalOf(shown.toList())))
 
   private fun ComposeUiTest.confirmDelete() {
     waitForIdle()

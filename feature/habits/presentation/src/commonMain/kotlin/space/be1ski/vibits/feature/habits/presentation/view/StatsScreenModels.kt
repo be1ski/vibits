@@ -1,24 +1,27 @@
 package space.be1ski.vibits.feature.habits.presentation.view
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import space.be1ski.vibits.contract.Thought
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 /**
  * Public state holder for the stats screen.
  */
 data class StatsScreenState(
-  val memos: List<Memo>,
+  val journal: Journal,
   val range: ActivityRange,
   val activityMode: ActivityMode,
   val today: LocalDate,
+  /** The memo that saving the habit list changes, null when today has none. */
+  val todayConfigMemo: Memo?,
   val demoMode: Boolean = false,
   val postsListExpanded: Boolean = false,
   val wideLayout: Boolean = false,
@@ -40,9 +43,7 @@ internal data class HabitActivitySectionState(
 internal data class StatsScreenDerivedState(
   val state: StatsScreenState,
   val habitsState: HabitsState,
-  val habitsConfigTimeline: List<HabitsConfigEntry>,
   val currentHabitsConfig: List<HabitConfig>,
-  val todayConfigMemo: Memo?,
   val weekData: ActivitySummary,
   val showWeekdayLegend: Boolean,
   val useCompactHeight: Boolean,
@@ -51,6 +52,6 @@ internal data class StatsScreenDerivedState(
   val useHabitPicker: Boolean,
   val selectedDay: ContributionDay?,
   val timeZone: TimeZone,
-  val periodPosts: List<Memo>,
+  val periodPosts: List<Thought>,
   val dateFormatter: DateFormatter,
 )

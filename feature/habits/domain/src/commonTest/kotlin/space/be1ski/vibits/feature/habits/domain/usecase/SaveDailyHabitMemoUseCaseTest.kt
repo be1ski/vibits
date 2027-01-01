@@ -5,11 +5,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
 import space.be1ski.vibits.feature.habits.domain.repository.DailyMarksQueue
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
@@ -273,9 +276,10 @@ class SaveDailyHabitMemoUseCaseTest {
   }
 
   private suspend fun FakeStatefulMemosRepository.shownMarks(): List<String> {
-    val habits = listOf("gym", "read", "water").map { HabitConfig(tag = "#habits/$it", label = it) }
-    val day = BuildHabitDayUseCase(date, habits, ExtractDailyMemosUseCase.forDate(cachedMemos(), date))
-    return assertNotNull(day).habitStatuses.filter { it.done }.map { it.tag }
+    val list = habitList("2026-12-01T12:00:00Z", "gym" to "gym", "read" to "read", "water" to "water")
+    val journal = journal(lists = listOf(list), days = journalOf(cachedMemos()).days)
+    val day = BuildHabitDayUseCase(journal, date, TimeZone.UTC)
+    return assertNotNull(day).habitStatuses.filter { it.done }.map { "#habits/${it.tag}" }
   }
 
   // ========== Concurrent and repeated writes ==========

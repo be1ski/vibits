@@ -23,7 +23,6 @@ import space.be1ski.vibits.core.utils.logging.LogEntry
 import space.be1ski.vibits.feature.changelog.domain.model.ChangelogEntry
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
-import space.be1ski.vibits.feature.habits.presentation.view.components.rememberHabitsConfigTimeline
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
@@ -47,8 +46,7 @@ internal fun VibitsApp(
   val habitsState by features.habits.state.collectAsState()
   val settingsState by features.settings.state.collectAsState()
 
-  val habitsTimeline = rememberHabitsConfigTimeline(memosState.memos)
-  val todayHabits = rememberTodayHabits(habitsTimeline, memosState.memos, today)
+  val todayHabits = rememberTodayHabits(memosState, today)
 
   val celebrationAnimation = rememberCelebrationState(todayHabits, today, justFinishedOnboarding)
   val changelogEntries = rememberChangelogEntries(config)

@@ -6,12 +6,13 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.elm.test.test
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
@@ -21,6 +22,7 @@ import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
 import space.be1ski.vibits.feature.habits.presentation.reducer.habitsReducer
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsDialogError
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
+import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
@@ -36,25 +38,26 @@ import kotlin.time.Clock
 class HabitDialogSavesTest {
   private val monday = LocalDate(2026, 12, 28)
   private val tuesday = LocalDate(2026, 12, 29)
-  private val habits = listOf(HabitConfig("#habits/gym", "Gym"), HabitConfig("#habits/read", "Read"))
+  private val habits = listOf(HabitConfig("gym", "Gym"), HabitConfig("read", "Read"))
   private val configMemo = Memo("memos/config", "#habits/config\n\nGym | #habits/gym\nRead | #habits/read\n")
   private val gymOnMonday = Memo("memos/monday", "#habits/daily 2026-12-28\n\n#habits/gym\n")
   private val gymOnTuesday = Memo("memos/tuesday", "#habits/daily 2026-12-29\n\n#habits/gym\n")
+  private val gymAndReadOnMonday = gymOnMonday.copy(content = "#habits/daily 2026-12-28\n\n#habits/gym\n#habits/read\n")
   private val stored = listOf(configMemo, gymOnMonday, gymOnTuesday)
   private val todaysConfig = configMemo.copy(name = "memos/today", createTime = Clock.System.now())
 
   private val openMonday = openDay(monday)
   private val openTuesday = openDay(tuesday)
-  private val clearGym = HabitsAction.Editor.ToggleHabit("#habits/gym", false)
-  private val setRead = HabitsAction.Editor.ToggleHabit("#habits/read", true)
+  private val clearGym = HabitsAction.Editor.ToggleHabit("gym", false)
+  private val setRead = HabitsAction.Editor.ToggleHabit("read", true)
+  private val clearRead = setRead.copy(checked = false)
   private val openTodaysList = HabitsAction.Config.OpenConfigDialog(habits, todayConfigMemo = null)
   private val openStoredList = openTodaysList.copy(existingMemo = configMemo)
   private val renameGym = HabitsAction.Config.UpdateHabitLabel("habit_0", "Weights")
-  private val openMark = HabitsAction.SingleToggle.RequestSingleHabitToggle(openMonday.day, "#habits/read", "Read", habits)
+  private val openMark = HabitsAction.SingleToggle.RequestSingleHabitToggle(openMonday.day, "read", "Read", habits)
 
   private val editorSave = listOf(openMonday, setRead, HabitsAction.Editor.ConfirmEditor)
   private val clearedDaySave = listOf(openMonday, clearGym, HabitsAction.Editor.ConfirmEditor)
-  private val dayDelete = listOf(openMonday, HabitsAction.Editor.RequestDelete, HabitsAction.Editor.ConfirmDelete)
   private val mark = listOf(openMark, HabitsAction.SingleToggle.ConfirmSingleHabitToggle)
   private val newListSave = listOf(openTodaysList, renameGym, HabitsAction.Config.SaveConfigDialog)
   private val todaysListSave =
@@ -65,7 +68,7 @@ class HabitDialogSavesTest {
   private val listDelete =
     listOf(openStoredList, renameGym, HabitsAction.ConfigDelete.RequestDeleteConfig, HabitsAction.ConfigDelete.ConfirmDeleteConfig)
   private val listSaves = listOf(newListSave, editAnyway, createInstead)
-  private val allWrites = listSaves + listOf(editorSave, dayDelete, mark, listDelete)
+  private val allWrites = listSaves + listOf(editorSave, clearedDaySave, mark, listDelete)
 
   private val openTodaysFromFeed = openTodaysList.copy(existingMemo = todaysConfig)
   private val renameGymAgain = renameGym.copy(label = "Lifting")
@@ -102,7 +105,6 @@ class HabitDialogSavesTest {
       editAnyway to HabitsAction.ConfigWarning.DismissEditConfigWarning,
       createInstead to HabitsAction.ConfigWarning.DismissEditConfigWarning,
       listDelete to HabitsAction.ConfigDelete.CancelDeleteConfig,
-      dayDelete to HabitsAction.Editor.CancelDelete,
     ).forEach { (actions, cancel) ->
       dialogTest {
         send(actions.dropLast(1) + cancel)
@@ -130,21 +132,6 @@ class HabitDialogSavesTest {
   // region A question over the dialog
 
   @Test
-  fun `when Update is clicked again under the question of a fast answer then nothing is sent and a cancelled question stays away`() =
-    habitsReducer.test(HabitsState()) {
-      (clearedDaySave + HabitsAction.Response.DeleteNotConfirmed(saveId = 1)).forEach(::send)
-      val asked = state
-
-      send(HabitsAction.Editor.ConfirmEditor)
-      assertNoEffects()
-      assertState(asked)
-
-      send(HabitsAction.Editor.CancelDelete)
-      send(HabitsAction.Response.DeleteNotConfirmed(saveId = 2))
-      assertState(asked.copy(deleteConfirmation = null))
-    }
-
-  @Test
   fun `when a dialog is closed or saves or lies under a question then the clicks on it are ignored`() =
     listOf(
       listOf(openMonday, HabitsAction.Editor.CloseEditor) to editorClicks + listClicks,
@@ -152,8 +139,7 @@ class HabitDialogSavesTest {
       editorSave to editorClicks,
       newListSave to listClicks,
       editAnyway to listClicks,
-      clearedDaySave + HabitsAction.Response.DeleteNotConfirmed(saveId = 1) to editorClicks,
-      listOf(openMonday, HabitsAction.Editor.RequestDelete) to editorClicks,
+      clearedDaySave to editorClicks,
       listWarned to listClicks,
       listOf(openStoredList, renameGym, HabitsAction.ConfigDelete.RequestDeleteConfig) to listClicks,
     ).forEach { (actions, clicks) ->
@@ -171,7 +157,6 @@ class HabitDialogSavesTest {
   @Test
   fun `when a dialog is closed with its question open then both are gone`() =
     listOf(
-      listOf(openMonday, HabitsAction.Editor.RequestDelete, HabitsAction.Editor.CloseEditor),
       listOf(openStoredList, HabitsAction.Config.SaveConfigDialog, HabitsAction.Config.CloseConfigDialog),
       listOf(openStoredList, HabitsAction.ConfigDelete.RequestDeleteConfig, HabitsAction.Config.CloseConfigDialog),
     ).forEach { actions ->
@@ -235,7 +220,7 @@ class HabitDialogSavesTest {
       memos = stored,
       first = editorSave,
       cancel = HabitsAction.Editor.CloseEditor,
-      second = dayDelete,
+      second = listOf(openDay(monday, listOf(configMemo, gymAndReadOnMonday, gymOnTuesday)), clearGym, clearRead, editorSave.last()),
       writes = listOf("update memos/monday: #habits/gym, #habits/read", "delete memos/monday"),
     ) {
       assertEquals(listOf(configMemo, gymOnTuesday), repository.memos)
@@ -396,15 +381,16 @@ class HabitDialogSavesTest {
     }
 
   @Test
-  fun `when a day was closed before its save asks to delete it then the day opened after it gets no question`() =
+  fun `when a day was closed before its save deletes it then the day opened after it stays`() =
     dialogTest {
       val firstRead = repository.holdNextRead()
       send(clearedDaySave + listOf(HabitsAction.Editor.CloseEditor, openMonday, clearGym))
       val opened = state
       firstRead.complete(Unit)
       runCurrent()
+      repository.answer()
 
-      assertNull(state.deleteConfirmation)
+      assertEquals(listOf("delete memos/monday"), repository.log)
       assertEquals(opened, state)
     }
 
@@ -468,7 +454,7 @@ class HabitDialogSavesTest {
       repository.fail()
       assertEquals(HabitsDialogError.NOT_SAVED, state.dialogError)
 
-      send(listOf(HabitsAction.Editor.ToggleHabit("#habits/read", false), HabitsAction.Editor.ConfirmEditor))
+      send(listOf(clearRead, HabitsAction.Editor.ConfirmEditor))
 
       assertEquals(HabitsDialogError.NOTHING_SELECTED, state.dialogError)
       assertTrue(state.isEditorOpen && !state.isSaving, "$state")
@@ -494,7 +480,7 @@ class HabitDialogSavesTest {
 
   // endregion
 
-  private val editorClicks = listOf(clearGym, setRead, HabitsAction.Editor.ConfirmEditor, HabitsAction.Editor.RequestDelete)
+  private val editorClicks = listOf(clearGym, setRead, HabitsAction.Editor.ConfirmEditor)
   private val listClicks =
     listOf(
       HabitsAction.Config.AddHabit,
@@ -505,9 +491,12 @@ class HabitDialogSavesTest {
       HabitsAction.ConfigDelete.RequestDeleteConfig,
     )
 
-  private fun openDay(date: LocalDate): HabitsAction.Editor.OpenEditor {
-    val timeline = listOf(HabitsConfigEntry(monday, habits, configMemo))
-    return assertNotNull(openDayAction(timeline, date, stored, clickedMemo = null))
+  private fun openDay(
+    date: LocalDate,
+    memos: List<Memo> = stored,
+  ): HabitsAction.Editor.OpenEditor {
+    val list = habitList("2026-12-28T00:00:00Z", "gym" to "Gym", "read" to "Read")
+    return assertNotNull(openDayAction(journalOf(memos).copy(lists = listOf(list)), date, TimeZone.UTC))
   }
 
   private fun dialogTest(

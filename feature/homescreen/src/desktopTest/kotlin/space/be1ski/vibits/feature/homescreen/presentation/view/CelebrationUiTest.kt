@@ -7,7 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.homescreen.presentation.buildTodayHabits
 import space.be1ski.vibits.feature.homescreen.presentation.noonUtcMemo
@@ -21,7 +21,6 @@ class CelebrationUiTest {
   private val sunday = LocalDate(2026, 11, 29)
   private val monday = LocalDate(2026, 11, 30)
   private val config = noonUtcMemo("memos/c1", "#habits/config\n\nExercise | #habits/exercise | #4CAF50", LocalDate(2026, 11, 1))
-  private val timeline = ExtractHabitsConfigUseCase(listOf(config), TimeZone.UTC)
 
   @Test
   fun `when the date changes to a completed day then no celebration`() {
@@ -61,7 +60,7 @@ class CelebrationUiTest {
   ): Day {
     val daily = noonUtcMemo("memos/d", "#habits/daily $date\n\n#habits/exercise", date)
     val memos = if (done) listOf(config, daily) else listOf(config)
-    return Day(date, buildTodayHabits(timeline, memos, date))
+    return Day(date, buildTodayHabits(journalOf(memos), memos, date, TimeZone.UTC))
   }
 
   private fun justCompletedValues(

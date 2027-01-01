@@ -7,6 +7,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
+import space.be1ski.vibits.contract.listOn
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.date.rememberDateFormatter
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
@@ -17,13 +18,13 @@ import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PeriodContent
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.shouldStartPrewarm
-import space.be1ski.vibits.feature.habits.presentation.view.components.rememberHabitsConfigTimeline
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
 import space.be1ski.vibits.feature.homescreen.presentation.activityRangeForAppState
 import space.be1ski.vibits.feature.homescreen.presentation.resolvePeriodContent
+import space.be1ski.vibits.feature.journal.domain.emptyJournal
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import space.be1ski.vibits.feature.memos.presentation.view.FeedScreenState
 
@@ -51,8 +52,7 @@ internal fun rememberAppShellState(
 ): AppShellState {
   val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
   val dateFormatter = rememberDateFormatter()
-  val habitsTimeline = rememberHabitsConfigTimeline(memosState.memos)
-  val todayHabits = rememberTodayHabits(habitsTimeline, memosState.memos, today)
+  val todayHabits = rememberTodayHabits(memosState, today)
 
   val activityRange = activityRangeForAppState(appState, today)
   val prewarmInputs = PrewarmInputs(memosState.memosRevision, appState.appMode, today)
@@ -66,8 +66,8 @@ internal fun rememberAppShellState(
       onMemosAction = features.memos::send,
       feedListState = feedState.listState,
       scope = scope,
-      habitsTimeline = habitsTimeline,
-      memos = memosState.memos,
+      journal = memosState.journal,
+      timeZone = timeZone,
       clock = clock,
     )
 
@@ -92,32 +92,33 @@ private fun PrewarmCacheEffects(
   habitsState: HabitsState,
   inputs: PrewarmInputs,
 ) {
-  val hasMemos = memosState.memos.isNotEmpty()
+  val hasRecords = memosState.journal != emptyJournal
   // lastStartedPrewarm/isInitialLoading re-run this on the idle snapshot after each prewarm to re-send a request dropped while one ran.
-  LaunchedEffect(inputs, hasMemos, habitsState.lastStartedPrewarm, habitsState.isInitialLoading) {
-    if (habitsState.shouldStartPrewarm(inputs, hasMemos)) {
-      features.habits.send(HabitsAction.Cache.RequestPrewarmAllRanges(memosState.memos, inputs))
+  LaunchedEffect(inputs, hasRecords, habitsState.lastStartedPrewarm, habitsState.isInitialLoading) {
+    if (habitsState.shouldStartPrewarm(inputs, hasRecords)) {
+      features.habits.send(HabitsAction.Cache.RequestPrewarmAllRanges(memosState.journal, inputs))
     }
   }
 }
 
 @Composable
-internal fun rememberSuccessRateIfNeeded(
+internal fun rememberSuccessPercentIfNeeded(
   appState: AppState,
   activityRange: ActivityRange,
   memosState: MemosState,
   habitsState: HabitsState,
   prewarmInputs: PrewarmInputs,
-): Float? {
+): Int? {
   val isHabitsScreen = appState.selectedScreen == Screen.HABITS
   val key = ActivityCacheKey(activityRange, ActivityMode.HABITS, appState.appMode)
   val shouldCalculate = isHabitsScreen && resolvePeriodContent(key, memosState, habitsState, prewarmInputs) == PeriodContent.DATA
   val cached = habitsState.activityDataCache[key]
+  val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
   val hasHabits =
     cached
-      ?.configTimeline
-      ?.lastOrNull()
+      ?.lists
+      ?.listOn(prewarmInputs.today, timeZone)
       ?.habits
       ?.isNotEmpty() == true
-  return if (shouldCalculate && hasHabits) cached.successRate?.rate else null
+  return if (shouldCalculate && hasHabits) cached.successRate?.percent else null
 }

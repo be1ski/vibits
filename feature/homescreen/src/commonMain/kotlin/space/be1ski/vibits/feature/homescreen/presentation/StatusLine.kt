@@ -7,6 +7,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.PeriodContent
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.prewarmFailedFor
 import space.be1ski.vibits.feature.habits.presentation.state.prewarmSucceededFor
+import space.be1ski.vibits.feature.journal.domain.emptyJournal
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 
 data class StatusLine(
@@ -21,7 +22,7 @@ fun resolvePeriodContent(
   inputs: PrewarmInputs,
 ): PeriodContent =
   when {
-    memosState.memos.isEmpty() -> if (memosState.initialDataLoaded) PeriodContent.EMPTY else PeriodContent.LOADING
+    memosState.journal == emptyJournal -> if (memosState.initialDataLoaded) PeriodContent.EMPTY else PeriodContent.LOADING
     key in habitsState.activityDataCache -> PeriodContent.DATA
     habitsState.prewarmSucceededFor(inputs) -> PeriodContent.EMPTY
     habitsState.prewarmFailedFor(inputs) -> PeriodContent.CALC_ERROR
@@ -35,7 +36,7 @@ fun resolveStatusLine(
 ): StatusLine {
   val calcFailed = habitsState.prewarmFailedFor(inputs)
   val awaitingPrewarm =
-    memosState.memos.isNotEmpty() && habitsState.lastSucceededPrewarmRevision < memosState.lastRemoteRevision && !calcFailed
+    memosState.journal != emptyJournal && habitsState.lastSucceededPrewarmRevision < memosState.lastRemoteRevision && !calcFailed
   val refreshing = inputs.appMode == AppMode.ONLINE && (memosState.remoteLoadsInFlight > 0 || awaitingPrewarm)
   return StatusLine(refreshing = refreshing, calcFailed = calcFailed)
 }

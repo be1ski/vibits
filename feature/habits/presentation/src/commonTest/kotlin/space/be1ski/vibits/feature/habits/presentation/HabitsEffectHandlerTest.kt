@@ -17,6 +17,9 @@ import space.be1ski.vibits.feature.habits.presentation.effect.HabitsMemoEffectHa
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsRefreshEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsDialogError
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
+import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
 import kotlin.test.Test
@@ -143,7 +146,6 @@ class HabitsEffectHandlerTest {
         HabitsEffect.SaveDailyMarks(
           LocalDate(2026, 1, 30),
           mapOf("#habits/exercise" to true),
-          isDeleteConfirmed = false,
           saveId = 7,
         )
       val actions = handler(effect).toList()
@@ -168,7 +170,6 @@ class HabitsEffectHandlerTest {
         HabitsEffect.SaveDailyMarks(
           LocalDate(2026, 1, 30),
           mapOf("#habits/exercise" to true),
-          isDeleteConfirmed = false,
           saveId = 7,
         )
       val actions = handler(effect).toList()
@@ -181,7 +182,7 @@ class HabitsEffectHandlerTest {
   @Test
   fun `when RunPrewarmAllRanges effect then the activity handler answers with PrewarmSucceeded`() =
     runTest {
-      val memos = listOf(Memo(name = "memos/1", content = "#habits/exercise"))
+      val journal = journal(thoughts = listOf(thought("#habits/exercise", "2026-01-20T08:00:00Z")))
       val inputs = PrewarmInputs(memosRevision = 2, appMode = AppMode.ONLINE, today = LocalDate(2026, 1, 20))
       val result =
         PrewarmResult(
@@ -189,12 +190,12 @@ class HabitsEffectHandlerTest {
           mode = ActivityMode.POSTS,
           appMode = AppMode.ONLINE,
           weekData = ActivitySummary(weeks = emptyList(), maxDaily = 1, maxWeekly = 1),
-          configTimeline = emptyList(),
+          lists = emptyList(),
           successRate = null,
         )
       val handler = createHandler(prewarm = { _, _, _ -> listOf(result) })
 
-      val actions = handler(HabitsEffect.RunPrewarmAllRanges(memos, inputs)).toList()
+      val actions = handler(HabitsEffect.RunPrewarmAllRanges(journal, inputs)).toList()
 
       assertEquals(listOf(HabitsAction.Cache.PrewarmSucceeded(inputs, listOf(result))), actions)
     }
@@ -202,7 +203,7 @@ class HabitsEffectHandlerTest {
   private fun createHandler(
     repository: FakeMemosRepository = FakeMemosRepository(),
     onRefresh: () -> Unit = {},
-    prewarm: suspend (List<Memo>, AppMode, LocalDate) -> List<PrewarmResult> = { _, _, _ -> emptyList() },
+    prewarm: suspend (Journal, AppMode, LocalDate) -> List<PrewarmResult> = { _, _, _ -> emptyList() },
   ): HabitsEffectHandler =
     HabitsEffectHandler(
       memoHandler =

@@ -57,6 +57,8 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import space.be1ski.vibits.contract.Thought
+import space.be1ski.vibits.contract.listOn
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.action_configure_habits
 import space.be1ski.vibits.core.strings.generated.action_hide_memos
@@ -80,7 +82,6 @@ import space.be1ski.vibits.core.ui.icons.Icons
 import space.be1ski.vibits.core.ui.theme.AppColors
 import space.be1ski.vibits.core.ui.theme.resolve
 import space.be1ski.vibits.core.utils.date.DAYS_IN_WEEK
-import space.be1ski.vibits.feature.habits.domain.buildDayStatuses
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
@@ -89,9 +90,8 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.findDayByDate
 import space.be1ski.vibits.feature.habits.domain.model.forHabit
 import space.be1ski.vibits.feature.habits.domain.model.lastSevenDays
+import space.be1ski.vibits.feature.habits.domain.usecase.BuildHabitDayUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CountDailyPostsUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.action.openDayAction
 import space.be1ski.vibits.feature.habits.presentation.view.components.ChartDimens
@@ -102,8 +102,6 @@ import space.be1ski.vibits.feature.habits.presentation.view.components.WeeklyBar
 import space.be1ski.vibits.feature.habits.presentation.view.components.WeeklyBarChartState
 import space.be1ski.vibits.feature.habits.presentation.view.components.calculateLayout
 import space.be1ski.vibits.feature.habits.presentation.view.components.localizedLabel
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.writtenAt
 
 @Composable
 internal fun StatsInfoCard(
@@ -116,17 +114,14 @@ internal fun StatsInfoCard(
 
   if (!isHabitsMode || derived.currentHabitsConfig.isEmpty() || state.wideLayout) return
 
-  val todayStatuses =
-    remember(derived.currentHabitsConfig, state.memos, state.today) {
-      buildDayStatuses(ExtractDailyMemosUseCase.forDate(state.memos, state.today), derived.currentHabitsConfig)
-    }
-  val todayDone = todayStatuses.count { it.done }
+  val today =
+    remember(state.journal, state.today, derived.timeZone) { BuildHabitDayUseCase(state.journal, state.today, derived.timeZone) } ?: return
 
   StatsInfoCardLayout(
-    primaryText = stringResource(Res.string.format_habits_progress, todayDone, todayStatuses.size),
+    primaryText = stringResource(Res.string.format_habits_progress, today.count, today.totalHabits),
     actions = {
       IconButton(
-        onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(derived.currentHabitsConfig, derived.todayConfigMemo)) },
+        onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(derived.currentHabitsConfig, state.todayConfigMemo)) },
         modifier = Modifier.size(36.dp),
       ) {
         Icon(
@@ -160,7 +155,7 @@ internal fun StatsHabitsEmptyState(
         stringResource(Res.string.hint_add_habits_config),
         style = MaterialTheme.typography.bodySmall,
       )
-      Button(onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(emptyList(), derived.todayConfigMemo)) }) {
+      Button(onClick = { dispatch(HabitsAction.Config.OpenConfigDialog(emptyList(), state.todayConfigMemo)) }) {
         Text(stringResource(Res.string.action_configure_habits))
       }
     }
@@ -174,8 +169,8 @@ internal fun StatsPostsInfoCard(derived: StatsScreenDerivedState) {
 
   val totalPosts = derived.weekData.weeks.sumOf { it.weeklyCount }
   val todayPosts =
-    remember(state.memos, state.today, derived.timeZone) {
-      CountDailyPostsUseCase(state.memos, derived.timeZone)[state.today] ?: 0
+    remember(state.journal, state.today, derived.timeZone) {
+      CountDailyPostsUseCase(state.journal, derived.timeZone)[state.today] ?: 0
     }
 
   if (totalPosts == 0 && todayPosts == 0) return
@@ -277,12 +272,12 @@ private fun WeeklyPostsHeatmap(
 }
 
 private fun postCountMatrix(
-  weekPosts: List<Memo>,
+  weekPosts: List<Thought>,
   timeZone: TimeZone,
 ): Array<IntArray> {
   val matrix = Array(TIME_BLOCKS) { IntArray(DAYS_IN_WEEK) }
-  weekPosts.mapNotNull { it.writtenAt }.forEach { instant ->
-    val dateTime = instant.toLocalDateTime(timeZone)
+  weekPosts.forEach { thought ->
+    val dateTime = thought.writtenAt.instant.toLocalDateTime(timeZone)
     val dayIndex = dateTime.dayOfWeek.ordinal
     val blockIndex = dateTime.hour / HOURS_PER_BLOCK
     matrix[blockIndex][dayIndex]++
@@ -440,8 +435,8 @@ internal fun StatsCollapsiblePosts(
             .heightIn(max = POSTS_LIST_MAX_HEIGHT)
             .verticalScroll(rememberScrollState()),
       ) {
-        posts.forEachIndexed { index, memo ->
-          CompactPostRow(memo = memo, timeZone = derived.timeZone, formatter = derived.dateFormatter)
+        posts.forEachIndexed { index, thought ->
+          CompactPostRow(thought = thought, timeZone = derived.timeZone, formatter = derived.dateFormatter)
           if (index < posts.lastIndex) {
             HorizontalDivider(
               modifier = Modifier.padding(vertical = Indent.x2s),
@@ -461,27 +456,21 @@ private const val POSTS_LIST_ANIMATION_MS = 200
 
 @Composable
 private fun CompactPostRow(
-  memo: Memo,
+  thought: Thought,
   timeZone: TimeZone,
   formatter: DateFormatter,
 ) {
-  val instant = memo.writtenAt
-  val dateLabel =
-    instant?.let {
-      formatter.compactDateTime(it.toLocalDateTime(timeZone))
-    } ?: ""
-
   Row(
     modifier = Modifier.fillMaxWidth().padding(vertical = Indent.x2s),
     horizontalArrangement = Arrangement.spacedBy(Indent.s),
   ) {
     Text(
-      dateLabel,
+      formatter.compactDateTime(thought.writtenAt.instant.toLocalDateTime(timeZone)),
       style = MaterialTheme.typography.labelSmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text(
-      memo.content
+      thought.text
         .lines()
         .firstOrNull()
         ?.take(COMPACT_POST_MAX_LENGTH) ?: "",
@@ -531,7 +520,7 @@ internal fun StatsMainChart(
 }
 
 private fun StatsScreenDerivedState.openDayAction(date: LocalDate): HabitsAction.Editor.OpenEditor? =
-  openDayAction(habitsConfigTimeline, date, state.memos, clickedMemo = null)
+  openDayAction(state.journal, date, timeZone)
 
 @Composable
 private fun rememberOnDaySelected(
@@ -560,7 +549,7 @@ private fun StatsMainChartMatrix(
   dispatch: (HabitsAction) -> Unit,
 ) {
   val onHabitClick =
-    remember(dispatch, derived.habitsConfigTimeline, derived.state.memos) {
+    remember(dispatch, derived.state.journal, derived.timeZone) {
       { date: LocalDate, habit: HabitConfig ->
         derived.openDayAction(date)?.let { (day, config) ->
           dispatch(HabitsAction.SingleToggle.RequestSingleHabitToggle(day, habit.tag, habit.label, config))
@@ -570,10 +559,14 @@ private fun StatsMainChartMatrix(
     }
   val days = remember(derived.weekData) { derived.weekData.lastSevenDays() }
   val activeTags =
-    remember(days, derived.habitsConfigTimeline) {
+    remember(days, derived.state.journal, derived.timeZone) {
       days.filter { it.isClickable }.associate { day ->
-        val habitSet = ExtractHabitsConfigUseCase.forDate(derived.habitsConfigTimeline, day.date)?.habits.orEmpty()
-        day.date to habitSet.map { it.tag }.toSet()
+        val habits =
+          derived.state.journal.lists
+            .listOn(day.date, derived.timeZone)
+            ?.habits
+            .orEmpty()
+        day.date to habits.map { it.id }.toSet()
       }
     }
   LastSevenDaysMatrix(
@@ -599,7 +592,7 @@ private fun StatsMainChartGrid(
   val onClearSelection = remember(dispatch) { { dispatch(HabitsAction.Selection.ClearSelection) } }
   val selectedDay = if (habitsState.activeSelectionId == "main") derived.selectedDay else null
   val openSelectedDay =
-    remember(selectedDay?.date, derived.habitsConfigTimeline, state.memos) { selectedDay?.let { derived.openDayAction(it.date) } }
+    remember(selectedDay?.date, state.journal, derived.timeZone) { selectedDay?.let { derived.openDayAction(it.date) } }
   val chartScrollState = rememberScrollState()
   val showTimeline = state.range is ActivityRange.Quarter || state.range is ActivityRange.Year
   val useCalendarLayout = state.range is ActivityRange.Month

@@ -12,6 +12,7 @@ import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.core.ui.test.runWideUiTest
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -77,7 +78,7 @@ class TrackTodayUiTest {
     }
 
   @Test
-  fun `when today has two memos then Track today opens the marks of both and the older memo for Delete`() =
+  fun `when today has two memos then Track today opens the marks of both`() =
     withEnglishLocale {
       runCompactUiTest {
         val water = noonMemo("memos/d30-2", "#habits/daily 2026-11-30\n\n#habits/water", LocalDate(2026, 12, 1), timeZone)
@@ -86,8 +87,7 @@ class TrackTodayUiTest {
         onNodeWithContentDescription("Track today").performClick()
 
         val editor = (features.habits as RecordingFeature).actions.filterIsInstance<HabitsAction.Editor.OpenEditor>().last()
-        assertEquals(listOf("#habits/exercise" to true, "#habits/water" to true), editor.day.habitStatuses.map { it.tag to it.done })
-        assertEquals("memos/d30", editor.memoToDelete?.name)
+        assertEquals(listOf("exercise" to true, "water" to true), editor.day.habitStatuses.map { it.tag to it.done })
       }
     }
 
@@ -128,12 +128,14 @@ class TrackTodayUiTest {
 
   private fun weekCache(): Pair<ActivityCacheKey, CachedActivity> =
     ActivityCacheKey(week, ActivityMode.HABITS, AppMode.DEMO) to
-      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(fixture.memos, sunday)(week, ActivityMode.HABITS)
+      CalculateActivityDataUseCase(
+        BuildActivityDataUseCase(BuildDayDataUseCase()),
+      )(journalOf(fixture.memos), sunday)(week, ActivityMode.HABITS)
 
   private fun assertEditorOpensOnMonday(features: AppFeatures) {
     val editor = (features.habits as RecordingFeature).actions.filterIsInstance<HabitsAction.Editor.OpenEditor>().last()
     assertEquals(monday, editor.day.date)
-    assertEquals(listOf("#habits/exercise", "#habits/water"), editor.config.map { it.tag })
-    assertEquals("memos/d30", editor.memoToDelete?.name)
+    assertEquals(listOf("exercise", "water"), editor.config.map { it.tag })
+    assertEquals(listOf(true, false), editor.day.habitStatuses.map { it.done })
   }
 }

@@ -27,7 +27,6 @@ import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
-import space.be1ski.vibits.feature.habits.presentation.state.DeleteConfirmation
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
 import space.be1ski.vibits.feature.homescreen.di.AppFakes
@@ -44,7 +43,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class HabitDialogsUiTest {
   private val monday = LocalDate(2026, 12, 28)
-  private val habits = listOf(HabitConfig("#habits/gym", "Gym"), HabitConfig("#habits/read", "Read"))
+  private val habits = listOf(HabitConfig("gym", "Gym"), HabitConfig("read", "Read"))
   private val day =
     ContributionDay(
       date = monday,
@@ -52,22 +51,20 @@ class HabitDialogsUiTest {
       totalHabits = 2,
       completionRatio = 0f,
       habitStatuses = habits.map { HabitStatus(it.tag, it.label, done = false) },
-      dailyMemos = emptyList(),
+      day = null,
       inRange = true,
     )
-  private val dayMemo = Memo("memos/monday", "#habits/daily 2026-12-28\n\n")
   private val configMemo = Memo("memos/config", "#habits/config\n\nGym | #habits/gym\nRead | #habits/read\n")
 
-  private val openDay = HabitsAction.Editor.OpenEditor(day, habits, dayMemo)
-  private val daySave = listOf(openDay, HabitsAction.Editor.ToggleHabit("#habits/gym", true), HabitsAction.Editor.ConfirmEditor)
-  private val dayDelete = listOf(openDay, HabitsAction.Editor.RequestDelete, HabitsAction.Editor.ConfirmDelete)
+  private val openDay = HabitsAction.Editor.OpenEditor(day, habits)
+  private val daySave = listOf(openDay, HabitsAction.Editor.ToggleHabit("gym", true), HabitsAction.Editor.ConfirmEditor)
   private val openList = HabitsAction.Config.OpenConfigDialog(habits, todayConfigMemo = null, existingMemo = configMemo)
   private val listSave =
     listOf(openList, HabitsAction.Config.SaveConfigDialog, HabitsAction.ConfigWarning.CreateNewConfigInstead)
   private val listDelete = listOf(openList, HabitsAction.ConfigDelete.RequestDeleteConfig, HabitsAction.ConfigDelete.ConfirmDeleteConfig)
   private val mark =
     listOf(
-      HabitsAction.SingleToggle.RequestSingleHabitToggle(day, "#habits/gym", "Gym", habits),
+      HabitsAction.SingleToggle.RequestSingleHabitToggle(day, "gym", "Gym", habits),
       HabitsAction.SingleToggle.ConfirmSingleHabitToggle,
     )
 
@@ -76,21 +73,6 @@ class HabitDialogsUiTest {
   private val markDialog = StatsTestTags.SINGLE_TOGGLE_DIALOG
   private val saves = mapOf(editor to daySave, listDialog to listSave, markDialog to mark)
   private val diskFull = IOException("No space left on device")
-
-  @Test
-  fun `when a day is to be deleted then one dialog asks and says why`() =
-    listOf(Screen.HABITS, Screen.STATS, Screen.FEED).forEach { screen ->
-      mapOf(
-        DeleteConfirmation.NOTHING_LEFT to "No habits selected. The daily entry will be deleted.",
-        DeleteConfirmation.DELETE_REQUESTED to
-          "Are you sure you want to delete this day's entry? This will permanently remove the tracking post from your memos.",
-      ).forEach { (reason, text) ->
-        shownState(HabitsState(editorDay = day, memoToDelete = dayMemo, deleteConfirmation = reason), screen) {
-          onAllNodesWithText("Delete day?").assertCountEquals(1)
-          onAllNodesWithText(text).assertCountEquals(1)
-        }
-      }
-    }
 
   @Test
   fun `when a save fails then its dialog says it in the language of the app and does not show the exception`() =
@@ -105,9 +87,9 @@ class HabitDialogsUiTest {
     val request =
       HabitsAction.SingleToggle.RequestSingleHabitToggle(
         day,
-        "#habits/gym",
+        "gym",
         longName,
-        listOf(HabitConfig("#habits/gym", longName)),
+        listOf(HabitConfig("gym", longName)),
       )
     realFeatures("en", height = 400) { graph ->
       graph.fakes.repository.createMemoResult = Result.failure(diskFull)
@@ -122,14 +104,14 @@ class HabitDialogsUiTest {
   @Test
   fun `when a delete fails then its dialog says it in the language of the app and does not show the exception`() =
     assertErrorInEach(
-      mapOf(editor to dayDelete, listDialog to listDelete),
+      mapOf(listDialog to listDelete),
       mapOf("en" to "Couldn't delete the memo. Try again.", "ru" to "Не удалось удалить воспоминание. Попробуйте ещё раз."),
     )
 
   @Test
   fun `when a new day is saved with nothing selected then the editor asks to select a habit`() =
     assertErrorInEach(
-      mapOf(editor to listOf(openDay.copy(memoToDelete = null), HabitsAction.Editor.ConfirmEditor)),
+      mapOf(editor to listOf(openDay, HabitsAction.Editor.ConfirmEditor)),
       mapOf("en" to "Select at least one habit.", "ru" to "Выберите хотя бы одну привычку."),
     )
 

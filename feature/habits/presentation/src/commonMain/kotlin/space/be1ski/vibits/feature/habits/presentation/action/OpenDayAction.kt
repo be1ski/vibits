@@ -1,29 +1,23 @@
 package space.be1ski.vibits.feature.habits.presentation.action
 
 import kotlinx.datetime.LocalDate
-import space.be1ski.vibits.feature.habits.domain.habitsFromMemo
-import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
+import kotlinx.datetime.TimeZone
+import space.be1ski.vibits.contract.listOn
+import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
+import space.be1ski.vibits.feature.habits.domain.toHabitConfigs
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildHabitDayUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.journal.domain.Journal
 
 /**
- * Opens [date] with the habit set valid on it and the marks of all its daily memos in [memos]. Without a set the tags
- * of these memos are the habits; null when there is no daily memo either.
- *
- * @param clickedMemo Daily memo the user opened the day from, null when it was opened by its date
+ * Opens [date] with the habits of its list, done or not. Without a list the marks of the day are the habits; null when it has
+ * no mark either.
  */
 fun openDayAction(
-  configTimeline: List<HabitsConfigEntry>,
+  journal: Journal,
   date: LocalDate,
-  memos: List<Memo>,
-  clickedMemo: Memo?,
-): HabitsAction.Editor.OpenEditor? {
-  val dailyMemos = ExtractDailyMemosUseCase.forDate(memos, date)
-  val habitSet = ExtractHabitsConfigUseCase.forDate(configTimeline, date)?.habits.orEmpty()
-  val config = habitSet.ifEmpty { dailyMemos.flatMap { habitsFromMemo(it.content) }.distinct() }
-  return BuildHabitDayUseCase(date, config, dailyMemos)?.let { day ->
-    HabitsAction.Editor.OpenEditor(day, config, memoToDelete = clickedMemo ?: dailyMemos.firstOrNull())
+  timeZone: TimeZone,
+): HabitsAction.Editor.OpenEditor? =
+  BuildHabitDayUseCase(journal, date, timeZone)?.let { day ->
+    val listed = journal.lists.listOn(date, timeZone).toHabitConfigs()
+    HabitsAction.Editor.OpenEditor(day, config = listed.ifEmpty { day.habitStatuses.map { HabitConfig(it.tag, it.label) } })
   }
-}

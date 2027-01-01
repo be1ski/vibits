@@ -52,7 +52,7 @@ class YearGridFitUiTest {
         timeZone,
       ),
     )
-  private val habitMapTags = (1..6).map { StatsTestTags.habitMap("#habits/h$it") }
+  private val habitMapTags = (1..6).map { StatsTestTags.habitMap("h$it") }
   private val firstAndLastWeek =
     mapOf(
       2012 to (LocalDate(2011, 12, 26) to LocalDate(2012, 12, 31)),

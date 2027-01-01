@@ -9,6 +9,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
 import space.be1ski.vibits.feature.habits.presentation.state.shouldStartPrewarm
+import space.be1ski.vibits.feature.journal.domain.emptyJournal
 
 /**
  * Sub-reducer for cache management. Prewarm is the only cache writer and runs one at a time:
@@ -18,7 +19,7 @@ internal val cacheReducer: Reducer<HabitsAction.Cache, HabitsState, HabitsEffect
   reducer { action, state ->
     when (action) {
       is HabitsAction.Cache.RequestPrewarmAllRanges -> {
-        if (state.shouldStartPrewarm(action.inputs, hasMemos = action.memos.isNotEmpty())) {
+        if (state.shouldStartPrewarm(action.inputs, hasRecords = action.journal != emptyJournal)) {
           state {
             state.copy(
               isInitialLoading = true,
@@ -26,7 +27,7 @@ internal val cacheReducer: Reducer<HabitsAction.Cache, HabitsState, HabitsEffect
               lastFinishedPrewarm = null,
             )
           }
-          command(HabitsEffect.RunPrewarmAllRanges(action.memos, action.inputs))
+          command(HabitsEffect.RunPrewarmAllRanges(action.journal, action.inputs))
         }
       }
 
@@ -34,7 +35,7 @@ internal val cacheReducer: Reducer<HabitsAction.Cache, HabitsState, HabitsEffect
         val otherModes = state.activityDataCache.filterKeys { it.appMode != action.inputs.appMode }
         val fresh =
           action.results.associate {
-            ActivityCacheKey(it.range, it.mode, it.appMode) to CachedActivity(it.weekData, it.configTimeline, it.successRate)
+            ActivityCacheKey(it.range, it.mode, it.appMode) to CachedActivity(it.weekData, it.lists, it.successRate)
           }
         state {
           state.copy(

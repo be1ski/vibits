@@ -9,6 +9,7 @@ kotlin {
       dependencies {
         implementation(projects.feature.auth.domain)
         implementation(projects.feature.habits.domain)
+        implementation(projects.feature.journal.domain)
         implementation(projects.feature.memos.domain)
         implementation(projects.feature.settings.domain)
         implementation(projects.feature.sync.domain)

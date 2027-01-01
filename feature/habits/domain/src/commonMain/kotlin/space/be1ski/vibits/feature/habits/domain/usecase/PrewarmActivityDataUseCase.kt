@@ -8,26 +8,26 @@ import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.journal.domain.Journal
 
 @Inject
 class PrewarmActivityDataUseCase(
   private val calculateActivityDataUseCase: CalculateActivityDataUseCase,
 ) {
   suspend operator fun invoke(
-    memos: List<Memo>,
+    journal: Journal,
     appMode: AppMode,
     today: LocalDate,
   ): List<PrewarmResult> =
     withContext(Dispatchers.Default) {
       val timeZone = TimeZoneContext.System.currentTimeZone()
-      val earliestDate = EarliestMemoDateUseCase(memos, timeZone) ?: return@withContext emptyList()
-      val calculatePeriod = calculateActivityDataUseCase(memos, today)
+      val firstDay = FirstDayUseCase(journal, timeZone) ?: return@withContext emptyList()
+      val calculatePeriod = calculateActivityDataUseCase(journal, today)
 
-      GenerateActivityRangesUseCase(earliestDate, today).flatMap { range ->
+      GenerateActivityRangesUseCase(firstDay, today).flatMap { range ->
         ActivityMode.entries.map { mode ->
           val data = calculatePeriod(range, mode)
-          PrewarmResult(range, mode, appMode, data.weekData, data.configTimeline, data.successRate)
+          PrewarmResult(range, mode, appMode, data.weekData, data.lists, data.successRate)
         }
       }
     }

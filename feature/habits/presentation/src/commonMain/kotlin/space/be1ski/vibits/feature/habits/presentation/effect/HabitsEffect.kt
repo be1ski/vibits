@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.habits.domain.model.HabitTag
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
+import space.be1ski.vibits.feature.journal.domain.Journal
 
 sealed interface HabitsEffect {
   /** A write; its answer carries [saveId] back. */
@@ -16,12 +17,11 @@ sealed interface HabitsEffect {
   sealed interface Activity : HabitsEffect
 
   /**
-   * Sets [marks] of a day and leaves its other marks alone. The memo is deleted only if [isDeleteConfirmed].
+   * Sets [marks] of a day and leaves its other marks alone. A memo that would have nothing left is deleted.
    */
   data class SaveDailyMarks(
     val date: LocalDate,
     val marks: Map<HabitTag, IsSelected>,
-    val isDeleteConfirmed: Boolean,
     override val saveId: Int,
   ) : Memo
 
@@ -51,7 +51,7 @@ sealed interface HabitsEffect {
   data object RefreshMemos : Refresh
 
   data class RunPrewarmAllRanges(
-    val memos: List<space.be1ski.vibits.feature.memos.domain.model.Memo>,
+    val journal: Journal,
     val inputs: PrewarmInputs,
   ) : Activity
 }

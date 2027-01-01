@@ -1,5 +1,6 @@
 package space.be1ski.vibits.feature.habits.domain.model
 
+import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.core.platform.mode.AppMode
 
 /**
@@ -10,6 +11,6 @@ data class PrewarmResult(
   val mode: ActivityMode,
   val appMode: AppMode,
   val weekData: ActivitySummary,
-  val configTimeline: List<HabitsConfigEntry>,
+  val lists: List<HabitList>,
   val successRate: SuccessRate?,
 )

@@ -8,6 +8,7 @@ import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
 import space.be1ski.vibits.feature.habits.domain.model.PrewarmResult
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsDialogError
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
+import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 sealed interface HabitsAction : Action {
@@ -15,13 +16,9 @@ sealed interface HabitsAction : Action {
    * Editor lifecycle and interactions.
    */
   sealed interface Editor : HabitsAction {
-    /**
-     * [memoToDelete] is the one memo the Delete button removes; the marks shown are those of the whole [day].
-     */
     data class OpenEditor(
       val day: ContributionDay,
       val config: List<HabitConfig>,
-      val memoToDelete: Memo?,
     ) : Editor
 
     data object CloseEditor : Editor
@@ -32,12 +29,6 @@ sealed interface HabitsAction : Action {
     ) : Editor
 
     data object ConfirmEditor : Editor
-
-    data object RequestDelete : Editor
-
-    data object ConfirmDelete : Editor
-
-    data object CancelDelete : Editor
   }
 
   /**
@@ -144,13 +135,6 @@ sealed interface HabitsAction : Action {
      */
     data object DayPartlySaved : Response
 
-    /**
-     * Nothing is written: the save would delete the memo of the day, so the user has to agree first.
-     */
-    data class DeleteNotConfirmed(
-      val saveId: Int,
-    ) : Response
-
     data class MemoOperationFailed(
       val saveId: Int,
       val error: HabitsDialogError,
@@ -162,7 +146,7 @@ sealed interface HabitsAction : Action {
    */
   sealed interface Cache : HabitsAction {
     data class RequestPrewarmAllRanges(
-      val memos: List<Memo>,
+      val journal: Journal,
       val inputs: PrewarmInputs,
     ) : Cache
 

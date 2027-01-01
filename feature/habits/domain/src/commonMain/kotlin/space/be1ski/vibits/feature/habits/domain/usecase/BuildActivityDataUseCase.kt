@@ -3,7 +3,10 @@ package space.be1ski.vibits.feature.habits.domain.usecase
 import dev.zacsweers.metro.Inject
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
+import space.be1ski.vibits.contract.Day
+import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.core.utils.date.DAYS_IN_WEEK
 import space.be1ski.vibits.core.utils.date.startOfWeek
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
@@ -11,8 +14,6 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
 import space.be1ski.vibits.feature.habits.domain.model.ActivityWeek
 import space.be1ski.vibits.feature.habits.domain.model.DayBuildContext
-import space.be1ski.vibits.feature.habits.domain.model.HabitsConfigEntry
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 
 @Inject
 class BuildActivityDataUseCase(
@@ -20,29 +21,31 @@ class BuildActivityDataUseCase(
 ) {
   @Suppress("LongParameterList")
   fun buildWeekData(
-    configTimeline: List<HabitsConfigEntry>,
-    dailyMemos: Map<LocalDate, List<Memo>>,
+    lists: List<HabitList>,
+    timeZone: TimeZone,
+    days: Map<LocalDate, Day>,
     counts: Map<LocalDate, Int>,
     range: ActivityRange,
     mode: ActivityMode,
     today: LocalDate,
   ): ActivitySummary {
     val bounds = GetRangeBoundsUseCase(range)
-    val effectiveConfigTimeline = if (mode == ActivityMode.HABITS) configTimeline else emptyList()
+    val listsOfMode = if (mode == ActivityMode.HABITS) lists else emptyList()
 
     val start = startOfWeek(bounds.start)
     val weeks = mutableListOf<ActivityWeek>()
     var cursor = start
     while (cursor <= bounds.end) {
-      val days =
+      val weekDays =
         (0 until DAYS_IN_WEEK).map { offset ->
           buildDayDataUseCase(
             DayBuildContext(
               date = cursor.plus(DatePeriod(days = offset)),
               bounds = bounds,
               mode = mode,
-              configTimeline = effectiveConfigTimeline,
-              dailyMemos = dailyMemos,
+              lists = listsOfMode,
+              timeZone = timeZone,
+              days = days,
               counts = counts,
               today = today,
             ),
@@ -51,8 +54,8 @@ class BuildActivityDataUseCase(
       weeks.add(
         ActivityWeek(
           startDate = cursor,
-          days = days,
-          weeklyCount = days.sumOf { it.count },
+          days = weekDays,
+          weeklyCount = weekDays.sumOf { it.count },
         ),
       )
       cursor = cursor.plus(DatePeriod(days = DAYS_IN_WEEK))

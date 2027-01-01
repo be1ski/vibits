@@ -2,17 +2,12 @@ package space.be1ski.vibits.feature.habits.domain.usecase
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.model.isRegularPost
+import space.be1ski.vibits.feature.habits.domain.dateIn
+import space.be1ski.vibits.feature.journal.domain.Journal
 
 object CountDailyPostsUseCase {
   operator fun invoke(
-    memos: List<Memo>,
+    journal: Journal,
     timeZone: TimeZone,
-  ): Map<LocalDate, Int> =
-    memos
-      .filter { it.isRegularPost }
-      .mapNotNull { parseMemoDate(it, timeZone) }
-      .groupingBy { it }
-      .eachCount()
+  ): Map<LocalDate, Int> = journal.thoughts.groupingBy { it.writtenAt.dateIn(timeZone) }.eachCount()
 }

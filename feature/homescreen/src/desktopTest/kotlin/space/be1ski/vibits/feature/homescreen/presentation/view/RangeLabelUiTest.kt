@@ -44,7 +44,7 @@ class RangeLabelUiTest {
           TimeRangeControls(
             selectedTab = TimeRangeTab.WEEKS,
             rangeLabel = formatRangeLabel(ActivityRange.Week(LocalDate(2025, 12, 29)), rememberDateFormatter(), today),
-            successRate = 0.55f,
+            successPercent = 55,
             canGoBack = true,
             canGoForward = true,
             onTabChange = {},
