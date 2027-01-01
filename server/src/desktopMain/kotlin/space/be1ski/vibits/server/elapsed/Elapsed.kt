@@ -1,5 +1,6 @@
 package space.be1ski.vibits.server.elapsed
 
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.yearMonth
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
@@ -150,7 +151,7 @@ private class ElapsedPlanner(
       command.at < startedAt ->
         Plan.Refuse(ApiError.BeforeStart("The habit starts later", startedAt, events.firstOrNull()?.let { settings.momentOf(it.at) }))
       clock != null -> Plan.Refuse(clock)
-      else -> replace(old, new, book)
+      else -> replace(new.at, old, new, book)
     }
   }
 
@@ -158,25 +159,25 @@ private class ElapsedPlanner(
     command: DeleteEvent,
     book: ElapsedBook,
   ): Plan {
-    val isKnown = book.habits.any { it.id == command.habit }
-    val old = book.eventsOf(command.habit).firstOrNull { isKnown && it.at == settings.wallTimeOf(command.at) }
+    val at = settings.wallTimeOf(command.at)
+    val old = book.eventsOf(command.habit).firstOrNull { it.at == at }
     return when {
-      old == null -> Plan.Carry(emptyList())
+      old == null || book.habits.none { it.id == command.habit } -> Plan.Carry(emptyList())
       old.fields() != command.base -> conflict(old)
-      else -> replace(old, null, book)
+      else -> replace(at, old, null, book)
     }
   }
 
   private fun conflict(old: EventRow?): Plan =
     Plan.Refuse(ApiError.Conflict("The event has changed", Json.encodeToJsonElement(old?.fields())))
 
-  /** Writes the month of [old] and [new], which are at the same second when both are given. */
+  /** Puts [new] in the place of [old], both at the second [at]. */
   private fun replace(
+    at: LocalDateTime,
     old: EventRow?,
     new: EventRow?,
     book: ElapsedBook,
   ): Plan {
-    val at = requireNotNull(new ?: old).at
     val month = at.date.yearMonth
     val page = book.page(month)
     val order = book.habits.withIndex().associate { (index, habit) -> habit.id to index }

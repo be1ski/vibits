@@ -38,8 +38,8 @@ internal class ElapsedBook(
   now: Instant,
 ) {
   private val latest = now + FARTHEST_AHEAD
-  private val sorted = records.sortedWith(compareBy(Record::createTime, Record::id))
-  private val kinds = sorted.associateWith { recordKind(it.content, settings.prefix) }
+  private val kinds =
+    records.sortedWith(compareBy(Record::createTime, Record::id)).associateWith { recordKind(it.content, settings.prefix) }
 
   private val habitPages =
     kinds.filterValues { it is RecordKind.ElapsedHabits }.keys.map { record ->
