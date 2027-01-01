@@ -15,7 +15,7 @@ internal val connectionReducer: Reducer<SettingsAction.Connection, SettingsState
     val checked = state.checked ?: return@reducer
     when (action) {
       is SettingsAction.Connection.Connected -> {
-        state { state.withoutConnection().copy(isOpen = false, appMode = AppMode.ONLINE, unfinishedCredentials = null) }
+        state { state.withoutConnection().copy(isOpen = false, appMode = AppMode.ONLINE, unfinishedCredentials = emptySet()) }
         savePreferences(state)
         notify(SettingsEffect.Notification.OnlineConnected(checked.credentials, action.accountChanged))
       }
@@ -34,9 +34,8 @@ internal val connectionReducer: Reducer<SettingsAction.Connection, SettingsState
         val failed = state.withoutConnection().copy(validationError = action.error)
         // The queue is read before the first write.
         val isNothingWritten = action.error == CredentialValidationError.Unreadable
-        state {
-          if (isNothingWritten) failed else failed.copy(openedCredentials = noPair, unfinishedCredentials = checked.credentials)
-        }
+        val unfinished = state.unfinishedCredentials + checked.credentials
+        state { if (isNothingWritten) failed else failed.copy(openedCredentials = noPair, unfinishedCredentials = unfinished) }
       }
 
       is SettingsAction.Connection.ConfirmDiscard -> {

@@ -424,6 +424,31 @@ class SettingsConnectionCheckFeatureTest {
     }
 
   @Test
+  fun `when the copy was not dropped and the old pair was not stored after that then settings opened again still ask`() =
+    runTest {
+      signInAsAlice(unsent = 3)
+      val feature = launchFeature()
+      feature.open(AppMode.ONLINE)
+      feature.type(Credentials("https://b.example", "token-b"))
+      journal.isWritten = false
+      saveAndAnswer(feature, bob)
+      feature.send(SettingsAction.Connection.ConfirmDiscard)
+      runCurrent()
+      credentialsRepository.saveFailure = IllegalStateException("disk full")
+      feature.type(Credentials("https://a.example", "token-a"))
+      saveAndAnswer(feature, alice)
+      assertEquals(CredentialValidationError.SaveFailed, feature.state.value.validationError)
+      assertEquals(Credentials("https://b.example", "token-b"), credentialsRepository.stored)
+
+      credentialsRepository.saveFailure = null
+      feature.send(SettingsAction.Dialog.Dismiss)
+      feature.open(AppMode.ONLINE, pair = credentialsRepository.stored)
+      saveAndAnswer(feature, bob)
+
+      assertEquals(3, feature.state.value.unsentToDrop)
+    }
+
+  @Test
   fun `when a new key was not stored then settings opened again with the old one save a theme without the server`() =
     runTest {
       signInAsAlice(unsent = 0)

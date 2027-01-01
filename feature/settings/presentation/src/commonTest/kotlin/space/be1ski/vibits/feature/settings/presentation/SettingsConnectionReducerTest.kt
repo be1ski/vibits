@@ -172,7 +172,7 @@ class SettingsConnectionReducerTest {
       val stillOpen = form.copy(openedCredentials = opened.openedCredentials)
       mapOf(
         CredentialValidationError.Unreadable to stillOpen,
-        CredentialValidationError.SaveFailed to form.copy(unfinishedCredentials = checked.credentials),
+        CredentialValidationError.SaveFailed to form.copy(unfinishedCredentials = setOf(checked.credentials)),
       ).forEach { (error, expected) ->
         settingsReducer.test(opened) {
           send(SettingsAction.Connection.Failed(error))
@@ -192,7 +192,7 @@ class SettingsConnectionReducerTest {
 
       assertState { !isOpen && !isValidating }
     }
-    listOf(unchanged.copy(isOtherData = true), unchanged.copy(unfinishedCredentials = checked.credentials)).forEach { doubtful ->
+    listOf(unchanged.copy(isOtherData = true), unchanged.copy(unfinishedCredentials = setOf(checked.credentials))).forEach { doubtful ->
       settingsReducer.test(doubtful) {
         send(SettingsAction.SaveAndLogs.Save)
 

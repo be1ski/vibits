@@ -18,10 +18,10 @@ data class SettingsState(
   /** The stored pair leads to other data than this device holds, so an unchanged one is checked too. */
   val isOtherData: Boolean = false,
   /**
-   * The pair whose connect step has failed. If it is the stored one, the copy of the other account can still be there, so an
-   * unchanged one is checked too, until a connection succeeds.
+   * The pairs whose connect step has failed since the last that succeeded. If the stored one is among them, the copy of the
+   * other account can still be there, so an unchanged one is checked too.
    */
-  val unfinishedCredentials: Credentials? = null,
+  val unfinishedCredentials: Set<Credentials> = emptySet(),
   val meta: Meta? = null,
   val editBaseUrl: String = "",
   val editToken: String = "",
