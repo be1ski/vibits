@@ -1,0 +1,11 @@
+{
+  "now": "2027-01-05T18:00:00Z",
+  "before": [],
+  "after": [
+    {
+      "id": "c5a0f6d2-3b1e-4e57-b0f4-2a9d7c6e1835",
+      "content": "#habits/config\n\nReading | #habits/reading | #4CAF50\nDrink water | #habits/water | #2196F3\n",
+      "createTime": "2027-01-05T06:30:00Z"
+    }
+  ]
+}
