@@ -1,0 +1,38 @@
+{
+  "command": {
+    "type": "put_thought",
+    "id": "b7d2f0a1-3c48-4f5e-8a96-0e1d2c3b4a55",
+    "thought": "41f7c2a8-9d3b-4e60-a1c5-7b8e2f6d0a94",
+    "text": "The river was low today.",
+    "writtenAt": "2027-01-05T17:20:00Z",
+    "base": "The river was high today."
+  },
+  "status": 409,
+  "answer": {
+    "error": {
+      "code": "conflict",
+      "message": "The thought has changed",
+      "now": "The river was very high today."
+    }
+  },
+  "before": {
+    "thoughts": [
+      {
+        "id": "41f7c2a8-9d3b-4e60-a1c5-7b8e2f6d0a94",
+        "text": "The river was very high today.",
+        "writtenAt": "2027-01-05T17:20:00Z",
+        "hiddenContent": false
+      }
+    ]
+  },
+  "after": {
+    "thoughts": [
+      {
+        "id": "41f7c2a8-9d3b-4e60-a1c5-7b8e2f6d0a94",
+        "text": "The river was very high today.",
+        "writtenAt": "2027-01-05T17:20:00Z",
+        "hiddenContent": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "command": {
+    "type": "put_habit_list",
+    "id": "1f5a8c3e-6b7d-4e20-9c4f-a8d2b6e0f397",
+    "list": "e6d4c2b0-a897-4f65-b3e1-0d2c4f6a8b9e",
+    "since": "2027-01-05T06:30:00Z",
+    "habits": [
+      {
+        "id": "reading",
+        "label": "Reading",
+        "color": "#4CAF50"
+      },
+      {
+        "id": "water",
+        "label": "Drink water",
+        "color": "#2196F3"
+      }
+    ],
+    "base": [
+      {
+        "id": "reading",
+        "label": "Reading",
+        "color": "#4CAF50"
+      },
+      {
+        "id": "stretching",
+        "label": "Stretching",
+        "color": "#FF9800"
+      }
+    ]
+  },
+  "status": 422,
+  "answer": {
+    "error": {
+      "code": "clock",
+      "message": "since lies in the future",
+      "serverTime": "2027-01-05T06:20:00Z"
+    }
+  },
+  "before": {
+    "lists": [
+      {
+        "id": "k7Yt2WmQ",
+        "since": "2026-12-01T07:00:00Z",
+        "habits": [
+          {
+            "id": "reading",
+            "label": "Reading",
+            "color": "#4CAF50"
+          },
+          {
+            "id": "stretching",
+            "label": "Stretching",
+            "color": "#FF9800"
+          }
+        ]
+      }
+    ],
+    "days": [
+      {
+        "date": "2027-01-04",
+        "marks": [
+          {
+            "habit": "reading",
+            "done": true
+          },
+          {
+            "habit": "running",
+            "done": true
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "lists": [
+      {
+        "id": "k7Yt2WmQ",
+        "since": "2026-12-01T07:00:00Z",
+        "habits": [
+          {
+            "id": "reading",
+            "label": "Reading",
+            "color": "#4CAF50"
+          },
+          {
+            "id": "stretching",
+            "label": "Stretching",
+            "color": "#FF9800"
+          }
+        ]
+      }
+    ],
+    "days": [
+      {
+        "date": "2027-01-04",
+        "marks": [
+          {
+            "habit": "reading",
+            "done": true
+          },
+          {
+            "habit": "running",
+            "done": true
+          }
+        ]
+      }
+    ]
+  }
+}

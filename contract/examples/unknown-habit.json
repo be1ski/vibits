@@ -1,0 +1,93 @@
+{
+  "command": {
+    "type": "set_marks",
+    "id": "8b1d6f3a-4e2c-4975-a0b8-f5c7e9d2a164",
+    "date": "2027-01-05",
+    "marks": [
+      {
+        "habit": "raeding",
+        "done": true
+      }
+    ]
+  },
+  "status": 422,
+  "answer": {
+    "error": {
+      "code": "unknown_habit",
+      "message": "No list and no mark of 2027-01-05 names these habits",
+      "habits": [
+        "raeding"
+      ]
+    }
+  },
+  "before": {
+    "lists": [
+      {
+        "id": "k7Yt2WmQ",
+        "since": "2026-12-01T07:00:00Z",
+        "habits": [
+          {
+            "id": "reading",
+            "label": "Reading",
+            "color": "#4CAF50"
+          },
+          {
+            "id": "stretching",
+            "label": "Stretching",
+            "color": "#FF9800"
+          }
+        ]
+      }
+    ],
+    "days": [
+      {
+        "date": "2027-01-04",
+        "marks": [
+          {
+            "habit": "reading",
+            "done": true
+          },
+          {
+            "habit": "running",
+            "done": true
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "lists": [
+      {
+        "id": "k7Yt2WmQ",
+        "since": "2026-12-01T07:00:00Z",
+        "habits": [
+          {
+            "id": "reading",
+            "label": "Reading",
+            "color": "#4CAF50"
+          },
+          {
+            "id": "stretching",
+            "label": "Stretching",
+            "color": "#FF9800"
+          }
+        ]
+      }
+    ],
+    "days": [
+      {
+        "date": "2027-01-04",
+        "marks": [
+          {
+            "habit": "reading",
+            "done": true
+          },
+          {
+            "habit": "running",
+            "done": true
+          }
+        ]
+      }
+    ]
+  }
+}

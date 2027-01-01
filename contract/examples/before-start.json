@@ -1,0 +1,19 @@
+{
+  "command": {
+    "type": "put_event",
+    "id": "7d2b9e4f-1a6c-4835-8f7e-b0d4c8a2e653",
+    "habit": "haircut",
+    "at": "2026-10-30T12:00:00Z",
+    "note": null,
+    "base": null
+  },
+  "status": 422,
+  "answer": {
+    "error": {
+      "code": "before_start",
+      "message": "The habit starts later",
+      "startedAt": "2026-11-01T12:00:00Z",
+      "firstEvent": "2026-11-29T12:00:00Z"
+    }
+  }
+}

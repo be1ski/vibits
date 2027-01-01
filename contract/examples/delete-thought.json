@@ -1,0 +1,25 @@
+{
+  "command": {
+    "type": "delete_thought",
+    "id": "3f6a9d21-c84e-4b57-9e02-1d7c5a0b8f44",
+    "thought": "41f7c2a8-9d3b-4e60-a1c5-7b8e2f6d0a94",
+    "base": "The river was high today."
+  },
+  "status": 200,
+  "answer": {
+    "changed": true
+  },
+  "before": {
+    "thoughts": [
+      {
+        "id": "41f7c2a8-9d3b-4e60-a1c5-7b8e2f6d0a94",
+        "text": "The river was high today.",
+        "writtenAt": "2027-01-05T17:20:00Z",
+        "hiddenContent": false
+      }
+    ]
+  },
+  "after": {
+    "thoughts": []
+  }
+}

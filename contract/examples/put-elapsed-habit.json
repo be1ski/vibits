@@ -1,0 +1,21 @@
+{
+  "command": {
+    "type": "put_elapsed_habit",
+    "id": "9a7e3c15-4f0b-4d82-86d1-e2b5f7c04a55",
+    "habit": "haircut",
+    "label": "Haircut",
+    "color": "#607D8B",
+    "startedAt": "2026-11-01T12:00:00Z",
+    "base": null
+  },
+  "status": 200,
+  "answer": {
+    "changed": true,
+    "habit": {
+      "id": "haircut",
+      "label": "Haircut",
+      "color": "#607D8B",
+      "startedAt": "2026-11-01T12:00:00Z"
+    }
+  }
+}

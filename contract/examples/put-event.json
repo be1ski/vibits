@@ -1,0 +1,18 @@
+{
+  "command": {
+    "type": "put_event",
+    "id": "c60d8b1f-7e35-4a92-b7c4-08f1a6e3d966",
+    "habit": "haircut",
+    "at": "2027-01-04T12:00:00Z",
+    "note": "short",
+    "base": null
+  },
+  "status": 200,
+  "answer": {
+    "changed": true,
+    "event": {
+      "at": "2027-01-04T12:00:00Z",
+      "note": "short"
+    }
+  }
+}

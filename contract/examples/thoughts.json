@@ -1,0 +1,14 @@
+{
+  "read": "/api/v1/thoughts",
+  "status": 200,
+  "answer": {
+    "thoughts": [
+      {
+        "id": "41f7c2a8-9d3b-4e60-a1c5-7b8e2f6d0a94",
+        "text": "The river was high today.",
+        "writtenAt": "2027-01-05T17:20:00Z",
+        "hiddenContent": false
+      }
+    ]
+  }
+}
