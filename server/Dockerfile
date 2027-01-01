@@ -1,5 +1,5 @@
 # Takes the folder of jars made by `./gradlew :server:installDesktopDist`. Without a RUN step the other architecture needs no emulation.
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:27-jre
 
 COPY build/install/vibits-server-desktop/lib /app/lib
 
