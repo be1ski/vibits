@@ -10,7 +10,7 @@ while IFS= read -r -d '' path; do
     server/*)
       server=true
       ;;
-    contract/* | gradle/* | build-logic/* | .github/* | .editorconfig | \
+    contract/* | feature/journal/* | gradle/* | build-logic/* | .github/* | .editorconfig | \
       build.gradle.kts | settings.gradle.kts | gradle.properties | gradlew | gradlew.bat)
       app=true
       server=true

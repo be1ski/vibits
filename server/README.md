@@ -84,7 +84,7 @@ To roll back, put the previous version back the same way. There is nothing to co
 Before each write the server appends a line to `old-texts/<year>-<month>.jsonl`.
 A line holds the time (`at`), the name of the key (`key`), the command id (`command`), the memo id (`memo`), its `createTime`, and the text `before` and `after`. `null` stands for no memo.
 A line can stand for a write that did not happen. Changes made by other clients of Memos are not there.
-The server never reads the file and does not delete old months. It holds private texts, so keep it private.
+The server never reads the file and does not delete old months. It holds private texts.
 
 To restore a text, find it in the file, compare it with what is in Memos now, and send it to the server with a command.
 What no command can write, such as free text in a day or a deleted habit list that was not the newest, you put back by hand in Memos.
@@ -94,7 +94,6 @@ What no command can write, such as free text in a day or a deleted habit list th
 There is no list of supported versions. Before you update, try the new version with a throwaway Memos and a server of its own.
 `"storage": "ok"` is not enough, because `meta` only reads: send every type of command and read the result back.
 Then connect each other client of the same records to that Memos, the released app among them: change a record there and another one through the server, synchronize, and check that both sides show both changes.
-If `meta` shows `unexpected` after an update, go back to the previous Memos.
 
 ## Release
 

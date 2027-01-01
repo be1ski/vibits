@@ -30,6 +30,7 @@ expect true true build.gradle.kts
 expect true true gradle.properties
 expect true true gradlew
 expect true true .editorconfig
+expect true true feature/journal/x.kt
 
 expect true false feature/habits/a.kt
 expect true false app/android/build.gradle.kts
