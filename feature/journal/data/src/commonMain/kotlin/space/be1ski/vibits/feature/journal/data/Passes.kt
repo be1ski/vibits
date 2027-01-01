@@ -102,7 +102,7 @@ internal class Passes(
     }
 
   private fun end(state: SyncState) {
-    Log.i(JournalLogTags.JOURNAL, "A pass ended: $state")
+    Log.i(JournalLogTags.JOURNAL, "A pass ended: ${state.forLog()}")
     shown.state = state
     shown.passEndedAt = clock.now()
     if (state is SyncState.NoConnection || state is SyncState.Storage) tryAgain() else failures = 0
@@ -118,3 +118,6 @@ internal class Passes(
       shown.change { start(this) }
     }
 }
+
+/** The log gets no word that is not of the contract. */
+private fun SyncState.forLog(): SyncState = if (this is SyncState.Storage && reason !in knownReasons) copy(reason = "other") else this
