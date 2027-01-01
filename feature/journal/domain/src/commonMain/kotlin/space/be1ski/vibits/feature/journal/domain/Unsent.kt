@@ -54,7 +54,10 @@ private fun Command.changed(now: JsonElement): Held? =
     is SetMarks, is ElapsedCommand -> null
   }
 
-private fun codeOf(error: JsonObject): String = (error["code"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "unknown"
+private fun codeOf(error: JsonObject): String {
+  val code = error["code"]
+  return if (code is JsonPrimitive && code.isString) code.content else "unknown"
+}
 
 /**
  * The first entry that waits and is not blocked. An entry is blocked while an earlier one about the same thing is held or blocked.

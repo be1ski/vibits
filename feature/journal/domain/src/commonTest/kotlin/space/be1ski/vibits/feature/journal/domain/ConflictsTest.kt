@@ -100,10 +100,14 @@ class ConflictsTest {
     base: List<Habit>? = this.base,
   ) = PutHabitList("command", "new", moment(since), wanted, base)
 
+  /** Another thought stands before the one with [text]. */
   private fun conflictsOver(
     text: String?,
     command: Command,
-  ) = conflicts(journal(thoughts = listOfNotNull(text?.let { thought(it, "2027-01-05T08:00:00Z", id = "thought") })), command)
+  ): Boolean {
+    val asked = text?.let { thought(it, "2027-01-05T08:00:00Z", id = "thought") }
+    return conflicts(journal(thoughts = listOfNotNull(thought("another", "2027-01-05T07:00:00Z"), asked)), command)
+  }
 
   private fun conflictsOver(
     habits: List<Habit>?,

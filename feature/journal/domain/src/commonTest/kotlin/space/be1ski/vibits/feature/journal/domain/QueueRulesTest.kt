@@ -3,8 +3,10 @@ package space.be1ski.vibits.feature.journal.domain
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.JsonObject
 import space.be1ski.vibits.contract.Command
+import space.be1ski.vibits.contract.DeleteEvent
 import space.be1ski.vibits.contract.DeleteHabitList
 import space.be1ski.vibits.contract.DeleteThought
+import space.be1ski.vibits.contract.EventFields
 import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.contract.Mark
 import space.be1ski.vibits.contract.PutHabitList
@@ -90,6 +92,14 @@ class QueueRulesTest {
     assertNull(next(refused(edit), delete))
     assertNull(next(refused(edit), newList("3", walking)))
     assertEquals("3", next(refused(delete), edit, text("3", "river")))
+  }
+
+  @Test
+  fun `when a command is about elapsed habits then it blocks nothing and is not blocked`() {
+    val delete = waiting(DeleteEvent("1", "water", made, EventFields(note = null)))
+
+    assertEquals("2", next(refused(delete), marks("2", 5, "water")))
+    assertEquals("1", next(refused(marks("2", 5, "water")), delete))
   }
 
   private fun next(
