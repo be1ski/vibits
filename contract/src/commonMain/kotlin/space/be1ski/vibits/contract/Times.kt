@@ -36,6 +36,7 @@ class Moment(
   override fun toString(): String = instant.format(DateTimeComponents.Formats.ISO_DATE_TIME_OFFSET, offset)
 
   companion object {
+    /** Null also when the year in UTC has more than four digits or is negative: answers are in UTC and could not be read back. */
     fun parseOrNull(text: String): Moment? {
       val offset =
         MOMENT_SHAPE
@@ -43,7 +44,8 @@ class Moment(
           ?.groupValues
           ?.get(1)
           ?.let(UtcOffset.Formats.ISO::parseOrNull)
-      return offset?.let { Instant.parseOrNull(text)?.let { instant -> Moment(instant, it) } }
+      val instant = Instant.parseOrNull(text)?.takeIf { MOMENT_SHAPE.matches(it.toString()) }
+      return if (offset == null || instant == null) null else Moment(instant, offset)
     }
   }
 }

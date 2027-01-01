@@ -77,6 +77,18 @@ class ExamplesTest {
   }
 
   @Test
+  fun `when no request leads to an error then its example has none and every other has one`() {
+    examples.forEach { (name, example) ->
+      val requests =
+        when (example.error) {
+          is ApiError.Unauthorized, is ApiError.NotFound, is ApiError.Defect, is ApiError.Unavailable -> 0
+          else -> 1
+        }
+      assertEquals(requests, listOfNotNull(example.command, example.read).size, name)
+    }
+  }
+
+  @Test
   fun `when an example is an error then it has the status of its code`() {
     examples.forEach { (name, example) -> assertEquals(example.error?.status ?: OK, example.status, name) }
   }
@@ -129,9 +141,9 @@ class ExamplesTest {
 
   @Test
   fun `when the command of invalid is read then it is refused`() {
-    val invalid = examples.values.filter { it.error is ApiError.Invalid }
-    assertEquals(1, invalid.size)
-    invalid.forEach { assertFailsWith<SerializationException> { Json.decodeFromJsonElement<Command>(assertNotNull(it.command)) } }
+    examples.filterValues { it.error is ApiError.Invalid }.forEach { (name, example) ->
+      assertFailsWith<SerializationException>(name) { Json.decodeFromJsonElement<Command>(assertNotNull(example.command, name)) }
+    }
   }
 
   @Test

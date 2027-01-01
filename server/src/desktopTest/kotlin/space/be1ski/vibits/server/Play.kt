@@ -41,6 +41,7 @@ private class Outcome(
   val status: Int,
   val answer: String,
   val left: List<Record>,
+  val timedByMemos: Set<String> = emptySet(),
 )
 
 /**
@@ -54,15 +55,11 @@ internal fun play(name: String) {
   val command = example.command?.let { Json.decodeFromJsonElement<Command>(it) }
 
   val outcome =
-    try {
-      command?.let { file.carryOut(it, records) } ?: Outcome(OK, file.answer(readOf(assertNotNull(example.read))), records)
-    } catch (refusal: Refusal) {
-      Outcome(refusal.error.status, Json.encodeToString(ErrorAnswer(refusal.error)), records)
-    }
+    command?.let { file.carryOut(it, records) } ?: Outcome(OK, file.answer(readOf(assertNotNull(example.read)), records), records)
 
   assertEquals(example.status, outcome.status, outcome.answer)
   assertHolds(example.answer, outcome.answer, name)
-  assertLeft(file, outcome.left)
+  assertLeft(file, outcome)
   val around = if (command is ThoughtCommand) Read.Thoughts else Read.Daily
   example.before?.let { assertHolds(it, file.answer(around, records), "$name before") }
   example.after?.let { assertHolds(it, file.answer(around, outcome.left), "$name after") }
@@ -74,17 +71,19 @@ private fun RecordsFile.carryOut(
 ): Outcome {
   val steps = stepsOf(command, elapsedSettings, now.instant)
   return when (val plan = steps.plan(found(steps.query, records))) {
-    is Plan.Refuse -> throw Refusal(plan.error)
+    is Plan.Refuse -> Outcome(plan.error.status, Json.encodeToString(ErrorAnswer(plan.error)), records)
     is Plan.Carry -> {
       val left = plan.writes.fold(records) { all, write -> all.after(write, write.stored(now.instant)) }
-      Outcome(OK, Json.encodeAnswer(steps.answer(found(steps.query, left), plan.writes.isNotEmpty())), left)
+      val answer = steps.answer(found(steps.query, left), plan.writes.isNotEmpty())
+      val timedByMemos = plan.writes.filterIsInstance<Write.Create>().filter { it.createTime == null }
+      Outcome(OK, Json.encodeAnswer(answer), left, timedByMemos.map { it.id }.toSet())
     }
   }
 }
 
 private fun RecordsFile.answer(
   read: Read.OfRecords,
-  records: List<Record> = before.map { it.toRecord() },
+  records: List<Record>,
 ): String {
   val steps = stepsOf(read, elapsedSettings, now.instant)
   return Json.encodeAnswer(steps.answer(found(steps.query, records)))
@@ -133,12 +132,10 @@ private fun Write.stored(now: Instant): Record? =
 
 private fun assertLeft(
   file: RecordsFile,
-  left: List<Record>,
+  outcome: Outcome,
 ) {
-  val expected = file.after ?: file.before
-  val timedByMemos = expected.filter { it.createTime == null }.map { it.id }
-  val actual = left.map { it.toStored() }.map { if (it.id in timedByMemos) it.copy(createTime = null) else it }
-  assertEquals(expected.sortedBy { it.id }, actual.sortedBy { it.id })
+  val left = outcome.left.map { it.toStored() }.map { if (it.id in outcome.timedByMemos) it.copy(createTime = null) else it }
+  assertEquals((file.after ?: file.before).sortedBy { it.id }, left.sortedBy { it.id })
 }
 
 private fun assertHolds(

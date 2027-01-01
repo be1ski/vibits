@@ -40,6 +40,13 @@ class TimesTest {
   }
 
   @Test
+  fun `when a moment has a year of other than four digits in UTC then it is refused`() {
+    assertNull(Moment.parseOrNull("9999-12-31T23:59:59-01:00"))
+    assertNull(Moment.parseOrNull("0000-01-01T00:00:00+01:00"))
+    assertEquals("9999-12-31T23:59:59Z", Moment.parseOrNull("9999-12-31T23:59:59Z").toString())
+  }
+
+  @Test
   fun `when two moments are the same second then they are equal and keep their offset`() {
     val berlin = requireNotNull(Moment.parseOrNull("2027-01-05T09:00:00+01:00"))
     val utc = requireNotNull(Moment.parseOrNull("2027-01-05T08:00:00Z"))
