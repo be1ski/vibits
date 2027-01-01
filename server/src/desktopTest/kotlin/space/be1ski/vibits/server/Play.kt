@@ -1,28 +1,37 @@
 package space.be1ski.vibits.server
 
+import io.ktor.client.HttpClient
+import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.server.testing.testApplication
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import space.be1ski.vibits.contract.ApiError
-import space.be1ski.vibits.contract.Command
-import space.be1ski.vibits.contract.ErrorAnswer
-import space.be1ski.vibits.contract.ThoughtCommand
-import space.be1ski.vibits.contract.encodeAnswer
-import space.be1ski.vibits.contract.parseDateOrNull
-import space.be1ski.vibits.contract.status
 import java.io.File
+import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.deleteRecursively
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
-import kotlin.time.Instant
+import kotlin.time.Clock
 
-private const val OK = 200
+private const val KEY = "key-of-the-phone"
+private const val META = "meta"
 
 /** The settings that all files of `contract/examples` and `records` are written for. */
 internal val elapsedSettings = ElapsedSettings("elapsed", TimeZone.UTC)
@@ -34,7 +43,7 @@ internal inline fun <reified T : ApiError> assertRefused(
 
 /** A file of `contract/examples`. */
 @Serializable
-private class Example(
+internal class Example(
   val command: JsonObject? = null,
   val read: String? = null,
   val status: Int,
@@ -43,113 +52,81 @@ private class Example(
   val after: JsonObject? = null,
 )
 
-private class Outcome(
+internal fun exampleOf(name: String): Example = Json.decodeFromString(File("../contract/examples/$name.json").readText())
+
+internal class Answered(
   val status: Int,
-  val answer: JsonElement,
-  val left: List<Record>,
-  val timedByMemos: Set<String> = emptySet(),
+  val body: JsonElement,
 )
 
+/** The server as it is delivered, without its port, asked over HTTP. */
+internal class Served(
+  val http: HttpClient,
+  val oldTexts: Path,
+  val log: List<String>,
+) {
+  suspend fun get(
+    pathAndParameters: String,
+    key: String = KEY,
+  ): Answered = http.get(pathAndParameters) { bearerAuth(key) }.answered()
+
+  suspend fun send(command: JsonObject): Answered =
+    http
+      .post("/api/v1/commands") {
+        bearerAuth(KEY)
+        contentType(ContentType.Application.Json)
+        setBody(command.toString())
+      }.answered()
+
+  private suspend fun HttpResponse.answered() = Answered(status.value, Json.parseToJsonElement(bodyAsText()))
+}
+
+@OptIn(kotlin.io.path.ExperimentalPathApi::class)
+internal fun serve(
+  memos: FakeMemos,
+  clock: Clock,
+  test: suspend Served.() -> Unit,
+) {
+  val oldTexts = createTempDirectory("old-texts")
+  val log = CopyOnWriteArrayList<String>()
+  val settings = Settings(1, oldTexts, "http://memos:5230", TOKEN, elapsedSettings, Clients(mapOf(sha256(KEY) to "phone"), emptyList()))
+  try {
+    testApplication {
+      application { serve(settings, memos.engine, "1.0.0", clock) { log += it } }
+      Served(client, oldTexts, log).test()
+    }
+  } finally {
+    oldTexts.deleteRecursively()
+  }
+}
+
 /**
- * Plays the example of the contract called [name] over its records, without HTTP and without Memos. Compares the status, the
+ * Plays the example of the contract called [name] over its records: over HTTP, with a Memos in memory. Compares the status, the
  * answer, the records that are left and, where the example has them, the reads before and after.
  */
 internal fun play(name: String) {
-  val example = Json.decodeFromString<Example>(File("../contract/examples/$name.json").readText())
+  val example = exampleOf(name)
   val file = Json.decodeFromString<RecordsFile>(File("records/$name.json").readText())
-  val records = file.before.map { it.toRecord() }
-  val command = example.command?.let { Json.decodeFromJsonElement<Command>(it) }
+  val clock = clockAt(file.now.toString())
+  val memos = FakeMemos(file.before, clock = clock)
+  val isAboutThoughts = example.command?.text("type") in listOf("put_thought", "delete_thought")
+  val around = if (isAboutThoughts) "/api/v1/thoughts" else "/api/v1/habits/daily"
 
-  val outcome =
-    if (command != null) {
-      file.carryOut(command, records)
-    } else {
-      Outcome(OK, file.answer(readOf(assertNotNull(example.read)), records), records)
-    }
+  serve(memos, clock) {
+    example.before?.let { assertHolds(it, get(around).body, "$name before") }
 
-  assertEquals(example.status, outcome.status, outcome.answer.toString())
-  assertHolds(example.answer, outcome.answer, name)
-  assertLeft(file, outcome)
-  val around = if (command is ThoughtCommand) Read.Thoughts else Read.Daily
-  example.before?.let { assertHolds(it, file.answer(around, records), "$name before") }
-  example.after?.let { assertHolds(it, file.answer(around, outcome.left), "$name after") }
-}
+    val answered = example.command?.let { send(it) } ?: get(assertNotNull(example.read))
 
-private fun RecordsFile.carryOut(
-  command: Command,
-  records: List<Record>,
-): Outcome {
-  val steps = stepsOf(command, elapsedSettings, now.instant)
-  return when (val plan = steps.plan(found(steps.query, records))) {
-    is Plan.Refuse -> Outcome(plan.error.status, Json.encodeToJsonElement(ErrorAnswer(plan.error)), records)
-    is Plan.Carry -> {
-      val left = plan.writes.fold(records) { all, write -> all.after(write, write.stored(now.instant)) }
-      val answer = steps.answer(found(steps.query, left), plan.writes.isNotEmpty())
-      val timedByMemos = plan.writes.filterIsInstance<Write.Create>().filter { it.createTime == null }
-      Outcome(OK, Json.parseToJsonElement(Json.encodeAnswer(answer)), left, timedByMemos.map { it.id }.toSet())
-    }
+    assertEquals(example.status, answered.status, answered.body.toString())
+    assertHolds(example.answer, answered.body, name)
+    val left = memos.records.map { if (it.id in memos.timed) it.copy(createTime = null) else it }
+    assertEquals((file.after ?: file.before).sortedBy { it.id }, left.sortedBy { it.id })
+    example.after?.let { assertHolds(it, get(around).body, "$name after") }
   }
 }
 
-private fun RecordsFile.answer(
-  read: Read.OfRecords,
-  records: List<Record>,
-): JsonElement {
-  val steps = stepsOf(read, elapsedSettings, now.instant)
-  return Json.parseToJsonElement(Json.encodeAnswer(steps.answer(found(steps.query, records))))
-}
-
-private fun readOf(pathAndParameters: String): Read.OfRecords {
-  val path = pathAndParameters.substringBefore('?')
-  val parameters =
-    pathAndParameters
-      .substringAfter('?', "")
-      .split('&')
-      .filter { it.isNotEmpty() }
-      .associate { it.substringBefore('=') to it.substringAfter('=') }
-  val from = parameters["from"]?.let(::parseDateOrNull)
-  val to = parameters["to"]?.let(::parseDateOrNull)
-  return when (path) {
-    "/api/v1/habits/daily" -> Read.Daily
-    "/api/v1/habits/daily/summary" ->
-      Read.Summary(assertNotNull(from), assertNotNull(to), TimeZoneContext.System.get(parameters.getValue("zone")))
-    "/api/v1/habits/elapsed" -> Read.Elapsed(from, to)
-    "/api/v1/thoughts" -> Read.Thoughts
-    else -> error("No records are read for $path")
-  }
-}
-
-/** Filters are not worked out: a part copes with more than it asked for. Only the tag of [Query.Everything] is exact. */
-private fun RecordsFile.found(
-  query: Query,
-  records: List<Record>,
-): List<Record> =
-  records.filter { record ->
-    val isThing = record.isOwn && !record.isArchived && !record.isComment
-    when (query) {
-      is Query.One -> isThing && record.id == query.id
-      is Query.Own -> isThing
-      is Query.Everything -> (before.firstOrNull { it.id == record.id } ?: record.toStored()).isTagged
-    }
-  }
-
-private fun Write.stored(now: Instant): Record? =
-  when (this) {
-    is Write.Create -> record(id, content, createTime ?: now)
-    is Write.Edit -> record.copy(content = content)
-    is Write.Delete -> null
-  }
-
-private fun assertLeft(
-  file: RecordsFile,
-  outcome: Outcome,
-) {
-  val left = outcome.left.map { it.toStored() }.map { if (it.id in outcome.timedByMemos) it.copy(createTime = null) else it }
-  assertEquals((file.after ?: file.before).sortedBy { it.id }, left.sortedBy { it.id })
-}
-
-/** [actual] may have more fields than the file, as fields are added to the contract. The text of a message is free. */
-private fun assertHolds(
+/** [actual] may have more fields than the file, as fields are added to the contract. Of `meta` and of a message the value is free. */
+internal fun assertHolds(
   expected: JsonElement,
   actual: JsonElement,
   where: String,
@@ -159,7 +136,11 @@ private fun assertHolds(
       assertIs<JsonObject>(actual, where)
       expected.forEach { (key, value) ->
         val found = assertNotNull(actual[key], "$where.$key")
-        if (key != "message") assertHolds(value, found, "$where.$key")
+        if (key == "message" || where == META) {
+          assertSameType(assertIs<JsonPrimitive>(value), found, "$where.$key")
+        } else {
+          assertHolds(value, found, "$where.$key")
+        }
       }
     }
     is JsonArray -> {
@@ -167,6 +148,23 @@ private fun assertHolds(
       assertEquals(expected.size, actual.size, "$where $actual")
       expected.zip(actual).forEachIndexed { index, (one, other) -> assertHolds(one, other, "$where[$index]") }
     }
-    else -> assertEquals(expected, actual, where)
+    is JsonPrimitive -> assertEquals(expected, actual, where)
   }
 }
+
+private fun assertSameType(
+  expected: JsonPrimitive,
+  actual: JsonElement,
+  where: String,
+) {
+  assertIs<JsonPrimitive>(actual, where)
+  assertEquals(typeOf(expected), typeOf(actual), where)
+}
+
+private fun typeOf(value: JsonPrimitive): String =
+  when {
+    value is JsonNull -> "null"
+    value.isString -> "string"
+    value.booleanOrNull != null -> "boolean"
+    else -> "number"
+  }
