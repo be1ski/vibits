@@ -1,6 +1,7 @@
 package space.be1ski.vibits.feature.journal.data.platform
 
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -177,15 +178,16 @@ class DesktopDocumentsTest {
 
 private const val LONG_TEXT = 50_000_000L
 
-/** The main class of a process that ends as soon as a write has begun, and in the thread the write goes on in. */
+/** The main class of a process that ends as soon as it has asked for a write, and in the thread that asked. */
 internal object EndDuringWrite {
   @JvmStatic
   fun main(arguments: Array<String>): Unit =
     runBlocking {
-      val folder = Path.of(arguments.single())
+      val documents = FileDocuments(Path.of(arguments.single()))
       val text = "x".repeat(LONG_TEXT.toInt())
-      launch(start = CoroutineStart.UNDISPATCHED) { FileDocuments(folder).write(DocumentName.OFFLINE, text) }
-      while (!folder.resolve("offline.json.tmp").exists()) Thread.onSpinWait()
+      // All the threads the disk is written from are taken, so the write has to wait for one
+      repeat(maxOf(64, Runtime.getRuntime().availableProcessors())) { launch(Dispatchers.IO) { Thread.sleep(300) } }
+      launch(start = CoroutineStart.UNDISPATCHED) { documents.write(DocumentName.OFFLINE, text) }
       exitProcess(0)
     }
 }
