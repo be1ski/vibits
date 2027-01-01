@@ -1,0 +1,141 @@
+{
+  "command": {
+    "type": "set_marks",
+    "id": "6c3d9e1f-8b27-4a64-b5d0-1e7f4a92c038",
+    "date": "2027-01-05",
+    "marks": [
+      {
+        "habit": "water",
+        "done": true
+      },
+      {
+        "habit": "stretching",
+        "done": false
+      }
+    ]
+  },
+  "status": 200,
+  "answer": {
+    "changed": true,
+    "day": {
+      "date": "2027-01-05",
+      "marks": [
+        {
+          "habit": "water",
+          "done": true
+        }
+      ]
+    }
+  },
+  "before": {
+    "lists": [
+      {
+        "id": "k7Yt2WmQ",
+        "since": "2026-12-01T07:00:00Z",
+        "habits": [
+          {
+            "id": "reading",
+            "label": "Reading",
+            "color": "#4CAF50"
+          },
+          {
+            "id": "stretching",
+            "label": "Stretching",
+            "color": "#FF9800"
+          }
+        ]
+      },
+      {
+        "id": "c5a0f6d2-3b1e-4e57-b0f4-2a9d7c6e1835",
+        "since": "2027-01-05T06:30:00Z",
+        "habits": [
+          {
+            "id": "reading",
+            "label": "Reading",
+            "color": "#4CAF50"
+          },
+          {
+            "id": "water",
+            "label": "Drink water",
+            "color": "#2196F3"
+          }
+        ]
+      }
+    ],
+    "days": [
+      {
+        "date": "2027-01-04",
+        "marks": [
+          {
+            "habit": "reading",
+            "done": true
+          },
+          {
+            "habit": "running",
+            "done": true
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "lists": [
+      {
+        "id": "k7Yt2WmQ",
+        "since": "2026-12-01T07:00:00Z",
+        "habits": [
+          {
+            "id": "reading",
+            "label": "Reading",
+            "color": "#4CAF50"
+          },
+          {
+            "id": "stretching",
+            "label": "Stretching",
+            "color": "#FF9800"
+          }
+        ]
+      },
+      {
+        "id": "c5a0f6d2-3b1e-4e57-b0f4-2a9d7c6e1835",
+        "since": "2027-01-05T06:30:00Z",
+        "habits": [
+          {
+            "id": "reading",
+            "label": "Reading",
+            "color": "#4CAF50"
+          },
+          {
+            "id": "water",
+            "label": "Drink water",
+            "color": "#2196F3"
+          }
+        ]
+      }
+    ],
+    "days": [
+      {
+        "date": "2027-01-04",
+        "marks": [
+          {
+            "habit": "reading",
+            "done": true
+          },
+          {
+            "habit": "running",
+            "done": true
+          }
+        ]
+      },
+      {
+        "date": "2027-01-05",
+        "marks": [
+          {
+            "habit": "water",
+            "done": true
+          }
+        ]
+      }
+    ]
+  }
+}

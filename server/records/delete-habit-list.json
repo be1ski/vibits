@@ -1,0 +1,42 @@
+{
+  "now": "2027-01-05T18:00:00Z",
+  "before": [
+    {
+      "id": "k7Yt2WmQ",
+      "content": "#habits/config\n\nReading | #habits/reading | #4CAF50\nStretching | #habits/stretching | #FF9800\n",
+      "createTime": "2026-12-01T07:00:00Z"
+    },
+    {
+      "id": "c5a0f6d2-3b1e-4e57-b0f4-2a9d7c6e1835",
+      "content": "#habits/config\n\nReading | #habits/reading | #4CAF50\nDrink water | #habits/water | #2196F3\n",
+      "createTime": "2027-01-05T06:30:00Z"
+    },
+    {
+      "id": "Qm4xWn7R",
+      "content": "#habits/daily 2027-01-04\n\n#habits/reading\n#habits/running\n",
+      "createTime": "2027-01-04T20:00:00Z"
+    },
+    {
+      "id": "2f8e1c6d-7a3b-4d50-9e14-c6b0a8f2d719",
+      "content": "#habits/daily 2027-01-05\n\n#habits/water\n#habits/reading\n",
+      "createTime": "2027-01-05T07:10:00Z"
+    }
+  ],
+  "after": [
+    {
+      "id": "k7Yt2WmQ",
+      "content": "#habits/config\n\nReading | #habits/reading | #4CAF50\nStretching | #habits/stretching | #FF9800\n",
+      "createTime": "2026-12-01T07:00:00Z"
+    },
+    {
+      "id": "Qm4xWn7R",
+      "content": "#habits/daily 2027-01-04\n\n#habits/reading\n#habits/running\n",
+      "createTime": "2027-01-04T20:00:00Z"
+    },
+    {
+      "id": "2f8e1c6d-7a3b-4d50-9e14-c6b0a8f2d719",
+      "content": "#habits/daily 2027-01-05\n\n#habits/water\n#habits/reading\n",
+      "createTime": "2027-01-05T07:10:00Z"
+    }
+  ]
+}
