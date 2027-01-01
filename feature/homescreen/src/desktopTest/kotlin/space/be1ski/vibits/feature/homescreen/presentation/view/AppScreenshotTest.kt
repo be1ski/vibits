@@ -67,8 +67,6 @@ import space.be1ski.vibits.feature.journal.domain.Unsent
 import space.be1ski.vibits.feature.journal.domain.emptyJournal
 import space.be1ski.vibits.feature.journal.domain.test.moment
 import space.be1ski.vibits.feature.journal.domain.unreadView
-import space.be1ski.vibits.feature.memos.domain.model.ExportResult
-import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
@@ -84,13 +82,6 @@ class AppScreenshotTest {
   private val timeZone = TimeZone.UTC
   private val today = DemoYear.lastDay
   private val allHabits = DemoYear.habits.toHabitConfigs()
-
-  private val fakeExportService =
-    object : ExportService {
-      override fun exportLogs() = ExportResult.Success("/fake")
-
-      override fun exportMemos() = ExportResult.Success("/fake")
-    }
 
   private val fakeGetChangelog = GetChangelogUseCase(FakeChangelogRepository(), FakeLastSeenVersionStore())
 
@@ -154,7 +145,6 @@ class AppScreenshotTest {
           features = features,
           config =
             AppContentConfig(
-              exportService = fakeExportService,
               currentVersion = currentVersion,
               getChangelog = getChangelog,
               checkForUpdate = checkForUpdate,
@@ -328,7 +318,6 @@ class AppScreenshotTest {
           ),
         config =
           AppContentConfig(
-            exportService = fakeExportService,
             currentVersion = "dev",
             getChangelog = fakeGetChangelog,
             checkForUpdate = null,
@@ -566,6 +555,13 @@ class AppScreenshotTest {
         )
       }
     }
+
+  @Test
+  fun `when settings open in offline mode then captures the path of the offline data`() =
+    captureSettingsVariants(
+      name = "app_settings_offline",
+      settingsState = SettingsState(isOpen = true, appMode = AppMode.OFFLINE, appDetails = androidAppDetails),
+    )
 
   @Test
   fun `when settings open in demo mode then captures demo settings`() =
@@ -863,7 +859,6 @@ class AppScreenshotTest {
             features = features,
             config =
               AppContentConfig(
-                exportService = fakeExportService,
                 currentVersion = "dev",
                 getChangelog = fakeGetChangelog,
                 checkForUpdate = null,

@@ -8,6 +8,7 @@ import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsCredentialsEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffectHandler
+import space.be1ski.vibits.feature.settings.presentation.effect.SettingsExportEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsModeEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsPreferencesEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.reducer.settingsReducer
@@ -46,5 +47,6 @@ fun createSettingsFeature(
             saveTheme = dependencies.saveTheme,
             saveSyncDebounce = dependencies.saveSyncDebounce,
           ),
+        exportHandler = SettingsExportEffectHandler(dependencies.exportService),
       ),
   )

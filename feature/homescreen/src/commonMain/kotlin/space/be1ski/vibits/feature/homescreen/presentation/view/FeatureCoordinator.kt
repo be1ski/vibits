@@ -2,9 +2,7 @@ package space.be1ski.vibits.feature.homescreen.presentation.view
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.flow.first
 import space.be1ski.vibits.core.elm.Feature
-import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.onboarding.presentation.action.OnboardingAction
 import space.be1ski.vibits.feature.onboarding.presentation.effect.OnboardingEffect
@@ -24,7 +22,6 @@ internal fun ObserveSettingsNotifications(
 @Composable
 internal fun ObserveOnboardingNotifications(
   onboarding: Feature<OnboardingAction, OnboardingState, OnboardingEffect.Command, OnboardingEffect.Notification>,
-  features: AppFeatures,
   onOnboardingCompleted: () -> Unit,
 ) {
   LaunchedEffect(onboarding) {
@@ -32,21 +29,13 @@ internal fun ObserveOnboardingNotifications(
       when (notification) {
         is OnboardingEffect.Notification.Completed,
         is OnboardingEffect.Notification.Skipped,
-        -> {
-          features.feed.send(FeedAction.Loading.Retry)
-          onOnboardingCompleted()
-        }
+        -> onOnboardingCompleted()
       }
     }
   }
-  LaunchedEffect(onboarding) {
-    // Not left to Completed: a recreation of the screen ends the onboarding without it, and the feed lives on
-    onboarding.state.first { it.habitCreated }
-    features.feed.send(FeedAction.Loading.Retry)
-  }
 }
 
-private fun handleNotification(
+private suspend fun handleNotification(
   effect: SettingsEffect.Notification,
   features: AppFeatures,
   callbacks: AppContentCallbacks,

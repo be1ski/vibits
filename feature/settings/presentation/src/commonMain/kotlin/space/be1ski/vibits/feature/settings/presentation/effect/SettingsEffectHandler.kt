@@ -8,11 +8,13 @@ class SettingsEffectHandler(
   private val credentialsHandler: SettingsCredentialsEffectHandler,
   private val modeHandler: SettingsModeEffectHandler,
   private val preferencesHandler: SettingsPreferencesEffectHandler,
+  private val exportHandler: SettingsExportEffectHandler,
 ) : EffectHandler<SettingsEffect.Command, SettingsAction> {
   override fun invoke(command: SettingsEffect.Command): Flow<SettingsAction> =
     when (command) {
       is SettingsEffect.Command.Credentials -> credentialsHandler(command)
       is SettingsEffect.Command.Mode -> modeHandler(command)
       is SettingsEffect.Command.Preferences -> preferencesHandler(command)
+      is SettingsEffect.Command.Export -> exportHandler(command)
     }
 }

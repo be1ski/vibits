@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -20,6 +21,7 @@ import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
 import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.JournalRepository
 import space.be1ski.vibits.feature.journal.domain.JournalView
 import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.emptyJournal
@@ -37,6 +39,7 @@ import space.be1ski.vibits.feature.sync.domain.test.FakeSyncEngine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -62,7 +65,7 @@ class MemosJournalViewTest {
       engineGate = CompletableDeferred()
       onSync = { memos = listOf(stored, ofServer) }
 
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       assertEquals(unreadView.copy(journal = thoughts(rain), owner = ALICE, loaded = true), view)
 
       clock.move(1.minutes)
@@ -75,7 +78,7 @@ class MemosJournalViewTest {
     test {
       engineGate = CompletableDeferred()
 
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       assertEquals(unreadView.copy(owner = ALICE), view)
 
       engineGate.complete(Unit)
@@ -91,25 +94,42 @@ class MemosJournalViewTest {
       }
       readFailure = IllegalStateException("Disk")
 
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
 
       assertEquals(read(thoughts(sun), ALICE), view)
     }
 
   @Test
-  fun `when a mode without a server is entered then its records are all there is to read`() {
-    listOf(AppMode.OFFLINE to "offline", AppMode.DEMO to "demo").forEach { (mode, owner) ->
+  fun `when a mode without a server is entered then nothing is read here`() {
+    listOf(AppMode.OFFLINE, AppMode.DEMO).forEach { mode ->
       test(stored, mode = mode) {
-        journal.enter(mode)
-        assertEquals(read(thoughts(rain), owner), view)
-
-        memos = emptyList()
+        journals.enter(mode)
         journal.synchronize()
-        assertEquals(read(emptyJournal, owner), view)
-        assertEquals(0, syncs)
+
+        assertEquals(unreadView, view)
+        assertNotSame<JournalRepository>(journal, journals.current.value)
+        assertEquals(0, reads + syncs)
       }
     }
   }
+
+  @Test
+  fun `when Online is entered then the journal has forgotten another account before it is the current one`() =
+    test(stored) {
+      journals.enter(AppMode.ONLINE)
+      modes.saveMode(AppMode.OFFLINE)
+      journals.enter(AppMode.OFFLINE)
+      accounts.save(account("users/bob"))
+      modes.saveMode(AppMode.ONLINE)
+      memos = emptyList()
+      engineGate = CompletableDeferred()
+      val seen = mutableListOf<JournalView>()
+      inBackground { journals.current.flatMapLatest { it.view }.collect { if (journals.current.value === journal) seen += it } }
+
+      journals.enter(AppMode.ONLINE)
+
+      assertEquals(listOf(unreadView.copy(owner = BOB)), seen)
+    }
 
   // Failures
 
@@ -127,12 +147,12 @@ class MemosJournalViewTest {
     failures.forEach { (result, state) ->
       test(stored) {
         engine.performSyncResult = result
-        journal.enter(AppMode.ONLINE)
+        journals.enter(AppMode.ONLINE)
         assertEquals(read(thoughts(rain), ALICE).copy(state = state), view)
       }
       test {
         engine.performSyncResult = result
-        journal.enter(AppMode.ONLINE)
+        journals.enter(AppMode.ONLINE)
         assertEquals(unreadView.copy(owner = ALICE, state = state, passEndedAt = clock.now()), view)
       }
     }
@@ -143,25 +163,25 @@ class MemosJournalViewTest {
     test {
       engine.performSyncResult = SyncResult.Error(MemosHttpException(500), memos = emptyList(), conflicts = emptyList())
 
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
 
       assertEquals(read(emptyJournal, ALICE).copy(state = SyncState.NoConnection), view)
     }
 
   @Test
-  fun `when the records of a mode without a server do not open then they are unreadable until they do`() =
-    test(stored, mode = AppMode.OFFLINE) {
+  fun `when what is stored does not open then it is unreadable until it does`() =
+    test(stored) {
       readFailure = IllegalStateException("Broken")
-      journal.enter(AppMode.OFFLINE)
-      assertEquals(unreadView.copy(owner = "offline", state = SyncState.Unreadable, passEndedAt = clock.now()), view)
+      journals.enter(AppMode.ONLINE)
+      assertEquals(unreadView.copy(owner = ALICE, state = SyncState.Unreadable, passEndedAt = clock.now()), view)
 
       readFailure = null
       journal.synchronize()
-      assertEquals(read(thoughts(rain), "offline"), view)
+      assertEquals(read(thoughts(rain), ALICE), view)
 
       readFailure = IllegalStateException("Broken")
       journal.synchronize()
-      assertEquals(read(thoughts(rain), "offline").copy(state = SyncState.Unreadable), view)
+      assertEquals(read(thoughts(rain), ALICE).copy(state = SyncState.Unreadable), view)
     }
 
   @Test
@@ -169,7 +189,7 @@ class MemosJournalViewTest {
     test {
       onSync = { readFailure = IllegalStateException("Disk") }
 
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
 
       assertEquals(unreadView.copy(owner = ALICE, state = SyncState.Unreadable, passEndedAt = clock.now()), view)
     }
@@ -180,33 +200,25 @@ class MemosJournalViewTest {
   fun `when another mode is entered then nothing of the one before shows and its late answer changes nothing`() =
     test(stored) {
       engineGate = CompletableDeferred()
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
 
       modes.saveMode(AppMode.OFFLINE)
-      memos = listOf(ofServer)
-      readGate = CompletableDeferred()
-      journal.enter(AppMode.OFFLINE)
-      assertEquals(unreadView.copy(owner = "offline"), view)
+      journals.enter(AppMode.OFFLINE)
+      assertEquals(unreadView, view)
 
-      readGate.complete(Unit)
-      assertEquals(read(thoughts(sun), "offline"), view)
-
-      clock.move(1.minutes)
-      memos = listOf(stored)
       engineGate.complete(Unit)
-      assertEquals(thoughts(sun), view.journal)
-      assertEquals(SyncState.Idle, view.state)
+      assertEquals(unreadView, view)
     }
 
   @Test
   fun `when another account is entered then the journal of the one before goes at once`() =
     test(stored) {
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       engineGate = CompletableDeferred()
       memos = emptyList()
       accounts.save(account("users/bob"))
 
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       assertEquals(unreadView.copy(owner = BOB), view)
 
       onSync = { memos = listOf(ofServer) }
@@ -219,11 +231,11 @@ class MemosJournalViewTest {
     test {
       val late = CompletableDeferred<Unit>()
       engineGate = late
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       accounts.save(account("users/bob"))
       engineGate = CompletableDeferred()
 
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       late.complete(Unit)
 
       assertEquals(unreadView.copy(owner = BOB), view)
@@ -232,11 +244,11 @@ class MemosJournalViewTest {
   @Test
   fun `when a new key of the same account is entered then owner and journal stay while a pass runs`() =
     test(stored) {
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       val before = view
       engineGate = CompletableDeferred()
 
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
 
       assertEquals(before.copy(state = SyncState.Running), view)
       assertEquals(2, syncs)
@@ -245,7 +257,7 @@ class MemosJournalViewTest {
   @Test
   fun `when another mode is stored and not yet entered then the journal shows nothing of it`() =
     test(stored) {
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       val before = view
       modes.saveMode(AppMode.OFFLINE)
       memos = listOf(ofServer)
@@ -259,7 +271,7 @@ class MemosJournalViewTest {
   @Test
   fun `when no mode is chosen then nothing is read and nothing is taken`() =
     test(stored, mode = AppMode.NOT_SELECTED) {
-      journal.enter(AppMode.NOT_SELECTED)
+      journals.enter(AppMode.NOT_SELECTED)
       journal.synchronize()
 
       assertFalse(journal.send(newThought, null))
@@ -270,10 +282,10 @@ class MemosJournalViewTest {
   @Test
   fun `when the mode is given up then the journal of it goes`() =
     test(stored) {
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       modes.saveMode(AppMode.NOT_SELECTED)
 
-      journal.enter(AppMode.NOT_SELECTED)
+      journals.enter(AppMode.NOT_SELECTED)
 
       assertEquals(unreadView, view)
     }
@@ -281,7 +293,7 @@ class MemosJournalViewTest {
   @Test
   fun `when the account becomes known late then the view names it and a change made on that view is taken`() =
     test(stored, account = null) {
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       assertEquals("online", view.owner)
       val before = view
 
@@ -296,7 +308,7 @@ class MemosJournalViewTest {
   @Test
   fun `when another account is connected while the one before is unknown then nothing of that one shows under its name`() =
     test(stored, account = null) {
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       engineGate = CompletableDeferred()
       memos = emptyList()
       accounts.save(account("users/bob"))
@@ -304,20 +316,21 @@ class MemosJournalViewTest {
       advanceTimeBy(2.seconds)
       assertEquals(unreadView.copy(owner = BOB), view)
 
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       assertEquals(unreadView.copy(owner = BOB), view)
     }
 
   @Test
   fun `when the records are read for a while then the pass ends after the read`() =
-    test(stored, mode = AppMode.OFFLINE) {
+    test(stored) {
+      journals.enter(AppMode.ONLINE)
       readGate = CompletableDeferred()
-      journal.enter(AppMode.OFFLINE)
+      inBackground { journal.synchronize() }
       clock.move(1.minutes)
 
       readGate.complete(Unit)
 
-      assertEquals(read(thoughts(rain), "offline"), view)
+      assertEquals(read(thoughts(rain), ALICE), view)
     }
 
   // After a change
@@ -325,7 +338,7 @@ class MemosJournalViewTest {
   @Test
   fun `when a change is written then the view has it before the answer and a pass starts at once`() =
     test(stored) {
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       engineGate = CompletableDeferred()
 
       assertTrue(journal.send(DeleteThought("c", "1", base = "Rain"), ALICE))
@@ -339,7 +352,7 @@ class MemosJournalViewTest {
   fun `when several changes are written while a pass runs then one more pass takes them all`() =
     test(stored) {
       engineGate = CompletableDeferred()
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       repeat(3) { assertTrue(journal.send(newThought, ALICE)) }
       assertEquals(1, syncs)
 
@@ -352,7 +365,7 @@ class MemosJournalViewTest {
   @Test
   fun `when a change is refused then no pass starts`() =
     test(stored) {
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
 
       assertFalse(journal.send(DeleteThought("c", "gone", base = "Rain"), ALICE))
       assertFalse(journal.send(newThought, BOB))
@@ -361,19 +374,9 @@ class MemosJournalViewTest {
     }
 
   @Test
-  fun `when a mode without a server takes a change then the view has it before the answer`() =
-    test(stored, mode = AppMode.OFFLINE) {
-      journal.enter(AppMode.OFFLINE)
-
-      assertTrue(journal.send(DeleteThought("c", "1", base = "Rain"), "offline"))
-
-      assertEquals(emptyJournal, view.journal)
-    }
-
-  @Test
   fun `when a read began before a change then it does not take the change from the view`() =
-    test(stored, mode = AppMode.OFFLINE) {
-      journal.enter(AppMode.OFFLINE)
+    test(stored) {
+      journals.enter(AppMode.ONLINE)
       val seen = mutableListOf<Journal>()
       inBackground {
         journal.view
@@ -385,7 +388,7 @@ class MemosJournalViewTest {
       readGate = slow
       inBackground { journal.synchronize() }
       readGate = CompletableDeferred(Unit)
-      inBackground { journal.send(DeleteThought("c", "1", base = "Rain"), "offline") }
+      inBackground { journal.send(DeleteThought("c", "1", base = "Rain"), ALICE) }
 
       slow.complete(Unit)
 
@@ -395,7 +398,7 @@ class MemosJournalViewTest {
   @Test
   fun `when a pass is asked for then the caller waits for its end`() =
     test {
-      journal.enter(AppMode.ONLINE)
+      journals.enter(AppMode.ONLINE)
       engineGate = CompletableDeferred()
       val caller = inBackground { journal.synchronize() }
       assertTrue(caller.isActive)
@@ -491,6 +494,7 @@ class MemosJournalViewTest {
         clock = clock,
         scope = appScope,
       )
+    val journals = journalsWith(journal, appScope)
 
     fun inBackground(block: suspend () -> Unit): Job = appScope.launch { block() }
 

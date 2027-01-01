@@ -1,15 +1,16 @@
 package space.be1ski.vibits.feature.onboarding.presentation
+
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
-import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournals
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.unreadView
 import space.be1ski.vibits.feature.onboarding.data.HabitPresetsDataSourceImpl
 import space.be1ski.vibits.feature.onboarding.data.OnboardingRepositoryImpl
 import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
@@ -28,6 +29,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class OnboardingEffectHandlerTest {
+  private val water = habitList("2026-01-28T12:00:00Z", "water" to "Water")
+  private val offline =
+    FakeJournalRepository(
+      unreadView.copy(journal = journal(lists = listOf(water)), owner = "offline", state = SyncState.Idle, loaded = true),
+    )
+
   @Test
   fun `when LoadPresets then emits PresetsLoaded with presets`() =
     runTest {
@@ -44,11 +51,7 @@ class OnboardingEffectHandlerTest {
   @Test
   fun `when CreateFirstHabit succeeds then emits HabitCreated`() =
     runTest {
-      val memosRepo =
-        FakeMemosRepository().apply {
-          createMemoResult = Result.success(Memo("memos/1", "content"))
-        }
-      val handler = createHandler(memosRepository = memosRepo)
+      val handler = createHandler()
 
       val actions =
         handler(
@@ -67,10 +70,9 @@ class OnboardingEffectHandlerTest {
     runTest {
       Log.clear()
       val command = OnboardingEffect.Command.CreateFirstHabit(name = "Morning Exercise", presetId = "custom", color = DefaultHabitColor)
-      val failure = IllegalStateException("quoted Morning Exercise")
 
       createHandler()(command).toList()
-      createHandler(FakeMemosRepository().apply { createMemoResult = Result.failure(failure) })(command).toList()
+      createHandler(offline.apply { isWritten = false })(command).toList()
 
       assertEquals(
         listOf(
@@ -86,11 +88,7 @@ class OnboardingEffectHandlerTest {
   @Test
   fun `when CreateFirstHabit fails then emits HabitCreationFailed`() =
     runTest {
-      val memosRepo =
-        FakeMemosRepository().apply {
-          createMemoResult = Result.failure(Exception("Network error"))
-        }
-      val handler = createHandler(memosRepository = memosRepo)
+      val handler = createHandler(offline.apply { isWritten = false })
 
       val actions =
         handler(
@@ -117,19 +115,7 @@ class OnboardingEffectHandlerTest {
   @Test
   fun `when MarkFirstCheckIn succeeds then emits FirstCheckInCreated`() =
     runTest {
-      val memosRepo =
-        FakeMemosRepository().apply {
-          cachedMemosResult =
-            listOf(
-              Memo(
-                name = "memos/1",
-                content = "#habits/config\nWater | #habits/water",
-                createTime = LocalDate(2026, 1, 28).atStartOfDayIn(TimeZone.UTC),
-              ),
-            )
-          createMemoResult = Result.success(Memo("memos/2", "daily"))
-        }
-      val handler = createHandler(memosRepository = memosRepo)
+      val handler = createHandler()
 
       val actions = handler(OnboardingEffect.Command.MarkFirstCheckIn).toList()
 
@@ -139,36 +125,25 @@ class OnboardingEffectHandlerTest {
   @Test
   fun `when the check-in write fails then emits FirstCheckInFailed and the retry emits FirstCheckInCreated`() =
     runTest {
-      val memosRepo =
-        FakeMemosRepository().apply {
-          cachedMemosResult =
-            listOf(
-              Memo(
-                name = "memos/1",
-                content = "#habits/config\nWater | #habits/water",
-                createTime = LocalDate(2026, 1, 28).atStartOfDayIn(TimeZone.UTC),
-              ),
-            )
-          createMemoResult = Result.failure(Exception("Disk is full"))
-        }
-      val handler = createHandler(memosRepository = memosRepo)
+      val handler = createHandler(offline.apply { isWritten = false })
 
       val failed = handler(OnboardingEffect.Command.MarkFirstCheckIn).toList()
 
       assertEquals(listOf<OnboardingAction>(OnboardingAction.Completion.FirstCheckInFailed), failed)
-      assertEquals(1, memosRepo.createMemoCalls)
+      assertEquals(1, offline.sent.size)
 
-      memosRepo.createMemoResult = Result.success(Memo("memos/2", "daily"))
+      offline.isWritten = true
       val retried = handler(OnboardingEffect.Command.MarkFirstCheckIn).toList()
 
       assertEquals(listOf<OnboardingAction>(OnboardingAction.Completion.FirstCheckInCreated), retried)
-      assertEquals(2, memosRepo.createMemoCalls)
+      assertEquals(2, offline.sent.size)
     }
 
-  private fun createHandler(memosRepository: FakeMemosRepository = FakeMemosRepository()): OnboardingEffectHandler {
+  private fun createHandler(journal: FakeJournalRepository = offline): OnboardingEffectHandler {
     val onboardingStore = FakeOnboardingStore()
     val presetsDataSource = HabitPresetsDataSourceImpl()
-    val repository = OnboardingRepositoryImpl(onboardingStore, presetsDataSource, memosRepository)
+    val journals = FakeJournals(of = { journal })
+    val repository = OnboardingRepositoryImpl(onboardingStore, presetsDataSource, journals)
 
     return OnboardingEffectHandler(
       presetsHandler =
@@ -177,8 +152,8 @@ class OnboardingEffectHandlerTest {
         ),
       setupHandler =
         OnboardingSetupEffectHandler(
-          createFirstHabit = CreateFirstHabitUseCase(CreateMemoUseCase(memosRepository)),
-          createFirstCheckIn = CreateFirstCheckInUseCase(memosRepository, SaveDailyHabitMemoUseCase(memosRepository) { _, _, _ -> null }),
+          createFirstHabit = CreateFirstHabitUseCase(journals, newId = { "id" }, FakeClock()),
+          createFirstCheckIn = CreateFirstCheckInUseCase(journals, newId = { "id" }),
         ),
       completionHandler =
         OnboardingCompletionEffectHandler(

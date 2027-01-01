@@ -22,7 +22,6 @@ import space.be1ski.vibits.core.strings.generated.nav_settings
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.core.utils.logging.LogEntry
-import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 
@@ -31,7 +30,6 @@ fun SettingsPage(
   modifier: Modifier = Modifier,
   state: SettingsState,
   dispatch: (SettingsAction) -> Unit,
-  exportService: ExportService,
   testLogs: List<LogEntry>? = null,
 ) {
   val credentials = rememberSettingsCredentials(state, dispatch)
@@ -50,7 +48,7 @@ fun SettingsPage(
         text = stringResource(Res.string.nav_settings),
         style = MaterialTheme.typography.headlineMedium,
       )
-      SettingsFormContent(state = state, credentials = credentials, dispatch = dispatch, exportService = exportService)
+      SettingsFormContent(state = state, credentials = credentials, dispatch = dispatch)
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Indent.s, Alignment.End),

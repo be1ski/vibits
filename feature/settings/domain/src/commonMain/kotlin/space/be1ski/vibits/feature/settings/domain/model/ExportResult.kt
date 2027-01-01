@@ -1,4 +1,4 @@
-package space.be1ski.vibits.feature.memos.domain.model
+package space.be1ski.vibits.feature.settings.domain.model
 
 sealed interface ExportResult {
   data class Success(

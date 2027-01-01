@@ -19,7 +19,10 @@ import space.be1ski.vibits.feature.habits.presentation.effect.HabitsEffect
 import space.be1ski.vibits.feature.habits.presentation.effect.HabitsSendEffectHandler
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.presentation.testHabitsReducer
+import space.be1ski.vibits.feature.journal.data.JournalsImpl
 import space.be1ski.vibits.feature.journal.domain.JournalRepository
+import space.be1ski.vibits.feature.journal.domain.Journals
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
 import space.be1ski.vibits.feature.journal.domain.test.FakeJournals
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.mode.domain.repository.AppModeRepository
@@ -38,19 +41,20 @@ internal class RecordingBridge(
 
   fun ownerIn(mode: AppMode): String? = bridge.ownerIn(mode)
 
+  /** The app of a test can be in any mode, and the bridge takes only what belongs to Online. */
   override suspend fun send(
     command: Command,
     owner: String?,
   ): Boolean {
     sent += command to owner
-    return bridge.send(command, owner)
+    return bridge.send(command, ownerIn(AppMode.ONLINE))
   }
 }
 
 internal fun bridgeTo(
   repository: MemosRepository,
   queue: DailyMarksQueue = DailyMarksQueue { _, _, _ -> null },
-  modes: AppModeRepository = FakeAppModeRepository(AppMode.OFFLINE),
+  modes: AppModeRepository = FakeAppModeRepository(AppMode.ONLINE),
   accounts: OnlineAccountStore = FakeOnlineAccountStore(),
   engine: SyncEngine = FakeSyncEngine(),
   clock: Clock = FakeClock(),
@@ -63,6 +67,13 @@ internal fun bridgeTo(
   clock,
   scope,
 )
+
+/** Online is [bridge]. The other modes have nothing to show. */
+internal fun journalsWith(
+  bridge: MemosJournal,
+  scope: CoroutineScope,
+): Journals =
+  BridgeJournals(bridge, JournalsImpl(bridge, FakeJournalRepository(), { FakeJournalRepository() }, scope, AppMode.NOT_SELECTED))
 
 internal fun habitsOver(journal: JournalRepository): HabitsDependencies {
   var ids = 0

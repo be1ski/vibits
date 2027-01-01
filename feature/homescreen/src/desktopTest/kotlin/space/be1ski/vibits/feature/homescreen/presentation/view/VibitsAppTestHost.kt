@@ -45,8 +45,6 @@ import space.be1ski.vibits.feature.journal.domain.JournalView
 import space.be1ski.vibits.feature.journal.domain.OFFLINE_OWNER
 import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.unreadView
-import space.be1ski.vibits.feature.memos.domain.model.ExportResult
-import space.be1ski.vibits.feature.memos.domain.repository.ExportService
 import space.be1ski.vibits.feature.mode.presentation.state.ModeSelectionState
 import space.be1ski.vibits.feature.onboarding.presentation.state.OnboardingState
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
@@ -87,7 +85,7 @@ internal val androidAppDetails =
     version = "1.8.2",
     environment = "android",
     credentialsStore = "SharedPreferences(memos_credentials)",
-    offlineStorage = "/storage/emulated/0/Android/data/space.be1ski.vibits/files/Documents/memos.json",
+    offlineStorage = "/data/user/0/space.be1ski.vibits/files/offline.json",
   )
 
 inline fun <T> withEnglishLocale(block: () -> T): T = withLocale("en", block)
@@ -271,12 +269,6 @@ internal class ResumedLifecycleOwner : LifecycleOwner {
 
 internal fun testConfig() =
   AppContentConfig(
-    exportService =
-      object : ExportService {
-        override fun exportLogs() = ExportResult.Success("/fake")
-
-        override fun exportMemos() = ExportResult.Success("/fake")
-      },
     currentVersion = "dev",
     getChangelog = GetChangelogUseCase(FakeChangelogRepository(), FakeLastSeenVersionStore()),
     checkForUpdate = null,

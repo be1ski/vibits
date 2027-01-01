@@ -5,7 +5,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.junit.Assume.assumeNotNull
 import org.junit.Assume.assumeTrue
-import space.be1ski.vibits.core.platform.app.AppDetailsProvider
+import space.be1ski.vibits.core.platform.app.DesktopStoragePaths
 import space.be1ski.vibits.feature.memos.data.MemoStorageManagerImpl
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemoDto
 import space.be1ski.vibits.feature.memos.data.offline.OfflineMemosFileDto
@@ -339,13 +339,13 @@ class DesktopOfflineMemoStorageTest {
     }
 
   @Test
-  fun `when memos are saved then the app details show the file that holds them`() =
+  fun `when memos are saved then the path of the environment leads to the file that holds them`() =
     listOf("prod", "dev").forEach { environment ->
       withTemporaryHome {
         withEnvironment(environment) {
           createOfflineMemoStorage().save(memosOf181)
 
-          assertEquals(listOf181, File(AppDetailsProvider().load().offlineStorage).readText(), environment)
+          assertEquals(listOf181, File(DesktopStoragePaths.offlineMemosPath()).readText(), environment)
         }
       }
     }

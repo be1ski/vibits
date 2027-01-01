@@ -47,11 +47,11 @@ class SettingsOnAPhoneUiTest {
   private val valuesByMode =
     mapOf(
       AppMode.ONLINE to listOf("android", "SharedPreferences(memos_credentials)", "1.0.7", "0.30.4", "1.8.2"),
-      AppMode.OFFLINE to listOf("android", ".../files/Documents/memos.json", "1.8.2"),
+      AppMode.OFFLINE to listOf("android", "...i.vibits/files/offline.json", "1.8.2"),
     )
   private val wholePaths =
     mapOf(
-      ".../files/Documents/memos.json" to "/storage/emulated/0/Android/data/space.be1ski.vibits/files/Documents/memos.json",
+      "...i.vibits/files/offline.json" to "/data/user/0/space.be1ski.vibits/files/offline.json",
     )
   private val contentWidth = 272f
   private val clipboard = FakeClipboardManager()
@@ -170,7 +170,7 @@ class SettingsOnAPhoneUiTest {
         LocalLayoutDirection provides direction,
         LocalDensity provides Density(1f, fontScale),
       ) {
-        SettingsDialog(state, dispatch = {}, testConfig().exportService)
+        SettingsDialog(state, dispatch = {})
       }
     }
     waitForIdle()

@@ -5,11 +5,13 @@ import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.FakeClock
+import space.be1ski.vibits.core.platform.test.FakeFileExporter
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
-import space.be1ski.vibits.feature.memos.domain.test.FakeMemoStorageManager
+import space.be1ski.vibits.feature.journal.domain.test.FakeOfflineData
 import space.be1ski.vibits.feature.mode.domain.model.CheckResult
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import space.be1ski.vibits.feature.mode.domain.model.ConnectResult
@@ -22,7 +24,9 @@ import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.SwitchAppModeUseCase
 import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
+import space.be1ski.vibits.feature.settings.domain.model.ExportResult
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.settings.domain.usecase.ExportService
 import space.be1ski.vibits.feature.settings.domain.usecase.SaveLanguageUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.SaveSyncDebounceUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.SaveThemeUseCase
@@ -30,6 +34,7 @@ import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsCredentialsEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffectHandler
+import space.be1ski.vibits.feature.settings.presentation.effect.SettingsExportEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsModeEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsPreferencesEffectHandler
 import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
@@ -121,16 +126,16 @@ class SettingsEffectHandlerTest {
   @Test
   fun `when the app is reset then the offline data goes only with everything`() =
     runTest {
-      listOf(false to 0, true to 1).forEach { (everything, clearedMemos) ->
+      listOf(false to 0, true to 1).forEach { (everything, deletions) ->
         val modes = FakeAppModeRepository(initial = AppMode.ONLINE)
-        val memos = FakeMemoStorageManager()
-        val handler = createHandler(appModeRepository = modes, memoStorageManager = memos)
+        val offlineData = FakeOfflineData()
+        val handler = createHandler(appModeRepository = modes, offlineData = offlineData)
 
         val actions = handler(SettingsEffect.Command.ResetApp(everything)).toList()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.Reset.ResetCompleted), actions)
         assertEquals(AppMode.NOT_SELECTED, modes.storedMode)
-        assertEquals(clearedMemos, memos.clearAllCalls)
+        assertEquals(deletions, offlineData.deletions)
       }
     }
 
@@ -149,10 +154,10 @@ class SettingsEffectHandlerTest {
   fun `when a later step fails then the reset is incomplete and the mode is gone`() =
     runTest {
       val modes = FakeAppModeRepository(initial = AppMode.ONLINE)
-      val memos = FakeMemoStorageManager().apply { clearAllFailure = IllegalStateException("disk full") }
+      val offlineData = FakeOfflineData(onDelete = { error("disk full") })
 
       val actions =
-        createHandler(appModeRepository = modes, memoStorageManager = memos)(SettingsEffect.Command.ResetApp(everything = true)).toList()
+        createHandler(appModeRepository = modes, offlineData = offlineData)(SettingsEffect.Command.ResetApp(everything = true)).toList()
 
       assertEquals(listOf<SettingsAction>(SettingsAction.Reset.ResetIncomplete), actions)
       assertEquals(AppMode.NOT_SELECTED, modes.storedMode)
@@ -191,10 +196,28 @@ class SettingsEffectHandlerTest {
       assertEquals(60.seconds, prefsRepo.stored.memosAutoSyncDebounceDuration)
     }
 
+  @Test
+  fun `when something is exported then the result goes on`() =
+    runTest {
+      val offlineData = FakeOfflineData(onText = { error("It does not open") })
+      val handler = createHandler(offlineData = offlineData)
+      val logs = SettingsAction.Export.Exported(1, ExportResult.Success("logs_2026-12-31T10-00-00.txt"))
+      val data = SettingsAction.Export.Exported(3, ExportResult.Success("vibits_2026-12-31T10-00-00.json"))
+
+      assertEquals(listOf<SettingsAction>(logs), handler(SettingsEffect.Command.ExportLogs(1)).toList())
+      assertEquals(
+        listOf<SettingsAction>(SettingsAction.Export.Exported(2, ExportResult.Failure)),
+        handler(SettingsEffect.Command.ExportData(2)).toList(),
+      )
+
+      offlineData.onText = { "a journal" }
+      assertEquals(listOf<SettingsAction>(data), handler(SettingsEffect.Command.ExportData(3)).toList())
+    }
+
   private fun createHandler(
     appModeRepository: FakeAppModeRepository = FakeAppModeRepository(),
     preferencesRepository: FakePreferencesRepository = FakePreferencesRepository(),
-    memoStorageManager: FakeMemoStorageManager = FakeMemoStorageManager(),
+    offlineData: FakeOfflineData = FakeOfflineData(),
     checkServer: CheckServer = CheckServer { error("Nobody asks the server") },
     connectServer: ConnectServer = ConnectServer { _, _ -> error("Nobody connects") },
     countUnsent: CountUnsent = CountUnsent { error("Nobody counts") },
@@ -207,7 +230,7 @@ class SettingsEffectHandlerTest {
           resetApp =
             ResetAppUseCase(
               appModeRepository = appModeRepository,
-              memoStorageManager = memoStorageManager,
+              offlineData = offlineData,
               forgetConnection =
                 ForgetConnectionUseCase(
                   FakeOfflineFirstMemoOperations(),
@@ -225,5 +248,6 @@ class SettingsEffectHandlerTest {
           saveTheme = SaveThemeUseCase(preferencesRepository),
           saveSyncDebounce = SaveSyncDebounceUseCase(preferencesRepository),
         ),
+      exportHandler = SettingsExportEffectHandler(ExportService(FakeFileExporter(), offlineData, FakeClock())),
     )
 }

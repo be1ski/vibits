@@ -9,5 +9,6 @@ interface OnboardingRepository {
 
   suspend fun getHabitPresets(): List<HabitPreset>
 
+  /** Answers once the journal of Offline was read. One that cannot be read counts as having a list. */
   suspend fun hasHabitsConfig(): Boolean
 }

@@ -22,7 +22,6 @@ kotlin {
         implementation(projects.feature.auth.domain)
         implementation(projects.feature.habits.domain)
         implementation(projects.feature.memos.domain)
-        implementation(projects.feature.mode.domain)
         implementation(projects.feature.sync.domain)
         implementation(libs.kotlinx.datetime)
         implementation(libs.ktor.client.content.negotiation)

@@ -8,9 +8,9 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
+import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.env.BuildConfig
 import space.be1ski.vibits.core.platform.app.AppDetailsProvider
 import space.be1ski.vibits.core.platform.app.AppUpdater
@@ -20,21 +20,29 @@ import space.be1ski.vibits.core.platform.env.createLocalConfigProvider
 import space.be1ski.vibits.core.platform.export.FileExporter
 import space.be1ski.vibits.core.platform.export.createFileExporter
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
+import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.platform.network.createHttpClient
 import space.be1ski.vibits.core.platform.storage.KeyValueStore
 import space.be1ski.vibits.core.platform.storage.OldOfflineData
 import space.be1ski.vibits.core.platform.storage.createKeyValueStore
 import space.be1ski.vibits.core.platform.storage.createOldOfflineData
+import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.auth.data.platform.CredentialsStore
 import space.be1ski.vibits.feature.auth.data.platform.createCredentialsStore
 import space.be1ski.vibits.feature.changelog.data.GitHubReleasesApi
 import space.be1ski.vibits.feature.changelog.data.platform.createInstallationSource
 import space.be1ski.vibits.feature.changelog.domain.repository.InstallationSource
+import space.be1ski.vibits.feature.journal.data.Documents
+import space.be1ski.vibits.feature.journal.data.JournalsImpl
+import space.be1ski.vibits.feature.journal.data.LocalJournal
+import space.be1ski.vibits.feature.journal.data.demoDocuments
+import space.be1ski.vibits.feature.journal.data.platform.createDocuments
+import space.be1ski.vibits.feature.journal.domain.DEMO_OWNER
 import space.be1ski.vibits.feature.journal.domain.Journals
 import space.be1ski.vibits.feature.journal.domain.NewId
-import space.be1ski.vibits.feature.memos.data.platform.OfflineMemoStorage
+import space.be1ski.vibits.feature.journal.domain.OFFLINE_OWNER
+import space.be1ski.vibits.feature.journal.domain.OfflineData
 import space.be1ski.vibits.feature.memos.data.platform.createMemoCache
-import space.be1ski.vibits.feature.memos.data.platform.createOfflineMemoStorage
 import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
 import space.be1ski.vibits.feature.mode.data.platform.AppModeStore
 import space.be1ski.vibits.feature.mode.data.platform.createAppModeStore
@@ -69,9 +77,9 @@ abstract class AppGraph {
 
     fun getFeaturesHolder(): AppFeaturesHolder = getGraph().featuresHolder
 
-    fun resetGraph() {
-      instance?.appCoroutineScope?.cancel()
-      instance = null
+    /** Returns with a new graph once all work of the old one is over: it can still write what the new one reads. */
+    suspend fun resetGraph() {
+      endGraph()
       // The saved state of the activity can be older than the reset, and its drafts must not come back
       getFeaturesHolder().release()
     }
@@ -118,10 +126,6 @@ abstract class AppGraph {
 
   @Provides
   @SingleIn(AppScope::class)
-  fun offlineMemoStorage(): OfflineMemoStorage = createOfflineMemoStorage()
-
-  @Provides
-  @SingleIn(AppScope::class)
   fun fileExporter(): FileExporter = createFileExporter()
 
   @Provides
@@ -142,7 +146,23 @@ abstract class AppGraph {
 
   @Provides
   @SingleIn(AppScope::class)
-  fun journals(bridge: MemosJournal): Journals = BridgeJournals(bridge)
+  fun documents(): Documents = createDocuments()
+
+  @Provides
+  @SingleIn(AppScope::class)
+  fun offlineJournal(documents: Documents): LocalJournal = LocalJournal(documents, OFFLINE_OWNER, asksConflicts = true)
+
+  @Provides
+  fun offlineData(offlineJournal: LocalJournal): OfflineData = offlineJournal
+
+  /** None is entered yet: that is what `AppFeaturesFactory` begins with. */
+  @Provides
+  @SingleIn(AppScope::class)
+  fun journals(
+    bridge: MemosJournal,
+    offlineJournal: LocalJournal,
+    appCoroutineScope: CoroutineScope,
+  ): Journals = BridgeJournals(bridge, JournalsImpl(bridge, offlineJournal, ::createDemoJournal, appCoroutineScope, AppMode.NOT_SELECTED))
 
   @Provides
   fun checkServer(old: CheckConnectionUseCase): CheckServer = old
@@ -179,6 +199,10 @@ abstract class AppGraph {
   @SingleIn(AppScope::class)
   fun appUpdater(): AppUpdater = AppUpdater()
 }
+
+/** In Demo nothing can be lost, so an edit whose thought is gone makes it anew. */
+private fun createDemoJournal(): LocalJournal =
+  LocalJournal(demoDocuments(currentLocalDate(), TimeZoneContext.System.currentTimeZone()), DEMO_OWNER, asksConflicts = false)
 
 /** `immediate`: when `send` returns on the main thread, the typed text and a started reset are already in the state. */
 internal fun createAppCoroutineScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

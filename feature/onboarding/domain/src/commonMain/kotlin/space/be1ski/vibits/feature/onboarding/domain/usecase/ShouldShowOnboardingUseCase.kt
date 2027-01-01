@@ -15,7 +15,7 @@ class ShouldShowOnboardingUseCase(
     if (onboardingRepository.isOnboardingCompleted()) return false
     return runSuspendCatching { !onboardingRepository.hasHabitsConfig() }
       .getOrElse { error ->
-        Log.e(TAG, "Cannot read memos to check for a habits config, so onboarding is skipped", error)
+        Log.e(TAG, "Cannot tell whether there is a habits config, so onboarding is skipped", error)
         false
       }
   }

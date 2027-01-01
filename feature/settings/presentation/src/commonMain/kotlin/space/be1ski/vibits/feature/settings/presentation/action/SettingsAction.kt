@@ -7,6 +7,7 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
+import space.be1ski.vibits.feature.settings.domain.model.ExportResult
 
 sealed interface SettingsAction : Action {
   /**
@@ -122,6 +123,22 @@ sealed interface SettingsAction : Action {
 
     /** Nothing was changed. */
     data object ResetFailed : Reset
+  }
+
+  /**
+   * Export of the log and of the offline data.
+   */
+  sealed interface Export : SettingsAction {
+    data object ExportLogs : Export
+
+    data object ExportData : Export
+
+    data class Exported(
+      val exportId: Int,
+      val result: ExportResult,
+    ) : Export
+
+    data object HideResult : Export
   }
 
   /**

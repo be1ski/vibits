@@ -1,21 +1,34 @@
 package space.be1ski.vibits.feature.onboarding.domain.usecase
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
+import space.be1ski.vibits.contract.Command
+import space.be1ski.vibits.contract.Habit
+import space.be1ski.vibits.contract.Mark
+import space.be1ski.vibits.contract.PutHabitList
+import space.be1ski.vibits.contract.SetMarks
+import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
-import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
-import space.be1ski.vibits.feature.habits.domain.repository.DailyMarksQueue
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
-import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
-import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
+import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.JournalRepository
+import space.be1ski.vibits.feature.journal.domain.JournalView
+import space.be1ski.vibits.feature.journal.domain.Journals
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.emptyJournal
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournals
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.moment
+import space.be1ski.vibits.feature.journal.domain.unreadView
 import space.be1ski.vibits.feature.onboarding.data.HabitPresetsDataSourceImpl
 import space.be1ski.vibits.feature.onboarding.data.OnboardingRepositoryImpl
 import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
@@ -23,20 +36,22 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class OnboardingUseCasesTest {
+  private val store = FakeOnboardingStore(completed = false)
+  private val unread = unreadView.copy(owner = "offline")
+  private val offline = FakeJournalRepository(read(emptyJournal))
+  private val journals = FakeJournals(of = { offline })
+  private val repository = OnboardingRepositoryImpl(store, HabitPresetsDataSourceImpl(), journals)
+  private val water = habitList("2026-12-30T08:00:00Z", "water" to "Water", "read" to "Read")
+
   @Test
   fun `when mark onboarding completed then persists completion`() =
     runTest {
-      val store = FakeOnboardingStore(completed = false)
-      val dataSource = HabitPresetsDataSourceImpl()
-      val memosRepository = FakeMemosRepository()
-      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
-      val markCompleted = MarkOnboardingCompletedUseCase(repository)
-
-      markCompleted()
+      MarkOnboardingCompletedUseCase(repository)()
 
       assertTrue(store.isOnboardingCompleted())
     }
@@ -44,370 +59,226 @@ class OnboardingUseCasesTest {
   @Test
   fun `when get habit presets then returns all presets`() =
     runTest {
-      val store = FakeOnboardingStore()
-      val dataSource = HabitPresetsDataSourceImpl()
-      val memosRepository = FakeMemosRepository()
-      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
-      val useCase = GetHabitPresetsUseCase(repository)
+      val presets = GetHabitPresetsUseCase(repository)().map { it.id }
 
-      val result = useCase()
-
-      assertEquals(9, result.size)
-      assertTrue(result.any { it.id == "exercise" })
-      assertTrue(result.any { it.id == "water" })
-      assertTrue(result.any { it.id == "reading" })
-      assertTrue(result.any { it.id == "meditation" })
-      assertTrue(result.any { it.id == "walking" })
-      assertTrue(result.any { it.id == "learning" })
-      assertTrue(result.any { it.id == "no_sugar" })
-      assertTrue(result.any { it.id == "early_sleep" })
-      assertTrue(result.any { it.id == "custom" })
+      val ids = listOf("exercise", "water", "reading", "meditation", "walking", "learning", "no_sugar", "early_sleep", "custom")
+      assertEquals(ids, presets)
     }
 
+  // The first habit
+
   @Test
-  fun `when create first habit then creates habits config memo`() =
+  fun `when the first habit is made then a new list without a base holds it from now on`() =
     runTest {
-      val memosRepository =
-        FakeMemosRepository().apply {
-          createMemoResult = Result.success(Memo("memos/1", "content"))
-        }
-      val createMemo = CreateMemoUseCase(memosRepository)
-      val useCase = CreateFirstHabitUseCase(createMemo)
+      assertTrue(createFirstHabit("Morning Exercise", HabitColor(0xFF2196F3L)).isSuccess)
 
-      val result = useCase("Morning Exercise", DefaultHabitColor)
-
-      assertTrue(result.isSuccess)
-      assertEquals(1, memosRepository.createMemoCalls)
-      val createdContent = memosRepository.lastCreatedContent
-      assertTrue(createdContent.contains("#habits/config"))
-      assertTrue(createdContent.contains("Morning Exercise"))
-      assertTrue(createdContent.contains("#habits/morning_exercise"))
-      assertTrue(createdContent.contains("#4CAF50"))
+      val exercise = Habit("morning_exercise", "Morning Exercise", "#2196F3")
+      val command = PutHabitList("id 1", list = "id 2", since = moment("2026-12-31T10:00:00Z"), habits = listOf(exercise), base = null)
+      assertEquals(listOf<Pair<Command, String?>>(command to "offline"), offline.sent)
     }
 
   @Test
-  fun `when create first habit with custom color then includes color in content`() =
+  fun `when the clock stands between two seconds then the list begins with the whole one`() =
     runTest {
-      val memosRepository =
-        FakeMemosRepository().apply {
-          createMemoResult = Result.success(Memo("memos/1", "content"))
-        }
-      val createMemo = CreateMemoUseCase(memosRepository)
-      val useCase = CreateFirstHabitUseCase(createMemo)
+      val clock = FakeClock().apply { move(999.milliseconds) }
 
-      val result = useCase("Exercise", HabitColor(0xFF2196F3L))
+      assertTrue(createFirstHabit("Gym", DefaultHabitColor, clock = clock).isSuccess)
 
-      assertTrue(result.isSuccess)
-      val createdContent = memosRepository.lastCreatedContent
-      assertTrue(createdContent.contains("#2196F3"), "Expected #2196F3 in content: $createdContent")
+      assertEquals(moment("2026-12-31T10:00:00Z"), sentList().since)
     }
 
   @Test
-  fun `when create first check-in with existing habit then creates daily post with first habit checked`() =
-    runTest {
-      val habitConfigContent = "#habits/config\nWater | #habits/water"
-      val configCreateTime = LocalDate(2026, 1, 28).atStartOfDayIn(TimeZone.UTC)
-      val memosRepository =
-        FakeMemosRepository().apply {
-          cachedMemosResult =
-            listOf(
-              Memo(
-                name = "memos/1",
-                content = habitConfigContent,
-                createTime = configCreateTime,
-              ),
-            )
-          createMemoResult = Result.success(Memo("memos/2", "daily content"))
-        }
-      val useCase = firstCheckIn(memosRepository)
+  fun `when a habit is named then its label is one line and its id a lower case word`() {
+    mapOf(
+      "Gym\n" to ("gym" to "Gym"),
+      "Gym " to ("gym" to "Gym"),
+      "Gym\nLegs" to ("gym_legs" to "Gym Legs"),
+      "Gym \r\n\r\n Legs\r\n" to ("gym_legs" to "Gym Legs"),
+      "Read every day" to ("read_every_day" to "Read every day"),
+      "Gym | evening" to ("gym_evening" to "Gym | evening"),
+      "GYM" to ("gym" to "GYM"),
+      "#habits/" to ("_habits/" to "#habits/"),
+    ).forEach { (name, expected) ->
+      runTest {
+        offline.sent.clear()
 
-      val result = useCase(LocalDate(2026, 1, 29))
+        assertTrue(createFirstHabit(name, DefaultHabitColor).isSuccess, name)
 
-      assertTrue(result.isSuccess, "Expected success but got $result")
-      assertEquals(1, memosRepository.createMemoCalls)
-      val createdContent = memosRepository.lastCreatedContent
-      assertTrue(createdContent.contains("#habits/daily"))
-      assertTrue(createdContent.contains("2026-01-29"))
-      assertTrue(createdContent.contains("#habits/water"))
-    }
-
-  @Test
-  fun `when the first check-in is made in a mode with a queue then its mark is queued and no memo is written`() =
-    runTest {
-      val memosRepository = repositoryWithWaterHabit()
-      val queued = mutableListOf<Pair<LocalDate, Map<String, Boolean>>>()
-      val useCase =
-        firstCheckIn(memosRepository) { date, marks, _ ->
-          queued += date to marks
-          listOf(SaveDailyMemoResult.Created(Memo("memos/day", "the text the queue shows")))
-        }
-
-      val result = useCase(LocalDate(2026, 1, 29))
-
-      assertTrue(result.isSuccess, "Expected success but got $result")
-      assertEquals(listOf(LocalDate(2026, 1, 29) to mapOf("#habits/water" to true)), queued)
-      assertEquals(0, memosRepository.createMemoCalls)
-    }
-
-  @Test
-  fun `when the first check-in cannot be saved then returns the exception of the write`() =
-    runTest {
-      val failure = Exception("disk full")
-      val memosRepository = repositoryWithWaterHabit().apply { createMemoResult = Result.failure(failure) }
-
-      val result = firstCheckIn(memosRepository)(LocalDate(2026, 1, 29))
-
-      assertSame(failure, result.exceptionOrNull())
-    }
-
-  private fun repositoryWithWaterHabit() =
-    FakeMemosRepository().apply {
-      cachedMemosResult =
-        listOf(
-          Memo(
-            name = "memos/1",
-            content = "#habits/config\nWater | #habits/water",
-            createTime = LocalDate(2026, 1, 28).atStartOfDayIn(TimeZone.UTC),
-          ),
-        )
-    }
-
-  private fun firstCheckIn(
-    memosRepository: MemosRepository,
-    queue: DailyMarksQueue = DailyMarksQueue { _, _, _ -> null },
-  ) = CreateFirstCheckInUseCase(memosRepository, SaveDailyHabitMemoUseCase(memosRepository, queue))
-
-  @Test
-  fun `when create first check-in without habits then returns error`() =
-    runTest {
-      val memosRepository = FakeMemosRepository().apply { cachedMemosResult = emptyList() }
-      val useCase = firstCheckIn(memosRepository)
-
-      val result = useCase(LocalDate(2026, 1, 29))
-
-      assertTrue(result.isFailure)
-      assertEquals(0, memosRepository.createMemoCalls)
-    }
-
-  @Test
-  fun `when create first habit fails then returns error`() =
-    runTest {
-      val memosRepository =
-        FakeMemosRepository().apply {
-          createMemoResult = Result.failure(Exception("Network error"))
-        }
-      val createMemo = CreateMemoUseCase(memosRepository)
-      val useCase = CreateFirstHabitUseCase(createMemo)
-
-      val result = useCase("Exercise", DefaultHabitColor)
-
-      assertTrue(result.isFailure)
-      assertEquals(1, memosRepository.createMemoCalls)
-    }
-
-  @Test
-  fun `when create first habit with spaces then generates tag with underscores`() =
-    runTest {
-      val memosRepository =
-        FakeMemosRepository().apply {
-          createMemoResult = Result.success(Memo("memos/1", "content"))
-        }
-      val createMemo = CreateMemoUseCase(memosRepository)
-      val useCase = CreateFirstHabitUseCase(createMemo)
-
-      val result = useCase("Read Every Day", DefaultHabitColor)
-
-      assertTrue(result.isSuccess)
-      val createdContent = memosRepository.lastCreatedContent
-      assertTrue(createdContent.contains("#habits/read_every_day"))
-      assertTrue(createdContent.contains("Read Every Day"))
-    }
-
-  @Test
-  fun `when habit name ends with a line break then one habit is written`() =
-    assertCreatedHabit("Gym\n", HabitConfig("#habits/gym", "Gym", HabitColor(0xFF2196F3L)))
-
-  @Test
-  fun `when habit name ends with a space then label and tag are trimmed`() =
-    assertCreatedHabit("Gym ", HabitConfig("#habits/gym", "Gym", HabitColor(0xFF2196F3L)))
-
-  @Test
-  fun `when habit name has a line break inside then it becomes a space`() =
-    assertCreatedHabit("Gym\nLegs", HabitConfig("#habits/gym_legs", "Gym Legs", HabitColor(0xFF2196F3L)))
-
-  @Test
-  fun `when habit name has Windows line breaks and blank lines then they become one space`() =
-    assertCreatedHabit("Gym \r\n\r\n Legs\r\n", HabitConfig("#habits/gym_legs", "Gym Legs", HabitColor(0xFF2196F3L)))
-
-  @Test
-  fun `when habit name has spaces then label is kept and tag has underscores`() =
-    assertCreatedHabit("Read every day", HabitConfig("#habits/read_every_day", "Read every day", HabitColor(0xFF2196F3L)))
-
-  @Test
-  fun `when habit name has a bar then label is kept and tag has an underscore`() =
-    assertCreatedHabit("Gym | evening", HabitConfig("#habits/gym_evening", "Gym | evening", HabitColor(0xFF2196F3L)))
-
-  @Test
-  fun `when habit name is upper case then label is kept and tag is lower case`() =
-    assertCreatedHabit("GYM", HabitConfig("#habits/gym", "GYM", HabitColor(0xFF2196F3L)))
-
-  @Test
-  fun `when habit name is only a tag prefix then nothing is written and the call fails`() =
-    runTest {
-      listOf("#habits/", "#habit/", "#habit/#habit/").forEach { name ->
-        val memosRepository = FakeMemosRepository()
-        val useCase = CreateFirstHabitUseCase(CreateMemoUseCase(memosRepository))
-
-        val result = useCase(name, DefaultHabitColor)
-
-        assertTrue(result.isFailure, name)
-        assertEquals(0, memosRepository.createMemoCalls, name)
+        assertEquals(listOf(Habit(expected.first, expected.second, "#4CAF50")), sentList().habits, name)
       }
     }
-
-  private fun assertCreatedHabit(
-    name: String,
-    expected: HabitConfig,
-  ) = runTest {
-    val memosRepository = FakeMemosRepository()
-    val useCase = CreateFirstHabitUseCase(CreateMemoUseCase(memosRepository))
-
-    val result = useCase(name, HabitColor(0xFF2196F3L))
-
-    assertTrue(result.isSuccess)
-    assertEquals(1, memosRepository.createMemoCalls)
-    val content = memosRepository.lastCreatedContent
-    // The parser drops a repeated tag, so a doubled line is visible only here.
-    assertEquals(1, content.lines().drop(1).count { it.isNotBlank() }, content)
-    assertEquals(listOf(expected), parseConfigFromContent(content))
   }
 
   @Test
-  fun `when should show onboarding and onboarding completed then returns false`() =
+  fun `when the days still have marks of a former habit of this name then the new one gets an id of its own`() =
     runTest {
-      val store = FakeOnboardingStore(completed = true)
-      val memosRepository = FakeMemosRepository()
-      val dataSource = HabitPresetsDataSourceImpl()
-      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
-      val useCase = ShouldShowOnboardingUseCase(repository)
+      offline.view.value = read(journal(days = listOf(day("2026-12-30", "gym"))))
 
-      val result = useCase()
+      assertTrue(createFirstHabit("Gym", DefaultHabitColor).isSuccess)
 
-      assertFalse(result)
+      assertEquals(listOf("gym_2"), sentList().habits.map { it.id })
     }
 
   @Test
-  fun `when should show onboarding and habits config exists then returns false`() =
+  fun `when the name is blank then nothing is sent and the step fails`() =
     runTest {
-      val store = FakeOnboardingStore(completed = false)
-      val memosRepository =
-        FakeMemosRepository().apply {
-          cachedMemosResult =
-            listOf(
-              Memo(
-                name = "memos/1",
-                content = "#habits/config\nWater | #habits/water",
-              ),
-            )
-        }
-      val dataSource = HabitPresetsDataSourceImpl()
-      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
-      val useCase = ShouldShowOnboardingUseCase(repository)
+      listOf("", " ", "\n").forEach { assertTrue(createFirstHabit(it, DefaultHabitColor).isFailure) }
 
-      val result = useCase()
-
-      assertFalse(result)
+      assertEquals(emptyList(), offline.sent)
     }
 
   @Test
-  fun `when should show onboarding and no habits config then returns true`() =
+  fun `when the first habit is not written then the step fails and can be made again`() =
     runTest {
-      val store = FakeOnboardingStore(completed = false)
-      val memosRepository = FakeMemosRepository()
-      val dataSource = HabitPresetsDataSourceImpl()
-      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
-      val useCase = ShouldShowOnboardingUseCase(repository)
+      offline.isWritten = false
+      assertTrue(createFirstHabit("Gym", DefaultHabitColor).isFailure)
 
-      val result = useCase()
+      offline.isWritten = true
+      assertTrue(createFirstHabit("Gym", DefaultHabitColor).isSuccess)
+    }
 
-      assertTrue(result)
+  // The first check-in
+
+  @Test
+  fun `when the first check-in is made then the first habit of the list of that day is marked`() =
+    runTest {
+      offline.view.value = read(journal(lists = listOf(water)))
+
+      assertTrue(createFirstCheckIn(LocalDate(2026, 12, 31)).isSuccess)
+
+      val command = SetMarks("id 1", LocalDate(2026, 12, 31), listOf(Mark("water", done = true)))
+      assertEquals(listOf<Pair<Command, String?>>(command to "offline"), offline.sent)
     }
 
   @Test
-  fun `when should show onboarding and the stored memos cannot be read then returns false`() =
+  fun `when that day has no habit then nothing is sent and the step fails`() =
     runTest {
-      val store = FakeOnboardingStore(completed = false)
-      val memosRepository = FakeMemosRepository().apply { cachedMemosError = IllegalStateException("corrupt file") }
-      val dataSource = HabitPresetsDataSourceImpl()
-      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
-      val useCase = ShouldShowOnboardingUseCase(repository)
+      listOf(emptyJournal, journal(lists = listOf(water)), journal(lists = listOf(habitList("2026-12-01T08:00:00Z")))).forEach {
+        offline.view.value = read(it)
 
-      val result = useCase()
-
-      assertFalse(result)
+        assertTrue(createFirstCheckIn(LocalDate(2026, 12, 15)).isFailure)
+      }
+      assertEquals(emptyList(), offline.sent)
     }
 
-  // ========== Cancellation Tests ==========
+  @Test
+  fun `when the first check-in is not written then the step fails and can be made again`() =
+    runTest {
+      offline.view.value = read(journal(lists = listOf(water)))
+      offline.isWritten = false
+      assertTrue(createFirstCheckIn(LocalDate(2026, 12, 31)).isFailure)
+
+      offline.isWritten = true
+      assertTrue(createFirstCheckIn(LocalDate(2026, 12, 31)).isSuccess)
+    }
 
   @Test
-  fun `when CreateFirstHabitUseCase cancelled then CancellationException propagates`() =
+  fun `when a step is cancelled then that is no failure`() =
     runTest {
-      val memosRepository =
-        FakeMemosRepository().apply {
-          createMemoResult = Result.failure(CancellationException("cancelled"))
-        }
-      val createMemo = CreateMemoUseCase(memosRepository)
-      val useCase = CreateFirstHabitUseCase(createMemo)
+      val closed = FakeJournals(of = { closedJournal })
 
-      assertFailsWith<CancellationException> {
-        useCase("Exercise", DefaultHabitColor)
+      assertFailsWith<CancellationException> { createFirstHabit("Gym", DefaultHabitColor, closed) }
+      assertFailsWith<CancellationException> { createFirstCheckIn(LocalDate(2026, 12, 31), closed) }
+    }
+
+  // Whether it is shown
+
+  @Test
+  fun `when the onboarding has ended once then it is not shown and nobody waits for the journal`() =
+    runTest {
+      store.markOnboardingCompleted()
+      offline.view.value = unread
+
+      assertFalse(shouldShow())
+    }
+
+  @Test
+  fun `when the offline journal has no list then the onboarding is shown`() =
+    runTest {
+      assertTrue(shouldShow())
+
+      offline.view.value = read(journal(days = listOf(day("2026-12-30", "gym"))))
+      assertTrue(shouldShow())
+    }
+
+  @Test
+  fun `when the offline journal has a list then the onboarding is not shown`() =
+    runTest {
+      offline.view.value = read(journal(lists = listOf(water)))
+
+      assertFalse(shouldShow())
+    }
+
+  @Test
+  fun `when the offline journal is not read yet then the answer waits for it`() {
+    mapOf(read(emptyJournal) to true, read(journal(lists = listOf(water))) to false).forEach { (view, isShown) ->
+      runTest {
+        offline.view.value = unread
+        val answer = async { shouldShow() }
+        assertWaits(answer::isCompleted)
+
+        offline.view.value = view
+
+        assertEquals(isShown, answer.await())
       }
     }
+  }
 
   @Test
-  fun `when CreateFirstCheckInUseCase cancelled then CancellationException propagates`() =
+  fun `when the offline journal cannot be read then the onboarding is not shown`() =
     runTest {
-      val habitConfigContent = "#habits/config\nWater | #habits/water"
-      val configCreateTime = LocalDate(2026, 1, 28).atStartOfDayIn(TimeZone.UTC)
-      val memosRepository =
-        FakeMemosRepository().apply {
-          cachedMemosResult =
-            listOf(
-              Memo(
-                name = "memos/1",
-                content = habitConfigContent,
-                createTime = configCreateTime,
-              ),
-            )
-          createMemoResult = Result.failure(CancellationException("cancelled"))
-        }
-      val useCase = firstCheckIn(memosRepository)
+      offline.view.value = unread.copy(state = SyncState.Unreadable)
 
-      assertFailsWith<CancellationException> {
-        useCase(LocalDate(2026, 1, 29))
-      }
+      assertFalse(shouldShow())
     }
 
   @Test
-  fun `when should show onboarding and alternative habits config exists then returns false`() =
+  fun `when the journal of another mode is still the current one then its lists say nothing`() =
     runTest {
-      val store = FakeOnboardingStore(completed = false)
-      val memosRepository =
-        FakeMemosRepository().apply {
-          cachedMemosResult =
-            listOf(
-              Memo(
-                name = "memos/1",
-                content = "#habits_config\nWater | #habits/water",
-              ),
-            )
-        }
-      val dataSource = HabitPresetsDataSourceImpl()
-      val repository = OnboardingRepositoryImpl(store, dataSource, memosRepository)
-      val useCase = ShouldShowOnboardingUseCase(repository)
+      val online = FakeJournalRepository(read(journal(lists = listOf(water))).copy(owner = "online"))
+      val journals = FakeJournals(of = { if (it == AppMode.ONLINE) online else offline }, mode = AppMode.ONLINE)
+      val repository = OnboardingRepositoryImpl(store, HabitPresetsDataSourceImpl(), journals)
+      val answer = async { ShouldShowOnboardingUseCase(repository)() }
+      assertWaits(answer::isCompleted)
+      online.view.value = online.view.value.copy(state = SyncState.Unreadable, loaded = false)
+      assertWaits(answer::isCompleted)
 
-      val result = useCase()
+      journals.enter(AppMode.OFFLINE)
 
-      assertFalse(result)
+      assertTrue(answer.await())
+    }
+
+  private fun TestScope.assertWaits(isCompleted: () -> Boolean) {
+    runCurrent()
+    assertFalse(isCompleted())
+  }
+
+  private suspend fun shouldShow(): Boolean = ShouldShowOnboardingUseCase(repository)()
+
+  private suspend fun createFirstHabit(
+    name: String,
+    color: HabitColor,
+    journals: Journals = this.journals,
+    clock: FakeClock = FakeClock(),
+  ): Result<Unit> {
+    var ids = 0
+    return CreateFirstHabitUseCase(journals, newId = { "id ${++ids}" }, clock)(name, color)
+  }
+
+  private suspend fun createFirstCheckIn(
+    date: LocalDate,
+    journals: Journals = this.journals,
+  ): Result<Unit> = CreateFirstCheckInUseCase(journals, newId = { "id 1" })(date)
+
+  private fun sentList(): PutHabitList = offline.sent.single().first as PutHabitList
+
+  private fun read(journal: Journal): JournalView = unread.copy(journal = journal, state = SyncState.Idle, loaded = true)
+
+  private val closedJournal =
+    object : JournalRepository by FakeJournalRepository(read(journal(lists = listOf(water)))) {
+      override suspend fun send(
+        command: Command,
+        owner: String?,
+      ): Boolean = throw CancellationException("Closed")
     }
 }

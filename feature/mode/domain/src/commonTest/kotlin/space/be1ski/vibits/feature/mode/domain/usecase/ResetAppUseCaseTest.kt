@@ -7,7 +7,7 @@ import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
 import space.be1ski.vibits.feature.auth.domain.repository.CredentialsRepository
 import space.be1ski.vibits.feature.auth.domain.repository.OnlineAccountStore
-import space.be1ski.vibits.feature.memos.domain.repository.MemoStorageManager
+import space.be1ski.vibits.feature.journal.domain.test.FakeOfflineData
 import space.be1ski.vibits.feature.mode.domain.model.ResetResult
 import space.be1ski.vibits.feature.mode.domain.repository.AppModeRepository
 import space.be1ski.vibits.feature.onboarding.domain.repository.OnboardingStore
@@ -113,10 +113,7 @@ class ResetAppUseCaseTest {
               this@Device.mode = AppMode.NOT_SELECTED
             }
           },
-        memoStorageManager =
-          object : MemoStorageManager {
-            override fun clearAll() = take("offline data")
-          },
+        offlineData = FakeOfflineData(onDelete = { take("offline data") }),
         forgetConnection =
           ForgetConnectionUseCase(
             offlineFirstMemoOperations =

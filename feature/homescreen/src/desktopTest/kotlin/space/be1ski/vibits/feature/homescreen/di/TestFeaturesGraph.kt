@@ -24,7 +24,6 @@ import space.be1ski.vibits.feature.feed.di.FeedDependencies
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.SaveDailyHabitMemoUseCase
 import space.be1ski.vibits.feature.homescreen.domain.usecase.LoadAppDetailsUseCase
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.StoredSettings
@@ -43,12 +42,8 @@ import space.be1ski.vibits.feature.journal.domain.Journals
 import space.be1ski.vibits.feature.journal.domain.NewId
 import space.be1ski.vibits.feature.journal.domain.emptyJournal
 import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.journal.domain.test.FakeOfflineData
 import space.be1ski.vibits.feature.memos.domain.repository.ConnectionTester
-import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
-import space.be1ski.vibits.feature.memos.domain.test.FakeMemoStorageManager
-import space.be1ski.vibits.feature.memos.domain.test.FakeMemosRepository
-import space.be1ski.vibits.feature.memos.domain.usecase.CreateMemoUseCase
 import space.be1ski.vibits.feature.mode.di.ModeSelectionDependencies
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
 import space.be1ski.vibits.feature.mode.domain.usecase.CheckConnectionUseCase
@@ -71,6 +66,7 @@ import space.be1ski.vibits.feature.onboarding.domain.usecase.MarkOnboardingCompl
 import space.be1ski.vibits.feature.onboarding.domain.usecase.ShouldShowOnboardingUseCase
 import space.be1ski.vibits.feature.settings.di.SettingsDependencies
 import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
+import space.be1ski.vibits.feature.settings.domain.usecase.ExportService
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.SaveLanguageUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.SavePostsTimeRangeTabUseCase
@@ -89,10 +85,10 @@ internal class AppFakes(
   val modes = FakeAppModeRepository(mode)
   val credentials = FakeCredentialsRepository(account)
   val preferences = FakePreferencesRepository()
-  val repository = FakeMemosRepository()
   val journals = JournalsOfModes(mode)
   val offlineFirst = FakeOfflineFirstMemoOperations()
-  val memoStorage = FakeMemoStorageManager()
+  val offlineData = FakeOfflineData()
+  val files = FakeFileExporter()
   val clock = FakeClock()
   val oldOfflineData = FakeOldOfflineData()
 
@@ -104,10 +100,8 @@ internal class AppFakes(
   var user = ServerUser("users/alice", createTime = null)
   val accounts = FakeOnlineAccountStore(OnlineAccount(account.baseUrl, user).takeIf { account.isFilled })
 
-  /** `createMemo` waits for it. */
-  var createMemoGate = CompletableDeferred(Unit)
-  var enteredCreateMemoCalls = 0
-    private set
+  /** How often the app has asked whether to show the onboarding. */
+  var onboardingChecks = 0
 
   /** The answer of the server to a check of the pair waits for it. */
   var connectionGate = CompletableDeferred(Unit)
@@ -120,14 +114,6 @@ internal class AppFakes(
   /** A reset waits for it when the mode is gone already. */
   var resetGate = CompletableDeferred(Unit)
 
-  val recordingRepository =
-    object : MemosRepository by repository {
-      override suspend fun createMemo(content: String): Memo {
-        enteredCreateMemoCalls++
-        createMemoGate.await()
-        return repository.createMemo(content)
-      }
-    }
   val connectionTester =
     ConnectionTester { _, _ ->
       connectionChecks++
@@ -191,7 +177,6 @@ internal class TestFeaturesGraph(
   private val connectOnline = ConnectOnlineUseCase(fakes.credentials, fakes.accounts, fakes.modes, fakes.gatedOfflineFirst)
   private var ids = 0
   private val newId = NewId { "id ${++ids}" }
-  private val saveDailyHabitMemo = SaveDailyHabitMemoUseCase(fakes.recordingRepository) { _, _, _ -> null }
   var scope = createAppCoroutineScope()
     private set
   var holder = createHolder()
@@ -212,15 +197,20 @@ internal class TestFeaturesGraph(
       oldDataHandler = ModeSelectionOldDataEffectHandler(fakes.oldOfflineData, FakeFileExporter(), fakes.clock),
     )
   private val onboardingRepository =
-    OnboardingRepositoryImpl(fakes.onboardingStore, HabitPresetsDataSourceImpl(), fakes.repository)
+    OnboardingRepositoryImpl(fakes.onboardingStore, HabitPresetsDataSourceImpl(), fakes.journals)
   val onboardingDependencies =
     OnboardingDependencies(
-      createFirstHabit = CreateFirstHabitUseCase(CreateMemoUseCase(fakes.recordingRepository)),
-      createFirstCheckIn = CreateFirstCheckInUseCase(fakes.recordingRepository, saveDailyHabitMemo),
+      createFirstHabit = CreateFirstHabitUseCase(fakes.journals, newId, fakes.clock),
+      createFirstCheckIn = CreateFirstCheckInUseCase(fakes.journals, newId),
       markOnboardingCompleted = MarkOnboardingCompletedUseCase(onboardingRepository),
       getHabitPresets = GetHabitPresetsUseCase(onboardingRepository),
     )
-  val shouldShowOnboarding = ShouldShowOnboardingUseCase(onboardingRepository)
+  private val shouldShowOnboarding = ShouldShowOnboardingUseCase(onboardingRepository)
+
+  suspend fun shouldShowOnboarding(): Boolean {
+    fakes.onboardingChecks++
+    return shouldShowOnboarding.invoke()
+  }
 
   /** What `AppGraph.resetGraph` does to the graph. */
   fun reset() {
@@ -260,7 +250,7 @@ internal class TestFeaturesGraph(
       resetApp =
         ResetAppUseCase(
           appModeRepository = fakes.modes,
-          memoStorageManager = fakes.memoStorage,
+          offlineData = fakes.offlineData,
           forgetConnection = ForgetConnectionUseCase(fakes.gatedOfflineFirst, fakes.credentials, fakes.accounts),
           preferencesRepository = fakes.preferences,
           onboardingStore = fakes.onboardingStore,
@@ -269,7 +259,7 @@ internal class TestFeaturesGraph(
       saveLanguage = SaveLanguageUseCase(fakes.preferences, LocaleProvider()),
       saveTheme = SaveThemeUseCase(fakes.preferences),
       saveSyncDebounce = SaveSyncDebounceUseCase(fakes.preferences),
-      exportService = testConfig().exportService,
+      exportService = ExportService(fakes.files, fakes.offlineData, fakes.clock),
     )
 }
 

@@ -9,6 +9,7 @@ import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_SYNC_DEBOUNCE_SECONDS
+import space.be1ski.vibits.feature.settings.domain.model.ExportResult
 
 data class SettingsState(
   val isOpen: Boolean = false,
@@ -39,6 +40,9 @@ data class SettingsState(
   val isResetting: Boolean = false,
   val resetFailed: Boolean = false,
   val showLogsDialog: Boolean = false,
+  val exportId: Int = 0,
+  /** Shown for a short time. */
+  val exportResult: ExportResult? = null,
   val appDetails: AppDetails? = null,
   val validationId: Int = 0,
   /** The pair of the running connect step or of the open question. */

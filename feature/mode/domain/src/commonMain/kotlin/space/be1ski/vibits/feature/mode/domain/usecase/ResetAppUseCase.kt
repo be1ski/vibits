@@ -4,7 +4,7 @@ import dev.zacsweers.metro.Inject
 import space.be1ski.vibits.core.utils.coroutines.runSuspendCatching
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.core.utils.logging.logName
-import space.be1ski.vibits.feature.memos.domain.repository.MemoStorageManager
+import space.be1ski.vibits.feature.journal.domain.OfflineData
 import space.be1ski.vibits.feature.mode.domain.model.ResetResult
 import space.be1ski.vibits.feature.mode.domain.repository.AppModeRepository
 import space.be1ski.vibits.feature.onboarding.domain.repository.OnboardingStore
@@ -18,7 +18,7 @@ private const val TAG = "ResetApp"
 @Inject
 class ResetAppUseCase(
   private val appModeRepository: AppModeRepository,
-  private val memoStorageManager: MemoStorageManager,
+  private val offlineData: OfflineData,
   private val forgetConnection: ForgetConnectionUseCase,
   private val preferencesRepository: PreferencesRepository,
   private val onboardingStore: OnboardingStore,
@@ -30,7 +30,7 @@ class ResetAppUseCase(
       .getOrElse { return ResetResult.MODE_KEPT }
 
     return runSuspendCatching {
-      if (everything) memoStorageManager.clearAll()
+      if (everything) offlineData.delete()
       forgetConnection()
       preferencesRepository.save(UserPreferences(TimeRangeTab.WEEKS))
       onboardingStore.reset()
