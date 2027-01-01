@@ -81,4 +81,7 @@ include(
   ":feature:sync:domain",
   ":feature:sync:domain:testing",
   ":feature:sync:data",
+
+  ":contract",
+  ":server",
 )

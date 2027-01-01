@@ -1,0 +1,23 @@
+{
+  "command": {
+    "type": "put_event",
+    "id": "a3f7d1c9-8e5b-4260-b9d4-c6e2f0a8b175",
+    "habit": "haircut",
+    "at": "2027-01-04T12:00:00Z",
+    "note": null,
+    "base": null
+  },
+  "status": 409,
+  "answer": {
+    "error": {
+      "code": "blocked",
+      "message": "The records of elapsed habits break their format",
+      "problems": [
+        {
+          "record": "f3Kq8sVnT2",
+          "reason": "has the tag but is neither the list of habits nor a month"
+        }
+      ]
+    }
+  }
+}

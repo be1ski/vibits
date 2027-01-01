@@ -1,0 +1,35 @@
+{
+  "command": {
+    "type": "delete_thought",
+    "id": "6c8e0a24-9b7d-4c5f-8e1a-3b5d7f9c1e20",
+    "thought": "41f7c2a8-9d3b-4e60-a1c5-7b8e2f6d0a94",
+    "base": "The river was high today."
+  },
+  "status": 422,
+  "answer": {
+    "error": {
+      "code": "hidden_content",
+      "message": "The thought has files, comments or links"
+    }
+  },
+  "before": {
+    "thoughts": [
+      {
+        "id": "41f7c2a8-9d3b-4e60-a1c5-7b8e2f6d0a94",
+        "text": "The river was high today.",
+        "writtenAt": "2027-01-05T17:20:00Z",
+        "hiddenContent": true
+      }
+    ]
+  },
+  "after": {
+    "thoughts": [
+      {
+        "id": "41f7c2a8-9d3b-4e60-a1c5-7b8e2f6d0a94",
+        "text": "The river was high today.",
+        "writtenAt": "2027-01-05T17:20:00Z",
+        "hiddenContent": true
+      }
+    ]
+  }
+}

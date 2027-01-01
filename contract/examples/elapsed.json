@@ -1,0 +1,32 @@
+{
+  "read": "/api/v1/habits/elapsed?from=2027-01-01&to=2027-01-31",
+  "status": 200,
+  "answer": {
+    "zone": "UTC",
+    "from": "2027-01-01",
+    "to": "2027-01-31",
+    "habits": [
+      {
+        "id": "haircut",
+        "label": "Haircut",
+        "color": "#607D8B",
+        "startedAt": "2026-11-01T12:00:00Z",
+        "sinceLast": 1.25,
+        "total": 2,
+        "longest": 36.0,
+        "average": 32.0,
+        "period": {
+          "events": [
+            {
+              "at": "2027-01-04T12:00:00Z",
+              "note": "short"
+            }
+          ],
+          "longest": 36.0,
+          "average": 36.0
+        }
+      }
+    ],
+    "problems": []
+  }
+}

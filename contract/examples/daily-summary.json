@@ -1,0 +1,74 @@
+{
+  "read": "/api/v1/habits/daily/summary?from=2027-01-04&to=2027-01-09&zone=Europe/Berlin",
+  "status": 200,
+  "answer": {
+    "from": "2027-01-04",
+    "to": "2027-01-05",
+    "zone": "Europe/Berlin",
+    "days": [
+      {
+        "date": "2027-01-04",
+        "done": 1,
+        "of": 2,
+        "extra": [
+          "running"
+        ],
+        "habits": [
+          {
+            "id": "reading",
+            "label": "Reading",
+            "done": true
+          },
+          {
+            "id": "stretching",
+            "label": "Stretching",
+            "done": false
+          }
+        ]
+      },
+      {
+        "date": "2027-01-05",
+        "done": 2,
+        "of": 2,
+        "extra": [],
+        "habits": [
+          {
+            "id": "reading",
+            "label": "Reading",
+            "done": true
+          },
+          {
+            "id": "water",
+            "label": "Drink water",
+            "done": true
+          }
+        ]
+      }
+    ],
+    "total": {
+      "done": 3,
+      "of": 4,
+      "percent": 75
+    },
+    "habits": [
+      {
+        "id": "reading",
+        "label": "Reading",
+        "done": 2,
+        "of": 2
+      },
+      {
+        "id": "stretching",
+        "label": "Stretching",
+        "done": 0,
+        "of": 1
+      },
+      {
+        "id": "water",
+        "label": "Drink water",
+        "done": 1,
+        "of": 1
+      }
+    ]
+  }
+}

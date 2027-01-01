@@ -1,0 +1,21 @@
+{
+  "command": {
+    "type": "set_marks",
+    "id": "5c9e1a7d-3f2b-4d84-86a0-e7b5d3c1f928",
+    "date": "2027-01-05",
+    "marks": [
+      {
+        "habit": "reading",
+        "done": true
+      }
+    ],
+    "mood": "good"
+  },
+  "status": 400,
+  "answer": {
+    "error": {
+      "code": "invalid",
+      "message": "Unknown field 'mood' in set_marks"
+    }
+  }
+}

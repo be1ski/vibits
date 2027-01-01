@@ -1,0 +1,17 @@
+{
+  "now": "2027-01-05T18:05:03Z",
+  "before": [
+    {
+      "id": "41f7c2a8-9d3b-4e60-a1c5-7b8e2f6d0a94",
+      "content": "The river was high today.",
+      "createTime": "2027-01-05T17:20:00Z"
+    }
+  ],
+  "after": [
+    {
+      "id": "41f7c2a8-9d3b-4e60-a1c5-7b8e2f6d0a94",
+      "content": "The river was very high today.",
+      "createTime": "2027-01-05T17:20:00Z"
+    }
+  ]
+}

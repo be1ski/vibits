@@ -1,0 +1,9 @@
+{
+  "status": 500,
+  "answer": {
+    "error": {
+      "code": "defect",
+      "message": "The server failed on this request"
+    }
+  }
+}

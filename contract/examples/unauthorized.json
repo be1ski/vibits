@@ -1,0 +1,9 @@
+{
+  "status": 401,
+  "answer": {
+    "error": {
+      "code": "unauthorized",
+      "message": "Unknown key"
+    }
+  }
+}
