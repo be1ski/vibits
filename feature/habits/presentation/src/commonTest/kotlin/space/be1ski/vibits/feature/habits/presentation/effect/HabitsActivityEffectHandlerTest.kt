@@ -4,8 +4,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import space.be1ski.vibits.core.platform.logging.LogLevel
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.utils.logging.Log
@@ -19,7 +17,12 @@ import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityDataUs
 import space.be1ski.vibits.feature.habits.domain.usecase.PrewarmActivityDataUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.journal.domain.Journal
+import space.be1ski.vibits.feature.journal.domain.emptyJournal
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.thought
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -28,8 +31,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class HabitsActivityEffectHandlerTest {
-  private val timeZone = TimeZone.UTC
-
   private val offlineInputs = PrewarmInputs(memosRevision = 1, appMode = AppMode.OFFLINE, today = LocalDate(2026, 2, 1))
   private val onlineInputs = offlineInputs.copy(appMode = AppMode.ONLINE)
 
@@ -42,21 +43,10 @@ class HabitsActivityEffectHandlerTest {
   private suspend fun HabitsActivityEffectHandler.prewarmResults(effect: HabitsEffect.RunPrewarmAllRanges): List<PrewarmResult> =
     assertIs<HabitsAction.Cache.PrewarmSucceeded>(invoke(effect).toList().single()).results
 
-  private fun createMemo(
-    name: String,
-    content: String,
-    date: LocalDate,
-  ): Memo =
-    Memo(
-      name = name,
-      content = content,
-      createTime = date.atStartOfDayIn(timeZone),
-    )
-
   @Test
   fun `when the prewarm succeeds then PrewarmSucceeded carries the inputs and results`() =
     runTest {
-      val memos = listOf(Memo(name = "memos/1", content = "test"))
+      val journal = journal(thoughts = listOf(thought("test", "2026-11-30T08:00:00Z")))
       val inputs = PrewarmInputs(memosRevision = 5, appMode = AppMode.ONLINE, today = LocalDate(2026, 11, 30))
       val result =
         PrewarmResult(
@@ -64,22 +54,22 @@ class HabitsActivityEffectHandlerTest {
           mode = ActivityMode.HABITS,
           appMode = AppMode.ONLINE,
           weekData = ActivitySummary(weeks = emptyList(), maxDaily = 3, maxWeekly = 7),
-          configTimeline = emptyList(),
+          lists = emptyList(),
           successRate = null,
         )
-      var received: Triple<List<Memo>, AppMode, LocalDate>? = null
+      var received: Triple<Journal, AppMode, LocalDate>? = null
       val handler =
         HabitsActivityEffectHandler(
-          prewarm = { prewarmMemos, appMode, today ->
-            received = Triple(prewarmMemos, appMode, today)
+          prewarm = { prewarmJournal, appMode, today ->
+            received = Triple(prewarmJournal, appMode, today)
             listOf(result)
           },
         )
 
-      val actions = handler(HabitsEffect.RunPrewarmAllRanges(memos, inputs)).toList()
+      val actions = handler(HabitsEffect.RunPrewarmAllRanges(journal, inputs)).toList()
 
       assertEquals(listOf(HabitsAction.Cache.PrewarmSucceeded(inputs, listOf(result))), actions)
-      assertEquals(Triple(memos, AppMode.ONLINE, LocalDate(2026, 11, 30)), received)
+      assertEquals(Triple(journal, AppMode.ONLINE, LocalDate(2026, 11, 30)), received)
     }
 
   @Test
@@ -88,7 +78,7 @@ class HabitsActivityEffectHandlerTest {
       Log.clear()
       val handler = HabitsActivityEffectHandler(prewarm = { _, _, _ -> throw IllegalStateException("handler-test prewarm failure") })
 
-      val actions = handler(HabitsEffect.RunPrewarmAllRanges(emptyList(), onlineInputs)).toList()
+      val actions = handler(HabitsEffect.RunPrewarmAllRanges(emptyJournal, onlineInputs)).toList()
 
       assertEquals(listOf(HabitsAction.Cache.PrewarmFailed(onlineInputs)), actions)
       val error = Log.logs.single { it.level == LogLevel.ERROR && it.tag == "HabitsActivityEffect" }
@@ -102,15 +92,15 @@ class HabitsActivityEffectHandlerTest {
       val handler = HabitsActivityEffectHandler(prewarm = { _, _, _ -> throw CancellationException("stop") })
 
       assertFailsWith<CancellationException> {
-        handler(HabitsEffect.RunPrewarmAllRanges(emptyList(), onlineInputs)).toList()
+        handler(HabitsEffect.RunPrewarmAllRanges(emptyJournal, onlineInputs)).toList()
       }
     }
 
   @Test
-  fun `when RunPrewarmAllRanges with empty memos then succeeds with no results`() =
+  fun `when RunPrewarmAllRanges with an empty journal then succeeds with no results`() =
     runTest {
       val handler = createHandler()
-      val effect = HabitsEffect.RunPrewarmAllRanges(memos = emptyList(), inputs = offlineInputs)
+      val effect = HabitsEffect.RunPrewarmAllRanges(journal = emptyJournal, inputs = offlineInputs)
 
       val actions = handler(effect).toList()
 
@@ -118,24 +108,13 @@ class HabitsActivityEffectHandlerTest {
     }
 
   @Test
-  fun `when RunPrewarmAllRanges with memos then results carry its app mode`() =
+  fun `when RunPrewarmAllRanges with a list and a day then results carry its app mode`() =
     runTest {
       val handler = createHandler()
-      val configMemo =
-        createMemo(
-          name = "memos/1",
-          content = "#habits/config\nExercise | #habits/exercise",
-          date = LocalDate(2026, 1, 1),
-        )
-      val dailyMemo =
-        createMemo(
-          name = "memos/2",
-          content = "#habits/daily 2026-01-30\n\n#habits/exercise",
-          date = LocalDate(2026, 1, 30),
-        )
+      val list = habitList("2026-01-01T00:00:00Z", "exercise" to "Exercise")
       val effect =
         HabitsEffect.RunPrewarmAllRanges(
-          memos = listOf(configMemo, dailyMemo),
+          journal = journal(lists = listOf(list), days = listOf(day("2026-01-30", "exercise"))),
           inputs = offlineInputs,
         )
 
@@ -152,13 +131,8 @@ class HabitsActivityEffectHandlerTest {
   fun `when RunPrewarmAllRanges then emits both HABITS and POSTS modes`() =
     runTest {
       val handler = createHandler()
-      val memo =
-        createMemo(
-          name = "memos/1",
-          content = "Some content",
-          date = LocalDate(2026, 1, 15),
-        )
-      val effect = HabitsEffect.RunPrewarmAllRanges(memos = listOf(memo), inputs = onlineInputs)
+      val journal = journal(thoughts = listOf(thought("Some content", "2026-01-15T00:00:00Z")))
+      val effect = HabitsEffect.RunPrewarmAllRanges(journal = journal, inputs = onlineInputs)
 
       val results = handler.prewarmResults(effect)
       val habitsResults = results.filter { it.mode == ActivityMode.HABITS }
@@ -172,13 +146,8 @@ class HabitsActivityEffectHandlerTest {
   fun `when RunPrewarmAllRanges with online mode then passes online mode to all results`() =
     runTest {
       val handler = createHandler()
-      val memo =
-        createMemo(
-          name = "memos/1",
-          content = "Content",
-          date = LocalDate(2026, 1, 20),
-        )
-      val effect = HabitsEffect.RunPrewarmAllRanges(memos = listOf(memo), inputs = onlineInputs)
+      val journal = journal(thoughts = listOf(thought("Content", "2026-01-20T00:00:00Z")))
+      val effect = HabitsEffect.RunPrewarmAllRanges(journal = journal, inputs = onlineInputs)
 
       val results = handler.prewarmResults(effect)
       assertTrue(results.all { it.appMode == AppMode.ONLINE })
@@ -188,13 +157,8 @@ class HabitsActivityEffectHandlerTest {
   fun `when RunPrewarmAllRanges with demo mode then passes demo mode to all results`() =
     runTest {
       val handler = createHandler()
-      val memo =
-        createMemo(
-          name = "memos/1",
-          content = "Demo content",
-          date = LocalDate(2026, 1, 10),
-        )
-      val effect = HabitsEffect.RunPrewarmAllRanges(memos = listOf(memo), inputs = onlineInputs.copy(appMode = AppMode.DEMO))
+      val journal = journal(thoughts = listOf(thought("Demo content", "2026-01-10T00:00:00Z")))
+      val effect = HabitsEffect.RunPrewarmAllRanges(journal = journal, inputs = onlineInputs.copy(appMode = AppMode.DEMO))
 
       val results = handler.prewarmResults(effect)
       assertTrue(results.all { it.appMode == AppMode.DEMO })
@@ -204,46 +168,29 @@ class HabitsActivityEffectHandlerTest {
   fun `when RunPrewarmAllRanges with habits config then includes config timeline in habits mode`() =
     runTest {
       val handler = createHandler()
-      val configMemo =
-        createMemo(
-          name = "memos/1",
-          content = "#habits/config\nExercise | #habits/exercise | #4CAF50",
-          date = LocalDate(2026, 1, 1),
-        )
+      val list = habitList("2026-01-01T00:00:00Z", "exercise" to "Exercise")
       val effect =
         HabitsEffect.RunPrewarmAllRanges(
-          memos = listOf(configMemo),
+          journal = journal(lists = listOf(list)),
           inputs = offlineInputs,
         )
 
       val habitsResults = handler.prewarmResults(effect).filter { it.mode == ActivityMode.HABITS }
       assertTrue(
-        habitsResults.any { it.configTimeline.isNotEmpty() },
+        habitsResults.any { it.lists.isNotEmpty() },
         "At least one habits result should have config timeline",
       )
     }
 
   @Test
-  fun `when RunPrewarmAllRanges with daily memos then calculates success rate for habits mode`() =
+  fun `when RunPrewarmAllRanges with days then calculates success rate for habits mode`() =
     runTest {
       val handler = createHandler()
-      val configMemo =
-        createMemo(
-          name = "memos/1",
-          content = "#habits/config\nExercise | #habits/exercise",
-          date = LocalDate(2026, 1, 1),
-        )
-      val dailyMemos =
-        (1..5).map { day ->
-          createMemo(
-            name = "memos/${day + 1}",
-            content = "#habits/daily 2026-01-0$day\n\n#habits/exercise",
-            date = LocalDate(2026, 1, day),
-          )
-        }
+      val list = habitList("2026-01-01T00:00:00Z", "exercise" to "Exercise")
+      val days = (1..5).map { day("2026-01-0$it", "exercise") }
       val effect =
         HabitsEffect.RunPrewarmAllRanges(
-          memos = listOf(configMemo) + dailyMemos,
+          journal = journal(lists = listOf(list), days = days),
           inputs = offlineInputs,
         )
 

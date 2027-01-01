@@ -8,7 +8,6 @@ import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
-import space.be1ski.vibits.feature.habits.presentation.state.DeleteConfirmation
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmOutcome
@@ -28,41 +27,41 @@ class HabitsStateExtensionsTest {
   private val inputsB = inputsA.copy(today = LocalDate(2026, 12, 1))
 
   @Test
-  fun `when there are no memos then no prewarm`() {
-    assertFalse(HabitsState().shouldStartPrewarm(inputsA, hasMemos = false))
+  fun `when there are no records then no prewarm`() {
+    assertFalse(HabitsState().shouldStartPrewarm(inputsA, hasRecords = false))
   }
 
   @Test
   fun `when a prewarm runs then no prewarm`() {
     val state = HabitsState(isInitialLoading = true, lastStartedPrewarm = inputsA)
 
-    assertFalse(state.shouldStartPrewarm(inputsB, hasMemos = true))
+    assertFalse(state.shouldStartPrewarm(inputsB, hasRecords = true))
   }
 
   @Test
   fun `when inputs equal the last started then no prewarm`() {
     val state = HabitsState(lastStartedPrewarm = inputsA, lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = false))
 
-    assertFalse(state.shouldStartPrewarm(inputsA, hasMemos = true))
+    assertFalse(state.shouldStartPrewarm(inputsA, hasRecords = true))
   }
 
   @Test
   fun `when the date changed then a prewarm starts`() {
     val state = HabitsState(lastStartedPrewarm = inputsA, lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = false))
 
-    assertTrue(state.shouldStartPrewarm(inputsB, hasMemos = true))
+    assertTrue(state.shouldStartPrewarm(inputsB, hasRecords = true))
   }
 
   @Test
   fun `when the same inputs failed then no prewarm starts again`() {
     val state = HabitsState(lastStartedPrewarm = inputsA, lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = true))
 
-    assertFalse(state.shouldStartPrewarm(inputsA, hasMemos = true))
+    assertFalse(state.shouldStartPrewarm(inputsA, hasRecords = true))
   }
 
   @Test
   fun `when nothing was started yet then a prewarm starts`() {
-    assertTrue(HabitsState().shouldStartPrewarm(inputsA, hasMemos = true))
+    assertTrue(HabitsState().shouldStartPrewarm(inputsA, hasRecords = true))
   }
 
   @Test
@@ -150,18 +149,17 @@ class HabitsStateExtensionsTest {
       count = 1,
       totalHabits = 2,
       completionRatio = 0.5f,
-      habitStatuses = listOf(HabitStatus("#habits/gym", "Gym", done = true), HabitStatus("#habits/read", "Read", done = false)),
-      dailyMemos = emptyList(),
+      habitStatuses = listOf(HabitStatus("gym", "Gym", done = true), HabitStatus("read", "Read", done = false)),
+      day = null,
       inRange = true,
     )
 
   @Test
-  fun `when the editor is closed or asks or saves then it is not active`() {
+  fun `when the editor is closed or saves then it is not active`() {
     val open = HabitsState(editorDay = day)
 
     assertTrue(open.isEditorActive)
     assertFalse(HabitsState().isEditorActive)
-    DeleteConfirmation.entries.forEach { assertFalse(open.copy(deleteConfirmation = it).isEditorActive, "$it") }
     assertFalse(open.copy(runningSaveId = 1).isEditorActive)
   }
 
@@ -178,8 +176,8 @@ class HabitsStateExtensionsTest {
 
   @Test
   fun `when the habit of the matrix dialog is done on its day then it is done and another habit does not count`() {
-    assertTrue(HabitsState(singleToggleDay = day, singleToggleHabitTag = "#habits/gym").isSingleToggleDone)
-    assertFalse(HabitsState(singleToggleDay = day, singleToggleHabitTag = "#habits/read").isSingleToggleDone)
+    assertTrue(HabitsState(singleToggleDay = day, singleToggleHabitTag = "gym").isSingleToggleDone)
+    assertFalse(HabitsState(singleToggleDay = day, singleToggleHabitTag = "read").isSingleToggleDone)
     assertFalse(HabitsState().isSingleToggleDone)
   }
 }

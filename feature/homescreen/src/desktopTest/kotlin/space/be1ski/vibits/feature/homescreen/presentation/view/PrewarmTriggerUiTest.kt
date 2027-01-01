@@ -27,6 +27,7 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.test.runCompactUiTest
 import space.be1ski.vibits.feature.habits.di.HabitsDependencies
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -126,7 +127,7 @@ class PrewarmTriggerUiTest {
       (features.habits as RecordingFeature).setState(finished)
       waitForIdle()
 
-      assertEquals(HabitsAction.Cache.RequestPrewarmAllRanges(memosState.memos, inputsB), features.prewarmRequests().last())
+      assertEquals(HabitsAction.Cache.RequestPrewarmAllRanges(memosState.journal, inputsB), features.prewarmRequests().last())
     }
 
   @Test
@@ -169,10 +170,10 @@ class PrewarmTriggerUiTest {
             totalHabits = 1,
             completionRatio = 0f,
             habitStatuses = emptyList(),
-            dailyMemos = emptyList(),
+            day = null,
             inRange = true,
           ),
-        singleToggleHabitTag = "#habits/water",
+        singleToggleHabitTag = "water",
         lastSaveId = 1,
         runningSaveId = 1,
       ),
@@ -194,11 +195,13 @@ class PrewarmTriggerUiTest {
       onNodeWithTag(StatsTestTags.SINGLE_TOGGLE_DIALOG).assertDoesNotExist()
       assertEquals(emptyList(), features.prewarmRequests())
 
-      (features.memos as RecordingFeature).setState(memosState.copy(memos = listOf(saved), memosRevision = 4))
+      (features.memos as RecordingFeature).setState(
+        memosState.copy(memos = listOf(saved), journal = journalOf(listOf(saved)), memosRevision = 4),
+      )
       waitForIdle()
 
       assertEquals(
-        listOf(HabitsAction.Cache.RequestPrewarmAllRanges(listOf(saved), inputsA.copy(memosRevision = 4))),
+        listOf(HabitsAction.Cache.RequestPrewarmAllRanges(journalOf(listOf(saved)), inputsA.copy(memosRevision = 4))),
         features.prewarmRequests(),
       )
     }
@@ -245,7 +248,7 @@ class PrewarmTriggerUiTest {
               saveDailyHabitMemo = SaveDailyHabitMemoUseCase(repository) { _, _, _ -> null },
               saveHabitsConfigMemo = SaveHabitsConfigMemoUseCase(repository),
             ),
-            onRefresh = { memos.setState(before.copy(memos = listOf(config, saved), memosRevision = 2)) },
+            onRefresh = { memos.setState(MemosState(memos = listOf(config, saved), initialDataLoaded = true, memosRevision = 2)) },
           )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         habits.launchIn(scope)

@@ -1,5 +1,7 @@
 package space.be1ski.vibits.feature.memos.presentation.state
 
+import space.be1ski.vibits.feature.habits.domain.journalOf
+import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.sync.domain.model.SyncConflict
@@ -8,6 +10,8 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncStatus
 
 data class MemosState(
   val memos: List<Memo> = emptyList(),
+  // Made of the memos: whoever changes them in a copy sets both, see withChangedMemos
+  val journal: Journal = journalOf(memos),
   val memosRevision: Int = 0,
   val remoteLoadsInFlight: Int = 0,
   // Grows with a change of the mode, the address or the token: what was started before it no longer counts

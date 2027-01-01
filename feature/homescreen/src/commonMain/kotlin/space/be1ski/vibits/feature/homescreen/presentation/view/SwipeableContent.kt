@@ -18,11 +18,11 @@ import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.theme.LocalWideLayout
+import space.be1ski.vibits.feature.habits.domain.listedHabits
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
-import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
+import space.be1ski.vibits.feature.habits.domain.toHabitConfigs
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateActivityRangeDeltaUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.NavigateActivityRangeUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.parseDailyDateFromContent
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
@@ -37,6 +37,7 @@ import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.pagerMinDelta
 import space.be1ski.vibits.feature.homescreen.presentation.resolvePeriodContent
+import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.domain.model.PostFilter
 import space.be1ski.vibits.feature.memos.domain.usecase.ClassifyPostTypeUseCase
@@ -79,7 +80,7 @@ internal fun SwipeableTabContent(
           onMemoClick = { memo ->
             handleMemoClick(
               memo = memo,
-              memos = memosState.memos,
+              journal = memosState.journal,
               onMemosAction = dispatchMemos,
               onHabitsAction = onHabitsAction,
             )
@@ -209,7 +210,7 @@ private fun MemosTabContent(
   onTrackToday: () -> Unit,
 ) {
   val wideLayout = LocalWideLayout.current
-  val memos = memosState.memos
+  val todayConfigMemo = rememberTodayHabits(memosState, today).configMemo
 
   fun periodContent(mode: ActivityMode) =
     resolvePeriodContent(ActivityCacheKey(activityRange, mode, appState.appMode), memosState, habitsState, prewarmInputs)
@@ -219,13 +220,14 @@ private fun MemosTabContent(
       StatsScreen(
         state =
           StatsScreenState(
-            memos = memos,
+            journal = memosState.journal,
             range = activityRange,
             activityMode = ActivityMode.HABITS,
             demoMode = appState.isDemoMode,
             wideLayout = wideLayout,
             selectedHabitTag = appState.selectedHabitTag,
             today = today,
+            todayConfigMemo = todayConfigMemo,
           ),
         appMode = appState.appMode,
         periodContent = periodContent(ActivityMode.HABITS),
@@ -239,13 +241,14 @@ private fun MemosTabContent(
       StatsScreen(
         state =
           StatsScreenState(
-            memos = memos,
+            journal = memosState.journal,
             range = activityRange,
             activityMode = ActivityMode.POSTS,
             demoMode = appState.isDemoMode,
             postsListExpanded = appState.postsListExpanded,
             wideLayout = wideLayout,
             today = today,
+            todayConfigMemo = todayConfigMemo,
           ),
         appMode = appState.appMode,
         periodContent = periodContent(ActivityMode.POSTS),
@@ -261,20 +264,18 @@ private fun MemosTabContent(
 
 internal fun handleMemoClick(
   memo: Memo,
-  memos: List<Memo>,
+  journal: Journal,
   onMemosAction: (MemosAction) -> Unit,
   onHabitsAction: (HabitsAction) -> Unit,
 ) {
   when (ClassifyPostTypeUseCase(memo)) {
     PostFilter.CONFIG -> {
-      // Parse config from the clicked memo using domain logic
-      val clickedConfig = parseConfigFromContent(memo.content)
-      onHabitsAction(HabitsAction.Config.OpenConfigDialog(clickedConfig, todayConfigMemo = null, existingMemo = memo))
+      val habits = listedHabits(memo).toHabitConfigs()
+      onHabitsAction(HabitsAction.Config.OpenConfigDialog(habits, todayConfigMemo = null, existingMemo = memo))
     }
     PostFilter.HABIT_TRACKING -> {
       val date = parseDailyDateFromContent(memo.content) ?: return
-      val configTimeline = ExtractHabitsConfigUseCase(memos, TimeZoneContext.System.currentTimeZone())
-      openDayAction(configTimeline, date, memos, clickedMemo = memo)?.let(onHabitsAction)
+      openDayAction(journal, date, TimeZoneContext.System.currentTimeZone())?.let(onHabitsAction)
     }
     else -> {
       onMemosAction(MemosAction.EditDialog.ShowEditDialog(memo))

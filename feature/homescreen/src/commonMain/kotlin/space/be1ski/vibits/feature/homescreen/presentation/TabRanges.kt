@@ -37,15 +37,15 @@ internal fun currentRangeForTab(
 
 internal fun minRangeForTab(
   tab: TimeRangeTab,
-  earliestDate: LocalDate?,
+  firstDay: LocalDate?,
 ): ActivityRange? {
-  if (earliestDate == null) {
+  if (firstDay == null) {
     return null
   }
   return when (tab) {
-    TimeRangeTab.WEEKS -> ActivityRange.Week(startOfWeek(earliestDate))
-    TimeRangeTab.MONTHS -> ActivityRange.Month(earliestDate.year, earliestDate.month)
-    TimeRangeTab.QUARTERS -> ActivityRange.Quarter(earliestDate.year, quarterIndex(earliestDate))
-    TimeRangeTab.YEARS -> ActivityRange.Year(earliestDate.year)
+    TimeRangeTab.WEEKS -> ActivityRange.Week(startOfWeek(firstDay))
+    TimeRangeTab.MONTHS -> ActivityRange.Month(firstDay.year, firstDay.month)
+    TimeRangeTab.QUARTERS -> ActivityRange.Quarter(firstDay.year, quarterIndex(firstDay))
+    TimeRangeTab.YEARS -> ActivityRange.Year(firstDay.year)
   }
 }

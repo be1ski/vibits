@@ -25,7 +25,7 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.utils.logging.LogEntry
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
-import space.be1ski.vibits.feature.habits.domain.usecase.EarliestMemoDateUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.FirstDayUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.IsActivityRangeBeforeUseCase
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
@@ -166,8 +166,8 @@ private fun DesktopContent(
 
   val selectedTab = appState.currentTimeRangeTab
   val currentRange = currentRangeForTab(selectedTab, shell.today)
-  val earliestDate = remember(memosState.memos) { EarliestMemoDateUseCase(memosState.memos, shell.timeZone) }
-  val minRange = minRangeForTab(selectedTab, earliestDate)
+  val firstDay = remember(memosState.journal) { FirstDayUseCase(memosState.journal, shell.timeZone) }
+  val minRange = minRangeForTab(selectedTab, firstDay)
   val canGoBack = minRange?.let { IsActivityRangeBeforeUseCase(it, shell.activityRange) } ?: true
   val canGoForward = IsActivityRangeBeforeUseCase(shell.activityRange, currentRange)
 
@@ -178,11 +178,11 @@ private fun DesktopContent(
     StatusLines(memosState, resolveStatusLine(memosState, habitsState, shell.prewarmInputs), features.memos::send)
 
     if (appState.selectedScreen != Screen.FEED) {
-      val successRate = rememberSuccessRateIfNeeded(appState, shell.activityRange, memosState, habitsState, shell.prewarmInputs)
+      val successPercent = rememberSuccessPercentIfNeeded(appState, shell.activityRange, memosState, habitsState, shell.prewarmInputs)
       TimeRangeControls(
         selectedTab = selectedTab,
         rangeLabel = formatRangeLabel(shell.activityRange, shell.dateFormatter, shell.today),
-        successRate = successRate,
+        successPercent = successPercent,
         canGoBack = canGoBack,
         canGoForward = canGoForward,
         onTabChange = shell.callbacks.onTabChange,

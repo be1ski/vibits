@@ -21,7 +21,7 @@ import space.be1ski.vibits.core.ui.Indent
 import space.be1ski.vibits.core.ui.date.DateFormatter
 import space.be1ski.vibits.core.ui.icons.Icons
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
-import space.be1ski.vibits.feature.habits.domain.usecase.EarliestMemoDateUseCase
+import space.be1ski.vibits.feature.habits.domain.usecase.FirstDayUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.IsActivityRangeBeforeUseCase
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
@@ -109,8 +109,8 @@ private fun ScaffoldContent(
 ) {
   val selectedTab = appState.currentTimeRangeTab
   val currentRange = currentRangeForTab(selectedTab, today)
-  val earliestDate = remember(memosState.memos) { EarliestMemoDateUseCase(memosState.memos, timeZone) }
-  val minRange = minRangeForTab(selectedTab, earliestDate)
+  val firstDay = remember(memosState.journal) { FirstDayUseCase(memosState.journal, timeZone) }
+  val minRange = minRangeForTab(selectedTab, firstDay)
   val canGoBack = minRange?.let { IsActivityRangeBeforeUseCase(it, activityRange) } ?: true
   val canGoForward = IsActivityRangeBeforeUseCase(activityRange, currentRange)
 
@@ -122,11 +122,11 @@ private fun ScaffoldContent(
     StatusLines(memosState, resolveStatusLine(memosState, habitsState, prewarmInputs), features.memos::send)
 
     if (appState.selectedScreen != Screen.FEED) {
-      val successRate = rememberSuccessRateIfNeeded(appState, activityRange, memosState, habitsState, prewarmInputs)
+      val successPercent = rememberSuccessPercentIfNeeded(appState, activityRange, memosState, habitsState, prewarmInputs)
       TimeRangeControls(
         selectedTab = selectedTab,
         rangeLabel = formatRangeLabel(activityRange, dateFormatter, today),
-        successRate = successRate,
+        successPercent = successPercent,
         canGoBack = canGoBack,
         canGoForward = canGoForward,
         onTabChange = callbacks.onTabChange,

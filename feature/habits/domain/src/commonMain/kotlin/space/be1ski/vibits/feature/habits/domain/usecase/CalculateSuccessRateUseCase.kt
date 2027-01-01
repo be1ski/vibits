@@ -28,8 +28,6 @@ object CalculateSuccessRateUseCase {
 
     val completed = days.sumOf { it.count }
     val total = days.sumOf { it.totalHabits }
-    val rate = if (total > 0) completed.toFloat() / total else 0f
-
-    return SuccessRate(completed, total, rate)
+    return SuccessRate(completed, total)
   }
 }

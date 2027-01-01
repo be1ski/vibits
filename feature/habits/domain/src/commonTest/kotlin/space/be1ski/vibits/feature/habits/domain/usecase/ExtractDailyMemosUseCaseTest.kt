@@ -266,33 +266,6 @@ class ExtractDailyMemosUseCaseTest {
   }
 
   @Test
-  fun `when memo has createTime then parseMemoDate extracts date`() {
-    val memo =
-      createMemo(
-        content = "any content",
-        createTime = KtInstant.parse("2024-05-10T15:30:00Z"),
-      )
-
-    val result = parseMemoDate(memo, timeZone)
-
-    assertEquals(LocalDate(2024, 5, 10), result)
-  }
-
-  @Test
-  fun `when memo has createTime and updateTime then parseMemoDate takes createTime`() {
-    val memo =
-      createMemo(
-        content = "any content",
-        createTime = KtInstant.parse("2024-01-10T10:00:00Z"),
-        updateTime = KtInstant.parse("2024-01-15T15:00:00Z"),
-      )
-
-    val result = parseMemoDate(memo, timeZone)
-
-    assertEquals(LocalDate(2024, 1, 10), result)
-  }
-
-  @Test
   fun `when daily marker has no date then memo is not a daily memo of its timestamp day`() {
     val memo =
       createMemo(

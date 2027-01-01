@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
@@ -138,7 +139,7 @@ class NotesDayUiTest {
   ) {
     val range = activityRangeForAppState(appState, today)
     val activity =
-      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, today)(range, ActivityMode.POSTS)
+      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(journalOf(memos), today)(range, ActivityMode.POSTS)
     val habitsState = HabitsState(activityDataCache = mapOf(ActivityCacheKey(range, ActivityMode.POSTS, appState.appMode) to activity))
     val features = testFeatures(appState, MemosState(memos = memos, initialDataLoaded = true), habitsState)
     setVibitsAppForTest(features, today = { today }, clock = { today }, wideLayout = wideLayout)

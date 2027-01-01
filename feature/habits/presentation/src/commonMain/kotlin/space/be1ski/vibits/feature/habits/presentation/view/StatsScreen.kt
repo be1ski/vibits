@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.resources.stringResource
+import space.be1ski.vibits.contract.listOn
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.strings.generated.Res
 import space.be1ski.vibits.core.strings.generated.msg_loading_checkins
@@ -29,14 +30,13 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ActivitySummary
 import space.be1ski.vibits.feature.habits.domain.model.findDayByDate
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
+import space.be1ski.vibits.feature.habits.domain.toHabitConfigs
 import space.be1ski.vibits.feature.habits.domain.usecase.GetPeriodPostsUseCase
 import space.be1ski.vibits.feature.habits.presentation.action.HabitsAction
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PeriodContent
 import space.be1ski.vibits.feature.habits.presentation.state.getActivityData
 import space.be1ski.vibits.feature.habits.presentation.view.components.HabitPicker
-import space.be1ski.vibits.feature.habits.presentation.view.components.rememberHabitsConfigTimeline
 
 /**
  * Stats tab with activity charts.
@@ -76,12 +76,13 @@ private fun rememberStatsScreenDerived(
 
   val cachedData = if (periodContent == PeriodContent.DATA) habitsState.getActivityData(range, activityMode, appMode) else null
   val weekData = if (cachedData == null) EMPTY_SUMMARY else cachedData.weekData
-  val habitsConfigTimeline = rememberHabitsConfigTimeline(state.memos)
-  val currentHabitsConfig =
-    remember(habitsConfigTimeline, state.today) {
-      ExtractHabitsConfigUseCase.forDate(habitsConfigTimeline, state.today)?.habits.orEmpty()
-    }
   val timeZone = remember { TimeZoneContext.System.currentTimeZone() }
+  val currentHabitsConfig =
+    remember(state.journal, state.today, timeZone) {
+      state.journal.lists
+        .listOn(state.today, timeZone)
+        .toHabitConfigs()
+    }
 
   val showLast7DaysMatrix =
     activityMode == ActivityMode.HABITS &&
@@ -91,9 +92,7 @@ private fun rememberStatsScreenDerived(
   return StatsScreenDerivedState(
     state = state,
     habitsState = habitsState,
-    habitsConfigTimeline = habitsConfigTimeline,
     currentHabitsConfig = currentHabitsConfig,
-    todayConfigMemo = ExtractHabitsConfigUseCase.memoOf(habitsConfigTimeline, state.today),
     weekData = weekData,
     showWeekdayLegend = range is ActivityRange.Week || range is ActivityRange.Month || range is ActivityRange.Quarter,
     useCompactHeight = range !is ActivityRange.Week,
@@ -108,7 +107,7 @@ private fun rememberStatsScreenDerived(
     timeZone = timeZone,
     periodPosts =
       if (activityMode == ActivityMode.POSTS) {
-        remember(state.memos, range, timeZone) { GetPeriodPostsUseCase(state.memos, range, timeZone) }
+        remember(state.journal, range, timeZone) { GetPeriodPostsUseCase(state.journal, range, timeZone) }
       } else {
         emptyList()
       },

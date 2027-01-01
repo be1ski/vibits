@@ -460,7 +460,7 @@ private fun TooltipContent(
 
 @Composable
 private fun TooltipHabitStatuses(day: ContributionDay) {
-  if (day.totalHabits <= 0) return
+  if (day.habitStatuses.isEmpty()) return
   Column(modifier = Modifier.padding(top = 6.dp)) {
     day.habitStatuses.forEach { status ->
       val color = if (status.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -478,7 +478,7 @@ private fun TooltipActionButtons(
   onOpenDay: (() -> Unit)?,
 ) {
   if (isFuture || onOpenDay == null) return
-  if (day.dailyMemos.isNotEmpty()) {
+  if (day.day != null) {
     TextButton(onClick = onOpenDay) {
       Text(stringResource(Res.string.title_edit_day))
     }

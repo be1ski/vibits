@@ -28,6 +28,7 @@ import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.date.DateFormatter
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -245,7 +246,7 @@ class YearTimelineUiTest {
 
   private fun yearCache(): Pair<ActivityCacheKey, CachedActivity> =
     ActivityCacheKey(year, ActivityMode.HABITS, AppMode.DEMO) to
-      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(memos, today)(year, ActivityMode.HABITS)
+      CalculateActivityDataUseCase(BuildActivityDataUseCase(BuildDayDataUseCase()))(journalOf(memos), today)(year, ActivityMode.HABITS)
 
   private fun ComposeUiTest.summary(tag: String): SemanticsNodeInteraction = onNode(hasTestTag(tag) and inSummary)
 

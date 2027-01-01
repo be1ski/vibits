@@ -30,8 +30,7 @@ internal val singleToggleReducer: Reducer<HabitsAction.SingleToggle, HabitsState
         if (state.isSaving) return@reducer
         val saveId = state.lastSaveId + 1
         state { state.withRunningSave(saveId) }
-        // The dialog of the matrix has asked already.
-        command(HabitsEffect.SaveDailyMarks(day.date, mapOf(habitTag to !state.isSingleToggleDone), isDeleteConfirmed = true, saveId))
+        command(HabitsEffect.SaveDailyMarks(day.date, mapOf(habitTagOf(habitTag) to !state.isSingleToggleDone), saveId))
       }
 
       is HabitsAction.SingleToggle.CancelSingleHabitToggle -> {

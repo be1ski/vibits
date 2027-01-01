@@ -17,14 +17,14 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.feature.habits.domain.dateIn
+import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildActivityDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.BuildDayDataUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.CalculateSuccessRateUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
-import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
@@ -122,17 +122,27 @@ class TodayMarkerUiTest {
     week: ActivityRange.Week,
     today: LocalDate,
   ): Pair<ActivityCacheKey, CachedActivity> {
-    val configTimeline = ExtractHabitsConfigUseCase(memos, TimeZone.UTC)
+    val journal = journalOf(memos)
     val weekData =
       BuildActivityDataUseCase(BuildDayDataUseCase()).buildWeekData(
-        configTimeline = configTimeline,
-        dailyMemos = ExtractDailyMemosUseCase(memos),
+        lists = journal.lists,
+        timeZone = TimeZone.UTC,
+        days = journal.days.associateBy { it.date },
         counts = emptyMap(),
         range = week,
         mode = ActivityMode.HABITS,
         today = today,
       )
-    val successRate = CalculateSuccessRateUseCase(weekData, week, today, configTimeline.firstOrNull()?.date)
-    return ActivityCacheKey(week, ActivityMode.HABITS, AppMode.DEMO) to CachedActivity(weekData, configTimeline, successRate)
+    val successRate =
+      CalculateSuccessRateUseCase(
+        weekData,
+        week,
+        today,
+        journal.lists
+          .firstOrNull()
+          ?.since
+          ?.dateIn(TimeZone.UTC),
+      )
+    return ActivityCacheKey(week, ActivityMode.HABITS, AppMode.DEMO) to CachedActivity(weekData, journal.lists, successRate)
   }
 }

@@ -19,13 +19,15 @@ import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
 import space.be1ski.vibits.feature.memos.presentation.state.MemosState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Instant
 
 class PeriodStatusTest {
   private val today = LocalDate(2026, 11, 30)
   private val inputs = PrewarmInputs(5, AppMode.ONLINE, today)
   private val key = ActivityCacheKey(ActivityRange.Week(today), ActivityMode.HABITS, AppMode.ONLINE)
   private val cached = CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null)
-  private val memos = MemosState(memos = listOf(Memo(name = "memos/1")), initialDataLoaded = true)
+  private val memos =
+    MemosState(memos = listOf(Memo(name = "memos/1", createTime = Instant.parse("2026-11-30T12:00:00Z"))), initialDataLoaded = true)
   private val success = PrewarmOutcome(inputs, failed = false)
   private val failure = PrewarmOutcome(inputs, failed = true)
 

@@ -32,14 +32,15 @@ fun ActivitySummary.findDayByDate(date: LocalDate): ContributionDay? =
   }
 
 /**
- * Filters activity data for a single habit. A day whose set did not have the habit is not tracked: 0 of 0.
+ * Filters activity data for a single habit. A day whose set did not have the habit is not tracked: 0 of 0. Neither is
+ * a day without a set, which shows its own marks but counts none.
  */
 fun ActivitySummary.forHabit(habit: HabitConfig): ActivitySummary {
   val filteredWeeks =
     weeks.map { week ->
       val days =
         week.days.map { day ->
-          val status = day.habitStatuses.firstOrNull { it.tag == habit.tag }?.copy(label = habit.label)
+          val status = day.habitStatuses.firstOrNull { it.tag == habit.tag && day.totalHabits > 0 }?.copy(label = habit.label)
           val count = if (status?.done == true) 1 else 0
           day.copy(
             count = count,

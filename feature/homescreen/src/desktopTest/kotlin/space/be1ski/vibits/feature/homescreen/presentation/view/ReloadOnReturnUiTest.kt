@@ -106,7 +106,7 @@ class ReloadOnReturnUiTest {
       runOnUiThread {
         screen.features.habits.send(
           HabitsAction.Config.OpenConfigDialog(
-            listOf(HabitConfig("#habits/exercise", "Exercise")),
+            listOf(HabitConfig("exercise", "Exercise")),
             todayConfigMemo = habits,
           ),
         )

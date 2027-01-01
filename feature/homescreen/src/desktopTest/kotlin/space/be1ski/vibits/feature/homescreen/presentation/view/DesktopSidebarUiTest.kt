@@ -22,14 +22,16 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.core.elm.test.test
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.core.ui.test.setThemedContent
 import space.be1ski.vibits.feature.changelog.domain.model.UpdateAvailability
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.usecase.BuildHabitDayUseCase
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
-import space.be1ski.vibits.feature.homescreen.presentation.TodayHabits
+import space.be1ski.vibits.feature.homescreen.presentation.buildTodayHabits
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.memos.domain.model.Memo
 import space.be1ski.vibits.feature.memos.presentation.action.MemosAction
 import space.be1ski.vibits.feature.memos.presentation.reducer.memosReducer
@@ -155,16 +157,8 @@ class DesktopSidebarUiTest {
     }
   }
 
-  private val habits = listOf(HabitConfig(tag = "#habits/gym", label = "Gym"))
-  private val todayHabits =
-    TodayHabits(
-      config = habits,
-      configMemo = null,
-      day =
-        BuildHabitDayUseCase(
-          date = LocalDate(2026, 12, 30),
-          habitsConfig = habits,
-          dailyMemos = listOf(Memo(name = "memos/1", content = "#habits/gym")),
-        ),
-    )
+  private val monday = LocalDate(2026, 12, 28)
+  private val journal =
+    journal(lists = listOf(habitList("2026-12-28T12:00:00Z", "gym" to "Gym")), days = listOf(day("2026-12-28", "gym")))
+  private val todayHabits = buildTodayHabits(journal, memos = emptyList(), monday, TimeZone.UTC)
 }

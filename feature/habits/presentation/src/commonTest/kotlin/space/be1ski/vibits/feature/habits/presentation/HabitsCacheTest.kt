@@ -14,7 +14,7 @@ import space.be1ski.vibits.feature.habits.presentation.state.ActivityCacheKey
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.state.PrewarmInputs
 import space.be1ski.vibits.feature.habits.presentation.state.shouldStartPrewarm
-import space.be1ski.vibits.feature.memos.domain.model.Memo
+import space.be1ski.vibits.feature.journal.domain.test.day
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -38,7 +38,7 @@ class HabitsCacheTest {
             maxDaily = 0,
             maxWeekly = 0,
           ),
-        configTimeline = emptyList(),
+        lists = emptyList(),
         successRate = null,
       )
     val inputs = PrewarmInputs(memosRevision = 1, appMode = AppMode.DEMO, today = LocalDate(2026, 1, 20))
@@ -54,7 +54,7 @@ class HabitsCacheTest {
 
     // Then: cache should be cleared and the same inputs start a run again
     assertTrue(newState.activityDataCache.isEmpty(), "Cache should be cleared on mode switch")
-    assertTrue(newState.shouldStartPrewarm(inputs, hasMemos = true), "The same inputs should start a run again")
+    assertTrue(newState.shouldStartPrewarm(inputs, hasRecords = true), "The same inputs should start a run again")
   }
 
   @Test
@@ -81,7 +81,7 @@ class HabitsCacheTest {
     val cachedData =
       CachedActivity(
         weekData = ActivitySummary(weeks = emptyList(), maxDaily = 0, maxWeekly = 0),
-        configTimeline = emptyList(),
+        lists = emptyList(),
         successRate = null,
       )
     val initialState =
@@ -110,10 +110,9 @@ class HabitsCacheTest {
           totalHabits = 0,
           completionRatio = 0f,
           habitStatuses = emptyList(),
-          dailyMemos = emptyList(),
+          day = day("2026-01-20"),
           inRange = true,
         ),
-      memoToDelete = Memo("memos/1", "content"),
       lastSaveId = 1,
       runningSaveId = 1,
     )
