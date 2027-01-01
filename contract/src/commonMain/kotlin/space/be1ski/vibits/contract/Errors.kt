@@ -100,6 +100,7 @@ sealed interface ApiError {
     override val message: String,
   ) : ApiError
 
+  /** [reason] is for people: `unreachable`, `refused`, `unexpected`, `limited`, `busy` or `disk`. */
   @Serializable
   @SerialName("unavailable")
   data class Unavailable(
@@ -116,7 +117,6 @@ private const val UNPROCESSABLE = 422
 private const val SERVER_ERROR = 500
 private const val SERVICE_UNAVAILABLE = 503
 
-/** The HTTP status an error is sent with. */
 val ApiError.status: Int
   get() =
     when (this) {

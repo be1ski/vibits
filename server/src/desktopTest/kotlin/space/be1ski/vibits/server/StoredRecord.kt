@@ -2,6 +2,7 @@ package space.be1ski.vibits.server
 
 import kotlinx.serialization.Serializable
 import space.be1ski.vibits.contract.Moment
+import kotlin.time.Instant
 
 /** A file of `records/`: the clock and what Memos holds before and after; no `after` means that nothing changes. */
 @Serializable
@@ -33,3 +34,11 @@ internal fun StoredRecord.toRecord() =
 
 internal fun Record.toStored() =
   StoredRecord(id, content, Moment(createTime), isOwn, isComment, isArchived, isPinned, isPrivate, hiddenContent)
+
+/** An ordinary memo of the owner, as [StoredRecord] has it by default. */
+internal fun record(
+  id: String,
+  content: String,
+  createTime: Instant,
+  hiddenContent: Boolean = false,
+): Record = StoredRecord(id, content, Moment(createTime), hiddenContent = hiddenContent).toRecord()

@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.format
 import kotlinx.datetime.format.DateTimeComponents
+import kotlinx.datetime.serializers.LocalDateIso8601Serializer
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -69,14 +70,7 @@ internal object MomentSerializer : KSerializer<Moment> {
     Moment.parseOrNull(decoder.decodeString()) ?: throw SerializationException("A moment has the form 2027-01-05T08:00:00Z")
 }
 
-internal object DateSerializer : KSerializer<LocalDate> {
-  override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("space.be1ski.vibits.contract.Date", PrimitiveKind.STRING)
-
-  override fun serialize(
-    encoder: Encoder,
-    value: LocalDate,
-  ) = encoder.encodeString(value.toString())
-
+internal object DateSerializer : KSerializer<LocalDate> by LocalDateIso8601Serializer {
   override fun deserialize(decoder: Decoder): LocalDate =
     parseDateOrNull(decoder.decodeString()) ?: throw SerializationException("A date has the form 2027-01-05")
 }

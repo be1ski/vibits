@@ -54,5 +54,6 @@ tasks.named<Test>("desktopTest") {
 }
 
 dependencies {
+  // One report for both modules, for a change that touches nothing else.
   kover(project(":contract"))
 }

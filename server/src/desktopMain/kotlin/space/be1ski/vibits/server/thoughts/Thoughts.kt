@@ -35,7 +35,7 @@ internal fun thoughtSteps(
     is DeleteThought ->
       CommandSteps(
         query = Query.One(command.thought),
-        plan = { records -> deleteThought(command, records.firstOrNull { recordKind(it.content, prefix) == RecordKind.Thought }) },
+        plan = { records -> deleteThought(command, records.firstOrNull { it.isThought(prefix) }) },
         answer = { _, changed -> DeletedAnswer(changed) },
       )
   }
@@ -49,7 +49,7 @@ private fun putThought(
     command.text.isBlank() -> Plan.Refuse(ApiError.Invalid("The text is blank"))
     recordKind(command.text, prefix) != RecordKind.Thought || hasElapsedTag(command.text, prefix) ->
       Plan.Refuse(ApiError.ReservedText("The text would be read as another record"))
-    now != null && recordKind(now.content, prefix) != RecordKind.Thought ->
+    now != null && !now.isThought(prefix) ->
       Plan.Refuse(ApiError.Invalid("The id belongs to another record"))
     now?.content == command.text -> Plan.Carry(emptyList())
     now?.content != command.base -> conflict(now)
@@ -75,10 +75,12 @@ internal fun readThoughts(prefix: String): ReadSteps =
   ReadSteps(Query.Own(null)) { records ->
     Thoughts(
       records
-        .filter { recordKind(it.content, prefix) == RecordKind.Thought }
+        .filter { it.isThought(prefix) }
         .sortedWith(compareBy(Record::createTime, Record::id))
         .map { it.toThought() },
     )
   }
+
+private fun Record.isThought(prefix: String) = recordKind(content, prefix) == RecordKind.Thought
 
 private fun Record.toThought() = Thought(id, content, Moment(createTime), hiddenContent)

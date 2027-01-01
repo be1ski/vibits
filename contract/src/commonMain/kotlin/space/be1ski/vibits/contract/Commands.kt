@@ -3,7 +3,12 @@ package space.be1ski.vibits.contract
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** What a sender asks for. A repeat carries the same [id] and the same content. */
+/**
+ * What a sender asks for. A repeat carries the same [id] and the same content.
+ *
+ * `base` is what the sender started from, null when it saw nothing there. If what is wanted already stands there, the command
+ * is done and nothing is written. If `base` stands there, it is written. Anything else is an [ApiError.Conflict].
+ */
 @Serializable
 sealed interface Command {
   val id: String

@@ -1,5 +1,6 @@
 package space.be1ski.vibits.server
 
+import io.ktor.http.parseQueryString
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.Serializable
@@ -8,9 +9,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import space.be1ski.vibits.contract.ApiError
 import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.ErrorAnswer
-import space.be1ski.vibits.contract.Moment
 import space.be1ski.vibits.contract.ThoughtCommand
 import space.be1ski.vibits.contract.encodeAnswer
 import space.be1ski.vibits.contract.parseDateOrNull
@@ -26,6 +28,11 @@ private const val OK = 200
 /** The settings that all files of `contract/examples` and `records` are written for. */
 internal val elapsedSettings = ElapsedSettings("elapsed", TimeZone.UTC)
 
+internal inline fun <reified T : ApiError> assertRefused(
+  plan: Plan,
+  message: String? = null,
+): T = assertIs<T>(assertIs<Plan.Refuse>(plan, message).error, message)
+
 /** A file of `contract/examples`. */
 @Serializable
 private class Example(
@@ -39,7 +46,7 @@ private class Example(
 
 private class Outcome(
   val status: Int,
-  val answer: String,
+  val answer: JsonElement,
   val left: List<Record>,
   val timedByMemos: Set<String> = emptySet(),
 )
@@ -55,9 +62,13 @@ internal fun play(name: String) {
   val command = example.command?.let { Json.decodeFromJsonElement<Command>(it) }
 
   val outcome =
-    command?.let { file.carryOut(it, records) } ?: Outcome(OK, file.answer(readOf(assertNotNull(example.read)), records), records)
+    if (command != null) {
+      file.carryOut(command, records)
+    } else {
+      Outcome(OK, file.answer(readOf(assertNotNull(example.read)), records), records)
+    }
 
-  assertEquals(example.status, outcome.status, outcome.answer)
+  assertEquals(example.status, outcome.status, outcome.answer.toString())
   assertHolds(example.answer, outcome.answer, name)
   assertLeft(file, outcome)
   val around = if (command is ThoughtCommand) Read.Thoughts else Read.Daily
@@ -71,12 +82,12 @@ private fun RecordsFile.carryOut(
 ): Outcome {
   val steps = stepsOf(command, elapsedSettings, now.instant)
   return when (val plan = steps.plan(found(steps.query, records))) {
-    is Plan.Refuse -> Outcome(plan.error.status, Json.encodeToString(ErrorAnswer(plan.error)), records)
+    is Plan.Refuse -> Outcome(plan.error.status, Json.encodeToJsonElement(ErrorAnswer(plan.error)), records)
     is Plan.Carry -> {
       val left = plan.writes.fold(records) { all, write -> all.after(write, write.stored(now.instant)) }
       val answer = steps.answer(found(steps.query, left), plan.writes.isNotEmpty())
       val timedByMemos = plan.writes.filterIsInstance<Write.Create>().filter { it.createTime == null }
-      Outcome(OK, Json.encodeAnswer(answer), left, timedByMemos.map { it.id }.toSet())
+      Outcome(OK, Json.parseToJsonElement(Json.encodeAnswer(answer)), left, timedByMemos.map { it.id }.toSet())
     }
   }
 }
@@ -84,25 +95,20 @@ private fun RecordsFile.carryOut(
 private fun RecordsFile.answer(
   read: Read.OfRecords,
   records: List<Record>,
-): String {
+): JsonElement {
   val steps = stepsOf(read, elapsedSettings, now.instant)
-  return Json.encodeAnswer(steps.answer(found(steps.query, records)))
+  return Json.parseToJsonElement(Json.encodeAnswer(steps.answer(found(steps.query, records))))
 }
 
 private fun readOf(pathAndParameters: String): Read.OfRecords {
   val path = pathAndParameters.substringBefore('?')
-  val parameters =
-    pathAndParameters
-      .substringAfter('?', "")
-      .split('&')
-      .filter { it.isNotEmpty() }
-      .associate { it.substringBefore('=') to it.substringAfter('=') }
+  val parameters = parseQueryString(pathAndParameters.substringAfter('?', ""))
   val from = parameters["from"]?.let(::parseDateOrNull)
   val to = parameters["to"]?.let(::parseDateOrNull)
   return when (path) {
     "/api/v1/habits/daily" -> Read.Daily
     "/api/v1/habits/daily/summary" ->
-      Read.Summary(assertNotNull(from), assertNotNull(to), TimeZoneContext.System.get(parameters.getValue("zone")))
+      Read.Summary(assertNotNull(from), assertNotNull(to), TimeZoneContext.System.get(assertNotNull(parameters["zone"])))
     "/api/v1/habits/elapsed" -> Read.Elapsed(from, to)
     "/api/v1/thoughts" -> Read.Thoughts
     else -> error("No records are read for $path")
@@ -125,7 +131,7 @@ private fun RecordsFile.found(
 
 private fun Write.stored(now: Instant): Record? =
   when (this) {
-    is Write.Create -> StoredRecord(id, content, Moment(createTime ?: now)).toRecord()
+    is Write.Create -> record(id, content, createTime ?: now)
     is Write.Edit -> record.copy(content = content)
     is Write.Delete -> null
   }
@@ -137,12 +143,6 @@ private fun assertLeft(
   val left = outcome.left.map { it.toStored() }.map { if (it.id in outcome.timedByMemos) it.copy(createTime = null) else it }
   assertEquals((file.after ?: file.before).sortedBy { it.id }, left.sortedBy { it.id })
 }
-
-private fun assertHolds(
-  expected: JsonObject,
-  actual: String,
-  where: String,
-) = assertHolds(expected as JsonElement, Json.parseToJsonElement(actual), where)
 
 /** [actual] may have more fields than the file, as fields are added to the contract. The text of a message is free. */
 private fun assertHolds(

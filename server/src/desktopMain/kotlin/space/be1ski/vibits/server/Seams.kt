@@ -36,7 +36,6 @@ internal sealed interface Query {
   ) : Query
 }
 
-/** One change in Memos. */
 internal sealed interface Write {
   /** [createTime] null lets Memos set the time. */
   data class Create(

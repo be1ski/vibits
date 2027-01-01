@@ -25,7 +25,6 @@ internal class ElapsedSettings(
 internal sealed interface Read {
   data object Meta : Read
 
-  /** A read that is worked out on records. */
   sealed interface OfRecords : Read
 
   data object Daily : OfRecords

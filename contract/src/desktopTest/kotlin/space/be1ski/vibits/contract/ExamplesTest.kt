@@ -116,23 +116,8 @@ class ExamplesTest {
 
   @Test
   fun `when the contract has a command or a read or an error then there is an example of it`() {
-    val types =
-      commands.keys.map {
-        examples
-          .getValue(it)
-          .command
-          ?.get("type")
-          ?.jsonPrimitive
-          ?.content
-      }
-    val codes =
-      examples.values.filter { it.error != null }.map {
-        it.answer
-          .getValue("error")
-          .jsonObject["code"]
-          ?.jsonPrimitive
-          ?.content
-      }
+    val types = commands.keys.map { examples.getValue(it).command.text("type") }
+    val codes = examples.values.mapNotNull { (it.answer["error"] as? JsonObject).text("code") }
 
     assertEquals(namesOf(Command.serializer()), types.toSet())
     assertEquals(reads.keys, examples.values.mapNotNull { it.path }.toSet())
@@ -154,6 +139,8 @@ class ExamplesTest {
     }
     assertFailsWith<SerializationException> { Json.decodeFromString<Command>(JsonObject(command + ("mood" to command)).toString()) }
   }
+
+  private fun JsonObject?.text(key: String): String? = this?.get(key)?.jsonPrimitive?.content
 
   /** The names by which a sealed type tells its classes apart. */
   @OptIn(ExperimentalSerializationApi::class)

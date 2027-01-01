@@ -11,7 +11,9 @@ import space.be1ski.vibits.contract.Thoughts
 import space.be1ski.vibits.server.Plan
 import space.be1ski.vibits.server.Record
 import space.be1ski.vibits.server.Write
+import space.be1ski.vibits.server.assertRefused
 import space.be1ski.vibits.server.play
+import space.be1ski.vibits.server.record
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -24,22 +26,12 @@ private val WRITTEN_AT = Instant.parse("2027-01-05T17:20:00Z")
 private val NOTHING = Plan.Carry(emptyList())
 
 class ThoughtsTest {
-  private fun record(
-    content: String,
+  private fun thought(
+    text: String,
     id: String = THOUGHT,
     createTime: Instant = WRITTEN_AT,
     hiddenContent: Boolean = false,
-  ) = Record(
-    id,
-    content,
-    createTime,
-    isOwn = true,
-    isComment = false,
-    isArchived = false,
-    isPinned = false,
-    isPrivate = true,
-    hiddenContent,
-  )
+  ) = record(id, text, createTime, hiddenContent)
 
   private fun put(
     text: String,
@@ -53,11 +45,6 @@ class ThoughtsTest {
     command: ThoughtCommand,
     now: Record?,
   ): Plan = thoughtSteps(command, PREFIX).plan(listOfNotNull(now))
-
-  private inline fun <reified T : ApiError> assertRefused(
-    plan: Plan,
-    message: String? = null,
-  ): T = assertIs<T>(assertIs<Plan.Refuse>(plan, message).error, message)
 
   @Test
   fun `when the examples of thoughts are played then the answers and the records are those of the files`() {
@@ -81,14 +68,14 @@ class ThoughtsTest {
       "A walk, then #Elap\u200Dsed/haircut",
     ).forEach { text ->
       assertRefused<ApiError.ReservedText>(plan(put(text, null), null), text)
-      assertRefused<ApiError.ReservedText>(plan(put(text, text), record(text)), text)
+      assertRefused<ApiError.ReservedText>(plan(put(text, text), thought(text)), text)
     }
   }
 
   @Test
   fun `when the wanted text already stands there then nothing is written whatever the base is`() {
     listOf(null, "The river was low.", "The river was high.").forEach { base ->
-      assertEquals(NOTHING, plan(put("The river was high.", base), record("The river was high.")), base)
+      assertEquals(NOTHING, plan(put("The river was high.", base), thought("The river was high.")), base)
     }
   }
 
@@ -102,7 +89,7 @@ class ThoughtsTest {
 
   @Test
   fun `when a new thought has an id that is no UUID then it is invalid but an old one can be edited`() {
-    val old = record("The river was low.", id = "k7Yt2WmQ")
+    val old = thought("The river was low.", id = "k7Yt2WmQ")
 
     assertRefused<ApiError.Invalid>(plan(put("The river was high.", null, thought = "k7Yt2WmQ"), null))
     assertEquals(
@@ -113,7 +100,7 @@ class ThoughtsTest {
 
   @Test
   fun `when the thought has changed then the conflict carries what stands there`() {
-    val now = record("The river was very high.")
+    val now = thought("The river was very high.")
 
     listOf(put("The river was high.", "The river was low."), put("The river was high.", null), delete("The river was low.")).forEach {
       assertEquals(JsonPrimitive("The river was very high."), assertRefused<ApiError.Conflict>(plan(it, now)).now)
@@ -132,14 +119,14 @@ class ThoughtsTest {
       "#habits/daily 2027-01-05\n",
       "#elapsed/config\n",
     ).forEach { content ->
-      assertRefused<ApiError.Invalid>(plan(put("The river was high.", content), record(content)), content)
-      assertEquals(NOTHING, plan(delete(content), record(content)), content)
+      assertRefused<ApiError.Invalid>(plan(put("The river was high.", content), thought(content)), content)
+      assertEquals(NOTHING, plan(delete(content), thought(content)), content)
     }
   }
 
   @Test
   fun `when a deleted thought is gone or has hidden content then the base decides first`() {
-    val now = record("The river was high.", hiddenContent = true)
+    val now = thought("The river was high.", hiddenContent = true)
 
     assertEquals(NOTHING, plan(delete("The river was high."), null))
     assertRefused<ApiError.Conflict>(plan(delete("The river was low."), now))
@@ -148,7 +135,7 @@ class ThoughtsTest {
 
   @Test
   fun `when a thought has the tag of elapsed habits then the tag can be taken out and the thought deleted`() {
-    val now = record("A walk, then #elapsed/haircut")
+    val now = thought("A walk, then #elapsed/haircut")
 
     assertEquals(Plan.Carry(listOf(Write.Edit(now, "A walk"))), plan(put("A walk", now.content), now))
     assertEquals(Plan.Carry(listOf(Write.Delete(now))), plan(delete(now.content), now))
@@ -158,10 +145,10 @@ class ThoughtsTest {
   fun `when thoughts are read then the oldest comes first and those of one second go by id`() {
     val records =
       listOf(
-        record("third", id = "b"),
-        record("second", id = "a"),
-        record("#habits/daily 2027-01-05\n", id = "day"),
-        record("first", id = "c", createTime = Instant.parse("2026-12-31T08:00:00Z")),
+        thought("third", id = "b"),
+        thought("second", id = "a"),
+        thought("#habits/daily 2027-01-05\n", id = "day"),
+        thought("first", id = "c", createTime = Instant.parse("2026-12-31T08:00:00Z")),
       )
 
     val answer = assertIs<Thoughts>(readThoughts(PREFIX).answer(records))
