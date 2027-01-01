@@ -8,7 +8,7 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
-import space.be1ski.vibits.feature.memos.presentation.state.MemosState
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -31,7 +31,7 @@ class WideLayoutIdleUiTest {
     val features =
       testFeatures(
         appState = AppState(appMode = AppMode.OFFLINE, periodStartDate = today, selectedScreen = Screen.FEED),
-        memosState = MemosState(initialDataLoaded = true, isOfflineMode = true, remoteLoadsInFlight = remoteLoadsInFlight),
+        memosState = loadedFeed(journal(), AppMode.OFFLINE).copy(remoteLoadsInFlight = remoteLoadsInFlight),
         habitsState = HabitsState(),
       )
     val scene = ImageComposeScene(1000, 700, Density(1f)) { VibitsAppForTest(features, today, { today }, wideLayout = true) }

@@ -1,5 +1,7 @@
 package space.be1ski.vibits.feature.homescreen.di
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import space.be1ski.vibits.contract.Command
@@ -23,6 +25,9 @@ import space.be1ski.vibits.feature.memos.domain.repository.MemosRepository
 import space.be1ski.vibits.feature.mode.domain.repository.AppModeRepository
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
 import space.be1ski.vibits.feature.mode.domain.usecase.LoadAppModeUseCase
+import space.be1ski.vibits.feature.sync.domain.SyncEngine
+import space.be1ski.vibits.feature.sync.domain.test.FakeSyncEngine
+import kotlin.time.Clock
 
 /** The bridge, and what came to it beside what it made of that. */
 internal class RecordingBridge(
@@ -47,7 +52,17 @@ internal fun bridgeTo(
   queue: DailyMarksQueue = DailyMarksQueue { _, _, _ -> null },
   modes: AppModeRepository = FakeAppModeRepository(AppMode.OFFLINE),
   accounts: OnlineAccountStore = FakeOnlineAccountStore(),
-) = MemosJournal(repository, SaveDailyHabitMemoUseCase(repository, queue), LoadAppModeUseCase(modes), accounts)
+  engine: SyncEngine = FakeSyncEngine(),
+  clock: Clock = FakeClock(),
+  scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
+) = MemosJournal(
+  StoredMemos(repository, SaveDailyHabitMemoUseCase(repository, queue)),
+  engine,
+  LoadAppModeUseCase(modes),
+  accounts,
+  clock,
+  scope,
+)
 
 internal fun habitsOver(journal: JournalRepository): HabitsDependencies {
   var ids = 0

@@ -19,12 +19,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.width
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZoneContext
 import space.be1ski.vibits.core.ui.test.runWideUiTest
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
 import space.be1ski.vibits.feature.habits.presentation.view.components.ContributionGridTestTags
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
-import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,24 +33,21 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class YearGridFitUiTest {
   private val today = LocalDate(2026, 11, 29)
-  private val timeZone = TimeZoneContext.System.currentTimeZone()
-  private val memos =
-    listOf(
-      noonMemo(
-        "memos/c1",
-        """
-        #habits/config
-
-        h1 | #habits/h1
-        Read twenty pages of a novel before bed without any screens. | #habits/h2
-        h3 | #habits/h3
-        h4 | #habits/h4
-        h5 | #habits/h5
-        h6 | #habits/h6
-        """.trimIndent(),
-        LocalDate(2011, 12, 1),
-        timeZone,
-      ),
+  private val records =
+    journal(
+      lists =
+        listOf(
+          habitList(
+            noon("2011-12-01"),
+            "h1" to "h1",
+            "h2" to "Read twenty pages of a novel before bed without any screens.",
+            "h3" to "h3",
+            "h4" to "h4",
+            "h5" to "h5",
+            "h6" to "h6",
+            id = "c1",
+          ),
+        ),
     )
   private val habitMapTags = (1..6).map { StatsTestTags.habitMap("h$it") }
   private val firstAndLastWeek =
@@ -267,7 +264,7 @@ class YearGridFitUiTest {
     screen: Screen,
     wideLayout: Boolean,
     density: Density,
-  ) = startStatistics(memos, today, tab, periodStartDate, screen, wideLayout, density)
+  ) = startStatistics(records, today, tab, periodStartDate, screen, wideLayout, density)
 
   private fun ComposeUiTest.week(
     gridTag: String,
