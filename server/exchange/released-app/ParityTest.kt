@@ -32,12 +32,13 @@ import java.security.MessageDigest
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
-/** Memos takes 600 requests a minute from all clients of an account together; this leaves them half of it. */
-private val TIME_OF_A_CALL = 200.milliseconds
+/** Memos takes 600 requests a minute from all clients of an account together. This leaves them half, the calls at the start counted. */
+private val TIME_OF_A_CALL = 250.milliseconds
 private const val YEARS = 10
 private const val PERCENT = 100
 private const val ACCOUNT_LENGTH = 16
@@ -108,7 +109,11 @@ class ParityTest {
         .getValue("user")
         .jsonObject
     val digest = MessageDigest.getInstance("SHA-256").digest(user.text("createTime").encodeToByteArray()).toHexString()
-    assertEquals(server.get("/api/v1/meta").text("account"), digest.take(ACCOUNT_LENGTH), "the account of the server and of the token")
+    // Without the values: who knows what has answered.
+    assertTrue(
+      server.get("/api/v1/meta").text("account") == digest.take(ACCOUNT_LENGTH),
+      "The token is of another account than that of the server",
+    )
   }
 
   private fun Reading.dates(app: ReleasedApp) = lists.map { it.since.toLocalDateTime(app.zone).date } + days.map { it.date }
@@ -150,12 +155,7 @@ class ParityTest {
     val activity = app.activity(period)
 
     val total = summary.getValue("total").jsonObject
-    val percent =
-      total
-        .getValue("percent")
-        .takeIf { it != JsonNull }
-        ?.jsonPrimitive
-        ?.int
+    val percent = if (total.getValue("percent") == JsonNull) null else total.number("percent")
     return between(
       "total until $last from",
       listOf(app.total(activity)),
@@ -180,7 +180,11 @@ class ParityTest {
       of = number("of"),
     )
 
-  private fun JsonObject.number(field: String) = getValue(field).jsonPrimitive.int
+  private fun JsonObject.number(field: String): Int {
+    val number = getValue(field).jsonPrimitive
+    check(!number.isString)
+    return number.int
+  }
 }
 
 private data class ShownHabit(

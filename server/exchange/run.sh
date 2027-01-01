@@ -22,7 +22,6 @@ TESTS_IN_RELEASED_APP=(
 )
 
 dir=$(mktemp -d)
-container="vibits-exchange-${dir##*.}"
 server=
 
 finish() {
@@ -34,7 +33,10 @@ finish() {
       tail -n 20 "$dir/server.log"
     fi
   fi
-  docker rm --force --volumes "$container" > /dev/null || status=1
+  # Docker writes the id as soon as there is a container, also when it does not start.
+  if [[ -s $dir/container ]] && ! docker rm --force --volumes "$(< "$dir/container")" > /dev/null && [[ $status -eq 0 ]]; then
+    status=1
+  fi
   git worktree remove --force "$dir/released-app" 2> /dev/null || true
   rm -rf "$dir"
   exit "$status"
@@ -47,8 +49,9 @@ answer_of() {
 
 echo "== Memos $version, seed $EXCHANGE_SEED"
 # Without the limit: 600 requests a minute are not enough here.
-docker run --detach --name "$container" --publish 127.0.0.1::5230 "neosmemo/memos:$version" --rate-limit=false > /dev/null
-EXCHANGE_MEMOS="http://$(docker port "$container" 5230/tcp)"
+docker run --detach --name "vibits-exchange-$$" --cidfile "$dir/container" --publish 127.0.0.1::5230 "neosmemo/memos:$version" \
+  --rate-limit=false > /dev/null
+EXCHANGE_MEMOS="http://$(docker port "$(< "$dir/container")" 5230/tcp)"
 answer_of --retry 30 --retry-delay 1 --retry-all-errors "$EXCHANGE_MEMOS/api/instance/profile" | jq --raw-output .version
 
 # The tests empty only the Memos of an account with this name.

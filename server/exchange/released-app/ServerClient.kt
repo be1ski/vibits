@@ -9,7 +9,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -17,7 +16,7 @@ private const val UNPROCESSABLE = 422
 
 /**
  * A client of the server that acts at random, often on what it has read a while ago. Nobody else acts at the same time, so what
- * the server has to answer is known before, and what it has done is read again after.
+ * the server has to answer is known before, and everything that it reads after. Each command gives back what has to be there then.
  */
 internal class ServerClient(
   private val server: Http,
@@ -30,17 +29,19 @@ internal class ServerClient(
   suspend fun act() {
     there = readByServer(server)
     if (dice.chance(30)) seen = there
-    when (dice.upTo(10)) {
-      in 0..3 -> setMarks()
-      4 -> putThought(newId(), base = null)
-      5, 6 -> dice.oneOfNewest(seen.thoughts) { it.text }?.let { putThought(it.id, it.text) }
-      7 -> dice.oneOfNewest(seen.thoughts) { it.text }?.let { deleteThought(it.id, it.text) }
-      8 -> putList()
-      9 -> dice.oneOf(seen.lists)?.let { deleteList(it.id, it.habits) }
-    }
+    val expected =
+      when (dice.upTo(10)) {
+        in 0..3 -> setMarks()
+        4 -> putThought(newId(), base = null)
+        5, 6 -> dice.oneOfNewest(seen.thoughts) { it.text }?.let { putThought(it.id, it.text) }
+        7 -> dice.oneOfNewest(seen.thoughts) { it.text }?.let { deleteThought(it.id, it.text) }
+        8 -> putList()
+        else -> dice.oneOf(seen.lists)?.let { deleteList(it.id, it.habits) }
+      }
+    assertEquals(expected ?: there, readByServer(server))
   }
 
-  private fun setMarks() {
+  private fun setMarks(): Reading {
     val date = requireNotNull(dice.oneOf(dice.dates))
     val seenHabits =
       seen.lists
@@ -61,71 +62,77 @@ internal class ServerClient(
         .filter { it.date == date }
         .flatMap { it.marks }
         .map { it.habit }
-    if (marks.any { it.isDone && it.habit !in inLists + inDay }) return answer.assertRefused("unknown_habit")
+    if (marks.any { it.isDone && it.habit !in inLists + inDay }) {
+      answer.assertRefused("unknown_habit")
+      return there
+    }
     answer.assertDone()
     marks.forEach { ledger.mark(date, it.habit, it.isDone) }
+    // The day itself is a matter of the ledger.
+    val day = readByServer(server).days.filter { it.date == date }
+    return there.copy(days = (there.days.filter { it.date != date } + day).sortedBy { it.date })
   }
 
   private fun putThought(
     id: String,
     base: String?,
-  ) {
+  ): Reading {
     val text = if (dice.chance(5)) dice.tooLongText() else dice.newText()
+    val writtenAt = now()
     val answer =
       server.send("put_thought") {
         put("thought", id)
         put("text", text)
-        put("writtenAt", now().toString())
+        put("writtenAt", writtenAt.toString())
         put("base", JsonPrimitive(base))
       }
 
-    val found = textOfThought(id, there)
-    if (found != base) {
+    val found = there.thoughts.find { it.id == id }
+    if (found?.text != base) {
       answer.assertConflict()
-      assertEquals(JsonPrimitive(found), answer.now)
+      assertEquals(JsonPrimitive(found?.text), answer.now)
       // What was deleted in between goes on under a new id.
-      if (dice.chance(50)) putThought(if (found == null) newId() else id, found)
-      return
+      return if (dice.chance(50)) putThought(if (found == null) newId() else id, found?.text) else there
     }
-    if (text.length > MOST_BYTES) return answer.assertRefused("too_long")
+    if (text.length > MOST_BYTES) {
+      answer.assertRefused("too_long")
+      return there
+    }
     answer.assertDone(hasChanged = true)
-    assertEquals(text, textOfThought(id, readByServer(server)))
     ledger.settled(base)
     ledger.arrived(text)
+    val thought = found?.copy(text = text) ?: ReadThought(id, text, writtenAt)
+    return there.copy(
+      thoughts = (there.thoughts - setOfNotNull(found) + thought).sortedWith(compareBy(ReadThought::writtenAt, ReadThought::id)),
+    )
   }
 
   private fun deleteThought(
     id: String,
     base: String,
-  ) {
+  ): Reading {
     val answer =
       server.send("delete_thought") {
         put("thought", id)
         put("base", base)
       }
 
-    val found = textOfThought(id, there)
-    if (found != null && found != base) {
+    val found = there.thoughts.find { it.id == id }
+    if (found != null && found.text != base) {
       answer.assertConflict()
-      assertEquals(JsonPrimitive(found), answer.now)
-      if (dice.chance(50)) deleteThought(id, found)
-      return
+      assertEquals(JsonPrimitive(found.text), answer.now)
+      return if (dice.chance(50)) deleteThought(id, found.text) else there
     }
     answer.assertDone(hasChanged = found != null)
-    assertNull(textOfThought(id, readByServer(server)))
     if (found != null) ledger.settled(base)
+    return there.copy(thoughts = there.thoughts - setOfNotNull(found))
   }
 
-  private fun textOfThought(
-    id: String,
-    reading: Reading,
-  ) = reading.thoughts.find { it.id == id }?.text
-
   /** The newest list is changed when it is of today, otherwise a new one begins. */
-  private suspend fun putList() {
+  private suspend fun putList(): Reading {
     val newest = seen.lists.lastOrNull()
     dice.waitForNextList()
-    if (newest == null || newest.since.toLocalDateTime(dice.zone).date < dice.today()) {
+    return if (newest == null || newest.since.toLocalDateTime(dice.zone).date < dice.today()) {
       putList(newId(), since = now(), base = newest?.habits)
     } else {
       putList(newest.id, since = null, base = newest.habits)
@@ -136,7 +143,7 @@ internal class ServerClient(
     id: String,
     since: Instant?,
     base: List<ReadHabit>?,
-  ) {
+  ): Reading {
     val habits = dice.newHabits()
     val answer =
       server.send("put_habit_list") {
@@ -147,8 +154,11 @@ internal class ServerClient(
       }
 
     // A new list is held against the newest one.
-    val found = if (since == null) listCalled(id, there) else there.lists.lastOrNull()
-    if (found?.habits == habits) return answer.assertDone(hasChanged = false)
+    val found = if (since == null) there.lists.find { it.id == id } else there.lists.lastOrNull()
+    if (found?.habits == habits) {
+      answer.assertDone(hasChanged = false)
+      return there
+    }
     if (found?.habits != base) {
       answer.assertConflict()
       assertEquals(
@@ -158,41 +168,35 @@ internal class ServerClient(
           ?.jsonObject
           ?.toReadList(),
       )
-      if (found != null && dice.chance(50)) putList(found.id, since = null, base = found.habits)
-      return
+      return if (found != null && dice.chance(50)) putList(found.id, since = null, base = found.habits) else there
     }
     answer.assertDone(hasChanged = true)
-    assertEquals(habits, listCalled(id, readByServer(server))?.habits)
-    if (since == null) ledger.settled(base?.let(::textOf))
     ledger.arrived(textOf(habits))
+    if (since != null) return there.copy(lists = there.lists + ReadList(id, since, habits))
+    ledger.settled(base?.let(::textOf))
+    return there.copy(lists = there.lists.map { if (it.id == id) it.copy(habits = habits) else it })
   }
 
   private fun deleteList(
     id: String,
     base: List<ReadHabit>,
-  ) {
+  ): Reading {
     val answer =
       server.send("delete_habit_list") {
         put("list", id)
         put("base", base.toJson())
       }
 
-    val found = listCalled(id, there)
+    val found = there.lists.find { it.id == id }
     if (found != null && found.habits != base) {
       answer.assertConflict()
       assertEquals(found, answer.now.jsonObject.toReadList())
-      if (dice.chance(50)) deleteList(id, found.habits)
-      return
+      return if (dice.chance(50)) deleteList(id, found.habits) else there
     }
     answer.assertDone(hasChanged = found != null)
-    assertNull(listCalled(id, readByServer(server)))
     if (found != null) ledger.settled(textOf(base))
+    return there.copy(lists = there.lists - setOfNotNull(found))
   }
-
-  private fun listCalled(
-    id: String,
-    reading: Reading,
-  ) = reading.lists.find { it.id == id }
 
   private fun now() = Instant.fromEpochSeconds(Clock.System.now().epochSeconds)
 

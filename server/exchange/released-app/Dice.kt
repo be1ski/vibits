@@ -64,9 +64,9 @@ internal class Dice(
 
   fun tooLongText() = newText() + "x".repeat(MOST_BYTES)
 
-  /** One habit has a label of its own, so that no two lists are the same; few of them are empty. */
+  /** One habit has a label of its own, so that no two lists are the same; some are empty. */
   fun newHabits(): List<ReadHabit> {
-    if (chance(3)) return emptyList()
+    if (chance(10)) return emptyList()
     return someHabits().mapIndexed { index, id -> ReadHabit(id, if (index == 0) "Habit ${nextNumber()}" else id, "#4CAF50") }
   }
 

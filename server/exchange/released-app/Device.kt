@@ -53,13 +53,12 @@ internal class Device(
     val thoughts = editable.filter { it.isRegularPost }
     when (dice.upTo(16)) {
       in 0..5 ->
-        assertIsNot<SaveDailyMemoResult.Error>(
-          app.habits(
+        app
+          .habits(
             requireNotNull(dice.oneOf(dice.dates)),
             dice.someHabits().associate { "#habits/$it" to dice.chance(50) },
             isDeleteConfirmed = true,
-          ),
-        )
+          ).forEach { assertIsNot<SaveDailyMemoResult.Error>(it) }
       6 -> app.memos.createMemo(if (dice.chance(20)) dice.tooLongText() else dice.newText())
       7, 8 -> dice.oneOfNewest(thoughts) { it.content }?.let { app.memos.updateMemo(it, dice.newText()) }
       9 -> dice.oneOfNewest(thoughts) { it.content }?.let { app.memos.deleteMemo(it) }
@@ -127,8 +126,10 @@ internal class Device(
   }
 
   /** A deleted list comes back with its old time. From two devices it would stand there twice, and the two sides order such lists differently. */
-  private suspend fun bringsBackTwice(conflict: SyncConflict): Boolean =
-    conflict.serverMemo == null && observer.all().any { it.isConfigPost && it.createTime == conflict.localMemo?.createTime }
+  private suspend fun bringsBackTwice(conflict: SyncConflict): Boolean {
+    val list = conflict.localMemo?.takeIf { it.isConfigPost && conflict.serverMemo == null } ?: return false
+    return observer.all().any { it.isConfigPost && it.createTime?.epochSeconds == list.createTime?.epochSeconds }
+  }
 
   /** What leaves the queue during [call] has arrived, in the order of the queue, but for the changes that are [givenUp]. */
   private suspend fun arriving(
