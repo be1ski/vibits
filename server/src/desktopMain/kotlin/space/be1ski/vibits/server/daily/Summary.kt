@@ -17,7 +17,7 @@ internal fun readSummary(
   prefix: String,
   now: Instant,
 ): ReadSteps =
-  ReadSteps(dailyRecords) { records ->
+  ReadSteps(dailyHabitsQuery) { records ->
     val recorded = records.dailyHabits(prefix)
     val dayOf = recorded.days.associateBy { it.date }
     val to = minOf(read.to, now.toLocalDateTime(read.zone).date)

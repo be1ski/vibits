@@ -1,14 +1,25 @@
 package space.be1ski.vibits.server.daily
 
+import space.be1ski.vibits.contract.DailyHabits
 import space.be1ski.vibits.contract.Day
 import space.be1ski.vibits.contract.Habit
 import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.contract.Mark
 import space.be1ski.vibits.contract.Moment
+import space.be1ski.vibits.contract.oldestListFirst
 import space.be1ski.vibits.server.PostTags
+import space.be1ski.vibits.server.Query
 import space.be1ski.vibits.server.Record
 import space.be1ski.vibits.server.RecordKind
 import space.be1ski.vibits.server.recordKind
+
+// A filter may find more than [habitLists] and [days] read, never less. Memos searches the whole text, in any case.
+internal const val LISTS_FILTER =
+  """content.contains("${PostTags.HABITS_CONFIG}") || content.contains("${PostTags.HABITS_CONFIG_ALT}")"""
+
+internal val dailyHabitsQuery = Query.Own("""content.contains("#habits") || content.contains("${PostTags.DAILY}")""")
+
+internal fun List<Record>.dailyHabits(prefix: String) = DailyHabits(habitLists(prefix), days())
 
 internal fun tagOf(habit: String): HabitTag = PostTags.HABITS_PREFIX + habit
 
@@ -18,7 +29,7 @@ private fun habitOf(tag: HabitTag): String = tag.removePrefix(PostTags.HABITS_PR
 internal fun List<Record>.habitLists(prefix: String): List<HabitList> =
   filter { recordKind(it.content, prefix) == RecordKind.HabitList }
     .map { HabitList(it.id, Moment(it.createTime), habitsIn(it.content)) }
-    .sortedWith(compareBy(HabitList::since, HabitList::id))
+    .sortedWith(oldestListFirst)
 
 /** The habits that the text of a list names, as the reads show them. */
 internal fun habitsIn(content: String): List<Habit> =

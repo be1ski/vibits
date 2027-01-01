@@ -31,12 +31,13 @@ private fun setMarks(
   val wanted = command.marks.filter { it.done }.map { it.habit }
   val listed = records.habitLists(prefix).flatMap { it.habits }.map { it.id }
   val unknown = wanted - (listed + standing.map { it.habit }).toSet()
-  // The edit of a day skips such a mark without a word. Taking away what is not there needs no edit.
-  val skipped = command.marks.filter { !isReadBack(tagOf(it.habit), command.date) && (it.done || it.copy(done = true) in standing) }
+  val done = standing.filter { it.done }.map { it.habit }
+  // The edit of a day leaves out such a mark without a word. Taking away what is not done asks for nothing.
+  val isLost = command.marks.any { (it.done || it.habit in done) && !isReadBack(tagOf(it.habit), command.date) }
   return when {
     command.marks.isEmpty() -> Plan.Refuse(ApiError.Invalid("No marks are named"))
     command.marks.distinctBy { it.habit }.size < command.marks.size -> Plan.Refuse(ApiError.Invalid("A habit is named twice"))
-    skipped.isNotEmpty() ->
+    isLost ->
       Plan.Refuse(ApiError.Invalid("The id of a habit would not read back as itself"))
     wanted.any { hasElapsedTag(tagOf(it), prefix) } -> reserved()
     unknown.isNotEmpty() ->

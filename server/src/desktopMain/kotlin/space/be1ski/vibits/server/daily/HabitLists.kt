@@ -8,7 +8,6 @@ import space.be1ski.vibits.contract.DeletedAnswer
 import space.be1ski.vibits.contract.Habit
 import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.contract.HabitListAnswer
-import space.be1ski.vibits.contract.Moment
 import space.be1ski.vibits.contract.PutHabitList
 import space.be1ski.vibits.contract.isNewDailyHabitId
 import space.be1ski.vibits.server.CommandSteps
@@ -30,10 +29,7 @@ internal fun putHabitListSteps(
   CommandSteps(
     query = Query.Own(LISTS_FILTER),
     plan = { records -> putHabitList(command, records, prefix, now) },
-    answer = { records, changed ->
-      val lists = records.habitLists(prefix)
-      HabitListAnswer(changed, checkNotNull(lists.madeBy(command) ?: lists.lastOrNull()))
-    },
+    answer = { records, changed -> HabitListAnswer(changed, checkNotNull(records.habitLists(prefix).standingFor(command))) },
   )
 
 internal fun deleteHabitListSteps(
@@ -53,11 +49,8 @@ private fun putHabitList(
   now: Instant,
 ): Plan {
   val content = listContent(command.habits)
-  val lists = records.habitLists(prefix)
-  val since = command.since
-  val own = lists.madeBy(command)
   return when {
-    since == null && command.base == null ->
+    command.since == null && command.base == null ->
       Plan.Refuse(ApiError.Invalid("A list is edited from a base, and a new one has a moment"))
     !command.habits.all { isOneLine(it.label) } ->
       Plan.Refuse(ApiError.Invalid("A label is one line, not blank, without spaces at its ends"))
@@ -65,44 +58,36 @@ private fun putHabitList(
       Plan.Refuse(ApiError.Invalid("An id is named twice, or an id, a label or a color would not read back as itself"))
     hasElapsedTag(content, prefix) ->
       Plan.Refuse(ApiError.ReservedText("The list would have the tag of elapsed habits"))
-    since == null || own != null -> changeList(command, content, own, lists, records)
-    else -> makeList(command, content, since, lists, now)
+    else -> writeList(command, content, records, records.habitLists(prefix), now)
   }
 }
 
 /** The list that [command] edits, or the one that an earlier try of it has made. */
-private fun List<HabitList>.madeBy(command: PutHabitList): HabitList? =
+private fun List<HabitList>.ownOf(command: PutHabitList): HabitList? =
   find { it.id == command.list && (command.since == null || it.since == command.since) }
 
-private fun changeList(
-  command: PutHabitList,
-  content: String,
-  own: HabitList?,
-  lists: List<HabitList>,
-  records: List<Record>,
-): Plan =
-  when {
-    own?.habits == command.habits -> Plan.Carry(emptyList())
-    own == null || own.habits != command.base -> conflict(own)
-    !hasOnlyGoodIds(command.habits, lists) -> badId()
-    else -> Plan.Carry(listOf(Write.Edit(records.first { it.id == own.id }, content)))
-  }
+/** What [PutHabitList.base] is compared with. A new list replaces the newest one, so for it that is the newest. */
+private fun List<HabitList>.standingFor(command: PutHabitList): HabitList? =
+  ownOf(command) ?: if (command.since == null) null else lastOrNull()
 
-/** A new list replaces the newest one, so that is what [PutHabitList.base] is compared with. */
-private fun makeList(
+private fun writeList(
   command: PutHabitList,
   content: String,
-  since: Moment,
+  records: List<Record>,
   lists: List<HabitList>,
   now: Instant,
 ): Plan {
-  val newest = lists.lastOrNull()
+  val since = command.since
+  val standing = lists.standingFor(command)
+  val isNew = since != null && lists.ownOf(command) == null
   return when {
-    newest?.habits == command.habits -> Plan.Carry(emptyList())
-    newest?.habits != command.base -> conflict(newest)
+    standing?.habits == command.habits -> Plan.Carry(emptyList())
+    standing?.habits != command.base -> conflict(standing)
     // The newest would hide it.
-    newest != null && since <= newest.since -> conflict(newest)
-    !hasOnlyGoodIds(command.habits, lists) -> badId()
+    isNew && standing != null && since <= standing.since -> conflict(standing)
+    !hasOnlyGoodIds(command.habits, lists) ->
+      Plan.Refuse(ApiError.Invalid("The id of a new habit is not empty and has no whitespace, # or |"))
+    !isNew -> Plan.Carry(listOf(Write.Edit(records.first { it.id == command.list }, content)))
     !isUuid(command.list) || lists.any { it.id == command.list } ->
       Plan.Refuse(ApiError.Invalid("A new list has an id of its own, a UUID in lower case"))
     else ->
@@ -110,8 +95,6 @@ private fun makeList(
         ?: Plan.Carry(listOf(Write.Create(command.list, content, since.instant)))
   }
 }
-
-private fun badId(): Plan = Plan.Refuse(ApiError.Invalid("The id of a new habit is not empty and has no whitespace, # or |"))
 
 /** An id that some list has already is taken as it is: refusing it would lock that list for ever. */
 private fun hasOnlyGoodIds(

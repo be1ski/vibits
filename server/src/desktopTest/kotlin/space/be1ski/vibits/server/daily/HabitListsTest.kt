@@ -174,14 +174,16 @@ class HabitListsTest {
 
   @Test
   fun `when a list is edited then its text is replaced and its base decides`() {
-    val now = record("k7Yt2WmQ", olderText, OLDER)
     val newest = record(LIST, text, SINCE)
 
-    assertEquals(edited(now, text), plan(put(list = "k7Yt2WmQ", since = null), now, newest))
-    assertEquals(NOTHING, plan(put(habits = listOf(reading, stretching), base = emptyList(), list = "k7Yt2WmQ", since = null), now, newest))
+    assertEquals(edited(older, text), plan(put(list = "k7Yt2WmQ", since = null), older, newest))
+    assertEquals(
+      NOTHING,
+      plan(put(habits = listOf(reading, stretching), base = emptyList(), list = "k7Yt2WmQ", since = null), older, newest),
+    )
     assertConflict(
       HabitList("k7Yt2WmQ", Moment(OLDER), listOf(reading, stretching)),
-      plan(put(base = listOf(reading), list = "k7Yt2WmQ", since = null), now, newest),
+      plan(put(base = listOf(reading), list = "k7Yt2WmQ", since = null), older, newest),
     )
   }
 

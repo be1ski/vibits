@@ -31,8 +31,7 @@ class SetMarksTest {
     text: String,
     id: String = "day",
     createTime: Instant = MORNING,
-    hiddenContent: Boolean = false,
-  ) = record(id, "#habits/daily 2027-01-05\n\n$text", createTime, hiddenContent)
+  ) = record(id, "#habits/daily 2027-01-05\n\n$text", createTime)
 
   private fun steps(vararg marks: Pair<String, Boolean>) =
     dailySteps(SetMarks(COMMAND, LocalDate(2027, 1, 5), marks.map { (habit, done) -> Mark(habit, done) }), "elapsed", NOW)

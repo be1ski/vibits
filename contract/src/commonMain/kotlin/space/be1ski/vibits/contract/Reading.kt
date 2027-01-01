@@ -6,6 +6,9 @@ import kotlinx.datetime.toLocalDateTime
 
 private const val PERCENT = 100
 
+/** The order of the read. Of two lists of one second the one with the greater id is the newer. */
+val oldestListFirst: Comparator<HabitList> = compareBy(HabitList::since, HabitList::id)
+
 /** The list of [date] for a reader in [zone]: the last one made on that date or earlier. It counts for the whole day it was made. */
 fun List<HabitList>.listOn(
   date: LocalDate,
@@ -15,7 +18,7 @@ fun List<HabitList>.listOn(
     it.since.instant
       .toLocalDateTime(zone)
       .date <= date
-  }.maxWithOrNull(compareBy(HabitList::since, HabitList::id))
+  }.maxWithOrNull(oldestListFirst)
 
 /**
  * What [date] shows. With a [list]: its habits, done or not; done marks outside it are kept as extra and not counted.
