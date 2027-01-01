@@ -78,7 +78,10 @@ private class LiveTab(
   private var hasLooked = false
   private var isAsking = false
 
-  /** The ID that the storage must still have when the page gets the lock, and while it works. */
+  /**
+   * The ID that the storage must still have when the page gets the lock, and while it works. A start does not write one:
+   * that could overwrite a press in another tab at the same moment.
+   */
   private var liveId: String? = null
   private var work: LiveWork? = null
 
@@ -135,9 +138,6 @@ private class LiveTab(
     val drafts = savedDrafts
     savedDrafts = null
 
-    // Only a press changes an ID, or a start could overwrite a press of the same moment. But the first ID has to be there
-    // before the storage is full: then it has no room for a new one, and can still replace one
-    if (liveId == null) liveId = writeNewLiveTabId()
     work =
       LiveWork(liveId) {
         launchNow {
