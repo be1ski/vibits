@@ -1,6 +1,5 @@
 package space.be1ski.vibits.server
 
-import io.ktor.http.parseQueryString
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.Serializable
@@ -102,13 +101,18 @@ private fun RecordsFile.answer(
 
 private fun readOf(pathAndParameters: String): Read.OfRecords {
   val path = pathAndParameters.substringBefore('?')
-  val parameters = parseQueryString(pathAndParameters.substringAfter('?', ""))
+  val parameters =
+    pathAndParameters
+      .substringAfter('?', "")
+      .split('&')
+      .filter { it.isNotEmpty() }
+      .associate { it.substringBefore('=') to it.substringAfter('=') }
   val from = parameters["from"]?.let(::parseDateOrNull)
   val to = parameters["to"]?.let(::parseDateOrNull)
   return when (path) {
     "/api/v1/habits/daily" -> Read.Daily
     "/api/v1/habits/daily/summary" ->
-      Read.Summary(assertNotNull(from), assertNotNull(to), TimeZoneContext.System.get(assertNotNull(parameters["zone"])))
+      Read.Summary(assertNotNull(from), assertNotNull(to), TimeZoneContext.System.get(parameters.getValue("zone")))
     "/api/v1/habits/elapsed" -> Read.Elapsed(from, to)
     "/api/v1/thoughts" -> Read.Thoughts
     else -> error("No records are read for $path")
