@@ -63,6 +63,10 @@ include(
   ":feature:habits:domain",
   ":feature:habits:presentation",
 
+  ":feature:journal:domain",
+  ":feature:journal:domain:testing",
+  ":feature:journal:data",
+
   ":feature:mode:domain",
   ":feature:mode:domain:testing",
   ":feature:mode:data",
