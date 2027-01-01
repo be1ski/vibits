@@ -95,8 +95,8 @@ class CommandsTest {
         val memos = memos("a", "b")
         memos.disturb = { if (it.isWrite) reply else it.answer() }
 
-        assertEquals(reason, commands(memos).reasonOf(word("rises")), reply.body)
-        assertEquals(listOf("PATCH a The river rises"), memos.writes, reply.body)
+        assertEquals(reason, commands(memos).reasonOf(word("rises")), reason)
+        assertEquals(listOf("PATCH a The river rises"), memos.writes, reason)
       }
     }
 
@@ -148,6 +148,19 @@ class CommandsTest {
       folder.createDirectory()
       assertEquals(DeletedAnswer(true), commands.carryOut("phone", word("rises")))
       assertEquals(listOf("The river rises"), memos.texts)
+    }
+
+  @Test
+  fun `when the disk takes longer than the time of the command then nothing is sent afterwards`() =
+    runTest {
+      val memos = memos("a")
+      val slow = OldTexts(folder, CLOCK) { testScheduler.advanceTimeBy(31.seconds) }
+      val commands = Commands(memos.client(), slow, "elapsed", CLOCK) { command, _ -> stepsOf(command) }
+
+      assertEquals("unreachable", commands.reasonOf(word("rises")))
+
+      assertEquals(emptyList(), memos.writes)
+      assertEquals(listOf("The river"), memos.texts)
     }
 
   @Test

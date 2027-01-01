@@ -28,6 +28,10 @@ class ReadsTest {
       val memos = fakeMemos(listOf(StoredRecord("a", "The river", Moment(CLOCK.now()))))
 
       // printf %s 2026-11-01T08:00:00Z | openssl dgst -sha256
+      memos.disturb = { call ->
+        if (call.name == "GET /api/memos") assertEquals("1", call.parameters["pageSize"])
+        call.answer()
+      }
       assertEquals(Meta(1, "1.0.0", "ok", "ad23f8e878e4efb9", "26.11.3"), reads(memos).answer(Read.Meta))
       assertEquals(listOf("GET /api/auth/me", "GET /api/memos", "GET /api/instance/profile"), memos.calls)
     }

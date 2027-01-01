@@ -170,6 +170,7 @@ class MemosClientTest {
         memo.with("attachments", relation) to true,
         memo.with("relations", relation) to true,
         memo.with("commentCount", JsonPrimitive(1)) to true,
+        memo.with("commentCount", JsonPrimitive(-1)) to true,
       ).forEach { (json, expected) ->
         memos.disturb = { if (it.name == "GET /api/memos/{id}") ok(json) else it.answer() }
         assertEquals(
@@ -252,6 +253,81 @@ class MemosClientTest {
     }
 
   @Test
+  fun `when a deletion is answered with anything but an empty object then it is not taken for done`() =
+    runTest {
+      val memos = fakeMemos(listOf(stored()))
+      memos.disturb = { ok("""{"code": 7, "message": "permission denied"}""") }
+
+      assertUnavailable("unexpected", "DELETE /api/memos/{id} is not empty") { memos.client().carryOut(Write.Delete(stored().toRecord())) }
+    }
+
+  @Test
+  fun `when Memos gives another record than the one asked for then it is not understood`() =
+    runTest {
+      val memos = fakeMemos()
+      memos.disturb = { if (it.name == "GET /api/memos/{id}") ok(stored(id = "another").toJson()) else it.answer() }
+
+      assertUnavailable("unexpected", "GET /api/memos/{id} gives another name") { memos.client().records(Query.One(ID)) }
+    }
+
+  @Test
+  fun `when a record of a list has no id of Memos then it is read but no write reaches another one`() =
+    runTest {
+      val memos = fakeMemos()
+      memos.answerLists { ok(pageOf(listOf(stored(id = "$ID?x").toJson()))) }
+      val record = memos.client().records(Query.Own(null)).single()
+
+      assertUnavailable("unexpected", "DELETE /api/memos/{id} has no id") { memos.client().carryOut(Write.Delete(record)) }
+      assertUnavailable("unexpected", "PATCH /api/memos/{id} has no id") { memos.client().carryOut(Write.Edit(record, NEW_TEXT)) }
+      assertEquals(emptyList(), memos.writes)
+    }
+
+  @Test
+  fun `when a text of Memos is broken then it is not read as another one`() =
+    runTest {
+      val page = pageOf(listOf(stored(content = "The river").toJson())).toString()
+      val (before, after) = page.split("river").map { it.encodeToByteArray() }
+      val memos = fakeMemos()
+      listOf(before + byteArrayOf(-48) + after, page.replace("river", "\\ud800").encodeToByteArray()).forEach { body ->
+        memos.answerLists { MemosReply(200, body) }
+        assertUnavailable("unexpected", "GET /api/memos cannot be read") { memos.client().records(Query.Own(null)) }
+      }
+    }
+
+  @Test
+  fun `when the owner or a creator has no name or no time then the records are not taken for none`() =
+    runTest {
+      val memos = fakeMemos(listOf(stored()))
+      listOf("""{"name": "users/", "createTime": "$OWNER_CREATED"}""", """{"name": "users/river", "createTime": ""}""").forEach { user ->
+        memos.disturb = { if (it.name == "GET /api/auth/me") ok("""{"user": $user}""") else it.answer() }
+        assertUnavailable("unexpected", "GET /api/auth/me cannot be read") { memos.client().records(Query.Own(null)) }
+        assertUnavailable("unexpected", "GET /api/auth/me cannot be read") { memos.client().storage() }
+      }
+      memos.answerLists { ok(pageOf(listOf(stored().toJson().with("creator", JsonPrimitive("users/"))))) }
+      assertUnavailable("unexpected", "GET /api/memos cannot be read") { memos.client().records(Query.Own(null)) }
+    }
+
+  @Test
+  fun `when an error of Memos has no message then its code and its details count`() =
+    runTest {
+      val memos = fakeMemos()
+      val create = Write.Create(ID, TEXT, null)
+      val quota = """"reason": "QUOTA_EXCEEDED", "metadata": {"metric": "MEMO_CONTENT_BYTES", "limit": "8192", "usage": "10000"}"""
+
+      memos.disturb = { MemosReply(429, """{"code": 8, "details": [{$quota}]}""") }
+      assertEquals(
+        listOf(8192, 10000),
+        assertIs<ApiError.TooLong>(
+          assertFailsWith<Refusal> {
+            memos.client().carryOut(create)
+          }.error,
+        ).let { listOf(it.limit, it.size) },
+      )
+      memos.disturb = { MemosReply(409, """{"code": 6}""") }
+      assertEquals(create, assertFailsWith<IdTaken> { memos.client().carryOut(create) }.write)
+    }
+
+  @Test
   fun `when Memos answers with another status then each has its meaning`() =
     runTest {
       fun client(reply: MemosReply) = fakeMemos().apply { disturb = { reply } }.client()
@@ -330,11 +406,13 @@ class MemosClientTest {
         "name" to stored(id = "another"),
         "createTime" to stored(createTime = MOMENT + 1.seconds),
         "visibility" to stored().copy(isPrivate = false),
+        "parent" to stored().copy(isComment = true),
+        "state" to stored().copy(isArchived = true),
       ).forEach { (field, reply) ->
         memos.disturb = { ok(reply.toJson()) }
-        assertUnavailable("unexpected", "POST /api/memos stored another $field") { memos.client().carryOut(create) }
+        assertUnavailable("unexpected", "POST /api/memos gives another $field") { memos.client().carryOut(create) }
         if (field in listOf("content", "name")) {
-          assertUnavailable("unexpected", "PATCH /api/memos/{id} stored another $field") { memos.client().carryOut(edit) }
+          assertUnavailable("unexpected", "PATCH /api/memos/{id} gives another $field") { memos.client().carryOut(edit) }
         } else {
           assertEquals(reply.toRecord(), memos.client().carryOut(edit))
         }
@@ -387,6 +465,7 @@ class MemosClientTest {
       scope.advanceTimeBy(2.seconds)
       scope.runUntil { closed.isDone && call.isCompleted }
       assertEquals(true, closed.get())
+      assertEquals("unreachable", assertIs<ApiError.Unavailable>(call.getCompleted().error).reason)
     }
   }
 

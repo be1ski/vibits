@@ -23,6 +23,7 @@ private val ONLY_THE_OWNER = PosixFilePermissions.asFileAttribute(PosixFilePermi
 internal class OldTexts(
   private val folder: Path,
   private val clock: Clock,
+  private val force: (FileChannel) -> Unit = { it.force(true) },
 ) {
   /** Returns when the lines are on the disk. */
   fun keep(
@@ -38,10 +39,10 @@ internal class OldTexts(
       FileChannel.open(file, setOf(CREATE, APPEND), ONLY_THE_OWNER).use { channel ->
         val bytes = ByteBuffer.wrap(lines.encodeToByteArray())
         while (bytes.hasRemaining()) channel.write(bytes)
-        channel.force(true)
+        force(channel)
       }
       // The name of a new file is in the folder, which goes to the disk by itself.
-      FileChannel.open(folder, READ).use { it.force(true) }
+      FileChannel.open(folder, READ).use(force)
     } catch (_: IOException) {
       throw Refusal(ApiError.Unavailable("The server cannot keep the old text", "disk"), "the file of old texts cannot be written")
     }

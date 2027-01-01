@@ -1,5 +1,6 @@
 package space.be1ski.vibits.server
 
+import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectory
@@ -12,6 +13,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 private const val PHONE = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 private const val BOT = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
@@ -33,7 +35,7 @@ class SettingsTest {
   @OptIn(ExperimentalPathApi::class)
   @AfterTest
   fun cleanUp() {
-    oldTexts.toFile().setWritable(true)
+    unlock()
     folder.deleteRecursively()
   }
 
@@ -118,8 +120,19 @@ class SettingsTest {
     assertRefused("oldTexts", good.replace("$oldTexts", "$folder/secret-value"))
     assertRefused("oldTexts", good.replace("$oldTexts", "$tokenFile"))
     assertRefused("oldTexts", good.replace("$oldTexts", "secret-value\\u0000"))
-    oldTexts.toFile().setWritable(false)
-    assertRefused("oldTexts", good)
+    listOf<(File) -> Boolean>({ it.setWritable(false) }, { it.setReadable(false) }, { it.setExecutable(false) }).forEach { lock ->
+      assertTrue(lock(oldTexts.toFile()))
+      assertRefused("oldTexts", good)
+      unlock()
+    }
+  }
+
+  private fun unlock() {
+    oldTexts.toFile().apply {
+      setWritable(true)
+      setReadable(true)
+      setExecutable(true)
+    }
   }
 
   @Test
@@ -144,6 +157,9 @@ class SettingsTest {
       "http:///secret-value",
       "http://:5230",
       "http://secret-value:port",
+      "http://secret-value:65536",
+      "http://[bad]",
+      "http://secret-value:0/memos",
       "http://secret-value/",
       "http://secret-value/memos/",
       "http://secret-value?a=b",
@@ -198,6 +214,8 @@ class SettingsTest {
       "http://secret-value.example.org:80",
       "http://secret-value.example.org:",
       "http://secret-value.example.org:08081",
+      "http://secret-value.example.org:65536",
+      "https://[bad]",
       "https://person@secret-value.example.org",
       "https://",
       "https://secret-välue.example.org",
@@ -286,5 +304,8 @@ class SettingsTest {
     listOf("secret", PHONE, BOT, "$folder", "memos_pat_river").forEach { assertFalse(it in message.lowercase(), message) }
   }
 
-  private fun isLocked(): Boolean = !oldTexts.toFile().canWrite() || tokenFile.toFile().readText() != "memos_pat_river\n"
+  private fun isLocked(): Boolean {
+    val isFolderOpen = oldTexts.toFile().let { it.canRead() && it.canWrite() && it.canExecute() }
+    return !isFolderOpen || tokenFile.toFile().readText() != "memos_pat_river\n"
+  }
 }

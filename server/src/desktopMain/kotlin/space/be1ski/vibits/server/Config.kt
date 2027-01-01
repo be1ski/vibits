@@ -10,15 +10,16 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import java.io.File
 import java.io.IOException
+import java.net.URI
 import java.nio.file.Path
 import java.time.Instant
 
 private const val LAST_PORT = 65535
-private val MEMOS_URL = Regex("""https?://([A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+])(:\d{1,5})?(/[^/?#\s]+)*""")
+private val MEMOS_URL = Regex("""https?://([A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+])(:(?<port>\d{1,5}))?(/[^/?#\s]+)*""")
 private val TOKEN = Regex("[!-~]+")
 
 /** As a browser sends it, without the port that the scheme has anyway. */
-private val WEB_ORIGIN = Regex("""(http(?!.*:80$)|https(?!.*:443$))://([a-z0-9._-]+|\[[0-9a-f:.]+])(:[1-9]\d{0,4})?""")
+private val WEB_ORIGIN = Regex("""(http(?!.*:80$)|https(?!.*:443$))://([a-z0-9._-]+|\[[0-9a-f:.]+])(:(?<port>[1-9]\d{0,4}))?""")
 private val PREFIX = Regex("[A-Za-z0-9][A-Za-z0-9-]{0,23}")
 private const val PREFIX_OF_DAILY_HABITS = "habits"
 
@@ -46,8 +47,8 @@ internal fun readSettings(file: Path): Settings {
   val elapsed = Fields("elapsed", all["elapsed"], "prefix", "zone")
   return Settings(
     port = port(all["port"]),
-    oldTexts = all.text("oldTexts", "a folder that can be written to") { File(it).takeIf { it.isDirectory && it.canWrite() }?.toPath() },
-    memosUrl = memos.text("url", "http(s)://host[:port][/path] without a slash at the end") { it.takeIf(MEMOS_URL::matches) },
+    oldTexts = all.text("oldTexts", "a folder that can be read and written to", ::folder),
+    memosUrl = memos.text("url", "http(s)://host[:port][/path] without a slash at the end") { it.takeIf(MEMOS_URL::isAddress) },
     memosToken = memos.text("tokenFile", "a file with one word of printable ASCII", ::token),
     elapsed =
       ElapsedSettings(
@@ -79,6 +80,15 @@ private fun port(value: JsonElement?): Int {
   return port?.takeIf { it in 1..LAST_PORT } ?: throw SettingsProblem("port has to be a number from 1 to $LAST_PORT")
 }
 
+private fun Regex.isAddress(text: String): Boolean {
+  val address = matchEntire(text) ?: return false
+  val isPortInRange = address.groups["port"]?.let { it.value.toInt() in 1..LAST_PORT } ?: true
+  // Whether what stands in brackets is an address at all.
+  return isPortInRange && runCatching { URI(text) }.isSuccess
+}
+
+private fun folder(path: String): Path? = File(path).takeIf { it.isDirectory && it.canRead() && it.canWrite() && it.canExecute() }?.toPath()
+
 private fun token(path: String): String? =
   File(path)
     .takeIf { it.isFile && it.canRead() }
@@ -89,7 +99,7 @@ private fun token(path: String): String? =
 private fun webOrigins(value: JsonElement?): List<String> {
   val origins = value as? JsonArray ?: throw SettingsProblem("webOrigins has to be a list")
   return origins.mapIndexed { index, origin ->
-    origin.text("webOrigins[$index]", "http(s)://host[:port] as a browser sends it") { it.takeIf(WEB_ORIGIN::matches) }
+    origin.text("webOrigins[$index]", "http(s)://host[:port] as a browser sends it") { it.takeIf(WEB_ORIGIN::isAddress) }
   }
 }
 

@@ -35,8 +35,10 @@ private val FAKE_MEMO_ID = Regex("[A-Za-z0-9]([A-Za-z0-9-]{0,34}[A-Za-z0-9])?")
 
 internal class MemosReply(
   val status: Int,
-  val body: String,
-)
+  val body: ByteArray,
+) {
+  constructor(status: Int, body: String) : this(status, body.encodeToByteArray())
+}
 
 /** One request to Memos. [answer] carries it out and gives what Memos says to it. */
 internal class Call(
@@ -113,7 +115,12 @@ internal class FakeMemos(
       "GET /api/memos" -> ok(pageOf(listed(parameters).map { it.toJson() }))
       "POST /api/memos" -> create(parameters["memoId"].orEmpty(), body)
       "GET /api/memos/{id}" -> record?.let { ok(it.toJson()) } ?: NO_SUCH_MEMO
-      "PATCH /api/memos/{id}" -> if (record == null) NO_SUCH_MEMO else store(record.copy(content = body.text("content").orEmpty()))
+      "PATCH /api/memos/{id}" ->
+        when {
+          record == null -> NO_SUCH_MEMO
+          parameters["updateMask"] != "content" -> INVALID
+          else -> store(record.copy(content = body.text("content").orEmpty()))
+        }
       "DELETE /api/memos/{id}" -> if (records.remove(record)) ok("{}") else NO_SUCH_MEMO
       else -> NO_SUCH_PATH
     }
@@ -131,7 +138,7 @@ internal class FakeMemos(
     body: JsonObject,
   ): MemosReply =
     when {
-      !FAKE_MEMO_ID.matches(id) -> MemosReply(400, """{"code": 3, "message": "invalid memo id", "details": []}""")
+      !FAKE_MEMO_ID.matches(id) -> INVALID
       records.any { it.id == id } -> ID_TAKEN
       else -> {
         val createTime = body.text("createTime")?.let(Moment::parseOrNull)
@@ -162,6 +169,7 @@ internal fun TestScope.fakeMemos(records: List<StoredRecord> = emptyList()) = Fa
 
 internal fun ok(body: Any) = MemosReply(200, body.toString())
 
+internal val INVALID = MemosReply(400, """{"code": 3, "message": "invalid argument", "details": []}""")
 internal val UNAUTHENTICATED = MemosReply(401, """{"code": 16, "message": "authentication required", "details": []}""")
 internal val NO_SUCH_MEMO = MemosReply(404, """{"code": 5, "message": "memo not found", "details": []}""")
 internal val NO_SUCH_PATH = MemosReply(404, """{"code": 5, "message": "Not Found", "details": []}""")

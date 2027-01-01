@@ -71,7 +71,7 @@ internal fun Application.door(
     val answer =
       when {
         request.httpMethod == HttpMethod.Post && path == COMMANDS_PATH ->
-          Json.encodeAnswer(carryOut(key, commandOf(call.receive(), line)))
+          Json.encodeAnswer(carryOut(key, commandOf(call.receive(), line).also { parameters(request.queryString()) }))
         request.httpMethod == HttpMethod.Get -> readOf(path, request.queryString())?.let { Json.encodeAnswer(read(it)) }
         else -> null
       }
@@ -185,5 +185,8 @@ private fun checkValues(element: JsonElement) {
 }
 
 private fun checkWhole(text: String) {
-  if (!Charsets.UTF_8.newEncoder().canEncode(text)) invalid("A string or a name has half a character in it")
+  if (!isWhole(text)) invalid("A string or a name has half a character in it")
 }
+
+/** False for half a character, which would be stored as another one. */
+internal fun isWhole(text: String): Boolean = Charsets.UTF_8.newEncoder().canEncode(text)

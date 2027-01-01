@@ -63,7 +63,7 @@ private fun Map<String, String>.date(name: String): LocalDate? =
   get(name)?.let { parseDateOrNull(it) ?: invalid("$name is no date of the form 2027-01-05") }
 
 /** The parameters of [query], each of them one of [names], given once and not empty. Split by hand: Ktor drops what has no name. */
-private fun parameters(
+internal fun parameters(
   query: String,
   vararg names: String,
 ): Map<String, String> {

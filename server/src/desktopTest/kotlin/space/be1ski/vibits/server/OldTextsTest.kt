@@ -4,12 +4,14 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import space.be1ski.vibits.contract.ApiError
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.appendText
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteExisting
+import kotlin.io.path.fileSize
 import kotlin.io.path.name
 import kotlin.io.path.readLines
 import kotlin.io.path.readText
@@ -113,6 +115,25 @@ class OldTextsTest {
     folder.deleteExisting()
 
     val refusal = assertFailsWith<Refusal> { keep(Write.Delete(record)) }
+
+    assertEquals("disk", assertIs<ApiError.Unavailable>(refusal.error).reason)
+  }
+
+  @Test
+  fun `when lines are kept then the file and its folder go to the disk after them`() {
+    val file = folder.resolve("2027-01.jsonl")
+    val sizes = mutableListOf<Long>()
+
+    OldTexts(folder, clockAt("2027-01-05T17:21:03Z")) { sizes += file.fileSize() }.keep("phone", COMMAND, listOf(Write.Delete(record)))
+
+    assertEquals(listOf(file.fileSize(), file.fileSize()), sizes)
+  }
+
+  @Test
+  fun `when the disk does not take the lines then that is the reason`() {
+    val oldTexts = OldTexts(folder, clockAt("2027-01-05T17:21:03Z")) { throw IOException("full") }
+
+    val refusal = assertFailsWith<Refusal> { oldTexts.keep("phone", COMMAND, listOf(Write.Delete(record))) }
 
     assertEquals("disk", assertIs<ApiError.Unavailable>(refusal.error).reason)
   }

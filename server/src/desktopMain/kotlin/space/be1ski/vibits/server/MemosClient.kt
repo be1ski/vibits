@@ -7,7 +7,7 @@ import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.parameter
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -19,6 +19,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.MissingFieldException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -28,6 +29,7 @@ import kotlin.time.Duration.Companion.seconds
 private val CALL_LIMIT = 10.seconds
 private const val PAGE_SIZE = 1000
 private const val MEMOS = "/api/memos"
+private const val NAME = "memos/"
 private const val PRIVATE = "PRIVATE"
 private const val NOT_FOUND_CODE = 5
 private const val ALREADY_EXISTS_CODE = 6
@@ -77,7 +79,8 @@ internal class MemosClient(
       is Write.Create -> create(write)
       is Write.Edit -> edit(write)
       is Write.Delete -> {
-        send(HttpMethod.Delete, write.record.id).read<DeletedDto>()
+        val answer = send(HttpMethod.Delete, write.record.id)
+        if (answer.read<JsonObject>().isNotEmpty()) throw unexpected("${answer.call} is not empty")
         null
       }
     }
@@ -104,6 +107,8 @@ internal class MemosClient(
     answer.mustEqual("content", write.content, stored.content)
     answer.mustEqual("createTime", write.createTime ?: stored.createTime, stored.createTime)
     answer.mustEqual("visibility", true, stored.isPrivate)
+    answer.mustEqual("parent", false, stored.isComment)
+    answer.mustEqual("state", false, stored.isArchived)
     return stored
   }
 
@@ -124,7 +129,7 @@ internal class MemosClient(
     // A path that Memos does not know gives 404 with the same code and another message.
     val isMissing =
       answer.status == HttpStatusCode.NotFound && answer.error?.code == NOT_FOUND_CODE && answer.error?.message == "memo not found"
-    return if (isMissing) null else answer.read<MemoDto>()
+    return if (isMissing) null else answer.read<MemoDto>().also { answer.mustEqual("name", "$NAME$id", it.name) }
   }
 
   private suspend fun memos(
@@ -158,6 +163,7 @@ internal class MemosClient(
     content: HttpRequestBuilder.() -> Unit = {},
   ): Answer {
     val call = "${method.value} $path" + if (id == null) "" else "/{id}"
+    if (id != null && !MEMO_ID.matches(id)) throw unexpected("$call has no id")
     val answer =
       try {
         withTimeoutOrNull(CALL_LIMIT) {
@@ -167,7 +173,7 @@ internal class MemosClient(
               bearerAuth(token)
               content()
             }
-          Answer(call, isWrite = method != HttpMethod.Get, response.status, response.bodyAsText())
+          Answer(call, isWrite = method != HttpMethod.Get, response.status, response.bodyAsBytes())
         }
       } catch (_: CancellationException) {
         // A connection that breaks can come as a cancellation as well; only a real one goes on.
@@ -197,11 +203,19 @@ private class Answer(
   val call: String,
   val isWrite: Boolean,
   val status: HttpStatusCode,
-  val body: String,
+  bytes: ByteArray,
 ) {
+  /** Null when it is not UTF-8: read as another text it could be written back. */
+  val body: String? =
+    try {
+      bytes.decodeToString(throwOnInvalidSequence = true)
+    } catch (_: CharacterCodingException) {
+      null
+    }
+
   val error: MemosErrorDto? by lazy {
     try {
-      json.decodeFromString<MemosErrorDto>(body)
+      json.decodeFromString<MemosErrorDto>(requireNotNull(body))
     } catch (_: IllegalArgumentException) {
       null
     }
@@ -211,7 +225,7 @@ private class Answer(
   inline fun <reified T> read(): T {
     if (status != HttpStatusCode.OK) throw refusal()
     return try {
-      json.decodeFromString<T>(body)
+      json.decodeFromString<T>(requireNotNull(body))
     } catch (expected: IllegalArgumentException) {
       // Its message quotes the text that could not be read, so the log gets the names of missing fields at most.
       val fields = (expected as? MissingFieldException)?.missingFields
@@ -245,13 +259,13 @@ private class Answer(
     sent: Any,
     stored: Any,
   ) {
-    if (sent != stored) throw unexpected("$call stored another $field")
+    if (sent != stored) throw unexpected("$call gives another $field")
   }
 }
 
 private fun MemoDto.toRecord(isOwn: Boolean) =
   Record(
-    id = name.removePrefix("memos/"),
+    id = name.removePrefix(NAME),
     content = content,
     createTime = createTime.instant,
     isOwn = isOwn,
@@ -259,5 +273,5 @@ private fun MemoDto.toRecord(isOwn: Boolean) =
     isArchived = state == MemoStateDto.ARCHIVED,
     isPinned = pinned,
     isPrivate = visibility == PRIVATE,
-    hiddenContent = attachments.isNotEmpty() || relations.isNotEmpty() || commentCount > 0,
+    hiddenContent = attachments.isNotEmpty() || relations.isNotEmpty() || commentCount != 0,
   )

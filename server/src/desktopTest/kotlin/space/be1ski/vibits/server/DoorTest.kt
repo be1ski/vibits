@@ -289,7 +289,9 @@ class DoorTest {
         "/api/v1/habits/elapsed?from=today",
         "/api/v1/habits/daily/summary?from=2027-01-04&to=2027-01-09",
       ).forEach { assertRefused<ApiError.Invalid>(400, ask("GET", it), it) }
+      assertRefused<ApiError.Invalid>(400, ask("POST", "$COMMANDS?mood=good", PUT_THOUGHT.encodeToByteArray()), "a command")
       assertTrue(reads.isEmpty())
+      assertTrue(commands.isEmpty())
     }
 
   @Test

@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import space.be1ski.vibits.contract.ApiError
 import java.io.File
@@ -142,7 +143,13 @@ internal fun assertHolds(
       assertIs<JsonObject>(actual, where)
       expected.forEach { (key, value) ->
         val found = assertNotNull(actual[key], "$where.$key")
-        if (key != "message") assertHolds(value, found, "$where.$key")
+        if (key ==
+          "message"
+        ) {
+          assertSameType(assertIs<JsonPrimitive>(value), found, "$where.$key")
+        } else {
+          assertHolds(value, found, "$where.$key")
+        }
       }
     }
     is JsonArray -> {
@@ -154,12 +161,20 @@ internal fun assertHolds(
   }
 }
 
-/** The values of `meta` belong to one server. */
+/** Of `meta` and of a message the value is free. */
 private fun assertSameType(
   expected: JsonPrimitive,
   actual: JsonElement,
   where: String,
 ) {
   assertIs<JsonPrimitive>(actual, where)
-  assertEquals(listOf(expected.isString, expected is JsonNull), listOf(actual.isString, actual is JsonNull), where)
+  assertEquals(typeOf(expected), typeOf(actual), where)
 }
+
+private fun typeOf(value: JsonPrimitive): String =
+  when {
+    value is JsonNull -> "null"
+    value.isString -> "string"
+    value.booleanOrNull != null -> "boolean"
+    else -> "number"
+  }

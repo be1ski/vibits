@@ -27,23 +27,27 @@ class MainTest {
       """{"port": $port, "oldTexts": "$folder", "memos": {"url": "http://127.0.0.1:${freePort()}", "tokenFile": "$token"},
         "webOrigins": [], "elapsed": {"prefix": "elapsed", "zone": "UTC"}, "keys": {"laptop": "$DIGEST"}}""",
     )
-    val server = serverOf(readSettings(settings)).start()
-    try {
-      fun get(key: String?) =
-        HttpClient.newHttpClient().send(
-          HttpRequest
-            .newBuilder(URI("http://127.0.0.1:$port/api/v1/meta"))
-            .apply { if (key != null) header("Authorization", "Bearer $key") }
-            .build(),
-          BodyHandlers.ofString(),
-        )
-
-      assertEquals(401, get(null).statusCode())
-      val meta = get("key-of-the-laptop")
-      assertEquals(200, meta.statusCode())
-      assertTrue(""""server":"dev","storage":"unreachable"""" in meta.body(), meta.body())
-    } finally {
-      server.stop(0, 0)
+    listOf(null to "dev", "1.0.0" to "1.0.0").forEach { (version, expected) ->
+      val server = serverOf(readSettings(settings), version).start()
+      try {
+        assertEquals(401, meta(port, null).statusCode())
+        val answer = meta(port, "key-of-the-laptop")
+        assertEquals(200, answer.statusCode())
+        assertTrue(""""server":"$expected","storage":"unreachable"""" in answer.body(), answer.body())
+      } finally {
+        server.stop(0, 0)
+      }
     }
   }
+
+  private fun meta(
+    port: Int,
+    key: String?,
+  ) = HttpClient.newHttpClient().send(
+    HttpRequest
+      .newBuilder(URI("http://127.0.0.1:$port/api/v1/meta"))
+      .apply { if (key != null) header("Authorization", "Bearer $key") }
+      .build(),
+    BodyHandlers.ofString(),
+  )
 }

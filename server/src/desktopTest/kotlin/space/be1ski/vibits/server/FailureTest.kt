@@ -96,7 +96,7 @@ class FailureTest {
         { _: MemosReply -> MemosReply(502, HTML) } to "unreachable",
         { _: MemosReply -> ok(HTML) } to "unexpected",
         { _: MemosReply -> ok("") } to "unexpected",
-        { reply: MemosReply -> ok(withoutCount(Json.parseToJsonElement(reply.body))) } to "unexpected",
+        { reply: MemosReply -> ok(withoutCount(Json.parseToJsonElement(reply.body.decodeToString()))) } to "unexpected",
       )
     listOf(creation, edit, deletion).forEach { case ->
       // The answer to a deletion has no fields that could be missing.

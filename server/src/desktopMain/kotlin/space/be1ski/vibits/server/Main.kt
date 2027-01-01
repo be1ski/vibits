@@ -17,13 +17,16 @@ fun main(args: Array<String>) {
       System.err.println(problem.message)
       exitProcess(1)
     }
-  serverOf(settings).start(wait = true)
+  serverOf(settings, System.getenv("SERVER_VERSION")).start(wait = true)
 }
 
-internal fun serverOf(settings: Settings) =
-  embeddedServer(ServerCIO, settings.port) {
-    serve(settings, ClientCIO.create(), System.getenv("SERVER_VERSION") ?: "dev", Clock.System, ::println)
-  }
+/** [version] is null outside the image. */
+internal fun serverOf(
+  settings: Settings,
+  version: String?,
+) = embeddedServer(ServerCIO, settings.port) {
+  serve(settings, ClientCIO.create(), version ?: "dev", Clock.System, ::println)
+}
 
 /** The whole server, built by hand; [engine] carries the calls to Memos. */
 internal fun Application.serve(

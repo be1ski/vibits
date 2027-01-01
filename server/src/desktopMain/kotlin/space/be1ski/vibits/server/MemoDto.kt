@@ -19,7 +19,12 @@ internal data class MemoDto(
   val commentCount: Int,
   /** Only a comment has it. */
   val parent: String? = null,
-)
+) {
+  init {
+    // Without its creator the memo would count as somebody else's, and a broken text could be written back.
+    require(USER.matches(creator) && isWhole(content))
+  }
+}
 
 @Serializable
 internal enum class MemoStateDto { NORMAL, ARCHIVED }
@@ -35,26 +40,28 @@ internal class MeDto(
   val user: UserDto,
 )
 
+private val USER = Regex("users/.+")
+
 /** [createTime] as Memos prints it: the account is made from it. */
 @Serializable
 internal class UserDto(
   val name: String,
   val createTime: String,
-)
+) {
+  init {
+    require(USER.matches(name) && Moment.parseOrNull(createTime) != null)
+  }
+}
 
 @Serializable
 internal class ProfileDto(
   val version: String,
 )
 
-/** The answer to a deletion, `{}`. */
-@Serializable
-internal class DeletedDto
-
 @Serializable
 internal class MemosErrorDto(
-  val code: Int,
-  val message: String,
+  val code: Int? = null,
+  val message: String? = null,
   val details: List<MemosErrorDetailDto> = emptyList(),
 )
 
