@@ -27,20 +27,20 @@ internal val heldReducer: Reducer<FeedAction.Held, FeedState, FeedEffect, Nothin
       }
 
       is FeedAction.Held.KeepMine -> {
-        if (state.heldWith(action.commandId, HeldAnswer.KEEP_MINE) != null) {
+        if (state.heldWith(action.id, HeldAnswer.KEEP_MINE) != null) {
           state { state.copy(writeFailure = null) }
-          command(FeedEffect.KeepMine(action.commandId))
+          command(FeedEffect.KeepMine(action.id, state.owner))
         }
       }
 
       is FeedAction.Held.SendAgain -> {
-        if (state.heldWith(action.commandId, HeldAnswer.SEND_AGAIN) != null) {
-          command(FeedEffect.SendAgain(action.commandId))
+        if (state.heldWith(action.id, HeldAnswer.SEND_AGAIN) != null) {
+          command(FeedEffect.SendAgain(action.id))
         }
       }
 
       is FeedAction.Held.Edit -> {
-        val command = state.heldWith(action.commandId, HeldAnswer.EDIT)?.command
+        val command = state.heldWith(action.id, HeldAnswer.EDIT)?.command
         if (command is PutThought) {
           val mine = Thought(command.thought, command.text, command.writtenAt, hiddenContent = false)
           state { state.withEditDialog(EditDraft(mine, mine.text, heldCommand = command.id)) }
@@ -48,14 +48,15 @@ internal val heldReducer: Reducer<FeedAction.Held, FeedState, FeedEffect, Nothin
       }
 
       is FeedAction.Held.Discard -> {
-        val entry = state.heldWith(action.commandId, HeldAnswer.DISCARD)
+        val entry = state.heldWith(action.id, HeldAnswer.DISCARD)
         if (entry != null && state.canDiscard(entry)) {
-          command(FeedEffect.Discard(listOf(action.commandId)))
+          command(FeedEffect.Discard(listOf(action.id)))
         }
       }
 
       is FeedAction.Held.DiscardAll -> {
-        if (state.held.isNotEmpty() && state.canDiscardAll()) {
+        // Once the dialog has closed, what is held was not seen
+        if (state.showHeldDialog && state.canDiscardAll()) {
           command(FeedEffect.Discard(state.held.map { it.command.id }))
         }
       }

@@ -21,9 +21,10 @@ sealed interface FeedAction : Action {
   }
 
   sealed interface Crud : FeedAction {
-    /** [thought] as the question showed it. */
+    /** [thought] as the question showed it, [owner] that of the view it was shown with: a tap can come after the next view. */
     data class DeleteThought(
       val thought: Thought,
+      val owner: String?,
     ) : Crud
 
     data class ThoughtSaved(
@@ -32,12 +33,14 @@ sealed interface FeedAction : Action {
 
     data class ThoughtDeleted(
       val thoughtId: String,
+      val owner: String?,
     ) : Crud
 
-    /** Without [attemptId] no dialog waits for the end of the write. */
+    /** Without [attemptId] no dialog waits for the end of the write. [owner] is that of the view the change was made on. */
     data class OperationFailed(
       val failure: WriteFailure,
       val attemptId: Int?,
+      val owner: String?,
     ) : Crud
   }
 
@@ -58,8 +61,10 @@ sealed interface FeedAction : Action {
   }
 
   sealed interface EditDialog : FeedAction {
+    /** [owner] as in [Crud.DeleteThought]. */
     data class ShowEditDialog(
       val thought: Thought,
+      val owner: String?,
     ) : EditDialog
 
     data class UpdateEditContent(
@@ -82,19 +87,19 @@ sealed interface FeedAction : Action {
     data object Close : Held
 
     data class KeepMine(
-      val commandId: String,
+      val id: String,
     ) : Held
 
     data class SendAgain(
-      val commandId: String,
+      val id: String,
     ) : Held
 
     data class Edit(
-      val commandId: String,
+      val id: String,
     ) : Held
 
     data class Discard(
-      val commandId: String,
+      val id: String,
     ) : Held
 
     data object DiscardAll : Held

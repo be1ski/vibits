@@ -9,7 +9,8 @@ import space.be1ski.vibits.feature.journal.domain.unreadView
  * What the screens show under [mode]. While the mode changes, this state can for a moment still have the view of the journal
  * that was left; nothing of it is shown then.
  */
-fun FeedState.shownIn(mode: AppMode): FeedState = if (mode.owns(owner)) this else withOwner(null).copy(view = unreadView)
+fun FeedState.shownIn(mode: AppMode): FeedState =
+  if (mode.owns(owner)) this else withOwner(null).copy(view = unreadView, showSyncLogDialog = false)
 
 internal fun FeedState.withView(view: JournalView): FeedState {
   val revision = if (view.journal == journal) journalRevision else journalRevision + 1
@@ -61,5 +62,7 @@ private fun FeedState.withOwner(owner: String?): FeedState {
     editDrafts = own?.closed.orEmpty(),
     waitingEdits = edits.takeIf { owner == null },
     showHeldDialog = false,
+    // The log tells of the server, whose account it is does not matter
+    showSyncLogDialog = showSyncLogDialog && AppMode.ONLINE.owns(owner),
   )
 }

@@ -11,8 +11,10 @@ internal val crudReducer: Reducer<FeedAction.Crud, FeedState, FeedEffect, Nothin
   reducer { action, state ->
     when (action) {
       is FeedAction.Crud.DeleteThought -> {
-        state { state.copy(writeFailure = null) }
-        command(FeedEffect.DeleteThought(action.thought, state.owner))
+        if (action.owner == state.owner) {
+          state { state.copy(writeFailure = null) }
+          command(FeedEffect.DeleteThought(action.thought, state.owner))
+        }
       }
 
       is FeedAction.Crud.ThoughtSaved -> {
@@ -28,20 +30,23 @@ internal val crudReducer: Reducer<FeedAction.Crud, FeedState, FeedEffect, Nothin
       }
 
       is FeedAction.Crud.ThoughtDeleted -> {
-        state {
-          val deleted = state.copy(editDrafts = state.editDrafts - action.thoughtId)
-          if (state.editDialog?.key == action.thoughtId) deleted.withEditDialogClosed() else deleted
+        if (action.owner == state.owner) {
+          state {
+            val deleted = state.copy(editDrafts = state.editDrafts - action.thoughtId)
+            if (state.editDialog?.key == action.thoughtId) deleted.withEditDialogClosed() else deleted
+          }
         }
       }
 
       is FeedAction.Crud.OperationFailed -> {
         state {
+          val onScreen = if (action.owner == state.owner) state.copy(writeFailure = action.failure) else state
           when (action.attemptId) {
             // A dialog that is not saving has no attempt either and must not take the failure of a deletion.
-            null -> state.copy(writeFailure = action.failure)
+            null -> onScreen
             state.createDialogAttemptId -> state.copy(createDialogAttemptId = null, createDialogFailed = true)
             state.editDialogAttemptId -> state.copy(editDialogAttemptId = null, editDialogFailed = true)
-            else -> state.copy(writeFailure = action.failure)
+            else -> onScreen
           }
         }
       }

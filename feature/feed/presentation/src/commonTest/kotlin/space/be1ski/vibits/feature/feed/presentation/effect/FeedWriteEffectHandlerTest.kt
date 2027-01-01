@@ -72,7 +72,7 @@ class FeedWriteEffectHandlerTest {
 
       val command = DeleteThought("id 1", thought = "milk", base = "Buy milk")
       assertEquals(listOf<Pair<Command, String?>>(command to "account"), online.sent)
-      assertEquals(listOf<FeedAction>(FeedAction.Crud.ThoughtDeleted("milk")), answers)
+      assertEquals(listOf<FeedAction>(FeedAction.Crud.ThoughtDeleted("milk", "account")), answers)
     }
 
   @Test
@@ -81,9 +81,9 @@ class FeedWriteEffectHandlerTest {
       online.isWritten = false
       val failures =
         listOf(
-          FeedEffect.CreateThought("Buy bread", "account", 4) to FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 4),
-          FeedEffect.UpdateThought(milk, "Oat milk", "account", 5) to FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 5),
-          FeedEffect.DeleteThought(milk, "account") to FeedAction.Crud.OperationFailed(WriteFailure.DELETE, null),
+          FeedEffect.CreateThought("Buy bread", "account", 4) to FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 4, "account"),
+          FeedEffect.UpdateThought(milk, "Oat milk", "account", 5) to FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 5, "account"),
+          FeedEffect.DeleteThought(milk, "account") to FeedAction.Crud.OperationFailed(WriteFailure.DELETE, null, "account"),
         )
       failures.forEach { (effect, failure) -> assertEquals(listOf<FeedAction>(failure), handler(effect).toList()) }
     }
@@ -132,7 +132,7 @@ class FeedWriteEffectHandlerTest {
     runTest {
       holds(heldEdit.entry(THOUGHT_CHANGED), heldDeletion.entry(THOUGHT_CHANGED))
 
-      val answers = handler(FeedEffect.KeepMine("edit")).toList() + handler(FeedEffect.KeepMine("deletion")).toList()
+      val answers = handler(FeedEffect.KeepMine("edit", "account")).toList() + handler(FeedEffect.KeepMine("deletion", "account")).toList()
 
       assertEquals(emptyList(), answers)
       assertEquals(listOf("replace edit", "replace deletion"), online.calls)
@@ -147,7 +147,7 @@ class FeedWriteEffectHandlerTest {
     runTest {
       holds(heldEdit.entry(THOUGHT_DELETED), heldMarks.entry(TOO_LONG))
 
-      val answers = listOf("edit", "marks", "gone").flatMap { handler(FeedEffect.KeepMine(it)).toList() }
+      val answers = listOf("edit", "marks", "gone").flatMap { handler(FeedEffect.KeepMine(it, "account")).toList() }
 
       assertEquals(emptyList(), answers)
       assertEquals(emptyList(), online.calls)
@@ -158,7 +158,7 @@ class FeedWriteEffectHandlerTest {
     runTest {
       holds(heldEdit.entry(TOO_LONG))
 
-      val answers = handler(FeedEffect.UpdateHeldThought("edit", "Milk", 4)).toList()
+      val answers = handler(FeedEffect.UpdateHeldThought("edit", "Milk", "account", 4)).toList()
 
       assertEquals(listOf("replace edit"), online.calls)
       assertEquals(listOf<Command>(heldEdit.copy(id = "id 1", text = "Milk")), online.sent.map { it.first })
@@ -166,14 +166,15 @@ class FeedWriteEffectHandlerTest {
     }
 
   @Test
-  fun `when the edited entry has left the queue or waits again then the save fails`() =
+  fun `when the edited entry has left the queue or is not refused for its text any more then the save fails`() =
     runTest {
-      listOf(heldMarks.entry(TOO_LONG), heldEdit.entry(error = null)).forEach { entry ->
+      val others = listOf(heldEdit.entry(error = null), heldEdit.entry(THOUGHT_DELETED), heldEdit.entry(THOUGHT_CHANGED))
+      (others + heldMarks.entry(TOO_LONG)).forEach { entry ->
         holds(entry)
 
-        val answers = handler(FeedEffect.UpdateHeldThought("edit", "Milk", 4)).toList()
+        val answers = handler(FeedEffect.UpdateHeldThought("edit", "Milk", "account", 4)).toList()
 
-        assertEquals(listOf<FeedAction>(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 4)), answers)
+        assertEquals(listOf<FeedAction>(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 4, "account")), answers)
       }
       assertEquals(emptyList(), online.calls)
     }
@@ -181,14 +182,15 @@ class FeedWriteEffectHandlerTest {
   @Test
   fun `when a replacement is not written then the answer says so`() =
     runTest {
-      holds(heldEdit.entry(THOUGHT_CHANGED))
       online.isWritten = false
 
-      val kept = handler(FeedEffect.KeepMine("edit")).toList()
-      val edited = handler(FeedEffect.UpdateHeldThought("edit", "Milk", 4)).toList()
+      holds(heldEdit.entry(THOUGHT_CHANGED))
+      val kept = handler(FeedEffect.KeepMine("edit", "account")).toList()
+      holds(heldEdit.entry(TOO_LONG))
+      val edited = handler(FeedEffect.UpdateHeldThought("edit", "Milk", "account", 4)).toList()
 
-      assertEquals(listOf<FeedAction>(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, null)), kept)
-      assertEquals(listOf<FeedAction>(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 4)), edited)
+      assertEquals(listOf<FeedAction>(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, null, "account")), kept)
+      assertEquals(listOf<FeedAction>(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 4, "account")), edited)
     }
 
   @Test

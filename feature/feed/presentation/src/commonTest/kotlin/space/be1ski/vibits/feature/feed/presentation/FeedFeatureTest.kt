@@ -2,6 +2,7 @@ package space.be1ski.vibits.feature.feed.presentation
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.contract.Command
@@ -16,6 +17,7 @@ import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.feed.presentation.state.saveDrafts
 import space.be1ski.vibits.feature.journal.domain.JournalRepository
 import space.be1ski.vibits.feature.journal.domain.JournalView
+import space.be1ski.vibits.feature.journal.domain.Journals
 import space.be1ski.vibits.feature.journal.domain.OFFLINE_OWNER
 import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.emptyJournal
@@ -51,7 +53,10 @@ class FeedFeatureTest {
     ): Boolean = owner == view.value.owner && fake.send(command, owner)
   }
 
-  private fun TestScope.start(savedDrafts: String? = null): Feature<FeedAction, FeedState, FeedEffect, Nothing> {
+  private fun TestScope.start(
+    savedDrafts: String? = null,
+    journals: Journals = this@FeedFeatureTest.journals,
+  ): Feature<FeedAction, FeedState, FeedEffect, Nothing> {
     var lastId = 0
     val feature = createFeedFeature(FeedDependencies(journals, { "id ${++lastId}" }, Clock.System), savedDrafts)
     feature.launchIn(backgroundScope)
@@ -84,7 +89,7 @@ class FeedFeatureTest {
   fun `when a thought is edited after a read has removed it then the edit goes out on the text it was opened on`() =
     runTest {
       val feature = start()
-      send(feature, FeedAction.EditDialog.ShowEditDialog(milk), FeedAction.EditDialog.UpdateEditContent("Oat milk"))
+      send(feature, FeedAction.EditDialog.ShowEditDialog(milk, "account"), FeedAction.EditDialog.UpdateEditContent("Oat milk"))
       online.view.value = view.copy(journal = emptyJournal)
       testScheduler.runCurrent()
       send(feature, FeedAction.EditDialog.ConfirmEditDialog)
@@ -99,7 +104,7 @@ class FeedFeatureTest {
     runTest {
       val feature = start()
       online.gate = CompletableDeferred()
-      send(feature, FeedAction.Crud.DeleteThought(milk))
+      send(feature, FeedAction.Crud.DeleteThought(milk, "account"))
       send(
         feature,
         FeedAction.CreateDialog.ShowCreateDialog,
@@ -121,7 +126,7 @@ class FeedFeatureTest {
   fun `when the process dies while a thought is edited then the editor comes back with the journal of its owner`() =
     runTest {
       val feature = start()
-      send(feature, FeedAction.EditDialog.ShowEditDialog(milk), FeedAction.EditDialog.UpdateEditContent("Oat milk"))
+      send(feature, FeedAction.EditDialog.ShowEditDialog(milk, "account"), FeedAction.EditDialog.UpdateEditContent("Oat milk"))
       val saved = feature.state.value.saveDrafts()
       online.view.value = unreadView
 
@@ -131,6 +136,31 @@ class FeedFeatureTest {
       testScheduler.runCurrent()
 
       assertEquals("Oat milk", next.state.value.editDialogContent)
+    }
+
+  @Test
+  fun `when all are discarded then both list conflicts go and what is held meanwhile stays`() =
+    runTest {
+      val conflicts = listOf("first", "second").map { heldListDeletion.copy(id = it).entry(LIST_CHANGED) }
+      val late = heldEdit.entry(TOO_LONG)
+      online.view.value = view.copy(unsent = conflicts)
+      // The first one that goes starts a pass, and the pass brings a refusal
+      val changing =
+        object : JournalRepository by online {
+          override suspend fun discard(commandId: String) {
+            online.discard(commandId)
+            online.view.update { now ->
+              now.copy(unsent = now.unsent.filterNot { it.command.id == commandId } - late + late, state = SyncState.Running)
+            }
+          }
+        }
+      val feature = start(journals = FakeJournals({ changing }))
+
+      send(feature, FeedAction.Held.Open, FeedAction.Held.DiscardAll)
+
+      assertEquals(listOf("discard first", "discard second"), online.calls)
+      assertEquals(listOf(late), feature.state.value.held)
+      assertTrue(feature.state.value.showHeldDialog)
     }
 
   @Test

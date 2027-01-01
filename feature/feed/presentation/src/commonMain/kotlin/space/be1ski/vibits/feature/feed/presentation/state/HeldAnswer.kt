@@ -38,6 +38,12 @@ internal fun Unsent.mineOverNow(newId: String): Command? {
   }
 }
 
+/** My command with another text, null for an entry without [HeldAnswer.EDIT]. */
+internal fun Unsent.mineWithText(
+  newId: String,
+  text: String,
+): Command? = (command as? PutThought)?.takeIf { HeldAnswer.EDIT in heldAnswers() }?.copy(id = newId, text = text)
+
 /**
  * Whether the button of [entry] is on. After a conflict on a list the person makes the change again on what is there then, and only
  * an idle state says that the lists were read after the conflict.

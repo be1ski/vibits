@@ -88,9 +88,9 @@ class FeedHeldReducerTest {
     feedReducer.test(failed) {
       send(FeedAction.Held.KeepMine("edit"))
       assertState(failed.copy(writeFailure = null))
-      assertCommands(FeedEffect.KeepMine("edit"))
+      assertCommands(FeedEffect.KeepMine("edit", "account"))
       send(FeedAction.Held.KeepMine("deletion"))
-      assertCommands(FeedEffect.KeepMine("deletion"))
+      assertCommands(FeedEffect.KeepMine("deletion", "account"))
     }
   }
 
@@ -154,7 +154,7 @@ class FeedHeldReducerTest {
 
   @Test
   fun `when a list conflict is among them and a pass runs then discarding all does nothing`() =
-    feedReducer.test(FeedState(view = viewOf(tooLong, listConflict, state = SyncState.Running))) {
+    feedReducer.test(FeedState(view = viewOf(tooLong, listConflict, state = SyncState.Running), showHeldDialog = true)) {
       send(FeedAction.Held.DiscardAll)
 
       assertNoEffects()
@@ -162,15 +162,17 @@ class FeedHeldReducerTest {
 
   @Test
   fun `when no list conflict is among them then all are discarded while a pass runs`() =
-    feedReducer.test(FeedState(view = viewOf(conflict, state = SyncState.Running))) {
+    feedReducer.test(FeedState(view = viewOf(conflict, state = SyncState.Running), showHeldDialog = true)) {
       send(FeedAction.Held.DiscardAll)
 
       assertCommands(FeedEffect.Discard(listOf("edit")))
     }
 
   @Test
-  fun `when nothing is held any more then discarding all does nothing`() =
-    feedReducer.test(FeedState(view = viewOf(waiting))) {
+  fun `when the dialog has closed then a late discarding of all leaves what was held since`() =
+    feedReducer.test(stateOf(conflict)) {
+      send(FeedAction.Loading.ViewChanged(viewOf()))
+      send(FeedAction.Loading.ViewChanged(viewOf(tooLong)))
       send(FeedAction.Held.DiscardAll)
 
       assertNoEffects()
@@ -188,7 +190,7 @@ class FeedHeldReducerTest {
 
       send(FeedAction.EditDialog.UpdateEditContent(" Milk "))
       send(FeedAction.EditDialog.ConfirmEditDialog)
-      assertCommands(FeedEffect.UpdateHeldThought("edit", "Milk", attemptId = 1))
+      assertCommands(FeedEffect.UpdateHeldThought("edit", "Milk", "account", attemptId = 1))
       send(FeedAction.Crud.ThoughtSaved(1))
       assertState { !showEditDialog && showHeldDialog }
     }
@@ -220,7 +222,7 @@ class FeedHeldReducerTest {
   fun `when a held text has a draft then the thought in the feed opens with its own text`() {
     val drafts = mapOf("edit" to EditDraft(mine, "Milk", heldCommand = "edit"))
     feedReducer.test(stateOf(tooLong).copy(editDrafts = drafts)) {
-      send(FeedAction.EditDialog.ShowEditDialog(milk))
+      send(FeedAction.EditDialog.ShowEditDialog(milk, "account"))
 
       assertState { editDialogContent == "Buy milk" && editDrafts == drafts }
     }

@@ -32,15 +32,15 @@ sealed interface FeedEffect {
     val owner: String?,
   ) : Write
 
-  // The answers to a held command name no owner: no other journal has a command with its id
-
   data class KeepMine(
     val commandId: String,
+    val owner: String?,
   ) : Write
 
   data class UpdateHeldThought(
     val commandId: String,
     val text: String,
+    val owner: String?,
     val attemptId: Int,
   ) : Write
 

@@ -75,7 +75,7 @@ class FeedDialogReducerTest {
   fun `when creating a thought fails then the dialog stays open with the typed text and the failure`() =
     feedReducer.test(loaded.copy(showCreateDialog = true, createDialogContent = "Buy milk")) {
       send(FeedAction.CreateDialog.ConfirmCreateDialog)
-      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1, "account"))
 
       assertState { showCreateDialog && createDialogContent == "Buy milk" && !createDialogSaving && createDialogFailed }
       assertNoEffects()
@@ -85,7 +85,7 @@ class FeedDialogReducerTest {
   fun `when creating a thought fails then the error stays in the dialog only`() =
     feedReducer.test(loaded.copy(showCreateDialog = true, createDialogContent = "Buy milk")) {
       send(FeedAction.CreateDialog.ConfirmCreateDialog)
-      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1, "account"))
 
       assertEquals(null, state.writeFailure)
     }
@@ -94,7 +94,7 @@ class FeedDialogReducerTest {
   fun `when retrying after a failed create then emits CreateThought with a new attempt and clears the failure`() =
     feedReducer.test(loaded.copy(showCreateDialog = true, createDialogContent = "Buy milk")) {
       send(FeedAction.CreateDialog.ConfirmCreateDialog)
-      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1, "account"))
       send(FeedAction.CreateDialog.ConfirmCreateDialog)
 
       assertState { showCreateDialog && createDialogSaving && !createDialogFailed }
@@ -105,7 +105,7 @@ class FeedDialogReducerTest {
   fun `when a retried create succeeds then no error is left`() =
     feedReducer.test(loaded.copy(showCreateDialog = true, createDialogContent = "Buy milk")) {
       send(FeedAction.CreateDialog.ConfirmCreateDialog)
-      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1, "account"))
       send(FeedAction.CreateDialog.ConfirmCreateDialog)
       send(FeedAction.Crud.ThoughtSaved(2))
 
@@ -149,7 +149,7 @@ class FeedDialogReducerTest {
     feedReducer.test(loaded.copy(showCreateDialog = true, createDialogContent = "Buy milk")) {
       send(FeedAction.CreateDialog.ConfirmCreateDialog)
       send(FeedAction.CreateDialog.UpdateCreateContent("Buy milk and eggs"))
-      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1, "account"))
 
       assertState { showCreateDialog && createDialogContent == "Buy milk" && createDialogFailed }
 
@@ -160,10 +160,10 @@ class FeedDialogReducerTest {
   @Test
   fun `when a delete fails before the create dialog confirms then the dialog shows no failure`() =
     feedReducer.test(loaded) {
-      send(FeedAction.Crud.DeleteThought(testThought))
+      send(FeedAction.Crud.DeleteThought(testThought, "account"))
       send(FeedAction.CreateDialog.ShowCreateDialog)
       send(FeedAction.CreateDialog.UpdateCreateContent("Buy milk"))
-      send(FeedAction.Crud.OperationFailed(WriteFailure.DELETE, null))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.DELETE, null, "account"))
 
       assertState { showCreateDialog && createDialogContent == "Buy milk" && !createDialogFailed }
       assertEquals(WriteFailure.DELETE, state.writeFailure)
@@ -175,11 +175,11 @@ class FeedDialogReducerTest {
   @Test
   fun `when a delete fails while the create dialog is saving then the dialog keeps saving`() =
     feedReducer.test(loaded) {
-      send(FeedAction.Crud.DeleteThought(testThought))
+      send(FeedAction.Crud.DeleteThought(testThought, "account"))
       send(FeedAction.CreateDialog.ShowCreateDialog)
       send(FeedAction.CreateDialog.UpdateCreateContent("Buy milk"))
       send(FeedAction.CreateDialog.ConfirmCreateDialog)
-      send(FeedAction.Crud.OperationFailed(WriteFailure.DELETE, null))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.DELETE, null, "account"))
 
       assertState { showCreateDialog && createDialogContent == "Buy milk" && createDialogSaving && !createDialogFailed }
       assertEquals(WriteFailure.DELETE, state.writeFailure)
@@ -227,7 +227,7 @@ class FeedDialogReducerTest {
       send(FeedAction.CreateDialog.ShowCreateDialog)
       send(FeedAction.CreateDialog.UpdateCreateContent("Call mom"))
       send(FeedAction.CreateDialog.ConfirmCreateDialog)
-      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1, "account"))
 
       assertState { showCreateDialog && createDialogContent == "Call mom" && createDialogSaving && !createDialogFailed }
       assertEquals(WriteFailure.SAVE, state.writeFailure)
@@ -237,10 +237,10 @@ class FeedDialogReducerTest {
   fun `when a create fails while the edit dialog is saving then only the create dialog shows the failure`() =
     feedReducer.test(loaded.copy(showCreateDialog = true, createDialogContent = "Buy milk")) {
       send(FeedAction.CreateDialog.ConfirmCreateDialog)
-      send(FeedAction.EditDialog.ShowEditDialog(testThought))
+      send(FeedAction.EditDialog.ShowEditDialog(testThought, "account"))
       send(FeedAction.EditDialog.UpdateEditContent("Edited"))
       send(FeedAction.EditDialog.ConfirmEditDialog)
-      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1, "account"))
 
       assertState { createDialogFailed && !createDialogSaving && editDialogSaving && !editDialogFailed }
     }
@@ -257,7 +257,7 @@ class FeedDialogReducerTest {
   @Test
   fun `when ShowEditDialog then opens dialog with thought content`() =
     feedReducer.test(loaded) {
-      send(FeedAction.EditDialog.ShowEditDialog(testThought))
+      send(FeedAction.EditDialog.ShowEditDialog(testThought, "account"))
 
       assertState { showEditDialog && editDialogContent == testThought.text && editDialogThought == testThought }
       assertNoEffects()
@@ -313,7 +313,7 @@ class FeedDialogReducerTest {
     val openedToConfirmed = listOf("note" to "note", "note\n" to "note\n", "note" to " note\n", "" to "")
     openedToConfirmed.forEach { (opened, confirmed) ->
       feedReducer.test(loaded) {
-        send(FeedAction.EditDialog.ShowEditDialog(testThought.copy(text = opened)))
+        send(FeedAction.EditDialog.ShowEditDialog(testThought.copy(text = opened), "account"))
         send(FeedAction.EditDialog.UpdateEditContent(confirmed))
         send(FeedAction.EditDialog.ConfirmEditDialog)
 
@@ -326,7 +326,7 @@ class FeedDialogReducerTest {
   @Test
   fun `when only the line break at the end of the opened text is removed then the change is saved`() =
     feedReducer.test(loaded) {
-      send(FeedAction.EditDialog.ShowEditDialog(testThought.copy(text = "note\n")))
+      send(FeedAction.EditDialog.ShowEditDialog(testThought.copy(text = "note\n"), "account"))
       send(FeedAction.EditDialog.UpdateEditContent("note"))
       send(FeedAction.EditDialog.ConfirmEditDialog)
 
@@ -348,7 +348,7 @@ class FeedDialogReducerTest {
   fun `when editing a thought fails then the dialog stays open with the edited text and the failure`() =
     feedReducer.test(loaded.copy(editDialog = EditDraft(testThought, "Edited", heldCommand = null))) {
       send(FeedAction.EditDialog.ConfirmEditDialog)
-      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1, "account"))
 
       assertState {
         showEditDialog && editDialogContent == "Edited" && editDialogThought == testThought && !editDialogSaving &&
@@ -361,7 +361,7 @@ class FeedDialogReducerTest {
   fun `when editing a thought fails then the error stays in the dialog only`() =
     feedReducer.test(loaded.copy(editDialog = EditDraft(testThought, "Edited", heldCommand = null))) {
       send(FeedAction.EditDialog.ConfirmEditDialog)
-      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1, "account"))
 
       assertEquals(null, state.writeFailure)
     }
@@ -372,7 +372,7 @@ class FeedDialogReducerTest {
       loaded.copy(editDialog = EditDraft(testThought, "Edited", heldCommand = null)),
     ) {
       send(FeedAction.EditDialog.ConfirmEditDialog)
-      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1, "account"))
       send(FeedAction.EditDialog.ConfirmEditDialog)
       assertCommands(FeedEffect.UpdateThought(testThought, "Edited", "account", 2))
       send(FeedAction.Crud.ThoughtSaved(2))
@@ -419,7 +419,7 @@ class FeedDialogReducerTest {
     feedReducer.test(loaded.copy(editDialog = EditDraft(testThought, "Edited", heldCommand = null))) {
       send(FeedAction.EditDialog.ConfirmEditDialog)
       send(FeedAction.EditDialog.UpdateEditContent("Edited again"))
-      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1, "account"))
 
       assertState { showEditDialog && editDialogContent == "Edited" && editDialogFailed }
 
@@ -430,10 +430,10 @@ class FeedDialogReducerTest {
   @Test
   fun `when a delete fails before the edit dialog confirms then the dialog shows no failure`() =
     feedReducer.test(loaded) {
-      send(FeedAction.Crud.DeleteThought(testThought.copy(id = "2")))
-      send(FeedAction.EditDialog.ShowEditDialog(testThought))
+      send(FeedAction.Crud.DeleteThought(testThought.copy(id = "2"), "account"))
+      send(FeedAction.EditDialog.ShowEditDialog(testThought, "account"))
       send(FeedAction.EditDialog.UpdateEditContent("Edited"))
-      send(FeedAction.Crud.OperationFailed(WriteFailure.DELETE, null))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.DELETE, null, "account"))
 
       assertState { showEditDialog && editDialogContent == "Edited" && !editDialogFailed }
       assertEquals(WriteFailure.DELETE, state.writeFailure)
@@ -445,11 +445,11 @@ class FeedDialogReducerTest {
   @Test
   fun `when a delete fails while the edit dialog is saving then the dialog keeps saving`() =
     feedReducer.test(loaded) {
-      send(FeedAction.Crud.DeleteThought(testThought.copy(id = "2")))
-      send(FeedAction.EditDialog.ShowEditDialog(testThought))
+      send(FeedAction.Crud.DeleteThought(testThought.copy(id = "2"), "account"))
+      send(FeedAction.EditDialog.ShowEditDialog(testThought, "account"))
       send(FeedAction.EditDialog.UpdateEditContent("Edited"))
       send(FeedAction.EditDialog.ConfirmEditDialog)
-      send(FeedAction.Crud.OperationFailed(WriteFailure.DELETE, null))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.DELETE, null, "account"))
 
       assertState { showEditDialog && editDialogContent == "Edited" && editDialogSaving && !editDialogFailed }
       assertEquals(WriteFailure.DELETE, state.writeFailure)
@@ -465,7 +465,7 @@ class FeedDialogReducerTest {
     ) {
       send(FeedAction.EditDialog.ConfirmEditDialog)
       send(FeedAction.EditDialog.DismissEditDialog)
-      send(FeedAction.EditDialog.ShowEditDialog(testThought))
+      send(FeedAction.EditDialog.ShowEditDialog(testThought, "account"))
       send(FeedAction.EditDialog.UpdateEditContent("Edited again"))
       send(FeedAction.Crud.ThoughtSaved(1))
 
@@ -482,7 +482,7 @@ class FeedDialogReducerTest {
     ) {
       send(FeedAction.EditDialog.ConfirmEditDialog)
       send(FeedAction.EditDialog.DismissEditDialog)
-      send(FeedAction.EditDialog.ShowEditDialog(testThought))
+      send(FeedAction.EditDialog.ShowEditDialog(testThought, "account"))
       send(FeedAction.EditDialog.UpdateEditContent("Edited again"))
       send(FeedAction.EditDialog.ConfirmEditDialog)
       send(FeedAction.Crud.ThoughtSaved(1))
@@ -498,10 +498,10 @@ class FeedDialogReducerTest {
     feedReducer.test(loaded.copy(editDialog = EditDraft(testThought, "Edited", heldCommand = null))) {
       send(FeedAction.EditDialog.ConfirmEditDialog)
       send(FeedAction.EditDialog.DismissEditDialog)
-      send(FeedAction.EditDialog.ShowEditDialog(testThought))
+      send(FeedAction.EditDialog.ShowEditDialog(testThought, "account"))
       send(FeedAction.EditDialog.UpdateEditContent("Edited again"))
       send(FeedAction.EditDialog.ConfirmEditDialog)
-      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1))
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 1, "account"))
 
       assertState { showEditDialog && editDialogContent == "Edited again" && editDialogSaving && !editDialogFailed }
       assertEquals(WriteFailure.SAVE, state.writeFailure)
@@ -517,7 +517,7 @@ class FeedDialogReducerTest {
         editDialog = EditDraft(testThought, "Edited", heldCommand = null),
       )
     listOf(
-      FeedAction.Crud.DeleteThought(testThought),
+      FeedAction.Crud.DeleteThought(testThought, "account"),
       FeedAction.CreateDialog.ConfirmCreateDialog,
       FeedAction.EditDialog.ConfirmEditDialog,
     ).forEach { write ->

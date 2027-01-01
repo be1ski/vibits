@@ -130,6 +130,43 @@ class FeedViewReducerTest {
   }
 
   @Test
+  fun `when a tap on a thought comes after the view of another owner then it does nothing even to a copy of the thought`() {
+    val other = shown.copy(view = view.copy(owner = OFFLINE_OWNER))
+    listOf(FeedAction.Crud.DeleteThought(milk, "account"), FeedAction.EditDialog.ShowEditDialog(milk, "account")).forEach { late ->
+      feedReducer.test(other) {
+        send(late)
+
+        assertState(other)
+        assertNoEffects()
+      }
+    }
+  }
+
+  @Test
+  fun `when the answer to a change of another owner comes late then nothing changes`() {
+    val open = shown.copy(editDialog = EditDraft(milk, "Oat milk", heldCommand = null), editDialogAttemptId = 7)
+    listOf(
+      FeedAction.Crud.ThoughtDeleted("milk", "other account"),
+      FeedAction.Crud.OperationFailed(WriteFailure.DELETE, null, "other account"),
+      FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 6, "other account"),
+    ).forEach { late ->
+      feedReducer.test(open) {
+        send(late)
+
+        assertState(open)
+      }
+    }
+  }
+
+  @Test
+  fun `when the save of a new thought fails after the owner has changed then its dialog says so`() =
+    feedReducer.test(shown.copy(showCreateDialog = true, createDialogContent = "Buy bread", createDialogAttemptId = 7)) {
+      send(FeedAction.Crud.OperationFailed(WriteFailure.SAVE, 7, "other account"))
+
+      assertState { showCreateDialog && createDialogFailed && createDialogContent == "Buy bread" && writeFailure == null }
+    }
+
+  @Test
   fun `when a view of the same owner comes then what is open stays`() {
     val open =
       shown.copy(
@@ -199,6 +236,7 @@ class FeedViewReducerTest {
         view = view.copy(unsent = listOf(heldEntry)),
         editDialog = EditDraft(milk, "Oat milk", heldCommand = null),
         showHeldDialog = true,
+        showSyncLogDialog = true,
         createDialogContent = "Buy bread",
       )
     listOf(
@@ -210,7 +248,7 @@ class FeedViewReducerTest {
       val masked = open.copy(view = open.view.copy(owner = owner)).shownIn(mode)
 
       assertEquals(unreadView, masked.view, "$mode")
-      assertEquals(false, masked.showEditDialog || masked.showHeldDialog, "$mode")
+      assertEquals(false, masked.showEditDialog || masked.showHeldDialog || masked.showSyncLogDialog, "$mode")
       assertEquals("Buy bread", masked.createDialogContent, "$mode")
     }
   }
@@ -251,11 +289,46 @@ class FeedViewReducerTest {
     feedReducer.test(shown) {
       send(FeedAction.Sync.StatusClicked)
       assertState(shown.copy(showSyncLogDialog = true))
+      assertNoEffects()
 
       send(FeedAction.Sync.DismissSyncLogDialog)
       assertState(shown)
       assertNoEffects()
     }
+
+  @Test
+  fun `when the sync dot is clicked with a held change then it opens and no pass starts`() {
+    val holding = shown.copy(view = view.copy(unsent = listOf(heldEntry)))
+    feedReducer.test(holding) {
+      send(FeedAction.Sync.StatusClicked)
+
+      assertState(holding.copy(showHeldDialog = true))
+      assertNoEffects()
+    }
+  }
+
+  @Test
+  fun `when a click on the sync dot comes after the change to a mode without a server then it does nothing`() {
+    listOf(OFFLINE_OWNER, DEMO_OWNER).forEach { owner ->
+      val local = shown.copy(view = view.copy(owner = owner))
+      feedReducer.test(local) {
+        send(FeedAction.Sync.StatusClicked)
+
+        assertState(local)
+      }
+    }
+  }
+
+  @Test
+  fun `when the view is of a mode without a server then the log closes and with an account it stays open`() {
+    listOf(OFFLINE_OWNER to false, DEMO_OWNER to false, null to true, "other account" to true).forEach { (owner, isOpen) ->
+      feedReducer.test(shown.copy(showSyncLogDialog = true)) {
+        send(FeedAction.Loading.ViewChanged(view.copy(owner = owner)))
+
+        assertEquals(isOpen, state.showSyncLogDialog, "$owner")
+      }
+    }
+  }
 
   // endregion
 }

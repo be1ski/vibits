@@ -12,6 +12,7 @@ import space.be1ski.vibits.core.elm.actions
 import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
 import space.be1ski.vibits.feature.feed.presentation.state.WriteFailure
 import space.be1ski.vibits.feature.feed.presentation.state.mineOverNow
+import space.be1ski.vibits.feature.feed.presentation.state.mineWithText
 import space.be1ski.vibits.feature.journal.domain.JournalRepository
 import space.be1ski.vibits.feature.journal.domain.Journals
 import space.be1ski.vibits.feature.journal.domain.NewId
@@ -37,23 +38,23 @@ internal class FeedWriteEffectHandler(
       is FeedEffect.CreateThought -> {
         val now = Moment(Instant.fromEpochSeconds(clock.now().epochSeconds))
         val command = PutThought(newId(), thought = newId(), text = effect.text, writtenAt = now, base = null)
-        saved(send(command, effect.owner), effect.attemptId)
+        saved(send(command, effect.owner), effect.attemptId, effect.owner)
       }
       is FeedEffect.UpdateThought -> {
         val thought = effect.thought
         val command = PutThought(newId(), thought.id, effect.text, thought.writtenAt, base = thought.text)
-        saved(send(command, effect.owner), effect.attemptId)
+        saved(send(command, effect.owner), effect.attemptId, effect.owner)
       }
       is FeedEffect.DeleteThought -> {
         val thought = effect.thought
         if (send(DeleteThought(newId(), thought.id, base = thought.text), effect.owner)) {
-          FeedAction.Crud.ThoughtDeleted(thought.id)
+          FeedAction.Crud.ThoughtDeleted(thought.id, effect.owner)
         } else {
-          FeedAction.Crud.OperationFailed(WriteFailure.DELETE, attemptId = null)
+          FeedAction.Crud.OperationFailed(WriteFailure.DELETE, attemptId = null, effect.owner)
         }
       }
-      is FeedEffect.KeepMine -> keepMine(effect.commandId)
-      is FeedEffect.UpdateHeldThought -> saved(updateHeld(effect.commandId, effect.text), effect.attemptId)
+      is FeedEffect.KeepMine -> keepMine(effect)
+      is FeedEffect.UpdateHeldThought -> saved(updateHeld(effect.commandId, effect.text), effect.attemptId, effect.owner)
       is FeedEffect.SendAgain -> {
         journals.current.value.sendAgain(effect.commandId)
         null
@@ -66,11 +67,11 @@ internal class FeedWriteEffectHandler(
     }
 
   /** Without an entry there is nothing left to keep: another answer to it came first. */
-  private suspend fun keepMine(commandId: String): FeedAction? {
+  private suspend fun keepMine(effect: FeedEffect.KeepMine): FeedAction? {
     val journal = journals.current.value
-    val mine = journal.heldEntry(commandId)?.mineOverNow(newId())
-    val isKept = mine == null || journal.replace(commandId, mine)
-    return if (isKept) null else FeedAction.Crud.OperationFailed(WriteFailure.SAVE, attemptId = null)
+    val mine = journal.entry(effect.commandId)?.mineOverNow(newId())
+    val isKept = mine == null || journal.replace(effect.commandId, mine)
+    return if (isKept) null else FeedAction.Crud.OperationFailed(WriteFailure.SAVE, attemptId = null, effect.owner)
   }
 
   private suspend fun updateHeld(
@@ -78,13 +79,13 @@ internal class FeedWriteEffectHandler(
     text: String,
   ): Boolean {
     val journal = journals.current.value
-    val command = journal.heldEntry(commandId)?.command
-    return command is PutThought && journal.replace(commandId, command.copy(id = newId(), text = text))
+    val mine = journal.entry(commandId)?.mineWithText(newId(), text)
+    return mine != null && journal.replace(commandId, mine)
   }
 
-  private fun JournalRepository.heldEntry(commandId: String): Unsent? =
+  private fun JournalRepository.entry(commandId: String): Unsent? =
     view.value.unsent
-      .find { it.command.id == commandId && it.error != null }
+      .find { it.command.id == commandId }
 
   // A change that comes too late for its mode is refused by the journal of the new one: it has another owner.
   private suspend fun send(
@@ -95,5 +96,11 @@ internal class FeedWriteEffectHandler(
   private fun saved(
     isWritten: Boolean,
     attemptId: Int,
-  ): FeedAction = if (isWritten) FeedAction.Crud.ThoughtSaved(attemptId) else FeedAction.Crud.OperationFailed(WriteFailure.SAVE, attemptId)
+    owner: String?,
+  ): FeedAction =
+    if (isWritten) {
+      FeedAction.Crud.ThoughtSaved(attemptId)
+    } else {
+      FeedAction.Crud.OperationFailed(WriteFailure.SAVE, attemptId, owner)
+    }
 }

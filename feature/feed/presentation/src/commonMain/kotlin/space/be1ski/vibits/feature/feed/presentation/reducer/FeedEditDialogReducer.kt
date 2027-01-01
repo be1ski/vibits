@@ -13,7 +13,9 @@ internal val editDialogReducer: Reducer<FeedAction.EditDialog, FeedState, FeedEf
   reducer { action, state ->
     when (action) {
       is FeedAction.EditDialog.ShowEditDialog -> {
-        state { state.withEditDialog(EditDraft(action.thought, action.thought.text, heldCommand = null)) }
+        if (action.owner == state.owner) {
+          state { state.withEditDialog(EditDraft(action.thought, action.thought.text, heldCommand = null)) }
+        }
       }
 
       is FeedAction.EditDialog.UpdateEditContent -> {
@@ -50,7 +52,7 @@ internal val editDialogReducer: Reducer<FeedAction.EditDialog, FeedState, FeedEf
               if (edit.heldCommand == null) {
                 FeedEffect.UpdateThought(edit.thought, text, state.owner, attemptId)
               } else {
-                FeedEffect.UpdateHeldThought(edit.heldCommand, text, attemptId)
+                FeedEffect.UpdateHeldThought(edit.heldCommand, text, state.owner, attemptId)
               },
             )
           }
