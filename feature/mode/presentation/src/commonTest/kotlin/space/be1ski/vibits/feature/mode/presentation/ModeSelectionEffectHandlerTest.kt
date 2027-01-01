@@ -5,6 +5,9 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.platform.env.LocalConfigProvider
 import space.be1ski.vibits.core.platform.mode.AppMode
+import space.be1ski.vibits.core.platform.test.FakeClock
+import space.be1ski.vibits.core.platform.test.FakeFileExporter
+import space.be1ski.vibits.core.platform.test.FakeOldOfflineData
 import space.be1ski.vibits.core.platform.test.createFakeLocalConfigProvider
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
@@ -23,6 +26,7 @@ import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionCredent
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffect.Command
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionEffectHandler
 import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionModeEffectHandler
+import space.be1ski.vibits.feature.mode.presentation.effect.ModeSelectionOldDataEffectHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -162,5 +166,6 @@ class ModeSelectionEffectHandlerTest {
         ModeSelectionModeEffectHandler(
           saveAppMode = SaveAppModeUseCase(appModeRepository),
         ),
+      oldDataHandler = ModeSelectionOldDataEffectHandler(FakeOldOfflineData(), FakeFileExporter(), FakeClock()),
     )
 }

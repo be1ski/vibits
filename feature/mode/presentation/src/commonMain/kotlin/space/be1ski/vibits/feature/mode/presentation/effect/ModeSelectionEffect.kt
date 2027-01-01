@@ -12,6 +12,8 @@ sealed interface ModeSelectionEffect {
 
     sealed interface Mode : Command
 
+    sealed interface OldData : Command
+
     data object InitializeFromLocalConfig : Credentials
 
     data class UseStoredCredentialsWithValidation(
@@ -32,6 +34,10 @@ sealed interface ModeSelectionEffect {
     data class SaveMode(
       val mode: AppMode,
     ) : Mode
+
+    data object LookForOldData : OldData
+
+    data object SaveOldData : OldData
   }
 
   /**
