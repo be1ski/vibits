@@ -1,0 +1,18 @@
+diff --git a/feature/sync/data/build.gradle.kts b/feature/sync/data/build.gradle.kts
+index ada5be47..9298b6a6 100644
+--- a/feature/sync/data/build.gradle.kts
++++ b/feature/sync/data/build.gradle.kts
+@@ -44,6 +44,13 @@ kotlin {
+     desktopTest {
+       // The migration tests build a file of an old version from its exported schema.
+       resources.srcDir(rootProject.file("feature/memos/data/schemas"))
++      dependencies {
++        implementation(projects.core.elm)
++        implementation(projects.feature.habits.presentation)
++        implementation(libs.ktor.client.content.negotiation)
++        implementation(libs.ktor.client.okhttp)
++        implementation(libs.ktor.serialization.kotlinx.json)
++      }
+     }
+ 
+     androidMain {

@@ -79,7 +79,8 @@
     {
       "description": "Stay on JDK 21: detekt 1.23 fails on JDK 25+",
       "matchDepNames": [
-        "java-jdk"
+        "java-jdk",
+        "eclipse-temurin"
       ],
       "matchUpdateTypes": [
         "major"

@@ -1,6 +1,7 @@
 package space.be1ski.vibits.server
 
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -81,18 +82,26 @@ internal class Served(
   private suspend fun HttpResponse.answered() = Answered(status.value, Json.parseToJsonElement(bodyAsText()))
 }
 
-@OptIn(kotlin.io.path.ExperimentalPathApi::class)
 internal fun serve(
   memos: FakeMemos,
+  clock: Clock,
+  test: suspend Served.() -> Unit,
+) = serve(memos.engine, "http://memos:5230", TOKEN, clock, test)
+
+@OptIn(kotlin.io.path.ExperimentalPathApi::class)
+internal fun serve(
+  engine: HttpClientEngine,
+  memosUrl: String,
+  memosToken: String,
   clock: Clock,
   test: suspend Served.() -> Unit,
 ) {
   val oldTexts = createTempDirectory("old-texts")
   val log = CopyOnWriteArrayList<String>()
-  val settings = Settings(1, oldTexts, "http://memos:5230", TOKEN, elapsedSettings, Clients(mapOf(sha256(KEY) to "phone"), emptyList()))
+  val settings = Settings(1, oldTexts, memosUrl, memosToken, elapsedSettings, Clients(mapOf(sha256(KEY) to "phone"), emptyList()))
   try {
     testApplication {
-      application { serve(settings, memos.engine, "1.0.0", clock) { log += it } }
+      application { serve(settings, engine, "1.0.0", clock) { log += it } }
       Served(client, oldTexts, log).test()
     }
   } finally {
@@ -100,29 +109,47 @@ internal fun serve(
   }
 }
 
-/**
- * Plays the example of the contract called [name] over its records: over HTTP, with a Memos in memory. Compares the status, the
- * answer, the records that are left and, where the example has them, the reads before and after.
- */
+/** The names of the examples that have a request. */
+internal fun playedExamples(): List<String> =
+  File("../contract/examples")
+    .list()
+    .orEmpty()
+    .map { it.removeSuffix(".json") }
+    .filter { name -> exampleOf(name).let { it.command != null || it.read != null } }
+    .sorted()
+
+internal fun recordsOf(name: String): RecordsFile = Json.decodeFromString(File("records/$name.json").readText())
+
+/** Plays the example of the contract called [name] over its records: over HTTP, with a Memos in memory. */
 internal fun play(name: String) {
-  val example = exampleOf(name)
-  val file = Json.decodeFromString<RecordsFile>(File("records/$name.json").readText())
+  val file = recordsOf(name)
   val clock = clockAt(file.now.toString())
   val memos = FakeMemos(file.before, clock = clock)
+  serve(memos, clock) {
+    play(name, file) { memos.records.map { if (it.id in memos.timed) it.copy(createTime = null) else it } }
+  }
+}
+
+/**
+ * Compares the status, the answer, the records that are [left] and, where the example has them, the reads before and after.
+ * In what is left a time that Memos has set is null.
+ */
+internal suspend fun Served.play(
+  name: String,
+  file: RecordsFile,
+  left: suspend () -> List<StoredRecord>,
+) {
+  val example = exampleOf(name)
   val isAboutThoughts = example.command?.text("type") in listOf("put_thought", "delete_thought")
   val around = if (isAboutThoughts) "/api/v1/thoughts" else "/api/v1/habits/daily"
+  example.before?.let { assertHolds(it, get(around).body, "$name before") }
 
-  serve(memos, clock) {
-    example.before?.let { assertHolds(it, get(around).body, "$name before") }
+  val answered = example.command?.let { send(it) } ?: get(assertNotNull(example.read))
 
-    val answered = example.command?.let { send(it) } ?: get(assertNotNull(example.read))
-
-    assertEquals(example.status, answered.status, answered.body.toString())
-    assertHolds(example.answer, answered.body, name)
-    val left = memos.records.map { if (it.id in memos.timed) it.copy(createTime = null) else it }
-    assertEquals((file.after ?: file.before).sortedBy { it.id }, left.sortedBy { it.id })
-    example.after?.let { assertHolds(it, get(around).body, "$name after") }
-  }
+  assertEquals(example.status, answered.status, "$name ${answered.body}")
+  assertHolds(example.answer, answered.body, name)
+  assertEquals((file.after ?: file.before).sortedBy { it.id }, left().sortedBy { it.id }, name)
+  example.after?.let { assertHolds(it, get(around).body, "$name after") }
 }
 
 /** [actual] may have more fields than the file, as fields are added to the contract. Of `meta` and of a message the value is free. */

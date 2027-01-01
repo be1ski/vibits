@@ -13,6 +13,7 @@ Kotlin Multiplatform habit tracker powered by Memos. Compose Multiplatform UI, M
 ./gradlew koverXmlReport                            # Coverage → build/reports/kover/report.xml
 ./gradlew screenshotTests                           # UI screenshots → build/ui-screenshots/
 ./gradlew generateHeroImage                         # Hero image → build/hero/hero-{dark,light}.webp
+server/exchange/run.sh 26.11.3                      # Server and released app on a throwaway Memos (Docker)
 ```
 
 ## Structure
