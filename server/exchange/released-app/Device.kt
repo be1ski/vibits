@@ -2,6 +2,8 @@ package space.be1ski.vibits.exchange
 
 import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.feature.habits.domain.extractDoneHabitTags
+import space.be1ski.vibits.feature.habits.domain.model.SaveConfigMemoResult
+import space.be1ski.vibits.feature.habits.domain.model.SaveDailyMemoResult
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractDailyMemosUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.ExtractHabitsConfigUseCase
 import space.be1ski.vibits.feature.habits.domain.usecase.SaveHabitsConfigMemoUseCase
@@ -18,7 +20,9 @@ import space.be1ski.vibits.feature.sync.domain.model.SyncOperation
 import space.be1ski.vibits.feature.sync.domain.model.SyncOperationType
 import space.be1ski.vibits.feature.sync.domain.model.SyncResult
 import space.be1ski.vibits.feature.sync.domain.model.dayMarks
+import space.be1ski.vibits.feature.sync.domain.model.unsentInEffect
 import kotlin.test.assertIs
+import kotlin.test.assertIsNot
 import kotlin.test.assertTrue
 
 private const val MANY_QUESTIONS = 100
@@ -46,21 +50,21 @@ internal class Device(
   suspend fun act() {
     val memos = app.memos.cachedMemos()
     val editable = if (dice.chance(20)) opened else memos
-    val thoughts = editable.filter { it.isRegularPost }.sortedBy { it.createTime }
+    val thoughts = editable.filter { it.isRegularPost }
     when (dice.upTo(16)) {
       in 0..5 ->
-        app.habits(
-          requireNotNull(dice.oneOf(dice.dates)),
-          dice.someHabits().associate {
-            "#habits/$it" to dice.chance(50)
-          },
-          isDeleteConfirmed = true,
+        assertIsNot<SaveDailyMemoResult.Error>(
+          app.habits(
+            requireNotNull(dice.oneOf(dice.dates)),
+            dice.someHabits().associate { "#habits/$it" to dice.chance(50) },
+            isDeleteConfirmed = true,
+          ),
         )
       6 -> app.memos.createMemo(if (dice.chance(20)) dice.tooLongText() else dice.newText())
-      7, 8 -> dice.oneOfLast(thoughts)?.let { app.memos.updateMemo(it, dice.newText()) }
-      9 -> dice.oneOfLast(thoughts)?.let { app.memos.deleteMemo(it) }
+      7, 8 -> dice.oneOfNewest(thoughts) { it.content }?.let { app.memos.updateMemo(it, dice.newText()) }
+      9 -> dice.oneOfNewest(thoughts) { it.content }?.let { app.memos.deleteMemo(it) }
       10, 11 -> saveList(editable)
-      12 -> dice.oneOf(editable.filter { it.isConfigPost })?.let { app.memos.deleteMemo(it) }
+      12 -> dice.oneOf(editable.filter { it.isConfigPost }.sortedBy { it.createTime })?.let { app.memos.deleteMemo(it) }
       13 -> deleteDay(memos)
       14 -> opened = memos
       15 -> remote.isOffline = !remote.isOffline
@@ -71,12 +75,13 @@ internal class Device(
   private suspend fun saveList(shown: List<Memo>) {
     dice.waitForNextList()
     val ofToday = ExtractHabitsConfigUseCase.memoOf(ExtractHabitsConfigUseCase(shown, dice.zone), dice.today())
-    SaveHabitsConfigMemoUseCase(app.memos)(dice.newHabits().toListContent(), ofToday)
+    val saved = SaveHabitsConfigMemoUseCase(app.memos)(dice.newHabits().toListContent(), ofToday)
+    assertIsNot<SaveConfigMemoResult.Error>(saved)
   }
 
   /** Only while nothing waits for this day, so that the record shown is the one in Memos. */
   private suspend fun deleteDay(memos: List<Memo>) {
-    val (date, ofDay) = dice.oneOf(ExtractDailyMemosUseCase(memos).entries.toList()) ?: return
+    val (date, ofDay) = dice.oneOf(ExtractDailyMemosUseCase(memos).entries.sortedBy { it.key }) ?: return
     if (app.queue.getAllOperations().none { date in it.dates() }) app.memos.deleteMemo(ofDay.first())
   }
 
@@ -102,22 +107,28 @@ internal class Device(
     val refused = app.queue.getAllOperations().filter { it.isRefused }
     if (refused.isNotEmpty() && (isLast || dice.chance(50))) {
       dice.count("refusals of Memos")
-      if (!isLast && dice.chance(30)) {
-        arriving { answerRefused(refused, RefusalChoice.SEND_AGAIN) }
-      } else {
-        arriving(givenUp = refused.map { it.id }.toSet()) { answerRefused(refused, RefusalChoice.DISCARD) }
-      }
+      val answered =
+        if (!isLast && dice.chance(30)) {
+          arriving { answerRefused(refused, RefusalChoice.SEND_AGAIN) }
+        } else {
+          arriving(givenUp = refused.map { it.id }.toSet()) { answerRefused(refused, RefusalChoice.DISCARD) }
+        }
+      assertIs<SyncResult.Success>(answered, answered.toString())
     }
     return app.queue.getAllOperations().isEmpty()
   }
 
   private suspend fun answer(conflict: SyncConflict): SyncResult {
-    if (dice.chance(50)) {
+    if (dice.chance(50) && !bringsBackTwice(conflict)) {
       ledger.settled(textOf(conflict.serverMemo?.content))
       return arriving { resolveConflicts(listOf(conflict), ConflictChoice.KEEP_LOCAL) }
     }
     return arriving(givenUp = conflict.operationIds) { resolveConflicts(listOf(conflict), ConflictChoice.KEEP_SERVER) }
   }
+
+  /** A deleted list comes back with its old time. From two devices it would stand there twice, and the two sides order such lists differently. */
+  private suspend fun bringsBackTwice(conflict: SyncConflict): Boolean =
+    conflict.serverMemo == null && observer.all().any { it.isConfigPost && it.createTime == conflict.localMemo?.createTime }
 
   /** What leaves the queue during [call] has arrived, in the order of the queue, but for the changes that are [givenUp]. */
   private suspend fun arriving(
@@ -125,7 +136,7 @@ internal class Device(
     call: suspend SyncEngine.() -> SyncResult,
   ): SyncResult {
     val stored = observer.all()
-    val waiting = app.queue.getAllOperations()
+    val waiting = app.queue.getAllOperations().unsentInEffect()
     val result = app.engine.call()
     val left = app.queue.getAllOperations().map { it.id }
     val arrived = waiting.filter { it.id !in left && it.id !in givenUp }
@@ -148,9 +159,10 @@ internal class Device(
     ledger.arrived(textOf(operation.content))
     ledger.settled(textOf(operation.baseContent))
     val date = operation.baseContent?.let(::parseDailyDateFromContent)
-    if (date != null && stored.any { it.name == operation.memoName }) {
-      val others = ExtractDailyMemosUseCase.forDate(stored, date).filter { it.name != operation.memoName }
-      ledger.dayIsGone(date, others.flatMap { extractDoneHabitTags(it.content) }.map(::habitOf).toSet())
+    val gone = stored.find { it.name == operation.memoName }
+    if (date != null && gone != null) {
+      val others = ExtractDailyMemosUseCase.forDate(stored, date) - gone
+      ledger.dayIsGone(gone.name, date, others.flatMap { extractDoneHabitTags(it.content) }.map(::habitOf).toSet())
     }
   }
 }

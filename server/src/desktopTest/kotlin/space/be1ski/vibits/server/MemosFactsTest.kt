@@ -161,12 +161,24 @@ internal abstract class MemosFacts {
   @Test
   fun `when the content is patched then the times and the visibility stay`() =
     runBlocking {
-      val before = post("reading-1", memoBody("Ten pages") { put("createTime", EARLIER) }).memo
+      val before =
+        listOf("PRIVATE", "PUBLIC").associateWith { visibility ->
+          val body =
+            memoBody("Ten pages") {
+              put("createTime", EARLIER)
+              put("visibility", visibility)
+            }
+          post("reading-${visibility.lowercase()}", body).memo
+        }
       delay(1100)
-      assertStatus(200, patch("reading-1", "Twenty pages"))
-      val after = get("/api/memos/reading-1").memo
-      assertEquals("Twenty pages", after.string("content"))
-      listOf("createTime", "visibility", "updateTime").forEach { assertEquals(before.string(it), after.string(it), it) }
+      before.forEach { (visibility, memo) ->
+        val id = "reading-${visibility.lowercase()}"
+        assertStatus(200, patch(id, "Twenty pages"))
+        val after = get("/api/memos/$id").memo
+        assertEquals("Twenty pages", after.string("content"))
+        assertEquals(visibility, after.string("visibility"))
+        listOf("createTime", "updateTime").forEach { assertEquals(memo.string(it), after.string(it), it) }
+      }
     }
 
   @Test

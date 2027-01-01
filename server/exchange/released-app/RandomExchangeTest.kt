@@ -18,6 +18,7 @@ private const val ROUNDS = 10
 class RandomExchangeTest {
   private val seed = environment("EXCHANGE_SEED").toInt()
   private val exchange = Exchange()
+  private val memos = exchange.remote()
   private val dice = Dice(Random(seed))
   private val ledger = Ledger()
   private val devices = List(1 + dice.upTo(2)) { Device(exchange, dice, ledger) }
@@ -45,7 +46,7 @@ class RandomExchangeTest {
 
   private suspend fun actOnServer(client: ServerClient) {
     client.act()
-    ledger.assertHolds(readByServer(exchange.server), where)
+    ledger.assertHolds(readByServer(exchange.server), memos.all(), where)
   }
 
   /** @return whether nothing is left to send; then the two sides are compared */
@@ -57,7 +58,7 @@ class RandomExchangeTest {
   private suspend fun compare(device: Device) {
     val new = readByServer(exchange.server)
     assertEquals(emptyList(), differences(device.reading(), new, dice.zone), "$where: the app and the server read the same")
-    ledger.assertHolds(new, where)
+    ledger.assertHolds(new, memos.all(), where)
   }
 
   private suspend fun settle() {
@@ -74,7 +75,9 @@ class RandomExchangeTest {
     put("#habits/config\n\nReading | #habits/reading | #4caf50\nWater | #habits/water\n#habits/stretching\n", daysAgo = 30)
     put("#habits_config\nRunning | #habit/running | #FF2196F3\nPiano | #habits/piano | #FF9800\n", daysAgo = 9)
     put("#habits/daily DATE\n\n#habits/reading\n#habits/water\n", daysAgo = 1, "reading", "water")
-    put("#daily DATE\n- [x] #habits/reading\n- [ ] #habits/water\nA note between\n- #habit/running", daysAgo = 2, "reading", "running")
+    val withNote =
+      put("#daily DATE\n- [x] #habits/reading\n- [ ] #habits/water\nA note between\n- #habit/running", daysAgo = 2, "reading", "running")
+    ledger.note(withNote, "A note between")
     put("#habits/daily DATE\n\n#habits/reading\n", daysAgo = 3, "reading")
     put("#Habits/Daily DATE\r\n#habits/reading #habits/piano\r\n", daysAgo = 3, "piano")
     put("#habits/reading is going well", daysAgo = 4)
@@ -85,12 +88,13 @@ class RandomExchangeTest {
     content: String,
     daysAgo: Int,
     vararg done: String,
-  ) {
+  ): String {
     val date = dice.today().minus(DatePeriod(days = daysAgo))
     val text = content.replace("DATE", date.toString())
     val number = dice.nextNumber()
     exchange.put("filled-$number", text, "${date}T08:00:0${number}Z")
     ledger.arrived(textOf(text))
     done.forEach { ledger.mark(date, it, isDone = true) }
+    return "memos/filled-$number"
   }
 }

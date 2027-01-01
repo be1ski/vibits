@@ -22,7 +22,7 @@ TESTS_IN_RELEASED_APP=(
 )
 
 dir=$(mktemp -d)
-container="vibits-exchange-$$"
+container="vibits-exchange-${dir##*.}"
 server=
 
 finish() {
@@ -34,9 +34,10 @@ finish() {
       tail -n 20 "$dir/server.log"
     fi
   fi
-  docker rm --force --volumes "$container" > /dev/null 2>&1 || true
+  docker rm --force --volumes "$container" > /dev/null || status=1
   git worktree remove --force "$dir/released-app" 2> /dev/null || true
   rm -rf "$dir"
+  exit "$status"
 }
 trap finish EXIT
 

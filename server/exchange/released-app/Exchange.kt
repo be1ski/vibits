@@ -29,6 +29,7 @@ import kotlin.test.assertEquals
 import kotlin.time.Instant
 
 internal const val OK = 200
+internal const val CONFLICT = 409
 private const val EXCHANGE_USER = "users/exchange"
 private const val PAGE_SIZE = 1000
 
@@ -101,6 +102,10 @@ internal class RealMemos(
   val credentials = Credentials(baseUrl, token)
   var isOffline = false
 
+  /** How many pages the last reading of all memos took. */
+  var pages = 0
+    private set
+
   override suspend fun listMemos(
     credentials: Credentials,
     pageSize: Int,
@@ -133,9 +138,11 @@ internal class RealMemos(
   suspend fun all(): List<Memo> {
     val memos = mutableListOf<Memo>()
     var pageToken: String? = null
+    pages = 0
     do {
       val page = listMemos(credentials, PAGE_SIZE, pageToken)
       memos += page.memos
+      pages++
       pageToken = page.nextPageToken
     } while (pageToken != null)
     return memos

@@ -13,8 +13,11 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val DAYS = 14
 private const val FEW = 4
 private const val PERCENT = 100
-private const val TOO_LONG = 9000
+private val NUMBER = Regex("[0-9]+")
 private val STEP = 50.milliseconds
+
+/** What Memos takes for one memo. */
+internal const val MOST_BYTES = 8192
 
 internal val HABITS = listOf("reading", "water", "stretching", "running", "piano", "sleep_early")
 
@@ -42,8 +45,14 @@ internal class Dice(
 
   fun <T> oneOf(things: List<T>): T? = things.randomOrNull(random)
 
-  /** Of the last [things] only, so that the two sides meet. */
-  fun <T> oneOfLast(things: List<T>): T? = oneOf(things.takeLast(FEW))
+  /**
+   * Of the newest only, so that the two sides meet. Their order is that of the numbers in the texts, as ids and times are not the
+   * same in two runs of one seed.
+   */
+  fun <T> oneOfNewest(
+    things: List<T>,
+    textOf: (T) -> String,
+  ): T? = oneOf(things.sortedWith(compareBy({ NUMBER.find(textOf(it))?.value?.toInt() ?: 0 }, textOf)).takeLast(FEW))
 
   fun <T> some(things: List<T>): List<T> = things.shuffled(random).take(1 + upTo(FEW))
 
@@ -53,7 +62,7 @@ internal class Dice(
 
   fun newText() = "Text ${nextNumber()}"
 
-  fun tooLongText() = newText() + "x".repeat(TOO_LONG)
+  fun tooLongText() = newText() + "x".repeat(MOST_BYTES)
 
   /** One habit has a label of its own, so that no two lists are the same; few of them are empty. */
   fun newHabits(): List<ReadHabit> {
@@ -65,9 +74,9 @@ internal class Dice(
     outcomes[outcome] = outcomes.getOrElse(outcome) { 0 } + 1
   }
 
-  /** The two sides order lists of one second differently. */
+  /** The two sides order lists of one second differently. A list gets its time a little after this. */
   suspend fun waitForNextList() {
     while (Clock.System.now().epochSeconds <= lastListSecond) delay(STEP)
-    lastListSecond = Clock.System.now().epochSeconds
+    lastListSecond = (Clock.System.now() + STEP * 10).epochSeconds
   }
 }

@@ -97,7 +97,10 @@ internal class RealMemosFactsTest : MemosFacts() {
       put(storedAt("reading-b", "Water"))
       assertStatus(200, post("comment-1", memoBody("A comment") { put("parent", "memos/reading-a") }))
       assertStatus(200, link("reading-a", "reading-b"))
-      assertStatus(200, attach("reading-a"))
+      val attached = attach("reading-a")
+      assertStatus(200, attached)
+      val file = "/api/${attached.memo.string("name")}"
+      assertStatus(200, get(file))
       val memo = get("/api/memos/reading-a").memo
       assertEquals(1, memo.getValue("commentCount").jsonPrimitive.int)
       assertEquals(1, memo.objects("attachments").size)
@@ -106,6 +109,7 @@ internal class RealMemosFactsTest : MemosFacts() {
       assertEquals("memos/reading-a", get("/api/memos/comment-1").memo.string("parent"))
       assertStatus(200, delete("reading-a"))
       assertNoSuchMemo(get("/api/memos/comment-1"))
+      assertStatus(404, get(file))
       assertEquals(emptyList(), get("/api/memos/reading-b").memo.objects("relations"))
     }
 

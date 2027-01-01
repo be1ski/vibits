@@ -12,6 +12,7 @@ internal class Ledger {
   private val marks = mutableMapOf<LocalDate, MutableMap<String, Boolean>>()
   private val arrived = mutableSetOf<String>()
   private val settled = mutableSetOf<String>()
+  private val notes = mutableMapOf<String, String>()
 
   fun mark(
     date: LocalDate,
@@ -21,11 +22,21 @@ internal class Ledger {
     marks.getOrPut(date) { mutableMapOf() }[habit] = isDone
   }
 
-  /** The record of the day is gone with its marks; [left] stand in another one. */
+  /** Free text between the marks of a day, in the memo called [name]. */
+  fun note(
+    name: String,
+    text: String,
+  ) {
+    notes[name] = text
+  }
+
+  /** The record of the day is gone with its marks and notes; [left] stand in another one. */
   fun dayIsGone(
+    name: String,
     date: LocalDate,
     left: Set<String>,
   ) {
+    notes -= name
     marks[date] = left.associateWithTo(mutableMapOf()) { true }
   }
 
@@ -41,6 +52,7 @@ internal class Ledger {
 
   fun assertHolds(
     reading: Reading,
+    memos: List<Memo>,
     where: String,
   ) {
     val done =
@@ -59,6 +71,11 @@ internal class Ledger {
     )
     val texts = reading.lists.mapNotNull { textOf(it.habits) } + reading.thoughts.map { it.text }
     assertEquals(emptySet(), arrived - settled - texts.toSet(), "$where: no text is gone")
+    assertEquals(
+      emptyMap(),
+      notes.filterNot { (name, text) -> memos.any { it.name == name && text in it.content } },
+      "$where: no note of a day is gone",
+    )
   }
 }
 

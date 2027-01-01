@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -92,12 +93,9 @@ class ExchangeTest {
     put("base", base)
   }
 
-  private fun listOnServer() =
-    server
-      .get("/api/v1/habits/daily")
-      .objects("lists")
-      .single()
-      .getValue("habits") as JsonArray
+  private fun listOnServer() = server.get("/api/v1/habits/daily").objects("lists").single()
+
+  private fun habitsOnServer() = listOnServer().getValue("habits") as JsonArray
 
   private fun editThought(
     base: String?,
@@ -117,6 +115,18 @@ class ExchangeTest {
 
   private fun doneOnServer() =
     readByServer(server).days.filter { it.date == DATE }.flatMap { day -> day.marks.filter { it.isDone }.map { it.habit } }
+
+  /** The server refuses a late command with what is there [now], and that stays as it is. */
+  private fun assertConflict(
+    now: JsonElement,
+    send: () -> Answer,
+  ) {
+    val before = readByServer(server)
+    val late = send()
+    assertEquals(CONFLICT to "conflict", late.status to late.code)
+    assertEquals(now, late.now)
+    assertEquals(before, readByServer(server))
+  }
 
   private suspend fun assertSame(device: SyncDevice) {
     val old = readByReleasedApp(device.syncedMemos())
@@ -190,10 +200,10 @@ class ExchangeTest {
         "#habits/config\n\nReading | #habits/reading | #4CAF50\nWater | #habits/water | #4CAF50\n",
       )
       assertSame(device)
-      assertEquals(habits("reading" to "Reading", "water" to "Water"), listOnServer())
+      assertEquals(habits("reading" to "Reading", "water" to "Water"), habitsOnServer())
 
       val wanted = habits("water" to "Drink water")
-      assertEquals(OK, editList(base = listOnServer(), wanted).status)
+      assertEquals(OK, editList(base = habitsOnServer(), wanted).status)
       assertSame(device)
 
       assertEquals("#habits/config\n\nDrink water | #habits/water | #4CAF50\n", device.shown(LIST).content)
@@ -203,24 +213,15 @@ class ExchangeTest {
   fun `when both edit the list at once then the app asks and the server finds a conflict`() =
     runBlocking {
       val device = device()
-      val base = listOnServer()
+      val base = habitsOnServer()
       device.memos.updateMemo(device.shown(LIST), "#habits/config\n\nReading | #habits/reading | #4CAF50\n")
       assertEquals(OK, editList(base, habits("water" to "Water")).status)
 
       device.keepLocal(device.questions()).settledMemos()
       assertSame(device)
 
-      val late = editList(base, habits("water" to "Drink water"))
-      assertEquals("conflict", late.code)
-      assertEquals(
-        listOf(ReadHabit("reading", "Reading", "#4CAF50")),
-        habitsIn(
-          late.now
-            .let {
-              it as kotlinx.serialization.json.JsonObject
-            }.getValue("habits"),
-        ),
-      )
+      assertEquals(habits("reading" to "Reading"), habitsOnServer())
+      assertConflict(now = listOnServer()) { editList(base, habits("water" to "Drink water")) }
     }
 
   @Test
@@ -231,14 +232,14 @@ class ExchangeTest {
       val deleted =
         server.send("delete_habit_list") {
           put("list", LIST)
-          put("base", listOnServer())
+          put("base", habitsOnServer())
         }
       assertEquals(OK, deleted.status)
 
       device.keepLocal(device.questions()).settledMemos()
 
       assertSame(device)
-      assertEquals(habits("reading" to "Reading"), listOnServer())
+      assertEquals(habits("reading" to "Reading"), habitsOnServer())
     }
 
   @Test
@@ -266,9 +267,7 @@ class ExchangeTest {
       device.keepLocal(questions).settledMemos()
       assertSame(device)
 
-      val late = editThought("The river was warm.", "The river was cold.")
-      assertEquals("conflict", late.code)
-      assertEquals(JsonPrimitive("The river was low."), late.now)
+      assertConflict(now = JsonPrimitive("The river was low.")) { editThought("The river was warm.", "The river was cold.") }
     }
 
   @Test
@@ -306,9 +305,6 @@ class ExchangeTest {
       device.memos.deleteMemo(device.shown(THOUGHT))
       assertSame(device)
 
-      val late = editThought("The river was high.", "The river was warm.")
-
-      assertEquals("conflict", late.code)
-      assertEquals(JsonNull, late.now)
+      assertConflict(now = JsonNull) { editThought("The river was high.", "The river was warm.") }
     }
 }

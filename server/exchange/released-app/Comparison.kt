@@ -99,9 +99,7 @@ internal fun readByServer(server: Http): Reading {
   val daily = server.get("/api/v1/habits/daily")
   return Reading(
     lists =
-      daily.objects("lists").map { list ->
-        ReadList(list.text("id"), Instant.parse(list.text("since")), habitsIn(list.getValue("habits")))
-      },
+      daily.objects("lists").map { it.toReadList() },
     days =
       daily.objects("days").map { day ->
         val marks = day.objects("marks").map { ReadMark(it.text("habit"), it.getValue("done").jsonPrimitive.boolean) }
@@ -114,7 +112,9 @@ internal fun readByServer(server: Http): Reading {
   )
 }
 
-internal fun habitsIn(habits: JsonElement): List<ReadHabit> =
+internal fun JsonObject.toReadList() = ReadList(text("id"), Instant.parse(text("since")), habitsIn(getValue("habits")))
+
+private fun habitsIn(habits: JsonElement): List<ReadHabit> =
   habits.jsonArray.map { it.jsonObject }.map { ReadHabit(it.text("id"), it.text("label"), it.text("color")) }
 
 internal fun JsonObject.objects(field: String): List<JsonObject> = getValue(field).jsonArray.map { it.jsonObject }
@@ -129,18 +129,19 @@ internal fun differences(
     between("thought", old.thoughts, new.thoughts, { it.id }) { it.writtenAt.toLocalDateTime(zone).date }
 
 /** When each thing is the same on both sides, the order has to be the same, too. */
-private fun <T : Any, K> between(
+internal fun <T, K> between(
   what: String,
   old: List<T>,
   new: List<T>,
   keyOf: (T) -> K,
   dateOf: (T) -> LocalDate,
 ): List<Difference> {
-  val olds = old.associateBy(keyOf)
-  val news = new.associateBy(keyOf)
-  val changed = (olds.keys + news.keys).filter { olds[it] != news[it] }.map { olds[it] to news[it] }
+  // Lists of things, as the same one could be there twice.
+  val olds = old.groupBy(keyOf)
+  val news = new.groupBy(keyOf)
+  val changed = (olds.keys + news.keys).map { olds[it].orEmpty() to news[it].orEmpty() }.filter { (ones, others) -> ones != others }
   val moved = if (changed.isEmpty()) old.zip(new).filter { (one, other) -> one != other } else emptyList()
-  return changed.map { (one, other) -> Difference(what, dateOf(requireNotNull(one ?: other)), one, other) } +
+  return changed.map { (ones, others) -> Difference(what, dateOf((ones + others).first()), ones, others) } +
     moved.map { (one, other) -> Difference("order of each $what", dateOf(one), one, other) }
 }
 

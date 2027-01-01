@@ -19,7 +19,11 @@ run_test() {
   local results="$root${module//://}/build/test-results/${task##*:}/TEST-$class.xml"
   rm -f "$results"
   echo "== $class"
-  (cd "$root" && ./gradlew "$task" --tests "$class" --rerun --quiet) || return 1
+  if ! (cd "$root" && ./gradlew "$task" --tests "$class" --rerun --quiet); then
+    # Gradle says only where its report lies, and that does not stay.
+    grep -oE '<failure message="[^"]*"' "$results" | head -n 5 || true
+    return 1
+  fi
   # Gradle takes the results of unchanged tests from its cache, and a skipped test is no failure for it.
   if ! grep -E '<testsuite .* tests="[1-9][0-9]*" skipped="0" failures="0" errors="0"' "$results" | grep -oE 'tests="[0-9]+"'; then
     echo "::error::$class did not run, or tests of it were skipped"
