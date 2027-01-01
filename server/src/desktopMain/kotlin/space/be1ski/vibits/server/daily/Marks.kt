@@ -1,5 +1,6 @@
 package space.be1ski.vibits.server.daily
 
+import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.contract.ApiError
 import space.be1ski.vibits.contract.DayAnswer
 import space.be1ski.vibits.contract.SetMarks
@@ -39,36 +40,49 @@ private fun setMarks(
     wanted.any { hasElapsedTag(tagOf(it), prefix) } -> reserved()
     unknown.isNotEmpty() ->
       Plan.Refuse(ApiError.UnknownHabit("No list and no mark of ${command.date} names these habits", unknown))
-    else -> carry(writesOf(command, records), prefix)
+    else -> carry(command, records, prefix)
   }
 }
 
+/** Carries out [command] when the day then reads as it wants, with all other marks as they were. */
 private fun carry(
-  writes: List<Write>,
+  command: SetMarks,
+  records: List<Record>,
   prefix: String,
 ): Plan {
-  val isReserved =
-    writes.any { write ->
-      when (write) {
-        is Write.Create -> hasElapsedTag(write.content, prefix)
-        is Write.Edit -> hasElapsedTag(write.content, prefix)
-        is Write.Delete -> false
-      }
-    }
-  return if (isReserved) reserved() else Plan.Carry(writes)
+  val marks = command.marks.associate { tagOf(it.habit) to it.done }
+  val writes = writesOf(command.id, command.date, marks, records)
+  val written = writes.associate { it.idAndText() }
+  val standing = ExtractDailyMemosUseCase.forDate(records, command.date)
+  val done = (standing.associate { it.id to it.content } + written).values.flatMap(::extractDoneHabitTags).toSet()
+  return when {
+    done != doneHabitTags(standing) - marks.keys + marks.filterValues { it }.keys ->
+      Plan.Refuse(ApiError.Invalid("The day would not read back with these marks"))
+    written.values.any { hasElapsedTag(it, prefix) } -> reserved()
+    else -> Plan.Carry(writes)
+  }
 }
+
+/** The record that is written and its text afterwards, an empty one after a deletion. */
+private fun Write.idAndText(): Pair<String, String> =
+  when (this) {
+    is Write.Create -> id to content
+    is Write.Edit -> record.id to content
+    is Write.Delete -> record.id to ""
+  }
 
 private fun reserved(): Plan = Plan.Refuse(ApiError.ReservedText("The text of the day would have the tag of elapsed habits"))
 
 private fun writesOf(
-  command: SetMarks,
+  id: String,
+  date: LocalDate,
+  marks: Map<HabitTag, IsSelected>,
   records: List<Record>,
 ): List<Write> {
-  val marks = command.marks.associate { tagOf(it.habit) to it.done }
   val byId = records.associateBy { it.id }
-  return dailyMemoChanges(records, command.date, marks).map { change ->
+  return dailyMemoChanges(records, date, marks).map { change ->
     when (change) {
-      is DailyMemoChange.Create -> Write.Create(command.id, change.content, createTime = null)
+      is DailyMemoChange.Create -> Write.Create(id, change.content, createTime = null)
       is DailyMemoChange.Update -> Write.Edit(byId.getValue(change.name), change.content)
       is DailyMemoChange.Delete -> {
         val record = byId.getValue(change.name)

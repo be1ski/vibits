@@ -110,13 +110,16 @@ class SetMarksTest {
   }
 
   @Test
-  fun `when a day has a tag without an id then it is no mark and stays as text`() {
+  fun `when a done mark would stay although it is taken away then the command is invalid`() {
     val day = day("#habits/\u001C\n#habits/water\n")
-    val steps = steps("" to false, "water" to false)
-    val left = day("#habits/\u001C\n")
 
-    assertEquals(Plan.Carry(listOf(Write.Edit(day, left.content))), steps.plan(listOf(list, day)))
-    assertEquals(DayAnswer(true, null), steps.answer(listOf(list, left), true))
+    assertRefused<ApiError.Invalid>(plan(listOf(list, day), "" to false, "water" to false))
+    assertEquals(NOTHING, plan(listOf(list, day("- [ ] #habits/\u001C\n")), "" to false))
+  }
+
+  @Test
+  fun `when the edit would change a mark that is not named then the command is invalid`() {
+    assertRefused<ApiError.Invalid>(plan(listOf(list, day("#habits/reading - [ ] #habits/\u001C\n")), "reading" to false))
   }
 
   @Test

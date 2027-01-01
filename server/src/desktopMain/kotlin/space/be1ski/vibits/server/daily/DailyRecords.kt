@@ -44,13 +44,12 @@ internal fun listContent(habits: List<Habit>): String =
 /**
  * The days among these records, by date. A day is the union of all records of its date: a habit is done when any of them
  * has it done, and the marks are in the order in which they first appear, beginning with the oldest record.
- * A tag without an id is no mark: an edit could neither set it nor take it away.
  */
 internal fun List<Record>.days(): List<Day> =
   ExtractDailyMemosUseCase(this)
     .map { (date, records) ->
       val done = doneHabitTags(records)
-      val tags = records.flatMap { habitsFromMemo(it.content) }.map { it.tag }.distinct() - PostTags.HABITS_PREFIX
+      val tags = records.flatMap { habitsFromMemo(it.content) }.map { it.tag }.distinct()
       Day(date, tags.map { Mark(habitOf(it), it in done) })
     }.filter { it.marks.isNotEmpty() }
     .sortedBy { it.date }

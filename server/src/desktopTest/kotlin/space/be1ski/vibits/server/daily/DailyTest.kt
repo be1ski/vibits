@@ -40,13 +40,6 @@ class DailyTest {
   }
 
   @Test
-  fun `when a tag in a day has no id then it is no mark`() {
-    val answer = read(record("day", "#habits/daily 2027-01-05\n\n#habits/\u001C\n#habits/\n#habits/water\n", MORNING))
-
-    assertEquals(done("water"), answer.days.single().marks)
-  }
-
-  @Test
   fun `when a date has several records then its day is their union in the order of the older one first`() {
     val answer =
       read(
