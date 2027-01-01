@@ -21,6 +21,7 @@ import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSUserDomainMask
+import platform.Foundation.create
 import platform.Foundation.stringWithContentsOfFile
 import platform.Foundation.writeToFile
 import space.be1ski.vibits.feature.journal.data.DocumentName
@@ -35,7 +36,7 @@ actual fun createDocuments(): Documents {
 }
 
 /** The system makes sure itself that a text is written whole or not at all. */
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(BetaInteropApi::class, ExperimentalForeignApi::class)
 private class FileDocuments(
   private val folder: String,
 ) : Documents {
@@ -52,8 +53,7 @@ private class FileDocuments(
   ) {
     withContext(Dispatchers.IO) {
       checked { error -> NSFileManager.defaultManager.createDirectoryAtPath(folder, true, null, error) }
-      @Suppress("CAST_NEVER_SUCCEEDS")
-      checked { error -> (text as NSString).writeToFile(name.path, true, NSUTF8StringEncoding, error) }
+      checked { error -> NSString.create(string = text).writeToFile(name.path, true, NSUTF8StringEncoding, error) }
     }
   }
 
@@ -68,7 +68,6 @@ private class FileDocuments(
   }
 
   /** Null when the file is not there. Any other failure is thrown. */
-  @OptIn(BetaInteropApi::class)
   private fun <T : Any> orNone(call: (CPointer<ObjCObjectVar<NSError?>>) -> T?): T? =
     memScoped {
       val error = alloc<ObjCObjectVar<NSError?>>()
