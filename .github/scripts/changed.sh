@@ -10,7 +10,8 @@ while IFS= read -r -d '' path; do
     server/*)
       server=true
       ;;
-    contract/* | feature/journal/* | gradle/* | build-logic/* | .github/* | .editorconfig | \
+    # The exchange starts the whole app, so every module of it can break the check of the server.
+    app/* | core/* | feature/* | contract/* | gradle/* | build-logic/* | .github/* | .editorconfig | \
       build.gradle.kts | settings.gradle.kts | gradle.properties | gradlew | gradlew.bat)
       app=true
       server=true

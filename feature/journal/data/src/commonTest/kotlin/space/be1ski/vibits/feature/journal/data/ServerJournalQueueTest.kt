@@ -11,9 +11,12 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.contract.Command
 import space.be1ski.vibits.contract.Mark
+import space.be1ski.vibits.contract.PutHabitList
 import space.be1ski.vibits.feature.journal.domain.JournalView
 import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.habitList
+import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.moment
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,6 +82,21 @@ class ServerJournalQueueTest {
       val fresh = FakeDocuments()
       assertFalse(TestDevice(this, FakeVibitsApi(), fresh).journal.send(newThought("one", "One"), owner = null))
       assertEquals(0, fresh.changes)
+    }
+
+  @Test
+  fun `when an old habit has an id that no new one can have then the edit of its list goes out with it`() =
+    runTest {
+      val old = habitList("2026-12-01T07:00:00Z", "c#" to "Old", "" to "Older")
+      server.journal = journal(lists = listOf(old))
+      val device = synchronized()
+      val edit = PutHabitList("edit", old.id, since = null, old.habits.map { it.copy(label = "New") }, base = old.habits)
+
+      assertTrue(device.send(edit))
+      device.journal.synchronize()
+
+      assertEquals(listOf(old.copy(habits = edit.habits)), server.journal.lists)
+      assertEquals(emptyList(), device.view.unsent)
     }
 
   @Test

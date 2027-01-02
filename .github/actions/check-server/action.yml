@@ -64,4 +64,4 @@ runs:
       shell: bash
       env:
         MEMOS_VERSION: 26.11.3
-      run: server/exchange/run.sh "$MEMOS_VERSION"
+      run: xvfb-run server/exchange/run.sh "$MEMOS_VERSION"

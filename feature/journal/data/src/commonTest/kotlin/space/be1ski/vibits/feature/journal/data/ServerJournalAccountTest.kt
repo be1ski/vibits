@@ -207,6 +207,26 @@ class ServerJournalAccountTest {
     }
 
   @Test
+  fun `when a change waits while the app goes over to another account then it never reaches that one`() =
+    runTest {
+      val device = synchronized()
+      goToOtherAccount()
+      documents.beforeChange = { _, _ -> delay(1.seconds) }
+
+      val isDropped = async { device.journal.dropCopy() }
+      runCurrent()
+      val isSent = async { device.send(marks("late", "reading" to true)) }
+      runCurrent()
+      assertEquals(ACCOUNT, device.view.owner)
+      device.journal.synchronize()
+
+      assertTrue(isDropped.await())
+      assertFalse(isSent.await())
+      assertFalse("late" in server.asked)
+      assertEquals(otherJournal to emptyList(), device.view.journal to device.view.unsent)
+    }
+
+  @Test
   fun `when another pair was saved then the pass of the old one ends and nothing it still gets is taken`() =
     runTest {
       val device = synchronized()

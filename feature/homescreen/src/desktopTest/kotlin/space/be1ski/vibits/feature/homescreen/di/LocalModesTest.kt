@@ -1,27 +1,27 @@
 package space.be1ski.vibits.feature.homescreen.di
 
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import space.be1ski.vibits.core.platform.mode.AppMode
-import space.be1ski.vibits.core.platform.test.useMemoryPreferences
 import space.be1ski.vibits.core.utils.date.currentLocalDate
-import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
 import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
+import space.be1ski.vibits.feature.homescreen.TestHome
+import space.be1ski.vibits.feature.homescreen.beginThought
+import space.be1ski.vibits.feature.homescreen.exchange.TestSocket
+import space.be1ski.vibits.feature.homescreen.holdingTheDisk
+import space.be1ski.vibits.feature.homescreen.onMainThread
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
+import space.be1ski.vibits.feature.homescreen.saveThought
 import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.settings.domain.model.ExportResult
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffect
 import java.io.File
-import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -30,24 +30,19 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 
 private const val OLD_DATA = """{"version":1,"memos":[{"name":"memos/1","content":"a note of 1.9.0"}]}"""
 
-/** Offline and Demo in the real graph, over the files of a home folder of its own. */
+/** The modes in the real graph, over the files of a home folder of its own. For Online no server answers. */
 class LocalModesTest {
-  private val original = listOf("user.home", "vibits.env").associateWith { System.getProperty(it) }
-  private val home = createTempDirectory("vibits-local-modes").toFile()
-  private val oldData = File(home, "Documents/Vibits-local-modes/memos.json")
+  private val home = TestHome("local-modes")
+  private val oldData = File(home.folder, "Documents/Vibits-local-modes/memos.json")
   private val dependencies get() = AppGraph.getGraph().appDependencies
   private val offlineFile get() = File(dependencies.loadAppDetails().offlineStorage)
 
   @BeforeTest
   fun setUp() {
-    useMemoryPreferences()
-    System.setProperty("user.home", home.path)
-    System.setProperty("vibits.env", "local-modes")
-    check(offlineFile.startsWith(home)) { "$offlineFile is not a file of this test" }
+    check(offlineFile.startsWith(home.folder)) { "$offlineFile is not a file of this test" }
     oldData.parentFile.mkdirs()
     oldData.writeText(OLD_DATA)
   }
@@ -55,8 +50,7 @@ class LocalModesTest {
   @AfterTest
   fun tearDown() {
     runBlocking { AppGraph.endGraph() }
-    original.forEach { (name, value) -> if (value == null) System.clearProperty(name) else System.setProperty(name, value) }
-    home.deleteRecursively()
+    home.close()
   }
 
   @Test
@@ -116,6 +110,40 @@ class LocalModesTest {
       val written = start(AppMode.OFFLINE).journal()
       assertEquals(listOf("Gym"), written.lists.flatMap { list -> list.habits.map { it.label } })
       assertEquals(listOf("a thought after the reset"), written.thoughts.map { it.text })
+    }
+
+  @Test
+  fun `when Online is entered after a reset while a thought is still written then the next change keeps it`() =
+    onMainThread {
+      home.putOnlineCopy()
+      val before = start(AppMode.ONLINE)
+      before.journal()
+      val after =
+        holdingTheDisk {
+          before.beginThought("a thought before the reset")
+          AppGraph.resetGraph()
+          start(AppMode.ONLINE).also { it.saveThought("a thought after the reset") }
+        }
+      after.loaded { view -> view.journal.thoughts.any { it.text == "a thought after the reset" } }
+      AppGraph.endGraph()
+
+      val written = start(AppMode.ONLINE).journal()
+      assertEquals(listOf("a thought after the reset", "a thought before the reset"), written.thoughts.map { it.text }.sorted())
+    }
+
+  @Test
+  fun `when a reset has taken the mode but not the pair then nobody is asked until Online is entered again`() =
+    TestSocket(server = "http://127.0.0.1:1").use { socket ->
+      onMainThread {
+        home.putOnlineCopy(socket.address)
+
+        start(AppMode.NOT_SELECTED)
+        delay(300)
+        assertEquals(emptyList(), socket.asked.map { it.line })
+
+        start(AppMode.ONLINE).feed.state.first { it.failure == SyncState.NoConnection }
+        assertEquals(listOf("GET /api/v1/meta"), socket.asked.map { it.line })
+      }
     }
 
   @Test
@@ -195,9 +223,7 @@ class LocalModesTest {
   }
 
   private suspend fun AppFeatures.writeThought(text: String) {
-    feed.send(FeedAction.CreateDialog.ShowCreateDialog)
-    feed.send(FeedAction.CreateDialog.UpdateCreateContent(text))
-    feed.send(FeedAction.CreateDialog.ConfirmCreateDialog)
+    saveThought(text)
     loaded { view -> view.journal.thoughts.any { it.text == text } }
   }
 
@@ -222,9 +248,4 @@ class LocalModesTest {
     assertEquals<SettingsEffect.Notification>(SettingsEffect.Notification.ResetCompleted, settings.notifications.first())
     AppGraph.resetGraph()
   }
-
-  private fun onMainThread(block: suspend CoroutineScope.() -> Unit) =
-    runBlocking {
-      withTimeout(30.seconds) { withContext(Dispatchers.Main) { block() } }
-    }
 }

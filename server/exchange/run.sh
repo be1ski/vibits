@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The server, the journal of the app, the released app and a throwaway Memos on the same records.
+# The server, the app, the released app and a throwaway Memos on the same records.
 # Usage: server/exchange/run.sh <version of Memos> [seed of the random test]
 set -euo pipefail
 
@@ -71,7 +71,9 @@ EXCHANGE_ACCOUNT=$(jq --raw-output .account <<< "$meta")
 # names in EXCHANGE_ACCOUNT, the Memos behind it in EXCHANGE_MEMOS and a file with its token in EXCHANGE_TOKEN_FILE.
 # A test empties the Memos before it begins, so they run one after the other.
 export EXCHANGE_MEMOS EXCHANGE_TOKEN_FILE EXCHANGE_SERVER EXCHANGE_KEY_FILE EXCHANGE_ACCOUNT
-# First, as it empties by commands, and none of them deletes a thought with a comment, which the others can leave.
+# First, as it wants an empty Memos. The next one empties by commands, and none of them deletes a thought with a comment, which the
+# others can leave.
+run_test . :feature:homescreen:desktopTest space.be1ski.vibits.feature.homescreen.exchange.WholeAppTest
 run_test . :feature:journal:data:desktopTest space.be1ski.vibits.feature.journal.data.exchange.JournalExchangeTest
 for class in RealMemosFactsTest RealMemosTest; do
   run_test . :server:desktopTest "space.be1ski.vibits.server.$class"
