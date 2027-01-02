@@ -3,15 +3,12 @@ package space.be1ski.vibits.feature.habits.domain.usecase
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.thought
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Instant
 
 class GetPeriodPostsUseCaseTest {
   private val timeZone = TimeZone.UTC
@@ -107,63 +104,6 @@ class GetPeriodPostsUseCaseTest {
     assertEquals("Post 3", result[0].text)
     assertEquals("Post 2", result[1].text)
     assertEquals("Post 1", result[2].text)
-  }
-
-  @Test
-  fun `when a note mentions a habit tag then it is in the period`() {
-    val memos = listOf(Memo(content = "#habits/exercise Did workout", createTime = Instant.parse("2024-01-02T10:00:00Z")))
-
-    val result = GetPeriodPostsUseCase(journalOf(memos), ActivityRange.Week(LocalDate(2024, 1, 1)), timeZone)
-
-    assertEquals(listOf("#habits/exercise Did workout"), result.map { it.text })
-  }
-
-  @Test
-  fun `when a memo is a habit record or a config then it is not in the period`() {
-    val memos =
-      listOf(
-        Memo(content = "#daily 2024-01-02\n\nGym", createTime = Instant.parse("2024-01-02T10:00:00Z")),
-        Memo(content = "#habits/daily 2024-01-03\n\n#habits/gym", createTime = Instant.parse("2024-01-03T10:00:00Z")),
-        Memo(content = "#habits/config\n\nGym | #habits/gym", createTime = Instant.parse("2024-01-01T10:00:00Z")),
-      )
-
-    val result = GetPeriodPostsUseCase(journalOf(memos), ActivityRange.Week(LocalDate(2024, 1, 1)), timeZone)
-
-    assertEquals(emptyList(), result)
-  }
-
-  @Test
-  fun `when a note was edited later then it is in the month it was written`() {
-    val note =
-      Memo(
-        content = "Met Ann",
-        createTime = Instant.parse("2026-03-10T10:00:00Z"),
-        updateTime = Instant.parse("2026-12-30T10:00:00Z"),
-      )
-
-    val journal = journalOf(listOf(note))
-
-    assertEquals(journal.thoughts, GetPeriodPostsUseCase(journal, ActivityRange.Month(2026, Month.MARCH), timeZone))
-    assertEquals(emptyList(), GetPeriodPostsUseCase(journal, ActivityRange.Month(2026, Month.DECEMBER), timeZone))
-  }
-
-  @Test
-  fun `when memo has updateTime but no createTime then uses updateTime`() {
-    val memos =
-      listOf(
-        Memo(
-          name = "memos/updated",
-          content = "Updated post",
-          createTime = null,
-          updateTime = Instant.parse("2024-01-01T10:00:00Z"),
-        ),
-      )
-    val useCase = GetPeriodPostsUseCase
-
-    val result = useCase(journalOf(memos), ActivityRange.Week(LocalDate(2024, 1, 1)), timeZone)
-
-    assertEquals(1, result.size)
-    assertEquals("Updated post", result[0].text)
   }
 
   @Test

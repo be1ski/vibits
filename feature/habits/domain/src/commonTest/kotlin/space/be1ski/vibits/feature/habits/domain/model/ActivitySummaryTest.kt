@@ -7,10 +7,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class ActivitySummaryTest {
-  private val water = HabitConfig(tag = "water", label = "Water", color = HabitColor(0L))
-  private val gymDone = HabitStatus(tag = "gym", label = "Gym", done = true)
-  private val waterDone = HabitStatus(tag = "water", label = "Water", done = true)
-  private val waterMissed = HabitStatus(tag = "water", label = "Water", done = false)
+  private val water = HabitConfig(id = "water", label = "Water", color = HabitColor(0L))
+  private val gymDone = HabitStatus(id = "gym", label = "Gym", done = true)
+  private val waterDone = HabitStatus(id = "water", label = "Water", done = true)
+  private val waterMissed = HabitStatus(id = "water", label = "Water", done = false)
 
   /** One day for each list of statuses, from 1 January on. */
   private fun weekOf(vararg statuses: List<HabitStatus>): ActivitySummary {
@@ -133,11 +133,11 @@ class ActivitySummaryTest {
 
   @Test
   fun `when forHabit with matching habit then filters correctly`() {
-    val habit = HabitConfig(tag = "exercise", label = "Exercise", color = HabitColor(0L))
+    val habit = HabitConfig(id = "exercise", label = "Exercise", color = HabitColor(0L))
     val habitStatuses =
       listOf(
-        HabitStatus(tag = "exercise", label = "Exercise", done = true),
-        HabitStatus(tag = "reading", label = "Reading", done = false),
+        HabitStatus(id = "exercise", label = "Exercise", done = true),
+        HabitStatus(id = "reading", label = "Reading", done = false),
       )
     val days =
       listOf(
@@ -163,15 +163,15 @@ class ActivitySummaryTest {
     assertEquals(1, day.totalHabits)
     assertEquals(1f, day.completionRatio)
     assertEquals(1, day.habitStatuses.size)
-    assertEquals("exercise", day.habitStatuses[0].tag)
+    assertEquals("exercise", day.habitStatuses[0].id)
   }
 
   @Test
   fun `when forHabit with non-matching habit then its day is not tracked`() {
-    val habit = HabitConfig(tag = "meditation", label = "Meditation", color = HabitColor(0L))
+    val habit = HabitConfig(id = "meditation", label = "Meditation", color = HabitColor(0L))
     val habitStatuses =
       listOf(
-        HabitStatus(tag = "exercise", label = "Exercise", done = true),
+        HabitStatus(id = "exercise", label = "Exercise", done = true),
       )
     val days =
       listOf(
@@ -202,7 +202,7 @@ class ActivitySummaryTest {
   fun `when a day without a list has a mark of the habit then its map does not count it`() {
     val data = weekOf(listOf(gymDone))
     val withoutList = data.copy(weeks = data.weeks.map { week -> week.copy(days = week.days.map { it.copy(count = 0, totalHabits = 0) }) })
-    val gym = HabitConfig(tag = gymDone.tag, label = gymDone.label, color = HabitColor(0L))
+    val gym = HabitConfig(id = gymDone.id, label = gymDone.label, color = HabitColor(0L))
 
     val day = withoutList.forHabit(gym).weeks[0].days[0]
 
@@ -248,7 +248,7 @@ class ActivitySummaryTest {
 
   @Test
   fun `when a habit was renamed then its earlier days carry the present label`() {
-    val data = weekOf(listOf(HabitStatus(tag = "water", label = "Two glasses", done = true)))
+    val data = weekOf(listOf(HabitStatus(id = "water", label = "Two glasses", done = true)))
 
     val result = data.forHabit(water)
 
@@ -257,7 +257,7 @@ class ActivitySummaryTest {
 
   @Test
   fun `when forHabit with no config then returns zero totals`() {
-    val habit = HabitConfig(tag = "exercise", label = "Exercise", color = HabitColor(0L))
+    val habit = HabitConfig(id = "exercise", label = "Exercise", color = HabitColor(0L))
     val days =
       listOf(
         ContributionDay(
@@ -284,7 +284,7 @@ class ActivitySummaryTest {
 
   @Test
   fun `when forHabit then recalculates maxDaily and maxWeekly`() {
-    val habit = HabitConfig(tag = "exercise", label = "Exercise", color = HabitColor(0L))
+    val habit = HabitConfig(id = "exercise", label = "Exercise", color = HabitColor(0L))
     val days1 =
       listOf(
         ContributionDay(
@@ -294,8 +294,8 @@ class ActivitySummaryTest {
           completionRatio = 0.5f,
           habitStatuses =
             listOf(
-              HabitStatus(tag = "exercise", label = "Exercise", done = true),
-              HabitStatus(tag = "reading", label = "Reading", done = false),
+              HabitStatus(id = "exercise", label = "Exercise", done = true),
+              HabitStatus(id = "reading", label = "Reading", done = false),
             ),
           day = null,
           inRange = true,
@@ -307,8 +307,8 @@ class ActivitySummaryTest {
           completionRatio = 1f,
           habitStatuses =
             listOf(
-              HabitStatus(tag = "exercise", label = "Exercise", done = true),
-              HabitStatus(tag = "reading", label = "Reading", done = true),
+              HabitStatus(id = "exercise", label = "Exercise", done = true),
+              HabitStatus(id = "reading", label = "Reading", done = true),
             ),
           day = null,
           inRange = true,

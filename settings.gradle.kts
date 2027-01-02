@@ -57,11 +57,6 @@ include(
 
   ":feature:feed:presentation",
 
-  ":feature:memos:domain",
-  ":feature:memos:domain:testing",
-  ":feature:memos:data",
-  ":feature:memos:presentation",
-
   ":feature:habits:domain",
   ":feature:habits:presentation",
 
@@ -83,10 +78,6 @@ include(
   ":feature:onboarding:domain:testing",
   ":feature:onboarding:data",
   ":feature:onboarding:presentation",
-
-  ":feature:sync:domain",
-  ":feature:sync:domain:testing",
-  ":feature:sync:data",
 
   ":contract",
   ":server",

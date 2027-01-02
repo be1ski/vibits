@@ -17,7 +17,7 @@ class SaveSyncDebounceUseCaseTest {
 
     useCase(60)
 
-    assertEquals(60.seconds, repository.stored.memosAutoSyncDebounceDuration)
+    assertEquals(60.seconds, repository.stored.syncDebounceDuration)
   }
 
   @Test
@@ -33,7 +33,7 @@ class SaveSyncDebounceUseCaseTest {
 
     useCase(45)
 
-    assertEquals(45.seconds, repository.stored.memosAutoSyncDebounceDuration)
+    assertEquals(45.seconds, repository.stored.syncDebounceDuration)
     assertEquals(TimeRangeTab.QUARTERS, repository.stored.postsTimeRangeTab)
     assertEquals(AppLanguage.ENGLISH, repository.stored.language)
     assertEquals(AppTheme.DARK, repository.stored.theme)

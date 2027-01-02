@@ -15,7 +15,6 @@
     <string name="action_continue">続ける</string>
     <string name="action_delete">削除</string>
     <string name="action_details">詳細</string>
-    <string name="action_discard_and_switch">破棄して切り替える</string>
     <string name="action_go_to_dashboard">ダッシュボードへ</string>
     <string name="action_mark_first_checkin">最初の記録をつける</string>
     <string name="action_maybe_later">後で</string>
@@ -34,7 +33,6 @@
     <string name="action_view_logs">ログを表示</string>
     <string name="action_export">エクスポート</string>
     <string name="action_export_logs">ログをエクスポート</string>
-    <string name="action_export_memos">メモをエクスポート</string>
     <string name="action_export_data">データをエクスポート</string>
     <string name="action_save_old_data">旧バージョンのオフラインデータを保存</string>
     <string name="action_drop_copy">コピーを削除して続ける</string>
@@ -96,7 +94,6 @@
     <string name="hint_write_memo">メモを書く...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">アクセストークン</string>
     <string name="label_all_habits">すべて</string>
     <string name="label_app_mode">アプリモード</string>
     <string name="label_base_url">サーバーアドレス</string>
@@ -108,7 +105,6 @@
     <string name="label_habit_name">習慣名</string>
     <string name="label_habit_preset_custom">カスタム</string>
     <string name="label_language">言語</string>
-    <string name="label_memos_db">メモDB</string>
     <string name="label_post_filter">フィルター</string>
     <string name="label_selected">選択済み</string>
     <string name="label_storage">ストレージ</string>
@@ -131,11 +127,7 @@
     <string name="filter_regular">通常</string>
 
     <!-- Messages -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="other">%1$d 件の競合を検出</item>
-    </plurals>
     <string name="format_active_since">%1$s からアクティブ</string>
-    <string name="msg_connection_failed">接続に失敗しました</string>
     <string name="msg_https_required">このアドレスはhttpを使用しています。このデバイスでは、Vibitsにhttpsが必要です。</string>
     <string name="msg_no_server_here">このアドレスには応答するVibitsサーバーがありません。</string>
     <string name="msg_key_unknown">サーバーはこのアクセスキーを認識できません。</string>
@@ -151,8 +143,6 @@
     <string name="msg_memo_save_failed">メモを保存できませんでした。もう一度お試しください。</string>
     <string name="msg_memo_delete_failed">メモを削除できませんでした。もう一度お試しください。</string>
     <string name="msg_save_failed">保存できませんでした。もう一度お試しください。</string>
-    <string name="msg_delete_day_confirm">習慣が選択されていません。この日のエントリは削除されます。</string>
-    <string name="msg_delete_day_warning">この日のエントリーを削除してもよろしいですか？トラッキング投稿がメモから完全に削除されます。</string>
     <string name="msg_fill_all_fields">すべての項目を入力してください</string>
     <string name="msg_habit_name_required">習慣名は必須です</string>
     <string name="msg_habit_setup">習慣にわかりやすい名前を付けてください。</string>
@@ -163,7 +153,6 @@
     <string name="msg_reset_choose_option">リセットオプションを選択：</string>
     <string name="msg_reset_unsent_changes">サーバーにまだ送信されていない変更は失われます。</string>
     <string name="msg_reset_failed">リセットできませんでした。もう一度お試しください。</string>
-    <string name="msg_discard_unsent_changes">このデバイスには、以前のアカウントに送信されていない変更があります。切り替えると、これらの変更は失われます。</string>
     <string name="msg_select_habit">少なくとも1つの習慣を選択してください。</string>
     <string name="msg_mark_done_confirm">「%1$s」を%2$sに完了としてマークしますか？</string>
     <string name="msg_mark_not_done_confirm">%2$sの「%1$s」の完了を取り消しますか？</string>
@@ -171,7 +160,6 @@
     <string name="msg_offline_onboarding_welcome">デバイス上でローカルに習慣を記録します。アカウントは不要です。</string>
     <string name="msg_refreshing">更新中…</string>
     <string name="msg_server_failure">サーバーからデータを更新できませんでした</string>
-    <string name="format_server_failure_http">サーバーからデータを更新できませんでした（HTTP %1$d）</string>
     <string name="msg_showing_last_loaded_data">最後に読み込んだデータを表示しています</string>
     <string name="msg_data_load_failure">データを読み込めませんでした</string>
 
@@ -237,9 +225,7 @@
     <string name="title_choose_starter_habit">最初の習慣を選択</string>
     <string name="title_create_day">日を作成</string>
     <string name="title_delete_config">設定を削除しますか？</string>
-    <string name="title_delete_day">日を削除しますか？</string>
     <string name="title_delete_memo">メモを削除しますか？</string>
-    <string name="title_discard_unsent_changes">未送信の変更を破棄しますか？</string>
     <string name="title_edit_config_warning">既存の設定を編集しますか？</string>
     <string name="title_edit_day">日を編集</string>
     <string name="title_edit_memo">メモを編集</string>
@@ -284,7 +270,6 @@
     <string name="msg_syncing">同期中...</string>
     <string name="label_sync_failed">同期に失敗しました</string>
     <string name="label_synced">同期済み</string>
-    <string name="title_sync_conflict">同期の競合</string>
     <string name="action_show">表示</string>
     <string name="action_send_again">再送信</string>
     <string name="action_discard_all">すべて破棄</string>
@@ -296,9 +281,6 @@
     <string name="msg_refused_changes_list">サーバーは次の変更を受け付けませんでした。</string>
     <string name="hint_refused_text_too_long">サーバーには長すぎます。短くすると、もう一度送信されます。</string>
     <string name="hint_refused_day_too_long">この日のテキストはサーバーには長すぎます。ストレージで短くしてから、再送信してください。</string>
-    <string name="hint_refused_leftover_too_long">サーバーには長すぎます。テキストをコピーし、短くして新しく保存してください。</string>
-    <string name="hint_refused_leftover_text">再送信できません。まだ必要な場合は、テキストをコピーしてください。</string>
-    <string name="hint_refused_leftover_delete">再送信できません。</string>
     <string name="hint_held_clock">このデバイスの時計が進んでいました（サーバーの日時: %1$s）。時計を合わせてから、この変更を破棄して、もう一度やり直してください。</string>
     <string name="hint_held_hidden_content">この記録には、ストレージ上にファイル、コメント、または関連付けがあります。削除はストレージ側でのみ可能です。</string>
     <string name="hint_held_reserved_text">この冒頭の文字列またはタグは、サーバー自身の記録用に予約されています。</string>

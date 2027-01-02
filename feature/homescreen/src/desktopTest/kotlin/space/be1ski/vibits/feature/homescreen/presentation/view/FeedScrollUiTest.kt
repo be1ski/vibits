@@ -26,12 +26,12 @@ class FeedScrollUiTest {
     journal(thoughts = List(60) { thought("Memo $it", "${today}T12:${(59 - it).toString().padStart(2, '0')}:00Z", id = "$it") })
 
   @Test
-  fun `when the window narrows then the first visible memo of the feed stays`() = assertFirstMemoStays(startWide = true)
+  fun `when the window narrows then the first visible card of the feed stays`() = assertFirstCardStays(startWide = true)
 
   @Test
-  fun `when the window widens then the first visible memo of the feed stays`() = assertFirstMemoStays(startWide = false)
+  fun `when the window widens then the first visible card of the feed stays`() = assertFirstCardStays(startWide = false)
 
-  private fun assertFirstMemoStays(startWide: Boolean) =
+  private fun assertFirstCardStays(startWide: Boolean) =
     withEnglishLocale {
       runWideUiTest {
         val features =

@@ -8,11 +8,11 @@ const val MIN_SYNC_DEBOUNCE_SECONDS = 1
 const val MAX_SYNC_DEBOUNCE_SECONDS = 30
 const val DEFAULT_SYNC_DEBOUNCE_SECONDS = 5
 
-val DEFAULT_MEMOS_AUTO_SYNC_DEBOUNCE_DURATION: Duration = DEFAULT_SYNC_DEBOUNCE_SECONDS.seconds
+val DEFAULT_SYNC_DEBOUNCE_DURATION: Duration = DEFAULT_SYNC_DEBOUNCE_SECONDS.seconds
 
 data class UserPreferences(
   val postsTimeRangeTab: TimeRangeTab,
   val language: AppLanguage = AppLanguage.SYSTEM,
   val theme: AppTheme = AppTheme.SYSTEM,
-  val memosAutoSyncDebounceDuration: Duration = DEFAULT_MEMOS_AUTO_SYNC_DEBOUNCE_DURATION,
+  val syncDebounceDuration: Duration = DEFAULT_SYNC_DEBOUNCE_DURATION,
 )

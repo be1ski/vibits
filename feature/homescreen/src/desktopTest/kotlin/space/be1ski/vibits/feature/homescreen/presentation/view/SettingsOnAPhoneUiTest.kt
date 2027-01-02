@@ -46,7 +46,7 @@ import kotlin.test.assertTrue
 class SettingsOnAPhoneUiTest {
   private val valuesByMode =
     mapOf(
-      AppMode.ONLINE to listOf("android", "SharedPreferences(memos_credentials)", "1.0.7", "0.30.4", "1.8.2"),
+      AppMode.ONLINE to listOf("android", "SharedPreferences(vibits_connection)", "1.0.7", "0.30.4", "1.8.2"),
       AppMode.OFFLINE to listOf("android", "...i.vibits/files/offline.json", "1.8.2"),
     )
   private val wholePaths =
@@ -121,7 +121,7 @@ class SettingsOnAPhoneUiTest {
         val isUnder = copiedBounds.top >= valueBounds.bottom
         val isBeside = copiedBounds.left >= valueBounds.right || copiedBounds.right <= valueBounds.left
         assertTrue(isUnder || isBeside, "Copied $copiedBounds lies over $value $valueBounds in $language $mode")
-        if (value == "SharedPreferences(memos_credentials)") {
+        if (value == "SharedPreferences(vibits_connection)") {
           assertTrue(isUnder, "Copied $copiedBounds is not under $value $valueBounds in $language $mode")
         }
       }

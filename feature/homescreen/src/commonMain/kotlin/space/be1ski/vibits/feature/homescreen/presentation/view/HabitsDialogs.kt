@@ -124,13 +124,12 @@ private fun HabitEditorPage(
       modifier = Modifier.weight(1f).fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(Indent.xs),
     ) {
-      items(habitsState.editorConfig, key = { it.tag }) { habit ->
-        val tag = habit.tag
+      items(habitsState.editorConfig, key = { it.id }) { habit ->
         HabitEditorRow(
           label = habit.localizedLabel(demoMode),
-          checked = habitsState.editorSelections[tag] == true,
+          checked = habitsState.editorSelections[habit.id] == true,
           enabled = !habitsState.isSaving,
-          onCheckedChange = { checked -> dispatch(HabitsAction.Editor.ToggleHabit(tag, checked)) },
+          onCheckedChange = { checked -> dispatch(HabitsAction.Editor.ToggleHabit(habit.id, checked)) },
         )
       }
     }

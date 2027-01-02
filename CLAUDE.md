@@ -1,6 +1,6 @@
 # Vibits
 
-Kotlin Multiplatform habit tracker powered by Memos. Compose Multiplatform UI, Metro DI, TEA (Elm Architecture).
+Kotlin Multiplatform habit tracker. Its server keeps the records in Memos. Compose Multiplatform UI, Metro DI, TEA (Elm Architecture).
 
 ## Commands
 
@@ -20,8 +20,9 @@ server/exchange/run.sh 26.11.3                      # Server and released app on
 
 ```
 core/{elm, env, platform, strings, ui, utils}  — shared foundations
-feature/{auth, changelog, habits, homescreen,  — where needed: domain/ → data/ → presentation/ → di/
-         memos, mode, onboarding, settings, sync}
+feature/{auth, changelog, feed, habits,        — where needed: domain/ → data/ → presentation/ → di/
+         homescreen, journal, mode, onboarding,
+         settings}
 app/{android, desktop, ios, web}               — entry points
 build-logic/                                   — convention plugins (vibits.kmp.*, vibits.checks.*)
 contract/                                      — types and rules shared by app and server
@@ -44,7 +45,7 @@ Feature layout: `domain/model/`, `domain/usecase/`, `domain/repository/` → `da
 
 - `*.platform.*` — the place for expect/actual (excluded from coverage)
 - `*.ui.*`, `*.view.*` — @Composable and supporting UI code, no business logic (excluded from coverage)
-- `*.room.*`, `*.di.*`, `*.test.*`, `*.testing.*` — excluded from coverage
+- `*.di.*`, `*.test.*`, `*.testing.*` — excluded from coverage
 - `data/platform/` — ONLY expect/actual, the interface that an `expect fun create*()` returns and its implementations. Helpers → `data/internal/`
 - Pure business logic must NOT contain @Composable or expect/actual
 
@@ -84,7 +85,7 @@ Actions split into sealed subtypes (one per sub-reducer). Sub-reducers are `inte
 
 - **Never** hardcode user-facing strings → `composeResources/values/strings.xml`
 - Add translations for ALL locales immediately (native translations, not English fallbacks)
-- Russian: "Memo" = «Воспоминание» (not «Заметка»)
+- A thought is a "memo" in the texts of the app; Russian: «Воспоминание» (not «Заметка»)
 - String names: `snake_case` with prefixes: `action_`, `label_`, `msg_`, `title_`, `hint_`, `format_`
 
 ## Testing

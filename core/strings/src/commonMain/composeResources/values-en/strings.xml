@@ -1,8 +1,4 @@
 <resources>
-    <plurals name="format_conflicts_detected">
-        <item quantity="one">%1$d conflict detected</item>
-        <item quantity="other">%1$d conflicts detected</item>
-    </plurals>
     <plurals name="format_memos_count">
         <item quantity="one">%1$d memo</item>
         <item quantity="other">%1$d memos</item>

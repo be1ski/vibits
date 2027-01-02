@@ -15,7 +15,6 @@
     <string name="action_continue">Davam et</string>
     <string name="action_delete">Sil</string>
     <string name="action_details">Təfərrüatlar</string>
-    <string name="action_discard_and_switch">Sil və hesabı dəyiş</string>
     <string name="action_go_to_dashboard">Panelə get</string>
     <string name="action_mark_first_checkin">İlk qeydi işarələ</string>
     <string name="action_maybe_later">Bəlkə sonra</string>
@@ -34,7 +33,6 @@
     <string name="action_view_logs">Loglar</string>
     <string name="action_export">İxrac</string>
     <string name="action_export_logs">Logları ixrac et</string>
-    <string name="action_export_memos">Qeydləri ixrac et</string>
     <string name="action_export_data">Məlumatları ixrac et</string>
     <string name="action_save_old_data">Köhnə versiyanın oflayn məlumatlarını saxla</string>
     <string name="action_drop_copy">Surəti sil və davam et</string>
@@ -99,7 +97,6 @@
     <string name="hint_write_memo">Qeyd yazın...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">Giriş tokeni</string>
     <string name="label_all_habits">Hamısı</string>
     <string name="label_app_mode">Tətbiq rejimi</string>
     <string name="label_base_url">Server ünvanı</string>
@@ -111,7 +108,6 @@
     <string name="label_habit_name">Vərdiş adı</string>
     <string name="label_habit_preset_custom">Özünüz yaradın</string>
     <string name="label_language">Dil</string>
-    <string name="label_memos_db">Qeydlər bazası</string>
     <string name="label_post_filter">Filtr</string>
     <string name="label_selected">Seçilmiş</string>
     <string name="label_storage">Yaddaş</string>
@@ -134,12 +130,7 @@
     <string name="filter_regular">Adi</string>
 
     <!-- Messages -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="one">%1$d münaqişə aşkarlandı</item>
-        <item quantity="other">%1$d münaqişə aşkarlandı</item>
-    </plurals>
     <string name="format_active_since">%1$s-dən aktiv</string>
-    <string name="msg_connection_failed">Əlaqə xətası</string>
     <string name="msg_https_required">Bu ünvan http istifadə edir. Bu cihazda Vibits üçün https lazımdır.</string>
     <string name="msg_no_server_here">Bu ünvanda heç bir Vibits serveri cavab vermir.</string>
     <string name="msg_key_unknown">Server bu açarı tanımır.</string>
@@ -155,8 +146,6 @@
     <string name="msg_memo_save_failed">Qeydi yadda saxlamaq mümkün olmadı. Yenidən cəhd edin.</string>
     <string name="msg_memo_delete_failed">Qeydi silmək mümkün olmadı. Yenidən cəhd edin.</string>
     <string name="msg_save_failed">Yadda saxlamaq mümkün olmadı. Yenidən cəhd edin.</string>
-    <string name="msg_delete_day_confirm">Vərdiş seçilməyib. Günlük qeyd silinəcək.</string>
-    <string name="msg_delete_day_warning">Bu günün qeydini silmək istədiyinizdən əminsiniz? Bu, izləmə yazısını qeydlərinizdən birdəfəlik siləcək.</string>
     <string name="msg_fill_all_fields">Bütün sahələri doldurun</string>
     <string name="msg_habit_name_required">Vərdiş adı tələb olunur</string>
     <string name="msg_habit_setup">Vərdişiniz üçün mənalı ad düşünün.</string>
@@ -167,7 +156,6 @@
     <string name="msg_reset_choose_option">Sıfırlama variantını seçin:</string>
     <string name="msg_reset_unsent_changes">Serverə hələ göndərilməmiş dəyişikliklər itəcək.</string>
     <string name="msg_reset_failed">Sıfırlamaq mümkün olmadı. Yenidən cəhd edin.</string>
-    <string name="msg_discard_unsent_changes">Bu cihazdakı bəzi dəyişikliklər əvvəlki hesaba göndərilməyib. Hesabı dəyişsəniz, onlar itəcək.</string>
     <string name="msg_select_habit">Ən azı bir vərdiş seçin.</string>
     <string name="msg_mark_done_confirm">«%1$s» %2$s üçün tamamlanmış kimi qeyd edilsin?</string>
     <string name="msg_mark_not_done_confirm">%2$s tarixində «%1$s» qeydini silmək istəyirsiniz?</string>
@@ -175,7 +163,6 @@
     <string name="msg_offline_onboarding_welcome">Vərdişləri cihazınızda yerli olaraq izləyin. Hesab lazım deyil.</string>
     <string name="msg_refreshing">Yenilənir…</string>
     <string name="msg_server_failure">Serverdən məlumatları yeniləmək mümkün olmadı</string>
-    <string name="format_server_failure_http">Serverdən məlumatları yeniləmək mümkün olmadı (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Son yüklənmiş məlumatlar göstərilir</string>
     <string name="msg_data_load_failure">Məlumatlarınızı yükləmək mümkün olmadı</string>
 
@@ -241,9 +228,7 @@
     <string name="title_choose_starter_habit">Başlanğıc vərdişi seç</string>
     <string name="title_create_day">Gün yarat</string>
     <string name="title_delete_config">Konfiqurasiyanı silinsin?</string>
-    <string name="title_delete_day">Günü sil?</string>
     <string name="title_delete_memo">Qeydi sil?</string>
-    <string name="title_discard_unsent_changes">Göndərilməmiş dəyişiklikləri sil?</string>
     <string name="title_edit_config_warning">Mövcud konfiqurasiyanı redaktə edək?</string>
     <string name="title_edit_day">Günü redaktə et</string>
     <string name="title_edit_memo">Qeydi redaktə et</string>
@@ -289,7 +274,6 @@
     <string name="msg_syncing">Sinxronizasiya edilir...</string>
     <string name="label_sync_failed">Sinxronizasiya uğursuz oldu</string>
     <string name="label_synced">Sinxronizasiya edilib</string>
-    <string name="title_sync_conflict">Sinxronizasiya ziddiyyəti</string>
     <string name="action_show">Göstər</string>
     <string name="action_send_again">Yenidən göndər</string>
     <string name="action_discard_all">Hamısını ləğv et</string>
@@ -301,9 +285,6 @@
     <string name="msg_refused_changes_list">Server bu dəyişiklikləri qəbul etmədi.</string>
     <string name="hint_refused_text_too_long">Server üçün çox uzundur. Qısaldın, sonra yenidən göndəriləcək.</string>
     <string name="hint_refused_day_too_long">Həmin günün mətni server üçün çox uzundur. Onu yaddaşda qısaldın, sonra yenidən göndərin.</string>
-    <string name="hint_refused_leftover_too_long">Server üçün çox uzundur. Mətni kopyalayın və daha qısa şəkildə yenidən saxlayın.</string>
-    <string name="hint_refused_leftover_text">Yenidən göndərmək mümkün deyil. Hələ lazımdırsa, mətni kopyalayın.</string>
-    <string name="hint_refused_leftover_delete">Yenidən göndərmək mümkün deyil.</string>
     <string name="hint_held_clock">Bu cihazın saatı irəli gedirdi (serverdəki vaxt: %1$s). Saatı düzəldin, sonra bu dəyişikliyi ləğv edib yenidən daxil edin.</string>
     <string name="hint_held_hidden_content">Bu yazının yaddaşda faylları, şərhləri və ya əlaqələri var. Onu yalnız orada silmək olar.</string>
     <string name="hint_held_reserved_text">Server mətnin belə başlanğıcını və ya belə teqi öz yazıları üçün saxlayır.</string>

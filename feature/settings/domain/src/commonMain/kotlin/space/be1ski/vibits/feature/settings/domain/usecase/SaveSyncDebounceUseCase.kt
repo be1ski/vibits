@@ -12,7 +12,7 @@ class SaveSyncDebounceUseCase(
   operator fun invoke(seconds: Int) {
     val duration: Duration = seconds.seconds
     val currentPrefs = preferencesRepository.load()
-    val updatedPrefs = currentPrefs.copy(memosAutoSyncDebounceDuration = duration)
+    val updatedPrefs = currentPrefs.copy(syncDebounceDuration = duration)
     preferencesRepository.save(updatedPrefs)
   }
 }

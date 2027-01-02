@@ -42,7 +42,7 @@ class AppFeaturesTest {
     RecordingFeature<AppAction, AppState, AppEffect, Nothing>(
       AppState(appMode = AppMode.ONLINE, periodStartDate = LocalDate(2026, 11, 30)),
     )
-  private val credentials = FakeCredentialsRepository(Credentials(baseUrl = "https://memos.example", token = "token-1"))
+  private val credentials = FakeCredentialsRepository(Credentials(baseUrl = "https://vibits.example", token = "token-1"))
 
   @Test
   fun `when Settings are opened then they get the saved preferences and the account and the mode`() {
@@ -52,7 +52,7 @@ class AppFeaturesTest {
 
     val open =
       SettingsAction.Dialog.Open(
-        baseUrl = "https://memos.example",
+        baseUrl = "https://vibits.example",
         token = "token-1",
         appMode = AppMode.ONLINE,
         language = AppLanguage.RUSSIAN,
@@ -93,7 +93,7 @@ class AppFeaturesTest {
 
     val opened = settings.actions.filterIsInstance<SettingsAction.Dialog.Open>()
     assertEquals(
-      listOf("https://memos.example" to "token-1", "https://other.example" to "token-2"),
+      listOf("https://vibits.example" to "token-1", "https://other.example" to "token-2"),
       opened.map { it.baseUrl to it.token },
     )
     assertEquals(AppMode.OFFLINE, opened.last().appMode)

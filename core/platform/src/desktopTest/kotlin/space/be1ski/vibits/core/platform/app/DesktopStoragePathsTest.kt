@@ -119,39 +119,23 @@ class DesktopStoragePathsTest {
   }
 
   @Test
-  fun `when databasePath called then returns path ending with memos db`() {
-    val path = DesktopStoragePaths.databasePath()
-
-    assertTrue(path.endsWith("memos.db"))
-  }
-
-  @Test
-  fun `when environment is set then databasePath includes environment in path`() {
+  fun `when environment is set or not then the folder of the old version has its name`() {
     System.setProperty(envProperty, "test")
+    assertTrue(DesktopStoragePaths.oldDataDir().endsWith("Memos-test"))
 
-    val path = DesktopStoragePaths.databasePath()
-
-    assertTrue(path.contains("Memos-test"))
-  }
-
-  @Test
-  fun `when no environment set then databasePath includes prod in path`() {
     System.clearProperty(envProperty)
-
-    val path = DesktopStoragePaths.databasePath()
-
-    assertTrue(path.contains("Memos-prod"))
+    assertTrue(DesktopStoragePaths.oldDataDir().endsWith("Memos-prod"))
   }
 
   @Test
-  fun `when databasePath called then uses OS-specific app data directory`() {
-    val path = DesktopStoragePaths.databasePath()
+  fun `when the folders of the app are asked for then they are in the data folder of the system`() {
+    val paths = listOf(DesktopStoragePaths.appDataDir(), DesktopStoragePaths.oldDataDir()).map { it.toString() }
     val osName = System.getProperty("os.name").lowercase()
 
     when {
-      osName.contains("mac") -> assertTrue(path.contains("Library/Application Support"))
-      osName.contains("win") -> assertTrue(path.contains("AppData"))
-      else -> assertTrue(path.contains(".local/share"))
+      osName.contains("mac") -> assertTrue(paths.all { it.contains("Library/Application Support") }, "$paths")
+      osName.contains("win") -> assertTrue(paths.all { it.contains("AppData") }, "$paths")
+      else -> assertTrue(paths.all { it.contains(".local/share") }, "$paths")
     }
   }
 

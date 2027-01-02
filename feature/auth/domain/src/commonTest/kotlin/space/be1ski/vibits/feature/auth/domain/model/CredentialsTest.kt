@@ -2,7 +2,6 @@ package space.be1ski.vibits.feature.auth.domain.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -74,63 +73,5 @@ class CredentialsTest {
 
     assertEquals(credentials.baseUrl, trimmed.baseUrl)
     assertEquals(credentials.token, trimmed.token)
-  }
-
-  @Test
-  fun `when requireFilled on filled credentials then returns trimmed credentials`() {
-    val credentials = Credentials(baseUrl = "  https://example.com  ", token = "  abc123  ")
-
-    val result = credentials.requireFilled()
-
-    assertEquals("https://example.com", result.baseUrl)
-    assertEquals("abc123", result.token)
-  }
-
-  @Test
-  fun `when requireFilled on empty baseUrl then throws IllegalStateException`() {
-    val credentials = Credentials(baseUrl = "", token = "abc123")
-
-    val exception =
-      assertFailsWith<IllegalStateException> {
-        credentials.requireFilled()
-      }
-
-    assertEquals("Base URL and token are required.", exception.message)
-  }
-
-  @Test
-  fun `when requireFilled on whitespace baseUrl then throws IllegalStateException`() {
-    val credentials = Credentials(baseUrl = "   ", token = "abc123")
-
-    val exception =
-      assertFailsWith<IllegalStateException> {
-        credentials.requireFilled()
-      }
-
-    assertEquals("Base URL and token are required.", exception.message)
-  }
-
-  @Test
-  fun `when requireFilled on empty token then throws IllegalStateException`() {
-    val credentials = Credentials(baseUrl = "https://example.com", token = "")
-
-    val exception =
-      assertFailsWith<IllegalStateException> {
-        credentials.requireFilled()
-      }
-
-    assertEquals("Base URL and token are required.", exception.message)
-  }
-
-  @Test
-  fun `when requireFilled on whitespace token then throws IllegalStateException`() {
-    val credentials = Credentials(baseUrl = "https://example.com", token = "   ")
-
-    val exception =
-      assertFailsWith<IllegalStateException> {
-        credentials.requireFilled()
-      }
-
-    assertEquals("Base URL and token are required.", exception.message)
   }
 }

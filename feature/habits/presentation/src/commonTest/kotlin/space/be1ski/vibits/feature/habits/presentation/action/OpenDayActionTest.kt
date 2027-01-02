@@ -25,16 +25,16 @@ class OpenDayActionTest {
 
     assertEquals(LocalDate(2026, 11, 30), action?.day?.date)
     assertEquals("offline", action?.owner)
-    assertEquals(listOf("exercise", "water"), action?.config?.map { it.tag })
-    assertEquals(listOf("exercise" to true, "water" to false), action?.day?.habitStatuses?.map { it.tag to it.done })
+    assertEquals(listOf("exercise", "water"), action?.config?.map { it.id })
+    assertEquals(listOf("exercise" to true, "water" to false), action?.day?.habitStatuses?.map { it.id to it.done })
   }
 
   @Test
   fun `when the date is before a config change then opens the set of the date`() {
     val action = openDayAction(journal(lists), "offline", LocalDate(2026, 11, 29), TimeZone.UTC)
 
-    assertEquals(listOf("exercise"), action?.config?.map { it.tag })
-    assertEquals(listOf("exercise" to false), action?.day?.habitStatuses?.map { it.tag to it.done })
+    assertEquals(listOf("exercise"), action?.config?.map { it.id })
+    assertEquals(listOf("exercise" to false), action?.day?.habitStatuses?.map { it.id to it.done })
   }
 
   @Test
@@ -43,8 +43,8 @@ class OpenDayActionTest {
 
     val action = openDayAction(journal(lists, listOf(marked)), "offline", LocalDate(2026, 10, 1), TimeZone.UTC)
 
-    assertEquals(listOf("morning_run" to "morning run", "gym" to "gym"), action?.config?.map { it.tag to it.label })
-    assertEquals(listOf("morning_run" to true, "gym" to false), action?.day?.habitStatuses?.map { it.tag to it.done })
+    assertEquals(listOf("morning_run" to "morning run", "gym" to "gym"), action?.config?.map { it.id to it.label })
+    assertEquals(listOf("morning_run" to true, "gym" to false), action?.day?.habitStatuses?.map { it.id to it.done })
   }
 
   @Test

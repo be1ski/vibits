@@ -107,7 +107,7 @@ class FeedScreenUiTest {
     }
 
   @Test
-  fun `when a list is shown then each habit has its id where the tag stood`() =
+  fun `when a list is shown then each habit shows its id`() =
     runCompactUiTest {
       filter = PostFilter.CONFIG
       showFeed()

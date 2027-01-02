@@ -102,17 +102,17 @@ class PeriodStatusUiTest {
   fun `when the period is loading then the habit filter and open dialogs stay`() =
     withEnglishLocale {
       runWideUiTest {
-        val appState = habitsApp(AppMode.DEMO).copy(selectedHabitTag = "exercise")
+        val appState = habitsApp(AppMode.DEMO).copy(selectedHabitId = "exercise")
         val habitsState =
           loadingHabits(AppMode.DEMO).copy(
             singleToggleDay = todayDay(),
-            singleToggleHabitTag = "exercise",
+            singleToggleHabitId = "exercise",
             singleToggleHabitLabel = "Exercise",
           )
         val features = startApp(appState, feed(AppMode.DEMO), habitsState, wideLayout = true)
 
         val appActions = (features.app as RecordingFeature).actions
-        assertTrue(AppAction.UI.SetSelectedHabitTag(null) !in appActions, "recorded: $appActions")
+        assertTrue(AppAction.UI.SetSelectedHabitId(null) !in appActions, "recorded: $appActions")
         onNodeWithTag(StatsTestTags.SINGLE_TOGGLE_DIALOG).assertExists()
         onNodeWithText("Remove completion for \"Exercise\" on Nov 30, 2026?").assertExists()
       }
@@ -225,7 +225,7 @@ class PeriodStatusUiTest {
     }
 
   @Test
-  fun `when a load returned no memos and the next load fails then the failure and the last-data mark show`() =
+  fun `when a load returned an empty journal and the next load fails then the failure and the last-data mark show`() =
     inBothLayouts { wideLayout ->
       val emptyLoad = loadedFeed(journal(), AppMode.ONLINE).copy(journalRevision = revision)
       val features = startApp(habitsApp(AppMode.ONLINE), emptyLoad, HabitsState(), wideLayout)
@@ -248,7 +248,7 @@ class PeriodStatusUiTest {
     }
 
   @Test
-  fun `when memos are empty after load then the stale cache is not shown`() =
+  fun `when the journal is empty after load then the stale cache is not shown`() =
     inBothLayouts { wideLayout ->
       startApp(habitsApp(AppMode.DEMO), loadedFeed(journal(), AppMode.DEMO), cachedHabits(AppMode.DEMO), wideLayout)
 
@@ -258,7 +258,7 @@ class PeriodStatusUiTest {
     }
 
   @Test
-  fun `when fresh memos lost the habits config then the matrix goes at once and the badge stays until the statistics are rebuilt`() =
+  fun `when a fresh journal lost the habit list then the matrix goes at once and the badge stays until the statistics are rebuilt`() =
     inBothLayouts { wideLayout ->
       startApp(habitsApp(AppMode.DEMO), feed(AppMode.DEMO, habitRecords.copy(lists = emptyList())), cachedHabits(AppMode.DEMO), wideLayout)
 
@@ -416,8 +416,8 @@ class PeriodStatusUiTest {
       completionRatio = 0.5f,
       habitStatuses =
         listOf(
-          HabitStatus(tag = "exercise", label = "Exercise", done = true),
-          HabitStatus(tag = "water", label = "Water", done = false),
+          HabitStatus(id = "exercise", label = "Exercise", done = true),
+          HabitStatus(id = "water", label = "Water", done = false),
         ),
       day = null,
       inRange = true,

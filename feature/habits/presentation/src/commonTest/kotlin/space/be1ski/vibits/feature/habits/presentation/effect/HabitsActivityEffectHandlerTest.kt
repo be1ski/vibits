@@ -31,7 +31,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class HabitsActivityEffectHandlerTest {
-  private val offlineInputs = PrewarmInputs(memosRevision = 1, appMode = AppMode.OFFLINE, today = LocalDate(2026, 2, 1))
+  private val offlineInputs = PrewarmInputs(journalRevision = 1, appMode = AppMode.OFFLINE, today = LocalDate(2026, 2, 1))
   private val onlineInputs = offlineInputs.copy(appMode = AppMode.ONLINE)
 
   private fun createHandler(): HabitsActivityEffectHandler {
@@ -47,7 +47,7 @@ class HabitsActivityEffectHandlerTest {
   fun `when the prewarm succeeds then PrewarmSucceeded carries the inputs and results`() =
     runTest {
       val journal = journal(thoughts = listOf(thought("test", "2026-11-30T08:00:00Z")))
-      val inputs = PrewarmInputs(memosRevision = 5, appMode = AppMode.ONLINE, today = LocalDate(2026, 11, 30))
+      val inputs = PrewarmInputs(journalRevision = 5, appMode = AppMode.ONLINE, today = LocalDate(2026, 11, 30))
       val result =
         PrewarmResult(
           range = ActivityRange.Week(LocalDate(2026, 11, 30)),

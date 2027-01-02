@@ -7,7 +7,7 @@ import space.be1ski.vibits.core.platform.di.AppScope
 import space.be1ski.vibits.core.platform.locale.AppLanguage
 import space.be1ski.vibits.core.utils.logging.Log
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
-import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_MEMOS_AUTO_SYNC_DEBOUNCE_DURATION
+import space.be1ski.vibits.feature.settings.domain.model.DEFAULT_SYNC_DEBOUNCE_DURATION
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
 import space.be1ski.vibits.feature.settings.domain.repository.PreferencesRepository
@@ -27,13 +27,13 @@ internal class PreferencesRepositoryImpl(
     val postsTab = parseTimeRangeTab(local.postsTimeRangeTab)
     val language = parseLanguage(local.language)
     val theme = parseTheme(local.theme)
-    val memosAutoSyncDebounceDuration = parseMemosAutoSyncDebounceDuration(local.memosAutoSyncDebounceSeconds)
-    Log.d(TAG, "Loaded: theme=$theme, lang=$language, syncDebounce=${memosAutoSyncDebounceDuration.inWholeSeconds}s")
+    val syncDebounceDuration = parseSyncDebounceDuration(local.syncDebounceSeconds)
+    Log.d(TAG, "Loaded: theme=$theme, lang=$language, syncDebounce=${syncDebounceDuration.inWholeSeconds}s")
     return UserPreferences(
       postsTimeRangeTab = postsTab,
       language = language,
       theme = theme,
-      memosAutoSyncDebounceDuration = memosAutoSyncDebounceDuration,
+      syncDebounceDuration = syncDebounceDuration,
     )
   }
 
@@ -41,14 +41,14 @@ internal class PreferencesRepositoryImpl(
     Log.i(
       TAG,
       "Saving: theme=${preferences.theme}, lang=${preferences.language}, " +
-        "syncDebounce=${preferences.memosAutoSyncDebounceDuration.inWholeSeconds}s",
+        "syncDebounce=${preferences.syncDebounceDuration.inWholeSeconds}s",
     )
     val local =
       LocalUserPreferences(
         postsTimeRangeTab = preferences.postsTimeRangeTab.name,
         language = preferences.language.name,
         theme = preferences.theme.name,
-        memosAutoSyncDebounceSeconds = preferences.memosAutoSyncDebounceDuration.inWholeSeconds,
+        syncDebounceSeconds = preferences.syncDebounceDuration.inWholeSeconds,
       )
     preferencesStore.save(local)
   }
@@ -59,6 +59,5 @@ internal class PreferencesRepositoryImpl(
 
   private fun parseTheme(value: String): AppTheme = runCatching { AppTheme.valueOf(value) }.getOrDefault(AppTheme.SYSTEM)
 
-  private fun parseMemosAutoSyncDebounceDuration(value: Long): Duration =
-    if (value > 0) value.seconds else DEFAULT_MEMOS_AUTO_SYNC_DEBOUNCE_DURATION
+  private fun parseSyncDebounceDuration(value: Long): Duration = if (value > 0) value.seconds else DEFAULT_SYNC_DEBOUNCE_DURATION
 }

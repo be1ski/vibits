@@ -4,12 +4,10 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.contract.Day
 import space.be1ski.vibits.contract.Mark
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -22,47 +20,6 @@ class BuildHabitDayUseCaseTest {
   @Test
   fun `when there are neither habits nor a day then returns null`() {
     assertNull(useCase(journal(), LocalDate(2024, 1, 15), TimeZone.UTC))
-  }
-
-  @Test
-  fun `when a day has two memos then a habit done in either is done and in none is not`() {
-    val list = habitList("2026-12-01T12:00:00Z", "gym" to "gym", "read" to "read", "water" to "water")
-    val memos =
-      listOf(
-        Memo("memos/1", "#habits/daily 2026-12-30\n\n#habits/gym\n- [ ] #habits/read\n"),
-        Memo("memos/2", "#habits/daily 2026-12-30\n\n#habits/read\n- [ ] #habits/water\n"),
-      )
-
-    val days = journalOf(memos).days
-
-    val result = assertNotNull(useCase(journal(lists = listOf(list), days = days), LocalDate(2026, 12, 30), TimeZone.UTC))
-
-    assertEquals(listOf(true, true, false), result.habitStatuses.map { it.done })
-    assertEquals(2, result.count)
-    assertEquals(days.single(), result.day)
-  }
-
-  @Test
-  fun `when a day has two memos then their headers do not mark a habit called daily`() {
-    val memos =
-      listOf(
-        Memo("memos/1", "#habits/daily 2026-12-30\n\n#habits/gym\n"),
-        Memo("memos/2", "#habits/daily 2026-12-30\n\n#habits/read\n"),
-      )
-
-    val list = habitList("2026-12-01T12:00:00Z", "daily" to "Daily")
-    val journal = journal(lists = listOf(list), days = journalOf(memos).days)
-
-    val result = assertNotNull(useCase(journal, LocalDate(2026, 12, 30), TimeZone.UTC))
-
-    assertEquals(listOf(false), result.habitStatuses.map { it.done })
-  }
-
-  @Test
-  fun `when the memo of a day names no habit and there is no list then returns null`() {
-    val journal = journalOf(listOf(Memo(name = "test", content = "#daily 2024-01-15\nknee hurts")))
-
-    assertNull(useCase(journal, LocalDate(2024, 1, 15), TimeZone.UTC))
   }
 
   @Test
@@ -146,11 +103,11 @@ class BuildHabitDayUseCaseTest {
     assertNotNull(result)
     assertEquals(2, result.habitStatuses.size)
 
-    val exerciseStatus = result.habitStatuses.find { it.tag == "exercise" }
+    val exerciseStatus = result.habitStatuses.find { it.id == "exercise" }
     assertNotNull(exerciseStatus)
     assertTrue(exerciseStatus.done)
 
-    val readingStatus = result.habitStatuses.find { it.tag == "reading" }
+    val readingStatus = result.habitStatuses.find { it.id == "reading" }
     assertNotNull(readingStatus)
     assertTrue(!readingStatus.done)
   }

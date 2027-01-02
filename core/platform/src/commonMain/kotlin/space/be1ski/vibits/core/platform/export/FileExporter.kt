@@ -6,7 +6,7 @@ package space.be1ski.vibits.core.platform.export
 interface FileExporter {
   /**
    * Export text content to a file. Call it on the main thread.
-   * @param fileName The name of the file (e.g., "logs.txt", "memos.json")
+   * @param fileName The name of the file (e.g., "logs.txt", "vibits.json")
    * @param content The content to write
    * @return The file path, or the file name where the user picks the destination; null on failure
    */

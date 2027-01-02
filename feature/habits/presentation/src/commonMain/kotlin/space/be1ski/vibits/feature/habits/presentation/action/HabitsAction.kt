@@ -25,7 +25,7 @@ sealed interface HabitsAction : Action {
     data object CloseEditor : Editor
 
     data class ToggleHabit(
-      val tag: String,
+      val id: String,
       val checked: Boolean,
     ) : Editor
 
@@ -92,7 +92,7 @@ sealed interface HabitsAction : Action {
   sealed interface SingleToggle : HabitsAction {
     data class RequestSingleHabitToggle(
       val day: ContributionDay,
-      val habitTag: String,
+      val habitId: String,
       val habitLabel: String,
       val config: List<HabitConfig>,
       val owner: String?,

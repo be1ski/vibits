@@ -15,7 +15,6 @@
     <string name="action_create_memo">Жазуу түзүү</string>
     <string name="action_delete">Өчүрүү</string>
     <string name="action_details">Кеңири</string>
-    <string name="action_discard_and_switch">Өчүрүп, алмаштыруу</string>
     <string name="action_mark_first_checkin">Биринчи белгини коюу</string>
     <string name="action_maybe_later">Кийинчерээк</string>
     <string name="action_next">Кийинки</string>
@@ -33,7 +32,6 @@
     <string name="action_view_logs">Логдор</string>
     <string name="action_export">Экспорт</string>
     <string name="action_export_logs">Логдорду экспорттоо</string>
-    <string name="action_export_memos">Жазууларды экспорттоо</string>
     <string name="action_export_data">Маалыматтарды экспорттоо</string>
     <string name="action_save_old_data">Эски версиянын офлайн маалыматтарын сактоо</string>
     <string name="action_drop_copy">Көчүрмөнү өчүрүп, улантуу</string>
@@ -99,7 +97,6 @@
     <string name="hint_write_memo">Жазуу жазыңыз...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">Кирүү токени</string>
     <string name="label_all_habits">Баары</string>
     <string name="label_app_mode">Колдонмо режими</string>
     <string name="label_base_url">Сервердин дареги</string>
@@ -111,7 +108,6 @@
     <string name="label_habit_name">Адаттын аталышы</string>
     <string name="label_habit_preset_custom">Өзүңүздүкүн түзүү</string>
     <string name="label_language">Тил</string>
-    <string name="label_memos_db">Жазуулар базасы</string>
     <string name="label_post_filter">Чыпка</string>
     <string name="label_selected">Тандалган</string>
     <string name="label_storage">Сактагыч</string>
@@ -134,12 +130,7 @@
     <string name="filter_regular">Кадимки</string>
 
     <!-- Messages -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="one">%1$d чыр-чатак аныкталды</item>
-        <item quantity="other">%1$d чыр-чатак аныкталды</item>
-    </plurals>
     <string name="format_active_since">%1$sдөн бери активдүү</string>
-    <string name="msg_connection_failed">Байланыш катасы</string>
     <string name="msg_https_required">Бул дарек http колдонот. Бул түзмөктө Vibits үчүн https керек.</string>
     <string name="msg_no_server_here">Бул даректе Vibits сервери жооп бербейт.</string>
     <string name="msg_key_unknown">Сервер бул ачкычты тааныбайт.</string>
@@ -155,8 +146,6 @@
     <string name="msg_memo_save_failed">Жазууну сактоо мүмкүн болбоду. Кайра аракет кылыңыз.</string>
     <string name="msg_memo_delete_failed">Жазууну өчүрүү мүмкүн болбоду. Кайра аракет кылыңыз.</string>
     <string name="msg_save_failed">Сактоо мүмкүн болбоду. Кайра аракет кылыңыз.</string>
-    <string name="msg_delete_day_confirm">Адаттар тандалган эмес. Күндүк жазуу өчүрүлөт.</string>
-    <string name="msg_delete_day_warning">Бул күндүн жазуусун өчүргүңүз келгенине ишенесизби? Бул көзөмөл постун эстеликтериңизден биротоло өчүрөт.</string>
     <string name="msg_fill_all_fields">Бардык талааларды толтуруңуз</string>
     <string name="msg_habit_name_required">Адаттын аты милдеттүү</string>
     <string name="msg_habit_setup">Адатыңызга маанилүү ат ойлоп табыңыз.</string>
@@ -168,13 +157,11 @@
     <string name="msg_offline_onboarding_welcome">Адаттарды түзмөгүңүздө жергиликтүү көзөмөлдөңүз. Эсеп керек эмес.</string>
     <string name="msg_refreshing">Жаңыртылууда…</string>
     <string name="msg_server_failure">Серверден маалыматтарды жаңыртуу мүмкүн болбоду</string>
-    <string name="format_server_failure_http">Серверден маалыматтарды жаңыртуу мүмкүн болбоду (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Акыркы жүктөлгөн маалыматтар көрсөтүлдү</string>
     <string name="msg_data_load_failure">Маалыматтарды жүктөө мүмкүн болбоду</string>
     <string name="msg_reset_choose_option">Калыбына келтирүү вариантын тандаңыз:</string>
     <string name="msg_reset_unsent_changes">Серверге али жөнөтүлө элек өзгөртүүлөр жоголот.</string>
     <string name="msg_reset_failed">Баштапкыга кайтаруу мүмкүн болбоду. Кайра аракет кылыңыз.</string>
-    <string name="msg_discard_unsent_changes">Бул түзмөктөгү айрым өзгөртүүлөр мурунку эсепке жөнөтүлгөн эмес. Эсепти алмаштырсаңыз, алар жоголот.</string>
     <string name="msg_select_habit">Жок дегенде бир адатты тандаңыз.</string>
     <string name="msg_mark_done_confirm">«%1$s» %2$s үчүн аткарылды деп белгилөө керекпи?</string>
     <string name="msg_mark_not_done_confirm">%2$s күнү «%1$s» белгисин алып салуу керекпи?</string>
@@ -241,9 +228,7 @@
     <string name="title_choose_starter_habit">Башталгыч адатты тандаңыз</string>
     <string name="title_create_day">Күн түзүү</string>
     <string name="title_delete_config">Конфигди өчүрүү керекпи?</string>
-    <string name="title_delete_day">Күндү өчүрүү?</string>
     <string name="title_delete_memo">Жазууну өчүрүү?</string>
-    <string name="title_discard_unsent_changes">Жөнөтүлбөгөн өзгөртүүлөрдү өчүрүү?</string>
     <string name="title_edit_config_warning">Бар болгон конфигурацияны түзөтөлү?</string>
     <string name="title_edit_day">Күндү түзөтүү</string>
     <string name="title_edit_memo">Жазууну түзөтүү</string>
@@ -289,7 +274,6 @@
     <string name="msg_syncing">Шайкештирүүдө...</string>
     <string name="label_sync_failed">Шайкештирүү ийгиликсиз</string>
     <string name="label_synced">Шайкештирилди</string>
-    <string name="title_sync_conflict">Шайкештирүү карама-каршылыгы</string>
     <string name="action_show">Көрсөтүү</string>
     <string name="action_send_again">Кайра жөнөтүү</string>
     <string name="action_discard_all">Баарынан баш тартуу</string>
@@ -301,9 +285,6 @@
     <string name="msg_refused_changes_list">Сервер бул өзгөртүүлөрдү кабыл алган жок.</string>
     <string name="hint_refused_text_too_long">Сервер үчүн өтө узун. Кыскартыңыз, ошондо ал кайра жөнөтүлөт.</string>
     <string name="hint_refused_day_too_long">Бул күн сервер үчүн өтө узун. Текстин сактагычта кыскартып, кайра жөнөтүңүз.</string>
-    <string name="hint_refused_leftover_too_long">Сервер үчүн өтө узун. Текстти көчүрүп, кыскартып, жаңыдан сактаңыз.</string>
-    <string name="hint_refused_leftover_text">Кайра жөнөтүү мүмкүн эмес. Текст дагы эле керек болсо, көчүрүп алыңыз.</string>
-    <string name="hint_refused_leftover_delete">Кайра жөнөтүү мүмкүн эмес.</string>
     <string name="hint_held_clock">Бул түзмөктүн сааты алдыга кетип калган (сервердеги убакыт: %1$s). Саатты тууралап, андан кийин бул өзгөртүүдөн баш тартып, аны кайра жасаңыз.</string>
     <string name="hint_held_hidden_content">Бул жазуунун сактагычта файлдары, комментарийлери же байланыштары бар. Аны ошол жерден гана өчүрүүгө болот.</string>
     <string name="hint_held_reserved_text">Сервер тексттин мындай башын же мындай тегди өз жазуулары үчүн сактайт.</string>

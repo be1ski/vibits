@@ -27,7 +27,7 @@ fun FrameWindowScope.VibitsMenuBar(features: AppFeatures) {
   val newMemoLabel = stringResource(Res.string.title_new_memo)
   val settingsLabel = stringResource(Res.string.nav_settings)
   val habitsLabel = stringResource(Res.string.nav_habits)
-  val memosLabel = stringResource(Res.string.nav_memos)
+  val statsLabel = stringResource(Res.string.nav_memos)
   val feedLabel = stringResource(Res.string.nav_feed)
   val shortcut = { key: Key -> menuShortcut(key, Toolkit.getDefaultToolkit().menuShortcutKeyMaskEx) }
 
@@ -51,7 +51,7 @@ fun FrameWindowScope.VibitsMenuBar(features: AppFeatures) {
         onClick = { features.selectScreen(Screen.HABITS) },
       )
       Item(
-        memosLabel,
+        statsLabel,
         shortcut = shortcut(Key.Two),
         onClick = { features.selectScreen(Screen.STATS) },
       )
