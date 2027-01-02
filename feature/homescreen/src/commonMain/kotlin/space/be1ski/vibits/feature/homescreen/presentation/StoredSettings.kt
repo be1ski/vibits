@@ -4,6 +4,8 @@ import dev.zacsweers.metro.Inject
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
+import space.be1ski.vibits.feature.journal.domain.JournalView
+import space.be1ski.vibits.feature.journal.domain.SyncState
 import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import space.be1ski.vibits.feature.settings.presentation.action.SettingsAction
 
@@ -15,7 +17,10 @@ class StoredSettings(
 ) {
   fun credentials(): Credentials = loadCredentials()
 
-  fun openedIn(mode: AppMode): SettingsAction.Dialog.Open {
+  fun openedIn(
+    mode: AppMode,
+    view: JournalView,
+  ): SettingsAction.Dialog.Open {
     val credentials = loadCredentials()
     val preferences = loadPreferences()
     return SettingsAction.Dialog.Open(
@@ -25,8 +30,8 @@ class StoredSettings(
       language = preferences.language,
       theme = preferences.theme,
       syncDebounceSeconds = preferences.memosAutoSyncDebounceDuration.inWholeSeconds.toInt(),
-      meta = null,
-      isOtherData = false,
+      meta = view.meta,
+      isOtherData = view.state == SyncState.OtherData,
     )
   }
 }

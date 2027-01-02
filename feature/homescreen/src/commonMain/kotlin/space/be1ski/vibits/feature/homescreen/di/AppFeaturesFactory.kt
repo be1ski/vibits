@@ -2,9 +2,7 @@ package space.be1ski.vibits.feature.homescreen.di
 
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import space.be1ski.vibits.core.platform.app.AppDetails
-import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.feed.di.FeedDependencies
 import space.be1ski.vibits.feature.feed.di.createFeedFeature
@@ -13,7 +11,6 @@ import space.be1ski.vibits.feature.habits.di.createHabitsFeature
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.presentation.StoredSettings
 import space.be1ski.vibits.feature.journal.domain.Journals
-import space.be1ski.vibits.feature.mode.domain.usecase.LearnOnlineAccountUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.LoadAppModeUseCase
 import space.be1ski.vibits.feature.settings.di.SettingsDependencies
 import space.be1ski.vibits.feature.settings.di.createSettingsFeature
@@ -33,7 +30,6 @@ class AppFeaturesFactory(
   private val feedDependencies: FeedDependencies,
   private val habitsDependencies: HabitsDependencies,
   private val settingsDependencies: SettingsDependencies,
-  private val learnOnlineAccount: LearnOnlineAccountUseCase,
   private val storedSettings: StoredSettings,
   private val journals: Journals,
 ) {
@@ -66,7 +62,6 @@ class AppFeaturesFactory(
     feedFeature.launchIn(scope)
     habitsFeature.launchIn(scope)
     settingsFeature.launchIn(scope)
-    if (initialMode == AppMode.ONLINE) scope.launch { learnOnlineAccount() }
 
     return AppFeatures(
       app = appFeature,

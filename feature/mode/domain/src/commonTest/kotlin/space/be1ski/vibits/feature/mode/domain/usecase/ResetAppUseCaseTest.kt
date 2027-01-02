@@ -4,9 +4,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
 import space.be1ski.vibits.feature.auth.domain.repository.CredentialsRepository
-import space.be1ski.vibits.feature.auth.domain.repository.OnlineAccountStore
+import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
+import space.be1ski.vibits.feature.journal.domain.OnlineJournal
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
 import space.be1ski.vibits.feature.journal.domain.test.FakeOfflineData
 import space.be1ski.vibits.feature.mode.domain.model.ResetResult
 import space.be1ski.vibits.feature.mode.domain.repository.AppModeRepository
@@ -14,15 +15,13 @@ import space.be1ski.vibits.feature.onboarding.domain.repository.OnboardingStore
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
 import space.be1ski.vibits.feature.settings.domain.repository.PreferencesRepository
-import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
-import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class ResetAppUseCaseTest {
-  private val settingsOnly = listOf("mode", "online data", "pair", "account", "settings", "onboarding")
-  private val everything = listOf("mode", "offline data", "online data", "pair", "account", "settings", "onboarding")
+  private val settingsOnly = listOf("mode", "online data", "pair", "settings", "onboarding")
+  private val everything = listOf("mode", "offline data", "online data", "pair", "settings", "onboarding")
 
   @Test
   fun `when only the settings are reset then the mode goes first and the offline data stays`() =
@@ -78,6 +77,18 @@ class ResetAppUseCaseTest {
     }
 
   @Test
+  fun `when the copy of the online data is still there then the pair stays with it`() =
+    runTest {
+      val journal = FakeJournalRepository().apply { isWritten = false }
+      val pair = Credentials("https://vibits.example", "key")
+      val credentials = FakeCredentialsRepository(pair)
+
+      assertFailsWith<IllegalStateException> { ForgetConnectionUseCase(journal, credentials)() }
+
+      assertEquals(pair, credentials.stored)
+    }
+
+  @Test
   fun `when it is cancelled then that is no failure`() =
     runTest {
       everything.forEach { step ->
@@ -116,11 +127,11 @@ class ResetAppUseCaseTest {
         offlineData = FakeOfflineData(onDelete = { take("offline data") }),
         forgetConnection =
           ForgetConnectionUseCase(
-            offlineFirstMemoOperations =
-              object : OfflineFirstMemoOperations by FakeOfflineFirstMemoOperations() {
-                override suspend fun clearOnlineData(afterwards: () -> Unit) {
+            journal =
+              object : OnlineJournal by FakeJournalRepository() {
+                override suspend fun dropCopy(): Boolean {
                   take("online data")
-                  afterwards()
+                  return true
                 }
               },
             credentialsRepository =
@@ -131,14 +142,6 @@ class ResetAppUseCaseTest {
                   assertEquals(Credentials(baseUrl = "", token = ""), credentials)
                   take("pair")
                 }
-              },
-            onlineAccountStore =
-              object : OnlineAccountStore {
-                override fun load(): OnlineAccount? = error("Nobody asks for the account")
-
-                override fun save(account: OnlineAccount) = error("No account comes with a reset")
-
-                override fun clear() = take("account")
               },
           ),
         preferencesRepository =

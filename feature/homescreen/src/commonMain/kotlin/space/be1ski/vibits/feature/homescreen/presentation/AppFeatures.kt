@@ -31,7 +31,7 @@ class AppFeatures internal constructor(
     private set
 
   fun openSettings() {
-    settings.send(storedSettings.openedIn(app.state.value.appMode))
+    settings.send(storedSettings.openedIn(app.state.value.appMode, journals.current.value.view.value))
   }
 
   /** Shows [screen] in place of open Settings, unless they are busy. */

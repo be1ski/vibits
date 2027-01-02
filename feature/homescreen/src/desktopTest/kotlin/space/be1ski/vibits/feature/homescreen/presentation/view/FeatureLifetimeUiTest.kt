@@ -36,7 +36,6 @@ import space.be1ski.vibits.core.ui.theme.VibitsTheme
 import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.core.utils.date.startOfWeek
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.feed.presentation.PostFilter
 import space.be1ski.vibits.feature.feed.presentation.action.FeedAction
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
@@ -252,7 +251,7 @@ class FeatureLifetimeUiTest {
       val features = screen.features
       leaveTextsAndOpenFeed(screen)
 
-      finishWithoutScreen(screen) { connectAnotherAccountInSettings(screen) }
+      finishWithoutScreen(screen, { dropGate = it }) { connectAnotherAccountInSettings(screen) }
       assertEquals("token-2", screen.fakes.credentials.stored.token)
 
       showWithoutOldNote(screen)
@@ -266,11 +265,11 @@ class FeatureLifetimeUiTest {
     lifetimeTest(AppMode.ONLINE) { screen ->
       leaveTextsAndOpenFeed(screen)
 
-      finishWithoutScreen(screen) { connectInSettings(screen) }
+      finishWithoutScreen(screen, { connectionGate = it }) { connectInSettings(screen) }
       assertEquals("token-2", screen.fakes.credentials.stored.token)
       show(screen)
 
-      assertEquals(listOf("enter ONLINE", "enter ONLINE"), screen.fakes.journals.told())
+      assertEquals(listOf("enter ONLINE", "endPass", "enter ONLINE"), screen.fakes.journals.told())
       runOnUiThread { screen.features.feed.send(FeedAction.EditDialog.ShowEditDialog(note, screen.features.feed.state.value.owner)) }
       waitForIdle()
       onNode(hasSetTextAction()).assertTextContains("a changed note")
@@ -296,7 +295,7 @@ class FeatureLifetimeUiTest {
       val features = screen.features
       leaveTextsAndOpenFeed(screen)
 
-      finishWithoutScreen(screen) { connectAnotherAccountInSettings(screen) }
+      finishWithoutScreen(screen, { dropGate = it }) { connectAnotherAccountInSettings(screen) }
       assertEquals(AppMode.ONLINE, screen.fakes.modes.storedMode)
 
       showWithoutOldNote(screen)
@@ -396,12 +395,13 @@ class FeatureLifetimeUiTest {
       onNodeWithText("an old note").assertExists()
       val check = CompletableDeferred<Unit>()
       screen.fakes.connectionGate = check
-      connectAnotherAccountInSettings(screen)
+      askForAnotherAccountInSettings(screen)
 
       recreate(screen)
       assertEquals("token-1", screen.fakes.credentials.stored.token)
       runOnUiThread { check.complete(Unit) }
       waitForIdle()
+      dropTheCopy(screen)
 
       assertSame(features, screen.features)
       assertEquals("token-2", screen.fakes.credentials.stored.token)
@@ -411,10 +411,9 @@ class FeatureLifetimeUiTest {
     }
 
   @Test
-  fun `when the screen is recreated while Settings ask about unsent changes then the question is displayed again`() =
+  fun `when the screen is recreated while Settings ask about the copy of another account then the question is displayed again`() =
     lifetimeTest(AppMode.ONLINE) { screen ->
-      screen.fakes.offlineFirst.hasUnsentChangesResult = Result.success(true)
-      connectAnotherAccountInSettings(screen)
+      askForAnotherAccountInSettings(screen)
 
       recreate(screen)
 
@@ -508,14 +507,14 @@ class FeatureLifetimeUiTest {
   @Test
   fun `when the screen is recreated while a reset runs then no mode can be chosen until it has ended`() =
     lifetimeTest(AppMode.ONLINE) { screen ->
-      screen.fakes.resetGate = CompletableDeferred()
+      screen.fakes.dropGate = CompletableDeferred()
       resetEverything(screen)
       assertEquals(AppMode.NOT_SELECTED, screen.fakes.modes.storedMode)
       remove(screen)
 
       assertEquals(emptyList(), framesWith(screen, hasTestTag(ModeSelectionTestTags.OFFLINE_CARD)))
 
-      runOnUiThread { screen.fakes.resetGate.complete(Unit) }
+      runOnUiThread { screen.fakes.dropGate.complete(Unit) }
       waitForIdle()
       assertEquals(1, screen.graph.resetAppCalls)
       onNodeWithTag(ModeSelectionTestTags.OFFLINE_CARD).assertExists()
@@ -599,12 +598,22 @@ class FeatureLifetimeUiTest {
   private fun assertOnlineWithNewAccount(screen: TestScreen) {
     assertEquals(AppMode.ONLINE, screen.features.app.state.value.appMode)
     assertEquals(Credentials("https://new.example", "token-2"), screen.features.knownCredentials)
-    assertEquals(listOf("enter NOT_SELECTED", "enter ONLINE"), screen.fakes.journals.told())
+    assertEquals(listOf("enter NOT_SELECTED", "endPass", "enter ONLINE"), screen.fakes.journals.told())
     assertEquals(listOf(note), screen.features.feed.state.value.journal.thoughts)
   }
 
   private fun ComposeUiTest.connectAnotherAccountInSettings(screen: TestScreen) {
-    screen.fakes.user = ServerUser("users/bob", createTime = null)
+    askForAnotherAccountInSettings(screen)
+    dropTheCopy(screen)
+  }
+
+  private fun ComposeUiTest.dropTheCopy(screen: TestScreen) {
+    runOnUiThread { screen.features.settings.send(SettingsAction.Connection.ConfirmDiscard) }
+    waitForIdle()
+  }
+
+  private fun ComposeUiTest.askForAnotherAccountInSettings(screen: TestScreen) {
+    screen.fakes.serverAccount = "bob"
     val journals = screen.fakes.journals
     journals.onEnter = { mode ->
       journals.of(AppMode.ONLINE).view.update { it.copy(journal = newAccount, owner = "bob") }
@@ -640,13 +649,14 @@ class FeatureLifetimeUiTest {
     onNodeWithText("an old note").assertExists()
   }
 
-  /** [connect] starts on the screen, and the server answers when the screen is gone. */
+  /** [connect] starts on the screen, and what [hold] holds back comes when the screen is gone. */
   private fun ComposeUiTest.finishWithoutScreen(
     screen: TestScreen,
+    hold: AppFakes.(CompletableDeferred<Unit>) -> Unit,
     connect: () -> Unit,
   ) {
     val answer = CompletableDeferred<Unit>()
-    screen.fakes.connectionGate = answer
+    screen.fakes.hold(answer)
     connect()
     remove(screen)
     runOnUiThread { answer.complete(Unit) }

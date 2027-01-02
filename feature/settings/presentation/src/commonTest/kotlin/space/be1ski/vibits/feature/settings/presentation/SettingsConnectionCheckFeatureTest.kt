@@ -16,7 +16,6 @@ import space.be1ski.vibits.core.platform.test.FakeFileExporter
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
-import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.journal.domain.Checked
 import space.be1ski.vibits.feature.journal.domain.Kept
 import space.be1ski.vibits.feature.journal.domain.ServerCheck
@@ -44,7 +43,6 @@ import space.be1ski.vibits.feature.settings.presentation.effect.SettingsModeEffe
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsPreferencesEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.reducer.settingsReducer
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
-import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -723,7 +721,7 @@ class SettingsConnectionCheckFeatureTest {
             ResetAppUseCase(
               appModeRepository = appModeRepository,
               offlineData = FakeOfflineData(),
-              forgetConnection = ForgetConnectionUseCase(FakeOfflineFirstMemoOperations(), credentialsRepository, FakeOnlineAccountStore()),
+              forgetConnection = ForgetConnectionUseCase(journal, credentialsRepository),
               preferencesRepository = preferencesRepository,
               onboardingStore = FakeOnboardingStore(),
             ),

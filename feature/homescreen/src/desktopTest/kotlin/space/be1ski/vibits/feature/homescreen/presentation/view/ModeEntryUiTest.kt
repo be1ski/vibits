@@ -13,8 +13,6 @@ import space.be1ski.vibits.contract.Mark
 import space.be1ski.vibits.contract.SetMarks
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.ui.theme.VibitsTheme
-import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
-import space.be1ski.vibits.feature.auth.domain.model.ServerUser
 import space.be1ski.vibits.feature.homescreen.di.AppFakes
 import space.be1ski.vibits.feature.homescreen.di.TestAppRoot
 import space.be1ski.vibits.feature.homescreen.di.TestFeaturesGraph
@@ -75,11 +73,13 @@ class ModeEntryUiTest {
     liveAppTest(AppMode.ONLINE, prepare = { show(AppMode.ONLINE, records) }) { app ->
       openFeed(app)
       onNodeWithText("a note to see").assertExists()
-      app.fakes.user = ServerUser("users/bob", createTime = null)
+      app.fakes.serverAccount = "bob"
       val online = app.fakes.journals.of(AppMode.ONLINE)
       app.fakes.journals.onEnter = { online.view.value = unreadView.copy(owner = "bob") }
 
       saveSettings(app, AppMode.ONLINE, token = "token-2")
+      runOnUiThread { app.features.settings.send(SettingsAction.Connection.ConfirmDiscard) }
+      waitForIdle()
 
       assertEquals(listOf(AppMode.ONLINE, AppMode.ONLINE), app.fakes.journals.entered)
       onNodeWithText("a note to see").assertDoesNotExist()
@@ -91,22 +91,6 @@ class ModeEntryUiTest {
 
       onNodeWithText("a note to see").assertDoesNotExist()
       onNodeWithText("a note of the new account").assertExists()
-    }
-
-  @Test
-  fun `when the app starts in Online with data of an unknown account then it asks the server whose they are`() =
-    liveAppTest(AppMode.ONLINE, prepare = { accounts.clear() }) { app ->
-      assertEquals(OnlineAccount("https://memos.example", app.fakes.user), app.fakes.accounts.stored)
-      assertEquals(listOf(AppMode.ONLINE), app.fakes.journals.entered)
-    }
-
-  @Test
-  fun `when the app starts in another mode then it does not ask the server about the account`() =
-    listOf(AppMode.OFFLINE, AppMode.DEMO, AppMode.NOT_SELECTED).forEach { mode ->
-      liveAppTest(mode, prepare = { accounts.clear() }) { app ->
-        assertEquals(0, app.fakes.connectionChecks, "$mode")
-        assertEquals(null, app.fakes.accounts.stored, "$mode")
-      }
     }
 
   @Test

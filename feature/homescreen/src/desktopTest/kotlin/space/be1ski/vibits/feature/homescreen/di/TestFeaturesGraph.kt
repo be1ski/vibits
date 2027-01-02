@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.core.platform.app.AppDetailsProvider
 import space.be1ski.vibits.core.platform.locale.LocaleProvider
 import space.be1ski.vibits.core.platform.mode.AppMode
@@ -13,11 +14,7 @@ import space.be1ski.vibits.core.platform.test.FakeClock
 import space.be1ski.vibits.core.platform.test.FakeFileExporter
 import space.be1ski.vibits.core.platform.test.FakeOldOfflineData
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
-import space.be1ski.vibits.feature.auth.domain.model.OnlineAccount
-import space.be1ski.vibits.feature.auth.domain.model.ServerUser
-import space.be1ski.vibits.feature.auth.domain.model.isFilled
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
-import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
 import space.be1ski.vibits.feature.auth.domain.usecase.LoadStoredOrConfiguredCredentialsUseCase
 import space.be1ski.vibits.feature.feed.di.FeedDependencies
@@ -36,20 +33,22 @@ import space.be1ski.vibits.feature.homescreen.presentation.view.loadedView
 import space.be1ski.vibits.feature.homescreen.presentation.view.rememberFeaturesState
 import space.be1ski.vibits.feature.homescreen.presentation.view.rememberOnboardingVisibility
 import space.be1ski.vibits.feature.homescreen.presentation.view.testConfig
+import space.be1ski.vibits.feature.journal.domain.Checked
 import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.journal.domain.JournalRepository
 import space.be1ski.vibits.feature.journal.domain.Journals
 import space.be1ski.vibits.feature.journal.domain.NewId
+import space.be1ski.vibits.feature.journal.domain.OnlineJournal
+import space.be1ski.vibits.feature.journal.domain.ServerCheck
 import space.be1ski.vibits.feature.journal.domain.emptyJournal
 import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
 import space.be1ski.vibits.feature.journal.domain.test.FakeOfflineData
-import space.be1ski.vibits.feature.memos.domain.repository.ConnectionTester
 import space.be1ski.vibits.feature.mode.di.ModeSelectionDependencies
+import space.be1ski.vibits.feature.mode.domain.repository.AppModeRepository
 import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
-import space.be1ski.vibits.feature.mode.domain.usecase.CheckConnectionUseCase
-import space.be1ski.vibits.feature.mode.domain.usecase.ConnectOnlineUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.CheckServerUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.ConnectServerUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ForgetConnectionUseCase
-import space.be1ski.vibits.feature.mode.domain.usecase.LearnOnlineAccountUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.LoadAppModeUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.SaveAppModeUseCase
@@ -72,8 +71,6 @@ import space.be1ski.vibits.feature.settings.domain.usecase.SaveLanguageUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.SavePostsTimeRangeTabUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.SaveSyncDebounceUseCase
 import space.be1ski.vibits.feature.settings.domain.usecase.SaveThemeUseCase
-import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
-import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 
 /** What outlives the process: the stores of the device and the server. */
 internal class AppFakes(
@@ -86,7 +83,6 @@ internal class AppFakes(
   val credentials = FakeCredentialsRepository(account)
   val preferences = FakePreferencesRepository()
   val journals = JournalsOfModes(mode)
-  val offlineFirst = FakeOfflineFirstMemoOperations()
   val offlineData = FakeOfflineData()
   val files = FakeFileExporter()
   val clock = FakeClock()
@@ -96,9 +92,8 @@ internal class AppFakes(
     AppMode.entries.forEach { show(it, emptyJournal) }
   }
 
-  /** Whom the server names for every token. */
-  var user = ServerUser("users/alice", createTime = null)
-  val accounts = FakeOnlineAccountStore(OnlineAccount(account.baseUrl, user).takeIf { account.isFilled })
+  /** Whose data the server gives for every key. */
+  var serverAccount = "alice"
 
   /** How often the app has asked whether to show the onboarding. */
   var onboardingChecks = 0
@@ -108,26 +103,30 @@ internal class AppFakes(
   var connectionChecks = 0
     private set
 
-  /** The switch to another account waits for it when the stores are written already. */
+  /** A connection waits for it when the stores are written already. */
   var connectedGate = CompletableDeferred(Unit)
 
-  /** A reset waits for it when the mode is gone already. */
-  var resetGate = CompletableDeferred(Unit)
+  /** The copy of Online is dropped after it: in a reset when the mode is gone, in a connection when the pair is stored. */
+  var dropGate = CompletableDeferred(Unit)
 
-  val connectionTester =
-    ConnectionTester { _, _ ->
+  val serverCheck =
+    ServerCheck { _, _ ->
       connectionChecks++
       connectionGate.await()
-      Result.success(user)
+      Checked.Ready(Meta(api = 1, server = "1.1.0", storage = "ok", account = serverAccount, memos = "26.11.3"))
     }
-  val gatedOfflineFirst =
-    object : OfflineFirstMemoOperations by offlineFirst {
-      override suspend fun clearOnlineDataIfSent(afterwards: () -> Unit): Boolean =
-        offlineFirst.clearOnlineDataIfSent(afterwards).also { connectedGate.await() }
-
-      override suspend fun clearOnlineData(afterwards: () -> Unit) {
-        resetGate.await()
-        offlineFirst.clearOnlineData(afterwards)
+  val gatedModes =
+    object : AppModeRepository by modes {
+      override suspend fun saveModeOnDisk(mode: AppMode) {
+        modes.saveModeOnDisk(mode)
+        connectedGate.await()
+      }
+    }
+  val onlineJournal =
+    object : OnlineJournal by journals.of(AppMode.ONLINE) {
+      override suspend fun dropCopy(): Boolean {
+        dropGate.await()
+        return journals.of(AppMode.ONLINE).dropCopy()
       }
     }
 
@@ -159,11 +158,22 @@ internal class JournalsOfModes(
 
   fun of(mode: AppMode): FakeJournalRepository = ofModes.getValue(mode)
 
-  /** All that the journals were told to do, without the changes. */
-  fun told(): List<String> = entered.map { "enter $it" } + ofModes.values.flatMap { it.calls }
+  private val told = mutableListOf<String>()
+  private val heard = mutableMapOf<AppMode, Int>()
+
+  /** All that the journals were told to do, without the changes: in its order, between two entries mode by mode. */
+  fun told(): List<String> {
+    ofModes.forEach { (mode, journal) ->
+      told += journal.calls.drop(heard[mode] ?: 0)
+      heard[mode] = journal.calls.size
+    }
+    return told.toList()
+  }
 
   override fun enter(mode: AppMode) {
     entered += mode
+    told()
+    told += "enter $mode"
     onEnter(mode)
   }
 }
@@ -172,9 +182,8 @@ internal class JournalsOfModes(
 internal class TestFeaturesGraph(
   val fakes: AppFakes,
 ) {
-  private val learnOnlineAccount = LearnOnlineAccountUseCase(fakes.connectionTester, fakes.credentials, fakes.accounts)
-  private val checkConnection = CheckConnectionUseCase(fakes.connectionTester, fakes.credentials, learnOnlineAccount)
-  private val connectOnline = ConnectOnlineUseCase(fakes.credentials, fakes.accounts, fakes.modes, fakes.gatedOfflineFirst)
+  private val checkServer = CheckServerUseCase(fakes.serverCheck)
+  private val connectServer = ConnectServerUseCase(fakes.onlineJournal, fakes.credentials, fakes.gatedModes)
   private var ids = 0
   private val newId = NewId { "id ${++ids}" }
   var scope = createAppCoroutineScope()
@@ -189,8 +198,8 @@ internal class TestFeaturesGraph(
 
   val modeSelectionDependencies =
     ModeSelectionDependencies(
-      checkServer = checkConnection,
-      connectServer = connectOnline,
+      checkServer = checkServer,
+      connectServer = connectServer,
       loadStoredOrConfiguredCredentials =
         LoadStoredOrConfiguredCredentialsUseCase(LoadCredentialsUseCase(fakes.credentials), localConfigProvider = { null }),
       saveAppMode = SaveAppModeUseCase(fakes.modes),
@@ -232,7 +241,6 @@ internal class TestFeaturesGraph(
           feedDependencies = FeedDependencies(fakes.journals, newId, fakes.clock),
           habitsDependencies = HabitsDependencies(BuildActivityDataUseCase(BuildDayDataUseCase()), fakes.journals, newId, fakes.clock),
           settingsDependencies = settingsDependencies(),
-          learnOnlineAccount = learnOnlineAccount,
           storedSettings = StoredSettings(LoadPreferencesUseCase(fakes.preferences), LoadCredentialsUseCase(fakes.credentials)),
           journals = fakes.journals,
         ),
@@ -244,18 +252,18 @@ internal class TestFeaturesGraph(
 
   private fun settingsDependencies() =
     SettingsDependencies(
-      checkServer = checkConnection,
-      connectServer = connectOnline,
+      checkServer = checkServer,
+      connectServer = connectServer,
       switchAppMode = SwitchAppModeUseCase(fakes.modes),
       resetApp =
         ResetAppUseCase(
           appModeRepository = fakes.modes,
           offlineData = fakes.offlineData,
-          forgetConnection = ForgetConnectionUseCase(fakes.gatedOfflineFirst, fakes.credentials, fakes.accounts),
+          forgetConnection = ForgetConnectionUseCase(fakes.onlineJournal, fakes.credentials),
           preferencesRepository = fakes.preferences,
           onboardingStore = fakes.onboardingStore,
         ),
-      countUnsent = { if (fakes.gatedOfflineFirst.hasUnsentChanges()) 1 else 0 },
+      countUnsent = { fakes.onlineJournal.kept().unsent },
       saveLanguage = SaveLanguageUseCase(fakes.preferences, LocaleProvider()),
       saveTheme = SaveThemeUseCase(fakes.preferences),
       saveSyncDebounce = SaveSyncDebounceUseCase(fakes.preferences),

@@ -21,7 +21,6 @@ kotlin {
         implementation(projects.feature.onboarding.domain)
         implementation(projects.feature.onboarding.domain.testing)
         implementation(projects.feature.settings.domain.testing)
-        implementation(projects.feature.sync.domain.testing)
       }
     }
   }

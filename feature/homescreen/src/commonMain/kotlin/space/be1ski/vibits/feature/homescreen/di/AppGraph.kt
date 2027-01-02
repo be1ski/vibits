@@ -27,35 +27,40 @@ import space.be1ski.vibits.core.platform.storage.KeyValueStore
 import space.be1ski.vibits.core.platform.storage.OldOfflineData
 import space.be1ski.vibits.core.platform.storage.createKeyValueStore
 import space.be1ski.vibits.core.platform.storage.createOldOfflineData
+import space.be1ski.vibits.core.platform.storage.deleteOldStores
 import space.be1ski.vibits.core.utils.date.currentLocalDate
 import space.be1ski.vibits.feature.auth.data.platform.CredentialsStore
 import space.be1ski.vibits.feature.auth.data.platform.createCredentialsStore
+import space.be1ski.vibits.feature.auth.domain.model.isFilled
+import space.be1ski.vibits.feature.auth.domain.usecase.LoadCredentialsUseCase
 import space.be1ski.vibits.feature.changelog.data.GitHubReleasesApi
 import space.be1ski.vibits.feature.changelog.data.platform.createInstallationSource
 import space.be1ski.vibits.feature.changelog.domain.repository.InstallationSource
+import space.be1ski.vibits.feature.journal.data.HttpVibitsApi
 import space.be1ski.vibits.feature.journal.data.JournalsImpl
 import space.be1ski.vibits.feature.journal.data.LocalJournal
+import space.be1ski.vibits.feature.journal.data.ServerCheckImpl
+import space.be1ski.vibits.feature.journal.data.ServerJournal
+import space.be1ski.vibits.feature.journal.data.VibitsApi
 import space.be1ski.vibits.feature.journal.data.demoDocuments
 import space.be1ski.vibits.feature.journal.data.platform.createDocuments
+import space.be1ski.vibits.feature.journal.data.platform.isHttpsOnly
 import space.be1ski.vibits.feature.journal.domain.DEMO_OWNER
 import space.be1ski.vibits.feature.journal.domain.Journals
 import space.be1ski.vibits.feature.journal.domain.NewId
 import space.be1ski.vibits.feature.journal.domain.OFFLINE_OWNER
 import space.be1ski.vibits.feature.journal.domain.OfflineData
-import space.be1ski.vibits.feature.memos.data.platform.createMemoCache
-import space.be1ski.vibits.feature.memos.domain.repository.MemoCache
+import space.be1ski.vibits.feature.journal.domain.OnlineJournal
+import space.be1ski.vibits.feature.journal.domain.ServerCheck
 import space.be1ski.vibits.feature.mode.data.platform.AppModeStore
 import space.be1ski.vibits.feature.mode.data.platform.createAppModeStore
 import space.be1ski.vibits.feature.mode.domain.repository.CountUnsent
-import space.be1ski.vibits.feature.mode.domain.usecase.CheckConnectionUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.CheckServer
-import space.be1ski.vibits.feature.mode.domain.usecase.ConnectOnlineUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.CheckServerUseCase
 import space.be1ski.vibits.feature.mode.domain.usecase.ConnectServer
-import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
-import space.be1ski.vibits.feature.sync.data.platform.SyncOperationStore
-import space.be1ski.vibits.feature.sync.data.platform.createLocalTransaction
-import space.be1ski.vibits.feature.sync.data.platform.createSyncOperationStore
-import space.be1ski.vibits.feature.sync.domain.repository.OfflineFirstMemoOperations
+import space.be1ski.vibits.feature.mode.domain.usecase.ConnectServerUseCase
+import space.be1ski.vibits.feature.mode.domain.usecase.LoadAppModeUseCase
+import space.be1ski.vibits.feature.settings.domain.usecase.LoadPreferencesUseCase
 import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -71,10 +76,20 @@ abstract class AppGraph {
   companion object {
     private var instance: AppGraph? = null
 
-    /** Outlives a reset: what a screen has begun to write is in it, and another one would read the document from before. */
+    /** They outlive a reset: what a screen has begun to write is in them, and other ones would read the documents from before. */
     private var offline: LocalJournal? = null
+    private var online: ServerJournal? = null
 
-    internal fun getGraph(): AppGraph = instance ?: createGraph<AppGraph>().also { instance = it }
+    /** Of the passes of [online]. */
+    private var onlineScope: CoroutineScope? = null
+
+    internal fun getGraph(): AppGraph = instance ?: startGraph().also { instance = it }
+
+    private fun startGraph(): AppGraph {
+      // Before a store is opened
+      deleteOldStores()
+      return createGraph<AppGraph>()
+    }
 
     fun createAppDependencies(): AppDependencies = getGraph().appDependencies
 
@@ -89,16 +104,14 @@ abstract class AppGraph {
 
     /** Ends the app of this process. Returns once all work it had begun is over, and unlike [resetGraph] makes no new graph. */
     suspend fun endGraph() {
-      val graph = instance
+      val scopes = listOfNotNull(instance?.appCoroutineScope, onlineScope)
       instance = null
-      graph
-        ?.appCoroutineScope
-        ?.coroutineContext
-        ?.job
-        ?.cancelAndJoin()
-      // A screen writes outside that work. This waits behind it
+      scopes.forEach { it.coroutineContext.job.cancelAndJoin() }
+      // A screen writes outside that work. These wait behind it
       offline?.synchronize()
+      online?.endPass()
       offline = null
+      online = null
     }
   }
 
@@ -109,10 +122,6 @@ abstract class AppGraph {
   @Provides
   @SingleIn(AppScope::class)
   fun credentialsStore(): CredentialsStore = createCredentialsStore()
-
-  @Provides
-  @SingleIn(AppScope::class)
-  fun memoCache(): MemoCache = createMemoCache()
 
   @Provides
   @SingleIn(AppScope::class)
@@ -157,37 +166,54 @@ abstract class AppGraph {
   @Provides
   fun offlineData(offlineJournal: LocalJournal): OfflineData = offlineJournal
 
+  @Provides
+  @SingleIn(AppScope::class)
+  fun vibitsApi(httpClient: HttpClient): VibitsApi = HttpVibitsApi(httpClient, isHttpsOnly)
+
+  /** It keeps the stores of the first graph, which read the disk at every call. */
+  @Provides
+  @SingleIn(AppScope::class)
+  fun onlineJournal(
+    api: VibitsApi,
+    loadAppMode: LoadAppModeUseCase,
+    loadCredentials: LoadCredentialsUseCase,
+    loadPreferences: LoadPreferencesUseCase,
+    clock: Clock,
+  ): OnlineJournal =
+    online ?: ServerJournal(
+      api = api,
+      documents = createDocuments(),
+      connection = { if (loadAppMode() == AppMode.ONLINE) loadCredentials().takeIf { it.isFilled } else null },
+      sendDelay = { loadPreferences().memosAutoSyncDebounceDuration },
+      scope = createAppCoroutineScope().also { onlineScope = it },
+      clock = clock,
+    ).also { online = it }
+
   /** None is entered yet: that is what `AppFeaturesFactory` begins with. */
   @Provides
   @SingleIn(AppScope::class)
   fun journals(
-    bridge: MemosJournal,
+    onlineJournal: OnlineJournal,
     offlineJournal: LocalJournal,
     appCoroutineScope: CoroutineScope,
-  ): Journals = BridgeJournals(bridge, JournalsImpl(bridge, offlineJournal, ::createDemoJournal, appCoroutineScope, AppMode.NOT_SELECTED))
+  ): Journals = JournalsImpl(onlineJournal, offlineJournal, ::createDemoJournal, appCoroutineScope, AppMode.NOT_SELECTED)
 
   @Provides
-  fun checkServer(old: CheckConnectionUseCase): CheckServer = old
+  fun serverCheck(api: VibitsApi): ServerCheck = ServerCheckImpl(api)
 
   @Provides
-  fun connectServer(old: ConnectOnlineUseCase): ConnectServer = old
+  fun checkServer(useCase: CheckServerUseCase): CheckServer = useCase
 
-  // The old queue tells that something waits, but not how much.
   @Provides
-  fun countUnsent(operations: OfflineFirstMemoOperations): CountUnsent = CountUnsent { if (operations.hasUnsentChanges()) 1 else 0 }
+  fun connectServer(useCase: ConnectServerUseCase): ConnectServer = useCase
+
+  @Provides
+  fun countUnsent(onlineJournal: OnlineJournal): CountUnsent = CountUnsent { onlineJournal.kept().unsent }
 
   @OptIn(ExperimentalUuidApi::class)
   @Provides
   @SingleIn(AppScope::class)
   fun newId(): NewId = NewId { Uuid.random().toString() }
-
-  @Provides
-  @SingleIn(AppScope::class)
-  fun syncOperationStore(): SyncOperationStore = createSyncOperationStore()
-
-  @Provides
-  @SingleIn(AppScope::class)
-  fun localTransaction(): LocalTransaction = createLocalTransaction()
 
   @Provides
   @SingleIn(AppScope::class)

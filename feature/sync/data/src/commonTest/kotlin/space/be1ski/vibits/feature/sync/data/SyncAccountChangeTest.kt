@@ -7,19 +7,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
-import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
-import space.be1ski.vibits.feature.journal.domain.test.FakeOfflineData
 import space.be1ski.vibits.feature.memos.domain.repository.MemosPage
 import space.be1ski.vibits.feature.memos.domain.repository.MemosRemoteSource
 import space.be1ski.vibits.feature.memos.domain.test.FakeMemoCache
-import space.be1ski.vibits.feature.mode.domain.test.FakeAppModeRepository
-import space.be1ski.vibits.feature.mode.domain.usecase.ForgetConnectionUseCase
-import space.be1ski.vibits.feature.mode.domain.usecase.ResetAppUseCase
-import space.be1ski.vibits.feature.onboarding.domain.test.FakeOnboardingStore
-import space.be1ski.vibits.feature.settings.domain.test.FakePreferencesRepository
 import space.be1ski.vibits.feature.sync.data.platform.LocalTransaction
 import space.be1ski.vibits.feature.sync.domain.SyncEngine
 import space.be1ski.vibits.feature.sync.domain.model.ConflictChoice
@@ -343,20 +335,14 @@ class SyncAccountChangeTest {
     }
 
   @Test
-  fun `when the app is reset during a sync then the cache and the queue stay empty and the next sync has no credentials`() =
+  fun `when the credentials go with the online data during a sync then nothing is stored and the next sync has no credentials`() =
     runTest {
       val server = FakeMemosServer(memoOfA)
       val device = deviceOfA(server)
       device.memos.createMemo("unsent")
-      val resetApp =
-        ResetAppUseCase(
-          appModeRepository = FakeAppModeRepository(initial = AppMode.ONLINE),
-          offlineData = FakeOfflineData(),
-          forgetConnection = ForgetConnectionUseCase(device.offlineFirst, device.credentials, FakeOnlineAccountStore()),
-          preferencesRepository = FakePreferencesRepository(),
-          onboardingStore = FakeOnboardingStore(),
-        )
-      server.beforeListReturns = { resetApp(everything = false) }
+      server.beforeListReturns = {
+        device.offlineFirst.clearOnlineData(afterwards = { device.credentials.save(Credentials(baseUrl = "", token = "")) })
+      }
 
       assertIs<SyncResult.Error>(device.engine.performSync())
 
