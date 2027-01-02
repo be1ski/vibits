@@ -30,8 +30,11 @@ brew install --cask be1ski/tap/vibits
 - Quality gates: ktlint, detekt, and Kover coverage reports
 
 ## Build & Test
+
+Start your agent at the repository root. For edits and reviews, follow [AGENTS.md](AGENTS.md) and any AGENTS.md along each affected path. If the client cannot read the repository, attach those files.
+
 - `./gradlew checkAll` — lint, detekt, compile, tests
-- `./gradlew checkJvm` — JVM-only checks
+- `./gradlew checkJvm` — checks without iOS, including Android and Web compilation
 - `./gradlew checkIos` — iOS checks
 - `./gradlew koverXmlReport` — coverage report
 - `./gradlew screenshotTests` — UI screenshot tests

@@ -47,6 +47,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Check agent instructions
+        run: .github/scripts/check-agent-instructions.sh
+
+      - name: Test module instructions
+        run: .github/scripts/check-agent-instructions-test.sh
+
       - name: Set up JDK 21
         uses: actions/setup-java@v6
         with:
@@ -151,6 +157,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Check agent instructions
+        run: .github/scripts/check-agent-instructions.sh
 
       - name: Check the server
         uses: ./.github/actions/check-server
