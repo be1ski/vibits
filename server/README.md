@@ -1,7 +1,6 @@
 # Vibits server
 
 An HTTP server between the clients of Vibits and one [Memos](https://github.com/usememos/memos) account. Clients know only the server. The server keeps everything in Memos and no copy of its own, so back up the database of Memos.
-The released app does not use it yet.
 
 ## Setup
 
@@ -83,7 +82,7 @@ The settings of 1.0.0 differ: it needs the field `oldTexts`, a folder it can wri
 There is no list of supported versions. Before you update, run the tests below with the new version: `"storage": "ok"` is not enough, because `meta` only reads.
 Then connect each other client of the same records to a throwaway Memos of that version: change a record there and another one through the server, synchronize, and check that both sides show both changes.
 
-## Tests with a real Memos and the released app
+## Tests with a real Memos
 
 ```sh
 server/exchange/run.sh 26.11.3
