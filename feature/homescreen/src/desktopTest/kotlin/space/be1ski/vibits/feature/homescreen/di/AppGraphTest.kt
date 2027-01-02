@@ -15,6 +15,7 @@ import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.homescreen.TestHome
 import space.be1ski.vibits.feature.homescreen.beginThought
+import space.be1ski.vibits.feature.homescreen.holdingTheDisk
 import space.be1ski.vibits.feature.homescreen.onMainThread
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import java.io.File
@@ -99,10 +100,7 @@ class AppGraphTest {
     // Both journals have read what there is, so endGraph waits for no reading
     listOf(AppMode.ONLINE, AppMode.OFFLINE).forEach { enter(it) }
     val features = enter(mode)
-    // All the threads the disk is written from are taken
-    val diskAnswers = CountDownLatch(1)
-    repeat(maxOf(64, Runtime.getRuntime().availableProcessors())) { launch(Dispatchers.IO) { diskAnswers.await() } }
-    try {
+    holdingTheDisk { diskAnswers ->
       begin(features)
 
       AppGraph.resetGraph()
@@ -113,8 +111,6 @@ class AppGraphTest {
       ending.join()
 
       assertFalse(isEarly)
-    } finally {
-      diskAnswers.countDown()
     }
     assertTrue("Written" in File(DesktopStoragePaths.appDataDir().toFile(), file).readText())
   }

@@ -2,7 +2,9 @@ package space.be1ski.vibits.feature.homescreen
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -15,6 +17,7 @@ import java.io.File
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.TimeZone
+import java.util.concurrent.CountDownLatch
 import java.util.prefs.Preferences
 import kotlin.io.path.createTempDirectory
 import kotlin.time.Duration.Companion.seconds
@@ -86,7 +89,20 @@ internal fun AppFeatures.saveThought(text: String) {
   feed.send(FeedAction.CreateDialog.ConfirmCreateDialog)
 }
 
-/** Returns while the disk is still written. */
+/** The disk takes no write before [block] has counted the latch down or is over. */
+internal suspend fun <T> holdingTheDisk(block: suspend CoroutineScope.(CountDownLatch) -> T): T =
+  coroutineScope {
+    val diskAnswers = CountDownLatch(1)
+    // All the threads it is written from
+    repeat(maxOf(64, Runtime.getRuntime().availableProcessors())) { launch(Dispatchers.IO) { diskAnswers.await() } }
+    try {
+      block(diskAnswers)
+    } finally {
+      diskAnswers.countDown()
+    }
+  }
+
+/** Returns when the write has begun. Only for a held disk: a fast one can be done before anyone looks. */
 internal suspend fun AppFeatures.beginThought(text: String) {
   saveThought(text)
   feed.state.first { it.createDialogSaving }

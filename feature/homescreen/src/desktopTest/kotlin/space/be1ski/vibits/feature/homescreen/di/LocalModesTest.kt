@@ -12,6 +12,7 @@ import space.be1ski.vibits.feature.habits.domain.model.DefaultHabitColor
 import space.be1ski.vibits.feature.homescreen.TestHome
 import space.be1ski.vibits.feature.homescreen.beginThought
 import space.be1ski.vibits.feature.homescreen.exchange.TestSocket
+import space.be1ski.vibits.feature.homescreen.holdingTheDisk
 import space.be1ski.vibits.feature.homescreen.onMainThread
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
 import space.be1ski.vibits.feature.homescreen.saveThought
@@ -115,13 +116,15 @@ class LocalModesTest {
   fun `when Online is entered after a reset while a thought is still written then the next change keeps it`() =
     onMainThread {
       home.putOnlineCopy()
-      start(AppMode.ONLINE).run {
-        journal()
-        beginThought("a thought before the reset")
-      }
-
-      AppGraph.resetGraph()
-      start(AppMode.ONLINE).writeThought("a thought after the reset")
+      val before = start(AppMode.ONLINE)
+      before.journal()
+      val after =
+        holdingTheDisk {
+          before.beginThought("a thought before the reset")
+          AppGraph.resetGraph()
+          start(AppMode.ONLINE).also { it.saveThought("a thought after the reset") }
+        }
+      after.loaded { view -> view.journal.thoughts.any { it.text == "a thought after the reset" } }
       AppGraph.endGraph()
 
       val written = start(AppMode.ONLINE).journal()
