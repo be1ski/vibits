@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
+import space.be1ski.vibits.contract.Meta
 import space.be1ski.vibits.core.elm.Feature
 import space.be1ski.vibits.core.elm.FeatureImpl
 import space.be1ski.vibits.core.elm.test.RecordingFeature
@@ -18,6 +19,11 @@ import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 import space.be1ski.vibits.feature.homescreen.presentation.effect.AppEffect
+import space.be1ski.vibits.feature.journal.domain.Journals
+import space.be1ski.vibits.feature.journal.domain.SyncState
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournals
+import space.be1ski.vibits.feature.journal.domain.unreadView
 import space.be1ski.vibits.feature.settings.domain.model.AppTheme
 import space.be1ski.vibits.feature.settings.domain.model.TimeRangeTab
 import space.be1ski.vibits.feature.settings.domain.model.UserPreferences
@@ -56,6 +62,23 @@ class AppFeaturesTest {
         isOtherData = false,
       )
     assertEquals(listOf<SettingsAction>(open), settings.actions)
+  }
+
+  @Test
+  fun `when Settings open then they get what the journal has last heard of its server`() {
+    val meta = Meta(api = 1, server = "1.0.0", storage = "ok", account = "account-2", memos = "26.11.3")
+    mapOf(
+      unreadView.copy(meta = meta, state = SyncState.Idle) to (meta to false),
+      unreadView.copy(meta = meta, state = SyncState.OtherData) to (meta to true),
+      unreadView.copy(state = SyncState.NoConnection) to (null to false),
+    ).forEach { (view, wanted) ->
+      val settings = recordingSettings(SettingsState())
+      val journal = FakeJournalRepository(view)
+
+      features(settings, FakeJournals(of = { journal })).openSettings()
+
+      assertEquals(listOf(wanted), settings.actions.filterIsInstance<SettingsAction.Dialog.Open>().map { it.meta to it.isOtherData })
+    }
   }
 
   @Test
@@ -132,17 +155,19 @@ class AppFeaturesTest {
   private fun recordingSettings(state: SettingsState) =
     RecordingFeature<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>(state)
 
-  private fun features(settings: Feature<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>) =
-    AppFeatures(
-      app = app,
-      feed = RecordingFeature(FeedState()),
-      habits = RecordingFeature(HabitsState()),
-      settings = settings,
-      storedSettings =
-        testStoredSettings(
-          preferences = FakePreferencesRepository(UserPreferences(TimeRangeTab.WEEKS, AppLanguage.RUSSIAN, AppTheme.DARK, 25.seconds)),
-          credentials = credentials,
-        ),
-      journals = testJournals(),
-    )
+  private fun features(
+    settings: Feature<SettingsAction, SettingsState, SettingsEffect.Command, SettingsEffect.Notification>,
+    journals: Journals = testJournals(),
+  ) = AppFeatures(
+    app = app,
+    feed = RecordingFeature(FeedState()),
+    habits = RecordingFeature(HabitsState()),
+    settings = settings,
+    storedSettings =
+      testStoredSettings(
+        preferences = FakePreferencesRepository(UserPreferences(TimeRangeTab.WEEKS, AppLanguage.RUSSIAN, AppTheme.DARK, 25.seconds)),
+        credentials = credentials,
+      ),
+    journals = journals,
+  )
 }

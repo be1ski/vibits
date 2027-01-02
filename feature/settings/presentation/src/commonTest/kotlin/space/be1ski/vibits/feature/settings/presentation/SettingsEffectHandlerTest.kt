@@ -10,7 +10,7 @@ import space.be1ski.vibits.core.platform.test.FakeFileExporter
 import space.be1ski.vibits.core.ui.form.CredentialValidationError
 import space.be1ski.vibits.feature.auth.domain.model.Credentials
 import space.be1ski.vibits.feature.auth.domain.test.FakeCredentialsRepository
-import space.be1ski.vibits.feature.auth.domain.test.FakeOnlineAccountStore
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournalRepository
 import space.be1ski.vibits.feature.journal.domain.test.FakeOfflineData
 import space.be1ski.vibits.feature.mode.domain.model.CheckResult
 import space.be1ski.vibits.feature.mode.domain.model.CheckedCredentials
@@ -37,7 +37,6 @@ import space.be1ski.vibits.feature.settings.presentation.effect.SettingsEffectHa
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsExportEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsModeEffectHandler
 import space.be1ski.vibits.feature.settings.presentation.effect.SettingsPreferencesEffectHandler
-import space.be1ski.vibits.feature.sync.domain.test.FakeOfflineFirstMemoOperations
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -231,12 +230,7 @@ class SettingsEffectHandlerTest {
             ResetAppUseCase(
               appModeRepository = appModeRepository,
               offlineData = offlineData,
-              forgetConnection =
-                ForgetConnectionUseCase(
-                  FakeOfflineFirstMemoOperations(),
-                  FakeCredentialsRepository(),
-                  FakeOnlineAccountStore(),
-                ),
+              forgetConnection = ForgetConnectionUseCase(FakeJournalRepository(), FakeCredentialsRepository()),
               preferencesRepository = preferencesRepository,
               onboardingStore = FakeOnboardingStore(),
             ),

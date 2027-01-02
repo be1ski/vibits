@@ -32,14 +32,16 @@ expect true true gradlew
 expect true true .editorconfig
 expect true true feature/journal/x.kt
 
-expect true false feature/habits/a.kt
-expect true false app/android/build.gradle.kts
+expect true true feature/habits/a.kt
+expect true true app/android/build.gradle.kts
+expect true true core/platform/a.kt
+
 expect true false README.md
 expect true false serverless.txt
 expect true false docs/server/a.md
 
-expect true true server/a.kt feature/habits/a.kt
-expect true true feature/habits/a.kt server/a.kt
+expect true true server/a.kt README.md
+expect true true README.md server/a.kt
 expect false true server/a.kt server/b.kt
 
 if printf 'server/a.kt\nfeature/habits/a.kt\n' | ./changed.sh 2> /dev/null; then
