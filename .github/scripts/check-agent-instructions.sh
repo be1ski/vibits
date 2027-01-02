@@ -27,30 +27,41 @@ git --icase-pathspecs ls-files -z -- ':(glob)**/CLAUDE.md' ':(glob)**/GEMINI.md'
     esac
   done
 
-regular_file AGENTS.md
-awk '
-  /^#/ { hygiene = ($0 == "## Instruction hygiene"); count += hygiene }
-  hygiene && /^[[:space:]]*[^#[:space:]]/ { found = 1 }
-  END { exit !(count == 1 && found) }
-' AGENTS.md || fail "AGENTS.md needs one nonempty Instruction hygiene section"
+check_guide() {
+  local file=$1
+  regular_file "$file"
+  [[ $(wc -c < "$file") -le 4096 ]] || fail "$file exceeds 4096 bytes"
 
-# Include new guides before git add. Keep them out of build inputs and JSON fixtures.
+  # The root owns instruction hygiene. A module needs rules below its scope line.
+  awk '
+    NR == 1 { root = (FILENAME == "./AGENTS.md") }
+    !root && NR == 1 { next }
+    /^[[:space:]]*#/ {
+      hygiene = (tolower($0) ~ /^[[:space:]]*#+[[:space:]]+instruction[[:space:]]+hygiene[[:space:]#]*$/)
+      count += hygiene
+      next
+    }
+    NF { if (hygiene) policy = 1; else rules = 1 }
+    END { exit !(rules && count == root && (!root || policy)) }
+  ' "./$file" || fail "$file needs rules and only the root needs one nonempty Instruction hygiene section"
+}
+
+check_guide AGENTS.md
+
+# Include new guides before git add. Skip unstaged deletions, but catch dangling symlinks.
 git ls-files -z --cached --others --exclude-standard -- ':(icase,glob)**/AGENTS.md' |
   while IFS= read -r -d '' file; do
+    [[ $file != AGENTS.md ]] || continue
+    [[ -e "$file" || -L "$file" ]] || continue
     [[ ${file##*/} == AGENTS.md ]] || fail "Use the exact name AGENTS.md in $file"
-    regular_file "$file"
-    [[ $(wc -c < "$file") -le 4096 ]] || fail "$file exceeds 4096 bytes"
+
+    # Keep guides out of build inputs and JSON fixtures.
     case "$file" in
-      AGENTS.md) continue ;;
       */src/* | src/* | contract/examples/* | server/records/* | app/ios/vibits/vibits/*)
         fail "Move $file to the module root" ;;
     esac
 
+    check_guide "$file"
     scope="Read the root AGENTS.md first. Apply these rules only under ${file%/*}/."
     [[ $(head -n 1 < "$file") == "$scope" ]] || fail "$file must start with: $scope"
-    awk '
-      /^## Instruction hygiene$/ { duplicate = 1 }
-      NR > 1 && /^[[:space:]]*[^#[:space:]]/ { found = 1 }
-      END { exit !(found && !duplicate) }
-    ' < "$file" || fail "$file needs local rules only. Keep Instruction hygiene in the root guide."
   done

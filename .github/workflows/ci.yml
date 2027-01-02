@@ -50,6 +50,9 @@ jobs:
       - name: Check agent instructions
         run: .github/scripts/check-agent-instructions.sh
 
+      - name: Test module instructions
+        run: .github/scripts/check-agent-instructions-test.sh
+
       - name: Set up JDK 21
         uses: actions/setup-java@v6
         with:
