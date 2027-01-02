@@ -8,6 +8,9 @@ check=.github/scripts/check-agent-instructions.sh
 mkdir -p "$tmp/.github/scripts" "$tmp/feature/two words"
 cp "$check" "$tmp/$check"
 cp AGENTS.md CLAUDE.md GEMINI.md "$tmp/"
+# Hooks can otherwise point git add at the caller's index.
+git_vars=$(git rev-parse --local-env-vars)
+for name in $git_vars; do unset "$name"; done
 cd "$tmp"
 git init -q
 
@@ -26,6 +29,13 @@ echo 'Test both themes.' >> "$guide"
 git add -f -- "$guide"
 "$check"
 
+cp "$guide" original
+printf '%s\n' 'Read the root AGENTS.md first. Apply these rules only under server/.' 'Test both themes.' > "$guide"
+reject "$guide"
+cp original "$guide"
+printf '%4096s' x >> "$guide"
+reject "$guide"
+cp original "$guide"
 echo '### Instruction Hygiene' >> "$guide"
 reject "$guide"
 mv "$guide" saved
