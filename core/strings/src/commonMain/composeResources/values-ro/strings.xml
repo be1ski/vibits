@@ -15,7 +15,6 @@
     <string name="action_create_memo">Creează notă</string>
     <string name="action_delete">Șterge</string>
     <string name="action_details">Detalii</string>
-    <string name="action_discard_and_switch">Renunță și schimbă</string>
     <string name="action_mark_first_checkin">Marchează prima verificare</string>
     <string name="action_maybe_later">Poate mai târziu</string>
     <string name="action_next">Următorul</string>
@@ -33,7 +32,6 @@
     <string name="action_view_logs">Loguri</string>
     <string name="action_export">Export</string>
     <string name="action_export_logs">Export loguri</string>
-    <string name="action_export_memos">Export note</string>
     <string name="action_export_data">Exportă datele</string>
     <string name="action_save_old_data">Salvează datele offline ale versiunii vechi</string>
     <string name="action_drop_copy">Șterge copia și continuă</string>
@@ -102,7 +100,6 @@
     <string name="hint_write_memo">Scrie o notă...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">Token de acces</string>
     <string name="label_all_habits">Toate</string>
     <string name="label_app_mode">Mod aplicație</string>
     <string name="label_base_url">Adresa serverului</string>
@@ -114,7 +111,6 @@
     <string name="label_habit_name">Nume obicei</string>
     <string name="label_habit_preset_custom">Creează-ți propriul</string>
     <string name="label_language">Limbă</string>
-    <string name="label_memos_db">Baza de date note</string>
     <string name="label_post_filter">Filtru</string>
     <string name="label_selected">Selectat</string>
     <string name="label_storage">Stocare</string>
@@ -137,13 +133,7 @@
     <string name="filter_regular">Obișnuite</string>
 
     <!-- Messages -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="one">%1$d conflict detectat</item>
-        <item quantity="few">%1$d conflicte detectate</item>
-        <item quantity="other">%1$d de conflicte detectate</item>
-    </plurals>
     <string name="format_active_since">Activ din %1$s</string>
-    <string name="msg_connection_failed">Conexiune eșuată</string>
     <string name="msg_https_required">Această adresă folosește http. Pe acest dispozitiv, Vibits are nevoie de https.</string>
     <string name="msg_no_server_here">La această adresă nu răspunde niciun server Vibits.</string>
     <string name="msg_key_unknown">Serverul nu cunoaște această cheie.</string>
@@ -159,8 +149,6 @@
     <string name="msg_memo_save_failed">Nota nu a putut fi salvată. Încearcă din nou.</string>
     <string name="msg_memo_delete_failed">Nota nu a putut fi ștearsă. Încearcă din nou.</string>
     <string name="msg_save_failed">Salvarea nu a reușit. Încearcă din nou.</string>
-    <string name="msg_delete_day_confirm">Niciun obicei selectat. Înregistrarea zilnică va fi ștearsă.</string>
-    <string name="msg_delete_day_warning">Sunteți sigur că doriți să ștergeți înregistrarea acestei zile? Aceasta va elimina definitiv postarea de urmărire din notițele dumneavoastră.</string>
     <string name="msg_fill_all_fields">Completați toate câmpurile</string>
     <string name="msg_habit_name_required">Numele obiceiului este obligatoriu</string>
     <string name="msg_habit_setup">Dă-i obiceiului tău un nume semnificativ.</string>
@@ -172,13 +160,11 @@
     <string name="msg_offline_onboarding_welcome">Urmărește obiceiurile local pe dispozitivul tău. Nu este nevoie de cont.</string>
     <string name="msg_refreshing">Se actualizează…</string>
     <string name="msg_server_failure">Nu s-au putut actualiza datele de pe server</string>
-    <string name="format_server_failure_http">Nu s-au putut actualiza datele de pe server (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Se afișează ultimele date încărcate</string>
     <string name="msg_data_load_failure">Nu s-au putut încărca datele</string>
     <string name="msg_reset_choose_option">Alege opțiunea de resetare:</string>
     <string name="msg_reset_unsent_changes">Modificările care nu au fost încă trimise la server se vor pierde.</string>
     <string name="msg_reset_failed">Resetarea nu a reușit. Încearcă din nou.</string>
-    <string name="msg_discard_unsent_changes">Unele modificări de pe acest dispozitiv nu au fost trimise către contul anterior. Dacă schimbi contul, se vor pierde.</string>
     <string name="msg_select_habit">Selectați cel puțin un obicei.</string>
     <string name="msg_mark_done_confirm">Marcați «%1$s» ca finalizat pentru %2$s?</string>
     <string name="msg_mark_not_done_confirm">Eliminați marcajul pentru «%1$s» pe %2$s?</string>
@@ -245,9 +231,7 @@
     <string name="title_choose_starter_habit">Alege un obicei de început</string>
     <string name="title_create_day">Creează zi</string>
     <string name="title_delete_config">Ștergeți configurația?</string>
-    <string name="title_delete_day">Șterge ziua?</string>
     <string name="title_delete_memo">Șterge nota?</string>
-    <string name="title_discard_unsent_changes">Renunți la modificările netrimise?</string>
     <string name="title_edit_config_warning">Editezi configurația existentă?</string>
     <string name="title_edit_day">Editează ziua</string>
     <string name="title_edit_memo">Editează nota</string>
@@ -294,7 +278,6 @@
     <string name="msg_syncing">Sincronizare...</string>
     <string name="label_sync_failed">Sincronizare eșuată</string>
     <string name="label_synced">Sincronizat</string>
-    <string name="title_sync_conflict">Conflict de sincronizare</string>
     <string name="action_show">Arată</string>
     <string name="action_send_again">Trimite din nou</string>
     <string name="action_discard_all">Renunță la toate</string>
@@ -306,9 +289,6 @@
     <string name="msg_refused_changes_list">Serverul nu a acceptat aceste modificări.</string>
     <string name="hint_refused_text_too_long">Prea lung pentru server. Scurtați-l și va fi trimis din nou.</string>
     <string name="hint_refused_day_too_long">Această zi este prea lungă pentru server. Scurtați-i textul în stocare, apoi trimiteți din nou.</string>
-    <string name="hint_refused_leftover_too_long">Prea lung pentru server. Copiați textul și salvați-l din nou, mai scurt.</string>
-    <string name="hint_refused_leftover_text">Nu poate fi trimis din nou. Copiați textul dacă mai aveți nevoie de el.</string>
-    <string name="hint_refused_leftover_delete">Nu poate fi trimis din nou.</string>
     <string name="hint_held_clock">Ceasul acestui dispozitiv o lua înainte (pe server: %1$s). Potriviți-l, apoi renunțați la această modificare și faceți-o din nou.</string>
     <string name="hint_held_hidden_content">Această înregistrare are în stocare fișiere, comentarii sau legături. Poate fi ștearsă doar acolo.</string>
     <string name="hint_held_reserved_text">Serverul păstrează acest început sau această etichetă pentru propriile înregistrări.</string>

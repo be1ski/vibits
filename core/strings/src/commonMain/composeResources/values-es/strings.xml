@@ -15,7 +15,6 @@
     <string name="action_continue">Continuar</string>
     <string name="action_delete">Eliminar</string>
     <string name="action_details">Detalles</string>
-    <string name="action_discard_and_switch">Descartar y cambiar</string>
     <string name="action_go_to_dashboard">Ir al panel</string>
     <string name="action_mark_first_checkin">Marcar primer registro</string>
     <string name="action_maybe_later">Quizás más tarde</string>
@@ -34,7 +33,6 @@
     <string name="action_view_logs">Logs</string>
     <string name="action_export">Exportar</string>
     <string name="action_export_logs">Exportar registros</string>
-    <string name="action_export_memos">Exportar notas</string>
     <string name="action_export_data">Exportar datos</string>
     <string name="action_save_old_data">Guardar los datos sin conexión de la versión anterior</string>
     <string name="action_drop_copy">Eliminar la copia y continuar</string>
@@ -102,7 +100,6 @@
     <string name="hint_write_memo">Escribe una nota...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">Token de acceso</string>
     <string name="label_all_habits">Todos</string>
     <string name="label_app_mode">Modo de app</string>
     <string name="label_base_url">Dirección del servidor</string>
@@ -114,7 +111,6 @@
     <string name="label_habit_name">Nombre del hábito</string>
     <string name="label_habit_preset_custom">Crear el tuyo</string>
     <string name="label_language">Idioma</string>
-    <string name="label_memos_db">Base de notas</string>
     <string name="label_post_filter">Filtro</string>
     <string name="label_selected">Seleccionado</string>
     <string name="label_storage">Almacenamiento</string>
@@ -137,13 +133,7 @@
     <string name="filter_regular">Normales</string>
 
     <!-- Messages -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="one">%1$d conflicto detectado</item>
-        <item quantity="many">%1$d de conflictos detectados</item>
-        <item quantity="other">%1$d conflictos detectados</item>
-    </plurals>
     <string name="format_active_since">Activo desde %1$s</string>
-    <string name="msg_connection_failed">Error de conexión</string>
     <string name="msg_https_required">Esta dirección usa http. En este dispositivo, Vibits necesita https.</string>
     <string name="msg_no_server_here">Ningún servidor Vibits responde en esta dirección.</string>
     <string name="msg_key_unknown">El servidor no reconoce esta clave.</string>
@@ -159,8 +149,6 @@
     <string name="msg_memo_save_failed">No se pudo guardar la nota. Intenta de nuevo.</string>
     <string name="msg_memo_delete_failed">No se pudo eliminar la nota. Intenta de nuevo.</string>
     <string name="msg_save_failed">No se pudo guardar. Intenta de nuevo.</string>
-    <string name="msg_delete_day_confirm">No hay hábitos seleccionados. Se eliminará la entrada del día.</string>
-    <string name="msg_delete_day_warning">¿Estás seguro de que quieres eliminar la entrada de este día? Esto eliminará permanentemente la publicación de seguimiento de tus notas.</string>
     <string name="msg_fill_all_fields">Por favor, complete todos los campos</string>
     <string name="msg_habit_name_required">El nombre del hábito es obligatorio</string>
     <string name="msg_habit_setup">Dale a tu hábito un nombre significativo.</string>
@@ -171,7 +159,6 @@
     <string name="msg_reset_choose_option">Elige la opción de restablecimiento:</string>
     <string name="msg_reset_unsent_changes">Se perderán los cambios que aún no se han enviado al servidor.</string>
     <string name="msg_reset_failed">No se pudo restablecer. Intenta de nuevo.</string>
-    <string name="msg_discard_unsent_changes">Algunos cambios de este dispositivo no se enviaron a la cuenta anterior. Si cambias de cuenta, se perderán.</string>
     <string name="msg_select_habit">Seleccione al menos un hábito.</string>
     <string name="msg_mark_done_confirm">¿Marcar "%1$s" como completado para %2$s?</string>
     <string name="msg_mark_not_done_confirm">¿Quitar la marca de "%1$s" para %2$s?</string>
@@ -179,7 +166,6 @@
     <string name="msg_offline_onboarding_welcome">Rastrea hábitos localmente en tu dispositivo. No se necesita cuenta.</string>
     <string name="msg_refreshing">Actualizando…</string>
     <string name="msg_server_failure">No se pudieron actualizar los datos del servidor</string>
-    <string name="format_server_failure_http">No se pudieron actualizar los datos del servidor (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Se muestran los últimos datos cargados</string>
     <string name="msg_data_load_failure">No se pudieron cargar tus datos</string>
 
@@ -245,9 +231,7 @@
     <string name="title_choose_starter_habit">Elige un hábito inicial</string>
     <string name="title_create_day">Crear día</string>
     <string name="title_delete_config">¿Eliminar configuración?</string>
-    <string name="title_delete_day">¿Eliminar día?</string>
     <string name="title_delete_memo">¿Eliminar nota?</string>
-    <string name="title_discard_unsent_changes">¿Descartar los cambios no enviados?</string>
     <string name="title_edit_config_warning">¿Editar Configuración Existente?</string>
     <string name="title_edit_day">Editar día</string>
     <string name="title_edit_memo">Editar nota</string>
@@ -294,7 +278,6 @@
     <string name="msg_syncing">Sincronizando...</string>
     <string name="label_sync_failed">Error de sincronización</string>
     <string name="label_synced">Sincronizado</string>
-    <string name="title_sync_conflict">Conflicto de sincronización</string>
     <string name="action_show">Mostrar</string>
     <string name="action_send_again">Enviar de nuevo</string>
     <string name="action_discard_all">Descartar todo</string>
@@ -306,9 +289,6 @@
     <string name="msg_refused_changes_list">El servidor no aceptó estos cambios.</string>
     <string name="hint_refused_text_too_long">Demasiado largo para el servidor. Acórtelo y se enviará de nuevo.</string>
     <string name="hint_refused_day_too_long">Este día es demasiado largo para el servidor. Acorte su texto en el almacenamiento y envíelo de nuevo.</string>
-    <string name="hint_refused_leftover_too_long">Demasiado largo para el servidor. Copie el texto y guárdelo de nuevo, más corto.</string>
-    <string name="hint_refused_leftover_text">No se puede enviar de nuevo. Copie el texto si aún lo necesita.</string>
-    <string name="hint_refused_leftover_delete">No se puede enviar de nuevo.</string>
     <string name="hint_held_clock">El reloj de este dispositivo iba adelantado (en el servidor: %1$s). Ajústelo, descarte este cambio y vuelva a hacerlo.</string>
     <string name="hint_held_hidden_content">Este registro tiene archivos, comentarios o relaciones en el almacenamiento. Solo se puede eliminar allí.</string>
     <string name="hint_held_reserved_text">El servidor reserva este comienzo o esta etiqueta para sus propios registros.</string>

@@ -33,7 +33,7 @@ import kotlin.time.Instant
 private const val ACTIONS = 300
 private const val DAYS = 5
 
-/** More than Memos takes for one text. */
+/** More than the storage takes for one text. */
 private const val TOO_LONG = 9_000
 private val habitIds = listOf("water", "reading", "walking", "music")
 

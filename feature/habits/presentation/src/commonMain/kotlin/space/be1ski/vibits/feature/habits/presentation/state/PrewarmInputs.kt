@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 import space.be1ski.vibits.core.platform.mode.AppMode
 
 data class PrewarmInputs(
-  val memosRevision: Int,
+  val journalRevision: Int,
   val appMode: AppMode,
   val today: LocalDate,
 )

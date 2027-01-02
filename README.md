@@ -11,10 +11,10 @@
   <img alt="Vibits" src="https://raw.githubusercontent.com/be1ski/vibits/hero/hero-dark.webp">
 </picture>
 
-Habit tracker powered by [Memos](https://github.com/usememos/memos)
+Habit tracker that runs without a server, or with a small [server](server/README.md) that keeps its records in [Memos](https://github.com/usememos/memos)
 
 - **Platforms:** Android · iOS · macOS · Windows · Web
-- **Modes:** Online (Memos sync) · Offline · Demo
+- **Modes:** Online (self-hosted Vibits server and Memos) · Offline · Demo
 - **Locales:** 🇬🇧 🇪🇸 🇨🇳 🇮🇳 🇸🇦 🇧🇷 🇷🇺 🇺🇦 🇧🇾 🇰🇿 🇺🇿 🇬🇪 🇦🇿 🇰🇬 🇹🇯 🇷🇴 🇹🇲 🇯🇵 🇩🇪 🇫🇷
 
 ## macOS
@@ -26,7 +26,7 @@ brew install --cask be1ski/tap/vibits
 ## Highlights
 - Kotlin Multiplatform with platform entry points for Android, iOS, desktop, and web
 - Compose Multiplatform UI with TEA (Elm Architecture) state management
-- Stack — Metro DI, Ktor, Room, kotlinx serialization/datetime
+- Stack — Metro DI, Ktor, kotlinx serialization/datetime
 - Quality gates: ktlint, detekt, and Kover coverage reports
 
 ## Build & Test
@@ -44,7 +44,7 @@ brew install --cask be1ski/tap/vibits
 ## Repo Layout
 ```
 core/         — TEA foundation, UI, strings, platform abstractions
-feature/      — feature modules (auth, habits, memos, sync, settings, onboarding, mode)
+feature/      — feature modules (auth, changelog, feed, habits, homescreen, journal, mode, onboarding, settings)
 build-logic/  — Gradle convention plugins
 app/          — Platform entry points (android, desktop, ios, web)
 server/       — server in front of Memos

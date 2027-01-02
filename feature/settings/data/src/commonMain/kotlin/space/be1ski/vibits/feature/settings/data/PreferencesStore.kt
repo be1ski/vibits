@@ -23,16 +23,16 @@ internal class PreferencesStoreImpl(
     val defaultTab = LocalUserPreferences.DEFAULT_TIME_RANGE_TAB
     val defaultLanguage = LocalUserPreferences.DEFAULT_LANGUAGE
     val defaultTheme = LocalUserPreferences.DEFAULT_THEME
-    val defaultMemosAutoSyncDebounceSeconds = DEFAULT_SYNC_DEBOUNCE_SECONDS.toLong()
+    val defaultSyncDebounceSeconds = DEFAULT_SYNC_DEBOUNCE_SECONDS.toLong()
     return LocalUserPreferences(
       postsTimeRangeTab = store.getString(KEY_POSTS_TAB, defaultTab) ?: defaultTab,
       language = store.getString(KEY_LANGUAGE, defaultLanguage) ?: defaultLanguage,
       theme = store.getString(KEY_THEME, defaultTheme) ?: defaultTheme,
-      memosAutoSyncDebounceSeconds =
+      syncDebounceSeconds =
         store
-          .getString(KEY_MEMOS_AUTO_SYNC_DEBOUNCE_SECONDS, defaultMemosAutoSyncDebounceSeconds.toString())
+          .getString(KEY_SYNC_DEBOUNCE_SECONDS, defaultSyncDebounceSeconds.toString())
           ?.toLongOrNull()
-          ?: defaultMemosAutoSyncDebounceSeconds,
+          ?: defaultSyncDebounceSeconds,
     )
   }
 
@@ -41,8 +41,8 @@ internal class PreferencesStoreImpl(
     store.putString(KEY_LANGUAGE, preferences.language)
     store.putString(KEY_THEME, preferences.theme)
     store.putString(
-      KEY_MEMOS_AUTO_SYNC_DEBOUNCE_SECONDS,
-      preferences.memosAutoSyncDebounceSeconds.toString(),
+      KEY_SYNC_DEBOUNCE_SECONDS,
+      preferences.syncDebounceSeconds.toString(),
     )
   }
 
@@ -50,6 +50,6 @@ internal class PreferencesStoreImpl(
     const val KEY_POSTS_TAB = "ui_posts_time_range_tab"
     const val KEY_LANGUAGE = "ui_language"
     const val KEY_THEME = "ui_theme"
-    const val KEY_MEMOS_AUTO_SYNC_DEBOUNCE_SECONDS = "ui_memos_auto_sync_debounce_seconds"
+    const val KEY_SYNC_DEBOUNCE_SECONDS = "ui_sync_debounce_seconds"
   }
 }

@@ -65,7 +65,7 @@ import kotlin.time.TimeSource
 private const val PATIENCE_MILLIS = 30_000L
 private const val OLD_OFFLINE_DATA = """[{"name":"memos/1","content":"Kept by 1.9.0"}]"""
 
-/** The app itself over the server that `server/exchange/run.sh` starts, with an empty Memos. Without it the test is skipped. */
+/** The app itself over the server that `server/exchange/run.sh` starts, without any record. Without it the test is skipped. */
 @OptIn(ExperimentalTestApi::class)
 class WholeAppTest {
   private val server = wanted("EXCHANGE_SERVER")
@@ -356,7 +356,7 @@ class WholeAppTest {
   private companion object {
     const val OLD_OFFLINE_FILE = "Documents/Vibits-whole-app/memos.json"
     const val NODE = "vibits-whole-app"
-    const val SEND_DELAY = "ui_memos_auto_sync_debounce_seconds"
+    const val SEND_DELAY = "ui_sync_debounce_seconds"
     val CONFIGURED = listOf("vibits.address", "vibits.key")
     val unsentWarning = hasText("Changes that haven't been sent to the server yet will be lost.")
 

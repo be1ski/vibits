@@ -182,7 +182,7 @@ class FirstLoadFailureUiTest {
 
       val open =
         SettingsAction.Dialog.Open(
-          baseUrl = "https://memos.example",
+          baseUrl = "https://vibits.example",
           token = "token-1",
           appMode = AppMode.ONLINE,
           language = AppLanguage.RUSSIAN,

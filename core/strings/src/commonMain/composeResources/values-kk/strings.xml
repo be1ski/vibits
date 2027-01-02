@@ -15,7 +15,6 @@
     <string name="action_continue">Жалғастыру</string>
     <string name="action_delete">Жою</string>
     <string name="action_details">Толығырақ</string>
-    <string name="action_discard_and_switch">Жою және ауысу</string>
     <string name="action_go_to_dashboard">Панельге өту</string>
     <string name="action_mark_first_checkin">Бірінші белгіні қою</string>
     <string name="action_maybe_later">Кейінірек</string>
@@ -34,7 +33,6 @@
     <string name="action_view_logs">Логтар</string>
     <string name="action_export">Экспорт</string>
     <string name="action_export_logs">Логтарды экспорттау</string>
-    <string name="action_export_memos">Жазбаларды экспорттау</string>
     <string name="action_export_data">Деректерді экспорттау</string>
     <string name="action_save_old_data">Ескі нұсқаның офлайн деректерін сақтау</string>
     <string name="action_drop_copy">Көшірмені жойып, жалғастыру</string>
@@ -99,7 +97,6 @@
     <string name="hint_write_memo">Жазба жазыңыз...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">Қол жеткізу токені</string>
     <string name="label_all_habits">Барлығы</string>
     <string name="label_app_mode">Қолданба режимі</string>
     <string name="label_base_url">Сервер мекенжайы</string>
@@ -111,7 +108,6 @@
     <string name="label_habit_name">Әдет атауы</string>
     <string name="label_habit_preset_custom">Өзіңіздікін жасау</string>
     <string name="label_language">Тіл</string>
-    <string name="label_memos_db">Жазбалар базасы</string>
     <string name="label_post_filter">Сүзгі</string>
     <string name="label_selected">Таңдалған</string>
     <string name="label_storage">Сақтау орны</string>
@@ -133,12 +129,7 @@
     <string name="filter_regular">Қарапайым</string>
 
     <!-- Messages -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="one">%1$d қақтығыс анықталды</item>
-        <item quantity="other">%1$d қақтығыс анықталды</item>
-    </plurals>
     <string name="format_active_since">%1$s бастап белсенді</string>
-    <string name="msg_connection_failed">Қосылу қатесі</string>
     <string name="msg_https_required">Бұл мекенжай http қолданады. Осы құрылғыда Vibits үшін https қажет.</string>
     <string name="msg_no_server_here">Бұл мекенжайда Vibits сервері жауап бермейді.</string>
     <string name="msg_key_unknown">Сервер бұл кілтті танымайды.</string>
@@ -154,8 +145,6 @@
     <string name="msg_memo_save_failed">Жазбаны сақтау мүмкін болмады. Қайталап көріңіз.</string>
     <string name="msg_memo_delete_failed">Жазбаны жою мүмкін болмады. Қайталап көріңіз.</string>
     <string name="msg_save_failed">Сақтау мүмкін болмады. Қайталап көріңіз.</string>
-    <string name="msg_delete_day_confirm">Әдеттер таңдалмаған. Күндік жазба жойылады.</string>
-    <string name="msg_delete_day_warning">Осы күннің жазбасын жоюға сенімдісіз бе? Бұл бақылау жазбасын жазбаларыңыздан біржола жояды.</string>
     <string name="msg_fill_all_fields">Барлық өрістерді толтырыңыз</string>
     <string name="msg_habit_name_required">Әдет атауы міндетті</string>
     <string name="msg_habit_setup">Әдетіңізге мағыналы атау ойлап табыңыз.</string>
@@ -166,7 +155,6 @@
     <string name="msg_reset_choose_option">Қалпына келтіру нұсқасын таңдаңыз:</string>
     <string name="msg_reset_unsent_changes">Серверге әлі жіберілмеген өзгерістер жоғалады.</string>
     <string name="msg_reset_failed">Қалпына келтіру мүмкін болмады. Қайталап көріңіз.</string>
-    <string name="msg_discard_unsent_changes">Осы құрылғыдағы кейбір өзгерістер алдыңғы тіркелгіге жіберілмеген. Ауыссаңыз, олар жоғалады.</string>
     <string name="msg_select_habit">Кем дегенде бір әдетті таңдаңыз.</string>
     <string name="msg_mark_done_confirm">«%1$s» %2$s үшін орындалды деп белгілеу керек пе?</string>
     <string name="msg_mark_not_done_confirm">%2$s күні «%1$s» белгісін алып тастау керек пе?</string>
@@ -174,7 +162,6 @@
     <string name="msg_offline_onboarding_welcome">Әдеттерді құрылғыңызда жергілікті бақылаңыз. Тіркелгі қажет емес.</string>
     <string name="msg_refreshing">Жаңартылуда…</string>
     <string name="msg_server_failure">Серверден деректерді жаңарту мүмкін болмады</string>
-    <string name="format_server_failure_http">Серверден деректерді жаңарту мүмкін болмады (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Соңғы жүктелген деректер көрсетілген</string>
     <string name="msg_data_load_failure">Деректерді жүктеу мүмкін болмады</string>
 
@@ -241,9 +228,7 @@
     <string name="title_choose_starter_habit">Бастапқы әдетті таңдау</string>
     <string name="title_create_day">Күн жасау</string>
     <string name="title_delete_config">Конфигті жою керек пе?</string>
-    <string name="title_delete_day">Күнді жою?</string>
     <string name="title_delete_memo">Жазбаны жою?</string>
-    <string name="title_discard_unsent_changes">Жіберілмеген өзгерістерді жою?</string>
     <string name="title_edit_config_warning">Қолданыстағы конфигурацияны өңдеу керек пе?</string>
     <string name="title_edit_day">Күнді өңдеу</string>
     <string name="title_edit_memo">Жазбаны өңдеу</string>
@@ -289,7 +274,6 @@
     <string name="msg_syncing">Синхрондалуда...</string>
     <string name="label_sync_failed">Синхрондау сәтсіз аяқталды</string>
     <string name="label_synced">Синхрондалды</string>
-    <string name="title_sync_conflict">Синхрондау қайшылығы</string>
     <string name="action_show">Көрсету</string>
     <string name="action_send_again">Қайта жіберу</string>
     <string name="action_discard_all">Барлығынан бас тарту</string>
@@ -301,9 +285,6 @@
     <string name="msg_refused_changes_list">Сервер бұл өзгерістерді қабылдамады.</string>
     <string name="hint_refused_text_too_long">Сервер үшін тым ұзын. Қысқартыңыз, сонда ол қайта жіберіледі.</string>
     <string name="hint_refused_day_too_long">Бұл күн сервер үшін тым ұзын. Мәтінін сақтау орнында қысқартып, қайта жіберіңіз.</string>
-    <string name="hint_refused_leftover_too_long">Сервер үшін тым ұзын. Мәтінді көшіріп, қысқартып, жаңадан сақтаңыз.</string>
-    <string name="hint_refused_leftover_text">Қайта жіберу мүмкін емес. Мәтін әлі керек болса, көшіріп алыңыз.</string>
-    <string name="hint_refused_leftover_delete">Қайта жіберу мүмкін емес.</string>
     <string name="hint_held_clock">Бұл құрылғының сағаты алға кетіп қалған (сервердегі уақыт: %1$s). Сағатты дұрыстаңыз, содан кейін бұл өзгерістен бас тартып, оны қайта енгізіңіз.</string>
     <string name="hint_held_hidden_content">Бұл жазбаның сақтау орнында файлдары, пікірлері немесе байланыстары бар. Оны тек сол жерде жоюға болады.</string>
     <string name="hint_held_reserved_text">Сервер мәтіннің мұндай басын немесе мұндай тегті өз жазбалары үшін сақтайды.</string>

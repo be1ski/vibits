@@ -64,7 +64,7 @@ class AppFeaturesHolderTest {
   fun `when the stored address or token changes or cannot be read then the features stay and only those in Online are behind`() =
     listOf(
       Credentials("https://b.example", "token-1"),
-      Credentials("https://memos.example", "token-2"),
+      Credentials("https://vibits.example", "token-2"),
       Credentials("", ""),
     ).forEach { stored ->
       assertFeaturesStay(AppMode.ONLINE, isBehind = true) { credentials.save(stored) }

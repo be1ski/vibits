@@ -103,7 +103,7 @@ class YearGridFitUiTest {
   fun `when the window is 150 dp wide then every day of the week matrix is whole and unclipped`() = assertDaysFit(Screen.HABITS)
 
   @Test
-  fun `when the window is 150 dp wide then every day of the memos heat map is whole and unclipped`() = assertDaysFit(Screen.STATS)
+  fun `when the window is 150 dp wide then every day of the notes heat map is whole and unclipped`() = assertDaysFit(Screen.STATS)
 
   @Test
   fun `when a phone is 448 dp wide at density 3 then every weekly bar of 2026 is whole and unclipped`() =

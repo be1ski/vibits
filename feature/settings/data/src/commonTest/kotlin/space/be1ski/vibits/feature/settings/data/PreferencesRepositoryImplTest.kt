@@ -17,7 +17,7 @@ class PreferencesRepositoryImplTest {
           postsTimeRangeTab = "QUARTERS",
           language = "ENGLISH",
           theme = "DARK",
-          memosAutoSyncDebounceSeconds = 45,
+          syncDebounceSeconds = 45,
         ),
       )
     val repository = PreferencesRepositoryImpl(store)
@@ -27,7 +27,7 @@ class PreferencesRepositoryImplTest {
     assertEquals(TimeRangeTab.QUARTERS, result.postsTimeRangeTab)
     assertEquals(AppLanguage.ENGLISH, result.language)
     assertEquals(AppTheme.DARK, result.theme)
-    assertEquals(45.seconds, result.memosAutoSyncDebounceDuration)
+    assertEquals(45.seconds, result.syncDebounceDuration)
   }
 
   @Test
@@ -89,7 +89,7 @@ class PreferencesRepositoryImplTest {
           postsTimeRangeTab = "Y",
           language = "Z",
           theme = "W",
-          memosAutoSyncDebounceSeconds = -1,
+          syncDebounceSeconds = -1,
         ),
       )
     val repository = PreferencesRepositoryImpl(store)
@@ -99,7 +99,7 @@ class PreferencesRepositoryImplTest {
     assertEquals(TimeRangeTab.WEEKS, result.postsTimeRangeTab)
     assertEquals(AppLanguage.SYSTEM, result.language)
     assertEquals(AppTheme.SYSTEM, result.theme)
-    assertEquals(5.seconds, result.memosAutoSyncDebounceDuration)
+    assertEquals(5.seconds, result.syncDebounceDuration)
   }
 
   @Test
@@ -128,7 +128,7 @@ class PreferencesRepositoryImplTest {
         postsTimeRangeTab = TimeRangeTab.MONTHS,
         language = AppLanguage.RUSSIAN,
         theme = AppTheme.LIGHT,
-        memosAutoSyncDebounceDuration = 90.seconds,
+        syncDebounceDuration = 90.seconds,
       )
 
     repository.save(preferences)
@@ -136,7 +136,7 @@ class PreferencesRepositoryImplTest {
     assertEquals("MONTHS", store.saved?.postsTimeRangeTab)
     assertEquals("RUSSIAN", store.saved?.language)
     assertEquals("LIGHT", store.saved?.theme)
-    assertEquals(90, store.saved?.memosAutoSyncDebounceSeconds)
+    assertEquals(90, store.saved?.syncDebounceSeconds)
   }
 }
 

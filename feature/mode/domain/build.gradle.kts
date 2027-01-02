@@ -12,10 +12,8 @@ kotlin {
         implementation(projects.core.utils)
         implementation(projects.feature.auth.domain)
         implementation(projects.feature.journal.domain)
-        implementation(projects.feature.memos.domain)
         implementation(projects.feature.onboarding.domain)
         implementation(projects.feature.settings.domain)
-        implementation(projects.feature.sync.domain)
       }
     }
     commonTest {
@@ -25,7 +23,6 @@ kotlin {
         implementation(projects.feature.mode.domain.testing)
         implementation(projects.feature.onboarding.domain.testing)
         implementation(projects.feature.settings.domain.testing)
-        implementation(projects.feature.sync.domain.testing)
       }
     }
   }

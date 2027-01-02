@@ -34,7 +34,7 @@ import kotlin.test.assertIsNot
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
-private const val URL = "https://example.com/api/memos"
+private const val URL = "https://example.com/api/things"
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HttpClientConfigurationTest {
@@ -68,10 +68,10 @@ class HttpClientConfigurationTest {
       val client =
         createClient {
           delay(59.seconds)
-          respond("""["memo"]""", headers = jsonHeaders)
+          respond("""["thing"]""", headers = jsonHeaders)
         }
 
-      assertEquals(listOf("memo"), client.get(URL).body<List<String>>())
+      assertEquals(listOf("thing"), client.get(URL).body<List<String>>())
     }
 
   @Test

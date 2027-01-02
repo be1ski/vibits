@@ -43,7 +43,6 @@ data class FeedState(
   val isPassRunning: Boolean get() = view.state == SyncState.Running
 
   val failure: SyncState? get() = view.state.takeUnless { it == SyncState.Idle || it == SyncState.Running }
-  val firstLoadFailure: SyncState? get() = failure.takeIf { !initialDataLoaded }
   val showsLastLoadedData: Boolean get() = failure != null && initialDataLoaded
 
   val unsent: List<Unsent> get() = view.unsent

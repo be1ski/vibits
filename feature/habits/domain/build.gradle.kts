@@ -11,7 +11,6 @@ kotlin {
         implementation(projects.core.ui)
         implementation(projects.core.utils)
         implementation(projects.feature.journal.domain)
-        implementation(projects.feature.memos.domain)
         implementation(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.datetime)
       }
@@ -19,7 +18,6 @@ kotlin {
     commonTest {
       dependencies {
         implementation(projects.feature.journal.domain.testing)
-        implementation(projects.feature.memos.domain.testing)
       }
     }
   }

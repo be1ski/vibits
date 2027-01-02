@@ -192,7 +192,7 @@ class SettingsEffectHandlerTest {
 
       handler(SettingsEffect.Command.SaveSyncDebounce(seconds = 60)).toList()
 
-      assertEquals(60.seconds, prefsRepo.stored.memosAutoSyncDebounceDuration)
+      assertEquals(60.seconds, prefsRepo.stored.syncDebounceDuration)
     }
 
   @Test

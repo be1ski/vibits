@@ -50,7 +50,7 @@ internal fun VibitsAppScaffold(
   Scaffold(
     floatingActionButton = { AppFab(appState, shell.todayHabits, shell.callbacks) },
     bottomBar = {
-      MemosBottomNavigation(appState, features.app::send, shell.callbacks.onClearSelection, shell.callbacks.onFeedScrollToTop)
+      AppBottomNavigation(appState, features.app::send, shell.callbacks.onClearSelection, shell.callbacks.onFeedScrollToTop)
     },
   ) { padding ->
     ScaffoldContent(
@@ -118,7 +118,7 @@ private fun ScaffoldContent(
     modifier = Modifier.padding(padding).padding(Indent.m).fillMaxSize(),
     verticalArrangement = Arrangement.spacedBy(Indent.s),
   ) {
-    MemosHeader(appState.isOnline, feedState, features.feed::send, features::openSettings)
+    AppHeader(appState.isOnline, feedState, features.feed::send, features::openSettings)
     StatusLines(feedState, resolveStatusLine(feedState, habitsState, prewarmInputs), features.feed::send)
 
     if (appState.selectedScreen != Screen.FEED) {

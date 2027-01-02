@@ -23,7 +23,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HabitsStateExtensionsTest {
-  private val inputsA = PrewarmInputs(memosRevision = 5, appMode = AppMode.ONLINE, today = LocalDate(2026, 11, 30))
+  private val inputsA = PrewarmInputs(journalRevision = 5, appMode = AppMode.ONLINE, today = LocalDate(2026, 11, 30))
   private val inputsB = inputsA.copy(today = LocalDate(2026, 12, 1))
 
   @Test
@@ -176,8 +176,8 @@ class HabitsStateExtensionsTest {
 
   @Test
   fun `when the habit of the matrix dialog is done on its day then it is done and another habit does not count`() {
-    assertTrue(HabitsState(singleToggleDay = day, singleToggleHabitTag = "gym").isSingleToggleDone)
-    assertFalse(HabitsState(singleToggleDay = day, singleToggleHabitTag = "read").isSingleToggleDone)
+    assertTrue(HabitsState(singleToggleDay = day, singleToggleHabitId = "gym").isSingleToggleDone)
+    assertFalse(HabitsState(singleToggleDay = day, singleToggleHabitId = "read").isSingleToggleDone)
     assertFalse(HabitsState().isSingleToggleDone)
   }
 }

@@ -14,7 +14,6 @@
     <string name="action_continue">Продолжить</string>
     <string name="action_delete">Удалить</string>
     <string name="action_details">Подробнее</string>
-    <string name="action_discard_and_switch">Удалить и переключиться</string>
     <string name="action_edit_anyway">Редактировать всё равно</string>
     <string name="action_go_to_dashboard">Перейти на главный экран</string>
     <string name="action_mark_first_checkin">Сделать первую отметку</string>
@@ -34,7 +33,6 @@
     <string name="action_view_logs">Открыть логи</string>
     <string name="action_export">Экспорт</string>
     <string name="action_export_logs">Экспортировать логи</string>
-    <string name="action_export_memos">Экспортировать воспоминания</string>
     <string name="action_export_data">Экспортировать данные</string>
     <string name="action_save_old_data">Сохранить офлайн-данные старой версии</string>
     <string name="action_drop_copy">Удалить копию и продолжить</string>
@@ -71,12 +69,6 @@
     <string name="month_dec">дек</string>
 
     <!-- Format strings -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="one">Обнаружено конфликтов: %1$d</item>
-        <item quantity="few">Обнаружено конфликтов: %1$d</item>
-        <item quantity="many">Обнаружено конфликтов: %1$d</item>
-        <item quantity="other">Обнаружено конфликтов: %1$d</item>
-    </plurals>
     <string name="format_active_since">Активно с %1$s</string>
     <string name="format_habits_progress">Привычек выполнено: %1$d из %2$d</string>
     <string name="format_tooltip_habits">%1$s: %2$d/%3$d привычек</string>
@@ -112,7 +104,6 @@
     <string name="hint_write_memo">Запишите воспоминание...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">Токен доступа</string>
     <string name="label_all_habits">Все</string>
     <string name="label_app_mode">Режим приложения</string>
     <string name="label_base_url">Адрес сервера</string>
@@ -124,7 +115,6 @@
     <string name="label_habit_name">Название привычки</string>
     <string name="label_habit_preset_custom">Создать свою</string>
     <string name="label_language">Язык</string>
-    <string name="label_memos_db">База воспоминаний</string>
     <string name="label_post_filter">Фильтр воспоминаний</string>
     <string name="label_selected">Выбрано</string>
     <string name="label_storage">Хранилище</string>
@@ -146,7 +136,6 @@
     <string name="filter_regular">Обычные</string>
 
     <!-- Messages -->
-    <string name="msg_connection_failed">Не удалось подключиться</string>
     <string name="msg_https_required">Адрес начинается с http. На этом устройстве Vibits нужен https.</string>
     <string name="msg_no_server_here">По этому адресу сервер Vibits не отвечает.</string>
     <string name="msg_key_unknown">Сервер не знает этот ключ.</string>
@@ -160,8 +149,6 @@
     <string name="msg_memo_save_failed">Не удалось сохранить воспоминание. Попробуйте ещё раз.</string>
     <string name="msg_memo_delete_failed">Не удалось удалить воспоминание. Попробуйте ещё раз.</string>
     <string name="msg_save_failed">Не удалось сохранить. Попробуйте ещё раз.</string>
-    <string name="msg_delete_day_confirm">Привычки не выбраны. Запись за этот день будет удалена.</string>
-    <string name="msg_delete_day_warning">Удалить этот день? Запись с отметками будет безвозвратно удалена из воспоминаний.</string>
     <string name="msg_edit_config_warning">Изменение этой конфигурации повлияет на все исторические данные. Для прошлых дней новые привычки будут показаны как «не выполнено».</string>
     <string name="msg_edit_config_warning_detail">Рекомендуется создать новую конфигурацию. Исторические данные сохранят старую конфигурацию, а новые — будут использовать новую.</string>
     <string name="msg_fill_all_fields">Заполните все поля</string>
@@ -174,7 +161,6 @@
     <string name="msg_reset_choose_option">Выберите вариант сброса:</string>
     <string name="msg_reset_unsent_changes">Изменения, которые ещё не отправлены на сервер, пропадут.</string>
     <string name="msg_reset_failed">Не удалось выполнить сброс. Попробуйте ещё раз.</string>
-    <string name="msg_discard_unsent_changes">Некоторые изменения на этом устройстве не отправлены в предыдущий аккаунт. Если переключиться, они пропадут.</string>
     <string name="msg_select_habit">Выберите хотя бы одну привычку.</string>
     <string name="msg_mark_done_confirm">Отметить «%1$s» как выполненную за %2$s?</string>
     <string name="msg_mark_not_done_confirm">Снять отметку «%1$s» за %2$s?</string>
@@ -182,7 +168,6 @@
     <string name="msg_offline_onboarding_welcome">Отслеживайте привычки локально на устройстве. Аккаунт не нужен.</string>
     <string name="msg_refreshing">Обновляем…</string>
     <string name="msg_server_failure">Не удалось обновить данные с сервера</string>
-    <string name="format_server_failure_http">Не удалось обновить данные с сервера (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Показаны последние загруженные данные</string>
     <string name="msg_data_load_failure">Не удалось загрузить данные</string>
 
@@ -249,9 +234,7 @@
     <string name="title_choose_starter_habit">Выберите привычку для старта</string>
     <string name="title_create_day">Добавить отметки</string>
     <string name="title_delete_config">Удалить конфигурацию?</string>
-    <string name="title_delete_day">Удалить день?</string>
     <string name="title_delete_memo">Удалить воспоминание?</string>
-    <string name="title_discard_unsent_changes">Удалить неотправленные изменения?</string>
     <string name="title_edit_config_warning">Редактировать существующую конфигурацию?</string>
     <string name="title_edit_day">Изменить отметки</string>
     <string name="title_edit_memo">Редактировать воспоминание</string>
@@ -299,7 +282,6 @@
     <string name="msg_syncing">Синхронизация...</string>
     <string name="label_sync_failed">Ошибка синхронизации</string>
     <string name="label_synced">Синхронизировано</string>
-    <string name="title_sync_conflict">Конфликт синхронизации</string>
     <string name="action_show">Показать</string>
     <string name="action_send_again">Отправить ещё раз</string>
     <string name="action_discard_all">Отменить все</string>
@@ -311,9 +293,6 @@
     <string name="msg_refused_changes_list">Сервер не принял эти изменения.</string>
     <string name="hint_refused_text_too_long">Слишком длинный текст для сервера. Сократите его, и он отправится снова.</string>
     <string name="hint_refused_day_too_long">Этот день слишком длинный для сервера. Сократите его текст в хранилище и отправьте ещё раз.</string>
-    <string name="hint_refused_leftover_too_long">Слишком длинный текст для сервера. Скопируйте его и сохраните заново, короче.</string>
-    <string name="hint_refused_leftover_text">Отправить ещё раз нельзя. Скопируйте текст, если он ещё нужен.</string>
-    <string name="hint_refused_leftover_delete">Отправить ещё раз нельзя.</string>
     <string name="hint_held_clock">Часы устройства спешили (на сервере %1$s). Поправьте их, отмените это изменение и сделайте его заново.</string>
     <string name="hint_held_hidden_content">У этой записи в хранилище есть файлы, комментарии или связи. Удалить её можно только там.</string>
     <string name="hint_held_reserved_text">Такое начало или такой тег сервер оставляет для своих записей.</string>

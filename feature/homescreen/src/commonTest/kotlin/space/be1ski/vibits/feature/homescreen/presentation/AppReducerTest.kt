@@ -118,20 +118,20 @@ class AppReducerTest {
     }
 
   @Test
-  fun `when UI SetSelectedHabitTag then updates selected habit tag`() =
+  fun `when UI SetSelectedHabitId then updates selected habit`() =
     appReducer.test(AppState(periodStartDate = testDate)) {
-      send(AppAction.UI.SetSelectedHabitTag("exercise"))
+      send(AppAction.UI.SetSelectedHabitId("exercise"))
 
-      assertState { selectedHabitTag == "exercise" }
+      assertState { selectedHabitId == "exercise" }
       assertNoEffects()
     }
 
   @Test
-  fun `when UI SetSelectedHabitTag with null then clears selected habit tag`() =
-    appReducer.test(AppState(periodStartDate = testDate, selectedHabitTag = "exercise")) {
-      send(AppAction.UI.SetSelectedHabitTag(null))
+  fun `when UI SetSelectedHabitId with null then clears selected habit`() =
+    appReducer.test(AppState(periodStartDate = testDate, selectedHabitId = "exercise")) {
+      send(AppAction.UI.SetSelectedHabitId(null))
 
-      assertState { selectedHabitTag == null }
+      assertState { selectedHabitId == null }
       assertNoEffects()
     }
 }

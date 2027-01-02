@@ -86,7 +86,7 @@ import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.model.HabitTag
+import space.be1ski.vibits.feature.habits.domain.model.HabitId
 import space.be1ski.vibits.feature.habits.domain.model.findDayByDate
 import space.be1ski.vibits.feature.habits.domain.model.forHabit
 import space.be1ski.vibits.feature.habits.domain.model.lastSevenDays
@@ -552,13 +552,13 @@ private fun StatsMainChartMatrix(
     remember(dispatch, derived.state.journal, derived.state.owner, derived.timeZone) {
       { date: LocalDate, habit: HabitConfig ->
         derived.openDayAction(date)?.let { (day, config, owner) ->
-          dispatch(HabitsAction.SingleToggle.RequestSingleHabitToggle(day, habit.tag, habit.label, config, owner))
+          dispatch(HabitsAction.SingleToggle.RequestSingleHabitToggle(day, habit.id, habit.label, config, owner))
         }
         Unit
       }
     }
   val days = remember(derived.weekData) { derived.weekData.lastSevenDays() }
-  val activeTags =
+  val activeHabits =
     remember(days, derived.state.journal, derived.timeZone) {
       days.filter { it.isClickable }.associate { day ->
         val habits =
@@ -571,7 +571,7 @@ private fun StatsMainChartMatrix(
     }
   LastSevenDaysMatrix(
     days = days,
-    activeTags = activeTags,
+    activeHabits = activeHabits,
     habits = derived.currentHabitsConfig,
     compactHeight = derived.useCompactHeight,
     demoMode = derived.state.demoMode,
@@ -672,7 +672,7 @@ internal fun StatsHabitSections(
   val onClearSelection = remember(dispatch) { { dispatch(HabitsAction.Selection.ClearSelection) } }
 
   derived.currentHabitsConfig.forEach { habit ->
-    val selectionId = "habit:${habit.tag}"
+    val selectionId = "habit:${habit.id}"
     val onDaySelected =
       remember(dispatch, selectionId) {
         { day: ContributionDay -> dispatch(HabitsAction.Selection.SelectDay(day, selectionId)) }
@@ -715,10 +715,10 @@ private fun HabitActivitySection(
 
   Column(
     verticalArrangement = Arrangement.spacedBy(Indent.xs),
-    modifier = Modifier.padding(top = Indent.s).testTag(StatsTestTags.habitMap(state.habit.tag)),
+    modifier = Modifier.padding(top = Indent.s).testTag(StatsTestTags.habitMap(state.habit.id)),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      HabitColorDot(state.habit.color, Modifier.testTag(StatsTestTags.habitDot(state.habit.tag)))
+      HabitColorDot(state.habit.color, Modifier.testTag(StatsTestTags.habitDot(state.habit.id)))
       Spacer(Modifier.width(Indent.xs))
       Text(state.habit.localizedLabel(state.demoMode), style = MaterialTheme.typography.titleSmall)
     }
@@ -751,10 +751,10 @@ private fun HabitActivitySection(
 internal fun StatsSelectedHabitChart(
   derived: StatsScreenDerivedState,
   dispatch: (HabitsAction) -> Unit,
-  selectedHabitTag: String,
+  selectedHabitId: String,
 ) {
-  val habit = derived.currentHabitsConfig.firstOrNull { it.tag == selectedHabitTag } ?: return
-  val selectionId = "habit:${habit.tag}"
+  val habit = derived.currentHabitsConfig.firstOrNull { it.id == selectedHabitId } ?: return
+  val selectionId = "habit:${habit.id}"
 
   val onDaySelected =
     remember(dispatch, selectionId) {
@@ -805,7 +805,7 @@ internal fun StatsSelectedHabitChart(
 @Composable
 private fun LastSevenDaysMatrix(
   days: List<ContributionDay>,
-  activeTags: Map<LocalDate, Set<HabitTag>>,
+  activeHabits: Map<LocalDate, Set<HabitId>>,
   habits: List<HabitConfig>,
   compactHeight: Boolean,
   demoMode: Boolean,
@@ -857,8 +857,8 @@ private fun LastSevenDaysMatrix(
             modifier = Modifier.width(labelWidth),
           )
           days.forEach { day ->
-            val done = day.habitStatuses.firstOrNull { status -> status.tag == habit.tag }?.done == true
-            val isActive = habit.tag in activeTags[day.date].orEmpty()
+            val done = day.habitStatuses.firstOrNull { status -> status.id == habit.id }?.done == true
+            val isActive = habit.id in activeHabits[day.date].orEmpty()
             val alpha = if (isActive) 1f else DISABLED_CELL_ALPHA
             val targetColor =
               if (done) {

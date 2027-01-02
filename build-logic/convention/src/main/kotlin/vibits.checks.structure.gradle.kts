@@ -3,7 +3,7 @@
  *
  * Enforces package placement rules:
  * - @Composable code belongs in ui/view packages
- * - expect/actual declarations belong in platform/room packages
+ * - expect/actual declarations belong in platform packages
  * - Test fakes belong in testing/ modules, not production code
  * - core/ modules only depend on other core/ modules (never on feature/)
  * - Feature layers follow dependency rules: domain <- data, domain <- presentation
@@ -16,10 +16,10 @@
 // region Constants
 
 // "main" is the source set of app/android, the only module that is not multiplatform
-val kotlinSourceSets = listOf("commonMain", "androidMain", "desktopMain", "iosMain", "nonWasmMain", "wasmJsMain", "main")
+val kotlinSourceSets = listOf("commonMain", "androidMain", "desktopMain", "iosMain", "wasmJsMain", "main")
 
 val uiPackageSegments = listOf(".ui.", ".view.")
-val platformPackageSegments = listOf(".platform.", ".room.")
+val platformPackageSegments = listOf(".platform.")
 val testPackageSegments = listOf(".test.", ".testing.")
 
 val testFakePrefixes = listOf("Fake", "Recording", "Tracking", "Stateful")
@@ -42,7 +42,7 @@ val logNameHelperLine = "fun Throwable.logName(): String? = this::class.simpleNa
 val featureLayers = setOf("domain", "data", "presentation")
 val exemptFeatures = setOf("homescreen")
 
-// Matches feature deps like: projects.feature.memos.data or project(":feature:memos:data")
+// Matches feature deps like: projects.feature.journal.data or project(":feature:journal:data")
 // Captures: feature name and layer
 val typeSafeFeatureDepPattern = Regex("""projects\.feature\.(\w+)\.(domain|data|presentation)(?!\.\w)""")
 val stringFeatureDepPattern = Regex("""project\(":feature:(\w+):(domain|data|presentation)"\)""")
@@ -70,7 +70,7 @@ fun checkExpectDeclarationPlacement(
   violations: MutableList<String>,
 ) {
   if (!pkg.matchesAnySegment(platformPackageSegments) && expectDeclarationPattern.containsMatchIn(content)) {
-    violations += "$relativePath — expect declaration found in package '$pkg'. Move to a *.platform.* or *.room.* package."
+    violations += "$relativePath — expect declaration found in package '$pkg'. Move to a *.platform.* package."
   }
 }
 
@@ -150,8 +150,6 @@ fun extractFeatureLayer(projectPath: String): Pair<String, String>? {
 
 /**
  * Extracts the content of the commonMain { } block from a build file.
- * Platform source sets (nonWasmMain, androidMain, etc.) may have legitimate cross-layer
- * dependencies (e.g., Room shared database), so only commonMain is checked.
  * Looks for `commonMain {` or `commonMain{` pattern to find the block declaration.
  */
 fun extractCommonMainBlock(text: String): String {
@@ -177,7 +175,6 @@ fun checkFeatureLayerDependencies(
     val buildFile = sub.file("build.gradle.kts")
     if (!buildFile.exists()) return@forEach
 
-    // Only check commonMain dependencies (platform source sets may have legitimate cross-layer deps for Room)
     val content = extractCommonMainBlock(buildFile.readText())
     val relativePath = buildFile.relativeTo(rootDir).path
 

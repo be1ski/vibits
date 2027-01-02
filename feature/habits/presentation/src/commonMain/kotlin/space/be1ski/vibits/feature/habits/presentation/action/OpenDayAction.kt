@@ -20,5 +20,5 @@ fun openDayAction(
 ): HabitsAction.Editor.OpenEditor? =
   BuildHabitDayUseCase(journal, date, timeZone)?.let { day ->
     val listed = journal.lists.listOn(date, timeZone).toHabitConfigs()
-    HabitsAction.Editor.OpenEditor(day, config = listed.ifEmpty { day.habitStatuses.map { HabitConfig(it.tag, it.label) } }, owner)
+    HabitsAction.Editor.OpenEditor(day, config = listed.ifEmpty { day.habitStatuses.map { HabitConfig(it.id, it.label) } }, owner)
   }

@@ -84,7 +84,7 @@ internal val androidAppDetails =
   AppDetails(
     version = "1.8.2",
     environment = "android",
-    credentialsStore = "SharedPreferences(memos_credentials)",
+    credentialsStore = "SharedPreferences(vibits_connection)",
     offlineStorage = "/data/user/0/space.be1ski.vibits/files/offline.json",
   )
 

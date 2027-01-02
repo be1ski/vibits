@@ -11,7 +11,7 @@ data class AppState(
   val postsTimeRangeTab: TimeRangeTab = TimeRangeTab.WEEKS,
   val periodStartDate: LocalDate,
   val postsListExpanded: Boolean = false,
-  val selectedHabitTag: String? = null,
+  val selectedHabitId: String? = null,
 ) {
   val currentTimeRangeTab: TimeRangeTab
     get() =

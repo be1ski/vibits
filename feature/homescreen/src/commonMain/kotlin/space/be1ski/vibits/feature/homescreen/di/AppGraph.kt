@@ -184,7 +184,7 @@ abstract class AppGraph {
       api = api,
       documents = createDocuments(),
       connection = { if (loadAppMode() == AppMode.ONLINE) loadCredentials().takeIf { it.isFilled } else null },
-      sendDelay = { loadPreferences().memosAutoSyncDebounceDuration },
+      sendDelay = { loadPreferences().syncDebounceDuration },
       scope = createAppCoroutineScope().also { onlineScope = it },
       clock = clock,
     ).also { online = it }

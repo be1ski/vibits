@@ -36,7 +36,7 @@ class FeedStateTest {
 
     assertTrue(state.isPassRunning)
     assertFalse(state.initialDataLoaded)
-    assertNull(state.firstLoadFailure)
+    assertNull(state.failure)
   }
 
   @Test
@@ -45,7 +45,6 @@ class FeedStateTest {
       val state = state(sync, loaded = false)
 
       assertEquals(sync, state.failure)
-      assertEquals(sync, state.firstLoadFailure)
       assertFalse(state.showsLastLoadedData)
       assertTrue(state.hasSyncError)
       assertFalse(state.isPassRunning)
@@ -58,7 +57,6 @@ class FeedStateTest {
       val state = state(sync, loaded = true)
 
       assertEquals(sync, state.failure)
-      assertNull(state.firstLoadFailure)
       assertTrue(state.showsLastLoadedData)
     }
   }

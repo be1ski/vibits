@@ -8,7 +8,7 @@ import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
 import space.be1ski.vibits.feature.habits.domain.model.ContributionDay
 import space.be1ski.vibits.feature.habits.domain.model.HabitColor
 import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.model.HabitTag
+import space.be1ski.vibits.feature.habits.domain.model.HabitId
 import space.be1ski.vibits.feature.habits.domain.model.IsSelected
 
 /**
@@ -32,12 +32,12 @@ data class HabitsState(
   // Editor state
   val editorDay: ContributionDay? = null,
   val editorConfig: List<HabitConfig> = emptyList(),
-  val editorSelections: Map<HabitTag, IsSelected> = emptyMap(),
+  val editorSelections: Map<HabitId, IsSelected> = emptyMap(),
   /** Habits that the open editor has sent: that save can have been stored, so they may no longer stand as at the opening. */
-  val sentHabits: Set<HabitTag> = emptySet(),
+  val sentHabits: Set<HabitId> = emptySet(),
   // Single habit toggle state
   val singleToggleDay: ContributionDay? = null,
-  val singleToggleHabitTag: String? = null,
+  val singleToggleHabitId: String? = null,
   val singleToggleHabitLabel: String? = null,
   val singleToggleConfig: List<HabitConfig> = emptyList(),
   // Config dialog state
@@ -75,7 +75,7 @@ data class HabitsState(
   val isEditorOpen: Boolean get() = editorDay != null
   val isEditing: Boolean get() = editorDay?.day != null
   val showSingleToggleConfirm: Boolean get() = singleToggleDay != null
-  val isSingleToggleDone: Boolean get() = singleToggleDay?.habitStatuses.orEmpty().any { it.tag == singleToggleHabitTag && it.done }
+  val isSingleToggleDone: Boolean get() = singleToggleDay?.habitStatuses.orEmpty().any { it.id == singleToggleHabitId && it.done }
   val isSaving: Boolean get() = runningSaveId != null
 
   val isEditorActive: Boolean get() = isEditorOpen && !isSaving

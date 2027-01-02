@@ -21,7 +21,7 @@ internal fun singleToggleReducer(newId: NewId): Reducer<HabitsAction.SingleToggl
           state.closeDialogs().copy(
             dialogOwner = action.owner,
             singleToggleDay = action.day,
-            singleToggleHabitTag = action.habitTag,
+            singleToggleHabitId = action.habitId,
             singleToggleHabitLabel = action.habitLabel,
             singleToggleConfig = action.config,
           )
@@ -30,9 +30,9 @@ internal fun singleToggleReducer(newId: NewId): Reducer<HabitsAction.SingleToggl
 
       is HabitsAction.SingleToggle.ConfirmSingleHabitToggle -> {
         val day = state.singleToggleDay ?: return@reducer
-        val habitTag = state.singleToggleHabitTag ?: return@reducer
+        val habitId = state.singleToggleHabitId ?: return@reducer
         if (state.isSaving) return@reducer
-        send(SetMarks(newId(), day.date, listOf(Mark(habitTag, done = !state.isSingleToggleDone))), dialog = state)
+        send(SetMarks(newId(), day.date, listOf(Mark(habitId, done = !state.isSingleToggleDone))), dialog = state)
       }
 
       is HabitsAction.SingleToggle.CancelSingleHabitToggle -> {

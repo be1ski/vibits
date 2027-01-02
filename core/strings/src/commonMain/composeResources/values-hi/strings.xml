@@ -15,7 +15,6 @@
     <string name="action_continue">जारी रखें</string>
     <string name="action_delete">हटाएं</string>
     <string name="action_details">विवरण</string>
-    <string name="action_discard_and_switch">हटाएं और खाता बदलें</string>
     <string name="action_go_to_dashboard">डैशबोर्ड पर जाएं</string>
     <string name="action_mark_first_checkin">पहला चेक-इन चिह्नित करें</string>
     <string name="action_maybe_later">शायद बाद में</string>
@@ -34,7 +33,6 @@
     <string name="action_view_logs">लॉग देखें</string>
     <string name="action_export">निर्यात</string>
     <string name="action_export_logs">लॉग निर्यात करें</string>
-    <string name="action_export_memos">मेमो निर्यात करें</string>
     <string name="action_export_data">डेटा निर्यात करें</string>
     <string name="action_save_old_data">पुराने संस्करण का ऑफ़लाइन डेटा सेव करें</string>
     <string name="action_drop_copy">कॉपी हटाएं और जारी रखें</string>
@@ -99,7 +97,6 @@
     <string name="hint_write_memo">एक मेमो लिखें...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">एक्सेस टोकन</string>
     <string name="label_all_habits">सभी</string>
     <string name="label_app_mode">ऐप मोड</string>
     <string name="label_base_url">सर्वर का पता</string>
@@ -111,7 +108,6 @@
     <string name="label_habit_name">आदत का नाम</string>
     <string name="label_habit_preset_custom">अपनी खुद की बनाएं</string>
     <string name="label_language">भाषा</string>
-    <string name="label_memos_db">मेमो DB</string>
     <string name="label_post_filter">फ़िल्टर</string>
     <string name="label_selected">चयनित</string>
     <string name="label_storage">स्टोरेज</string>
@@ -134,12 +130,7 @@
     <string name="filter_regular">सामान्य</string>
 
     <!-- Messages -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="one">%1$d विरोध पाया गया</item>
-        <item quantity="other">%1$d विरोध पाए गए</item>
-    </plurals>
     <string name="format_active_since">%1$s से सक्रिय</string>
-    <string name="msg_connection_failed">कनेक्शन विफल</string>
     <string name="msg_https_required">यह पता http का उपयोग करता है। इस डिवाइस पर Vibits को https चाहिए।</string>
     <string name="msg_no_server_here">इस पते पर कोई Vibits सर्वर जवाब नहीं देता।</string>
     <string name="msg_key_unknown">सर्वर इस कुंजी को नहीं पहचानता।</string>
@@ -155,8 +146,6 @@
     <string name="msg_memo_save_failed">मेमो सेव नहीं हो सका। दोबारा प्रयास करें।</string>
     <string name="msg_memo_delete_failed">मेमो हटाया नहीं जा सका। दोबारा प्रयास करें।</string>
     <string name="msg_save_failed">सेव नहीं हो सका। दोबारा प्रयास करें।</string>
-    <string name="msg_delete_day_confirm">कोई आदत चयनित नहीं। दैनिक प्रविष्टि हटा दी जाएगी।</string>
-    <string name="msg_delete_day_warning">क्या आप वाकई इस दिन की प्रविष्टि को हटाना चाहते हैं? यह ट्रैकिंग पोस्ट को आपके मेमो से स्थायी रूप से हटा देगा।</string>
     <string name="msg_fill_all_fields">कृपया सभी फ़ील्ड भरें</string>
     <string name="msg_habit_name_required">आदत का नाम आवश्यक है</string>
     <string name="msg_habit_setup">अपनी आदत के लिए एक सार्थक नाम सोचें।</string>
@@ -167,7 +156,6 @@
     <string name="msg_reset_choose_option">रीसेट विकल्प चुनें:</string>
     <string name="msg_reset_unsent_changes">जो परिवर्तन अभी तक सर्वर पर नहीं भेजे गए हैं, वे खो जाएँगे।</string>
     <string name="msg_reset_failed">रीसेट नहीं हो सका। दोबारा प्रयास करें।</string>
-    <string name="msg_discard_unsent_changes">इस डिवाइस के कुछ परिवर्तन पिछले खाते पर नहीं भेजे गए हैं। खाता बदलने पर वे खो जाएँगे।</string>
     <string name="msg_select_habit">कम से कम एक आदत चुनें।</string>
     <string name="msg_mark_done_confirm">"%1$s" को %2$s के लिए पूर्ण के रूप में चिह्नित करें?</string>
     <string name="msg_mark_not_done_confirm">%2$s पर "%1$s" की पूर्णता हटाएं?</string>
@@ -175,7 +163,6 @@
     <string name="msg_offline_onboarding_welcome">अपने डिवाइस पर स्थानीय रूप से आदतों को ट्रैक करें। कोई खाता जरूरी नहीं।</string>
     <string name="msg_refreshing">रीफ़्रेश हो रहा है…</string>
     <string name="msg_server_failure">सर्वर से डेटा रीफ़्रेश नहीं हो सका</string>
-    <string name="format_server_failure_http">सर्वर से डेटा रीफ़्रेश नहीं हो सका (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">आख़िरी बार लोड किया गया डेटा दिखाया जा रहा है</string>
     <string name="msg_data_load_failure">आपका डेटा लोड नहीं हो सका</string>
 
@@ -241,9 +228,7 @@
     <string name="title_choose_starter_habit">शुरुआती आदत चुनें</string>
     <string name="title_create_day">दिन बनाएं</string>
     <string name="title_delete_config">कॉन्फ़िग हटाएं?</string>
-    <string name="title_delete_day">दिन हटाएं?</string>
     <string name="title_delete_memo">मेमो हटाएं?</string>
-    <string name="title_discard_unsent_changes">न भेजे गए परिवर्तन हटाएं?</string>
     <string name="title_edit_config_warning">मौजूदा कॉन्फ़िगरेशन संपादित करें?</string>
     <string name="title_edit_day">दिन संपादित करें</string>
     <string name="title_edit_memo">मेमो संपादित करें</string>
@@ -289,7 +274,6 @@
     <string name="msg_syncing">सिंक हो रहा है...</string>
     <string name="label_sync_failed">सिंक विफल</string>
     <string name="label_synced">सिंक हो गया</string>
-    <string name="title_sync_conflict">सिंक विरोध</string>
     <string name="action_show">दिखाएं</string>
     <string name="action_send_again">फिर से भेजें</string>
     <string name="action_discard_all">सभी हटाएं</string>
@@ -301,9 +285,6 @@
     <string name="msg_refused_changes_list">सर्वर ने ये परिवर्तन स्वीकार नहीं किए।</string>
     <string name="hint_refused_text_too_long">सर्वर के लिए बहुत लंबा है। इसे छोटा करें, फिर यह दोबारा भेजा जाएगा।</string>
     <string name="hint_refused_day_too_long">यह दिन सर्वर के लिए बहुत लंबा है। स्टोरेज में इसका टेक्स्ट छोटा करें, फिर दोबारा भेजें।</string>
-    <string name="hint_refused_leftover_too_long">सर्वर के लिए बहुत लंबा है। टेक्स्ट कॉपी करें और छोटा करके नए सिरे से सहेजें।</string>
-    <string name="hint_refused_leftover_text">इसे दोबारा नहीं भेजा जा सकता। अगर टेक्स्ट अब भी चाहिए, तो उसे कॉपी करें।</string>
-    <string name="hint_refused_leftover_delete">इसे दोबारा नहीं भेजा जा सकता।</string>
     <string name="hint_held_clock">इस डिवाइस की घड़ी आगे चल रही थी (सर्वर पर समय: %1$s)। घड़ी ठीक करें, फिर इस परिवर्तन को हटाएं और इसे दोबारा करें।</string>
     <string name="hint_held_hidden_content">स्टोरेज में इस रिकॉर्ड के साथ फ़ाइलें, टिप्पणियाँ या लिंक जुड़े हैं। इसे केवल वहीं हटाया जा सकता है।</string>
     <string name="hint_held_reserved_text">सर्वर टेक्स्ट की इस शुरुआत या इस टैग को अपने रिकॉर्ड के लिए आरक्षित रखता है।</string>

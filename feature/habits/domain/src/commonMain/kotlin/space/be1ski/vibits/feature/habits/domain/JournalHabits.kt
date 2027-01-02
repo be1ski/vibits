@@ -19,17 +19,17 @@ fun Instant.toMoment(): Moment = Moment(Instant.fromEpochSeconds(epochSeconds))
 
 fun Moment.dateIn(timeZone: TimeZone): LocalDate = instant.toLocalDateTime(timeZone).date
 
-/** The habits of this list, each with its bare id for a tag; none when there is no list. */
+/** The habits of this list; none when there is no list. */
 fun HabitList?.toHabitConfigs(): List<HabitConfig> = this?.habits.orEmpty().toHabitConfigs()
 
 fun List<Habit>.toHabitConfigs(): List<HabitConfig> = map(Habit::toHabitConfig)
 
 private fun Habit.toHabitConfig() =
-  HabitConfig(tag = id, label = label, color = parseHexColor(color)?.let(::HabitColor) ?: DefaultHabitColor)
+  HabitConfig(id = id, label = label, color = parseHexColor(color)?.let(::HabitColor) ?: DefaultHabitColor)
 
 internal val ShownDay.completionRatio: Float
   get() = if (of > 0) done.toFloat() / of else 0f
 
 internal fun ShownDay.toHabitStatuses(): List<HabitStatus> = habits.map(ShownHabit::toHabitStatus)
 
-private fun ShownHabit.toHabitStatus() = HabitStatus(tag = id, label = label, done = done)
+private fun ShownHabit.toHabitStatus() = HabitStatus(id = id, label = label, done = done)

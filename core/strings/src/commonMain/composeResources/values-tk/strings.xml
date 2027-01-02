@@ -15,7 +15,6 @@
     <string name="action_create_memo">Bellik döret</string>
     <string name="action_delete">Poz</string>
     <string name="action_details">Jikme-jiklik</string>
-    <string name="action_discard_and_switch">Poz we çalyş</string>
     <string name="action_mark_first_checkin">Ilkinji belligi goý</string>
     <string name="action_maybe_later">Soň bolsa</string>
     <string name="action_next">Indiki</string>
@@ -33,7 +32,6 @@
     <string name="action_view_logs">Loglar</string>
     <string name="action_export">Eksport</string>
     <string name="action_export_logs">Loglary eksport et</string>
-    <string name="action_export_memos">Bellikleri eksport et</string>
     <string name="action_export_data">Maglumatlary eksport et</string>
     <string name="action_save_old_data">Köne wersiýanyň oflaýn maglumatlaryny sakla</string>
     <string name="action_drop_copy">Nusgany poz we dowam et</string>
@@ -99,7 +97,6 @@
     <string name="hint_write_memo">Bellik ýaz...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">Giriş tokeni</string>
     <string name="label_all_habits">Hemmesi</string>
     <string name="label_app_mode">Programma režimi</string>
     <string name="label_base_url">Serwer salgysy</string>
@@ -111,7 +108,6 @@
     <string name="label_habit_name">Endik ady</string>
     <string name="label_habit_preset_custom">Öz endikiňizi dörediň</string>
     <string name="label_language">Dil</string>
-    <string name="label_memos_db">Bellikler bazasy</string>
     <string name="label_post_filter">Filtr</string>
     <string name="label_selected">Saýlanan</string>
     <string name="label_storage">Ammar</string>
@@ -134,12 +130,7 @@
     <string name="filter_regular">Adaty</string>
 
     <!-- Messages -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="one">%1$d gapma-garşylyk ýüze çykaryldy</item>
-        <item quantity="other">%1$d gapma-garşylyk ýüze çykaryldy</item>
-    </plurals>
     <string name="format_active_since">%1$s-den bäri işjeň</string>
-    <string name="msg_connection_failed">Baglanşyk ýalňyşlygy</string>
     <string name="msg_https_required">Bu salgy http ulanýar. Bu enjamda Vibits üçin https gerek.</string>
     <string name="msg_no_server_here">Bu salgyda hiç bir Vibits serweri jogap bermeýär.</string>
     <string name="msg_key_unknown">Serwer bu açary tanamaýar.</string>
@@ -155,8 +146,6 @@
     <string name="msg_memo_save_failed">Belligi saklap bolmady. Gaýtadan synanyşyň.</string>
     <string name="msg_memo_delete_failed">Belligi pozup bolmady. Gaýtadan synanyşyň.</string>
     <string name="msg_save_failed">Saklap bolmady. Gaýtadan synanyşyň.</string>
-    <string name="msg_delete_day_confirm">Endik saýlanmady. Gündelik ýazgy öçüriler.</string>
-    <string name="msg_delete_day_warning">Bu günüň ýazgysyny öçürmek isleýärsiňizmi? Bu yzarlamak ýazgysyny belliklerňizden hemişelik aýyrar.</string>
     <string name="msg_fill_all_fields">Ähli meýdanlary dolduryň</string>
     <string name="msg_habit_name_required">Endik ady hökmany</string>
     <string name="msg_habit_setup">Endikiňiz üçin many-manyly at oýlap tapyň.</string>
@@ -168,13 +157,11 @@
     <string name="msg_offline_onboarding_welcome">Endikleri enjamyňyzda ýerli yzarlaň. Hasap gerek däl.</string>
     <string name="msg_refreshing">Täzelenýär…</string>
     <string name="msg_server_failure">Serwerden maglumatlary täzeläp bolmady</string>
-    <string name="format_server_failure_http">Serwerden maglumatlary täzeläp bolmady (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Iň soňky ýüklenen maglumatlar görkezilýär</string>
     <string name="msg_data_load_failure">Maglumatlary ýükläp bolmady</string>
     <string name="msg_reset_choose_option">Täzeden düzmek wariantyny saýlaň:</string>
     <string name="msg_reset_unsent_changes">Serwere entek iberilmedik üýtgeşmeler ýitiriler.</string>
     <string name="msg_reset_failed">Täzeden düzüp bolmady. Gaýtadan synanyşyň.</string>
-    <string name="msg_discard_unsent_changes">Bu enjamdaky käbir üýtgeşmeler öňki hasaba iberilmedi. Hasaby çalyşsaňyz, olar ýitiriler.</string>
     <string name="msg_select_habit">Azyndan bir endik saýlaň.</string>
     <string name="msg_mark_done_confirm">«%1$s» %2$s üçin ýerine ýetirilen diýip bellesinmi?</string>
     <string name="msg_mark_not_done_confirm">%2$s güni «%1$s» belligini aýyrmak isleýärsiňizmi?</string>
@@ -241,9 +228,7 @@
     <string name="title_choose_starter_habit">Başlangyç endigi saýla</string>
     <string name="title_create_day">Gün döret</string>
     <string name="title_delete_config">Konfigurasiýany öçürmeli?</string>
-    <string name="title_delete_day">Güni poz?</string>
     <string name="title_delete_memo">Belligi poz?</string>
-    <string name="title_discard_unsent_changes">Iberilmedik üýtgeşmeleri poz?</string>
     <string name="title_edit_config_warning">Bar bolan konfigurasiýany redaktirleýärsiňizmi?</string>
     <string name="title_edit_day">Güni redaktirle</string>
     <string name="title_edit_memo">Belligi redaktirle</string>
@@ -289,7 +274,6 @@
     <string name="msg_syncing">Sinhronizasiýa edilýär...</string>
     <string name="label_sync_failed">Sinhronizasiýa şowsuz</string>
     <string name="label_synced">Sinhronizasiýa edildi</string>
-    <string name="title_sync_conflict">Sinhronizasiýa gapma-garşylygy</string>
     <string name="action_show">Görkez</string>
     <string name="action_send_again">Täzeden iber</string>
     <string name="action_discard_all">Hemmesini ýatyr</string>
@@ -301,9 +285,6 @@
     <string name="msg_refused_changes_list">Serwer bu üýtgeşmeleri kabul etmedi.</string>
     <string name="hint_refused_text_too_long">Serwer üçin gaty uzyn. Ony gysgaldyň, soň täzeden iberiler.</string>
     <string name="hint_refused_day_too_long">Şol günüň teksti serwer üçin gaty uzyn. Ony ammarda gysgaldyň we täzeden iberiň.</string>
-    <string name="hint_refused_leftover_too_long">Serwer üçin gaty uzyn. Teksti göçüriň we gysgaldyp täzeden ýazdyryň.</string>
-    <string name="hint_refused_leftover_text">Täzeden iberip bolmaýar. Tekst henizem gerek bolsa, ony göçürip alyň.</string>
-    <string name="hint_refused_leftover_delete">Täzeden iberip bolmaýar.</string>
     <string name="hint_held_clock">Bu enjamyň sagady öňe gidipdir (serwerdäki wagt: %1$s). Sagady düzediň, soňra bu üýtgeşmäni ýatyryp, ony täzeden ediň.</string>
     <string name="hint_held_hidden_content">Bu ýazgynyň ammarda faýllary, teswirleri ýa-da baglanyşyklary bar. Ony diňe şol ýerde pozup bolýar.</string>
     <string name="hint_held_reserved_text">Serwer tekstiň şeýle başyny ýa-da şeýle tegi öz ýazgylary üçin saklaýar.</string>

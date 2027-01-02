@@ -17,8 +17,6 @@ object DesktopStoragePaths {
 
   fun appDataDir(): Path = systemDataDir().resolve("Vibits-${environmentLabel()}").also { it.toFile().mkdirs() }
 
-  fun databasePath(): String = oldDataDir().also { it.toFile().mkdirs() }.resolve("memos.db").toString()
-
   /** The folder of versions up to 1.9.0. It can be missing. */
   fun oldDataDir(): Path = systemDataDir().resolve("Memos-${environmentLabel()}")
 

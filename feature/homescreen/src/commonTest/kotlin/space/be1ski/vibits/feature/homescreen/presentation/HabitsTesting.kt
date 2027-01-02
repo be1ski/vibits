@@ -17,7 +17,7 @@ internal val testHabitsReducer = habitsReducer(newId = { "id" }, clock = Clock.S
 
 internal fun testStoredSettings(
   preferences: PreferencesRepository = FakePreferencesRepository(),
-  credentials: CredentialsRepository = FakeCredentialsRepository(Credentials(baseUrl = "https://memos.example", token = "token-1")),
+  credentials: CredentialsRepository = FakeCredentialsRepository(Credentials(baseUrl = "https://vibits.example", token = "token-1")),
 ) = StoredSettings(LoadPreferencesUseCase(preferences), LoadCredentialsUseCase(credentials))
 
 /** For features that only show the state they are given. */

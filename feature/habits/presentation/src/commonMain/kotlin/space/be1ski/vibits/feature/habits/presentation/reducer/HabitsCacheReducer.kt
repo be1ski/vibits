@@ -42,7 +42,7 @@ internal val cacheReducer: Reducer<HabitsAction.Cache, HabitsState, HabitsEffect
             state.copy(
               activityDataCache = otherModes + fresh,
               lastFinishedPrewarm = PrewarmOutcome(action.inputs, failed = false),
-              lastSucceededPrewarmRevision = action.inputs.memosRevision,
+              lastSucceededPrewarmRevision = action.inputs.journalRevision,
               isInitialLoading = false,
             )
           } else {

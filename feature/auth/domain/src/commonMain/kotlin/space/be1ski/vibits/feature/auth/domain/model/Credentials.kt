@@ -13,8 +13,3 @@ fun Credentials.trimmed(): Credentials =
     baseUrl = baseUrl.trim(),
     token = token.trim(),
   )
-
-fun Credentials.requireFilled(): Credentials {
-  check(isFilled) { "Base URL and token are required." }
-  return trimmed()
-}

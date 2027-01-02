@@ -25,8 +25,6 @@ dependencies {
   implementation(libs.kotlin.gradle.plugin)
   implementation(libs.kotlin.compose.plugin)
   implementation(libs.kover.plugin)
-  implementation(libs.ksp.plugin)
   implementation(libs.ktlint.plugin)
   implementation(libs.metro.plugin)
-  implementation(libs.room.plugin)
 }

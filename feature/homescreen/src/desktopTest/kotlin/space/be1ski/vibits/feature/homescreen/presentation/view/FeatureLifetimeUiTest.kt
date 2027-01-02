@@ -310,12 +310,12 @@ class FeatureLifetimeUiTest {
       val features = screen.features
       runOnUiThread {
         features.openSettings()
-        features.settings.send(SettingsAction.Input.UpdateBaseUrl(" https://memos.example/ "))
+        features.settings.send(SettingsAction.Input.UpdateBaseUrl(" https://vibits.example/ "))
         features.settings.send(SettingsAction.Input.UpdateToken(" token-2 "))
         features.settings.send(SettingsAction.SaveAndLogs.Save)
       }
       waitForIdle()
-      assertEquals(Credentials("https://memos.example/", "token-2"), screen.fakes.credentials.stored)
+      assertEquals(Credentials("https://vibits.example/", "token-2"), screen.fakes.credentials.stored)
       val loadsBefore = screen.fakes.journals.told()
       remove(screen)
 
@@ -326,7 +326,7 @@ class FeatureLifetimeUiTest {
     }
 
   @Test
-  fun `when a reset ends while no screen is shown then the next screen is the mode choice and the old memos are never drawn`() =
+  fun `when a reset ends while no screen is shown then the next screen is the mode choice and the old journal is never drawn`() =
     lifetimeTest(AppMode.OFFLINE) { screen ->
       val old = screen.features
       runOnUiThread {
@@ -387,7 +387,7 @@ class FeatureLifetimeUiTest {
     }
 
   @Test
-  fun `when the screen is recreated while Settings check another account then the new screen shows the memos of that account only`() =
+  fun `when the screen is recreated while Settings check another account then the new screen shows the journal of that account only`() =
     lifetimeTest(AppMode.ONLINE) { screen ->
       val features = screen.features
       runOnUiThread { features.app.send(AppAction.Navigation.SelectScreen(Screen.FEED)) }
@@ -693,7 +693,7 @@ class FeatureLifetimeUiTest {
 
   private fun lifetimeTest(
     mode: AppMode,
-    account: Credentials = Credentials(baseUrl = "https://memos.example", token = "token-1"),
+    account: Credentials = Credentials(baseUrl = "https://vibits.example", token = "token-1"),
     onboardingCompleted: Boolean = true,
     block: ComposeUiTest.(TestScreen) -> Unit,
   ) = withEnglishLocale {

@@ -40,7 +40,7 @@ fun ActivitySummary.forHabit(habit: HabitConfig): ActivitySummary {
     weeks.map { week ->
       val days =
         week.days.map { day ->
-          val status = day.habitStatuses.firstOrNull { it.tag == habit.tag && day.totalHabits > 0 }?.copy(label = habit.label)
+          val status = day.habitStatuses.firstOrNull { it.id == habit.id && day.totalHabits > 0 }?.copy(label = habit.label)
           val count = if (status?.done == true) 1 else 0
           day.copy(
             count = count,

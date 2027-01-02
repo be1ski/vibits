@@ -41,7 +41,7 @@ class HabitsCacheTest {
         lists = emptyList(),
         successRate = null,
       )
-    val inputs = PrewarmInputs(memosRevision = 1, appMode = AppMode.DEMO, today = LocalDate(2026, 1, 20))
+    val inputs = PrewarmInputs(journalRevision = 1, appMode = AppMode.DEMO, today = LocalDate(2026, 1, 20))
     val initialState =
       HabitsState(
         activityDataCache = mapOf(demoKey to demoData),

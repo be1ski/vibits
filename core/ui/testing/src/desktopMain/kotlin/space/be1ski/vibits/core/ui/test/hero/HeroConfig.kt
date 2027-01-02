@@ -69,7 +69,7 @@ val heroConfig =
           zIndex = 2,
         ),
         HeroDevice(
-          id = "pair-memos-mobile-front",
+          id = "pair-feed-mobile-front",
           type = "iphone",
           scenario = "app_feed_tracking",
           bodyWidth = 168,
@@ -78,7 +78,7 @@ val heroConfig =
           zIndex = 7,
         ),
         HeroDevice(
-          id = "pair-memos-desktop-back",
+          id = "pair-feed-desktop-back",
           type = "macbook",
           scenario = "app_feed",
           screenWidth = 340,

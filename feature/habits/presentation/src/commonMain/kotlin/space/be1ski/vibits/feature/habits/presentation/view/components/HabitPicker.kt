@@ -33,7 +33,7 @@ private val COLOR_DOT_SIZE = 8.dp
 @Composable
 internal fun HabitPicker(
   habits: List<HabitConfig>,
-  selectedHabitTag: String?,
+  selectedHabitId: String?,
   demoMode: Boolean,
   onSelect: (String?) -> Unit,
 ) {
@@ -44,7 +44,7 @@ internal fun HabitPicker(
       verticalArrangement = Arrangement.spacedBy(Indent.x3s),
     ) {
       FilterChip(
-        selected = selectedHabitTag == null,
+        selected = selectedHabitId == null,
         onClick = { onSelect(null) },
         label = { Text(stringResource(Res.string.label_all_habits)) },
         border = null,
@@ -52,8 +52,8 @@ internal fun HabitPicker(
       )
       habits.forEach { habit ->
         FilterChip(
-          selected = selectedHabitTag == habit.tag,
-          onClick = { onSelect(habit.tag) },
+          selected = selectedHabitId == habit.id,
+          onClick = { onSelect(habit.id) },
           label = { Text(habit.localizedLabel(demoMode)) },
           leadingIcon = { HabitColorDot(habit.color, Modifier) },
           border = null,

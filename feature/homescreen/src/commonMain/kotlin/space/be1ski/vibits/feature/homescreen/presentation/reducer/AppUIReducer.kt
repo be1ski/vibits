@@ -13,8 +13,8 @@ internal val uiReducer: Reducer<AppAction.UI, AppState, AppEffect, Nothing> =
         state { state.copy(postsListExpanded = action.expanded) }
       }
 
-      is AppAction.UI.SetSelectedHabitTag -> {
-        state { state.copy(selectedHabitTag = action.tag) }
+      is AppAction.UI.SetSelectedHabitId -> {
+        state { state.copy(selectedHabitId = action.id) }
       }
     }
   }
