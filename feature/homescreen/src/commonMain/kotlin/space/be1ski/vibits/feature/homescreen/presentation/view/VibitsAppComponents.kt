@@ -33,7 +33,7 @@ import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.action.AppAction
 
 @Composable
-internal fun MemosHeader(
+internal fun AppHeader(
   isOnline: Boolean,
   feedState: FeedState,
   dispatchFeed: (FeedAction) -> Unit,
@@ -68,7 +68,7 @@ internal fun SyncDialogs(
 }
 
 @Composable
-internal fun MemosBottomNavigation(
+internal fun AppBottomNavigation(
   appState: AppState,
   onAppAction: (AppAction) -> Unit,
   onClearSelection: () -> Unit,

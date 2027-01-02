@@ -15,7 +15,6 @@
     <string name="action_continue">Weiter</string>
     <string name="action_delete">Löschen</string>
     <string name="action_details">Details</string>
-    <string name="action_discard_and_switch">Verwerfen und wechseln</string>
     <string name="action_go_to_dashboard">Zum Dashboard</string>
     <string name="action_mark_first_checkin">Erste Eintragung markieren</string>
     <string name="action_maybe_later">Vielleicht später</string>
@@ -34,7 +33,6 @@
     <string name="action_view_logs">Logs</string>
     <string name="action_export">Export</string>
     <string name="action_export_logs">Protokolle exportieren</string>
-    <string name="action_export_memos">Notizen exportieren</string>
     <string name="action_export_data">Daten exportieren</string>
     <string name="action_save_old_data">Offline-Daten der alten Version speichern</string>
     <string name="action_drop_copy">Kopie löschen und fortfahren</string>
@@ -99,7 +97,6 @@
     <string name="hint_write_memo">Notiz schreiben...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">Zugriffstoken</string>
     <string name="label_all_habits">Alle</string>
     <string name="label_app_mode">App-Modus</string>
     <string name="label_base_url">Serveradresse</string>
@@ -111,7 +108,6 @@
     <string name="label_habit_name">Gewohnheitsname</string>
     <string name="label_habit_preset_custom">Eigene erstellen</string>
     <string name="label_language">Sprache</string>
-    <string name="label_memos_db">Notizen-DB</string>
     <string name="label_post_filter">Filter</string>
     <string name="label_selected">Ausgewählt</string>
     <string name="label_storage">Speicher</string>
@@ -134,12 +130,7 @@
     <string name="filter_regular">Normal</string>
 
     <!-- Messages -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="one">%1$d Konflikt erkannt</item>
-        <item quantity="other">%1$d Konflikte erkannt</item>
-    </plurals>
     <string name="format_active_since">Aktiv seit %1$s</string>
-    <string name="msg_connection_failed">Verbindung fehlgeschlagen</string>
     <string name="msg_https_required">Diese Adresse verwendet http. Auf diesem Gerät benötigt Vibits https.</string>
     <string name="msg_no_server_here">Unter dieser Adresse antwortet kein Vibits-Server.</string>
     <string name="msg_key_unknown">Der Server kennt diesen Schlüssel nicht.</string>
@@ -155,8 +146,6 @@
     <string name="msg_memo_save_failed">Die Notiz konnte nicht gespeichert werden. Versuchen Sie es erneut.</string>
     <string name="msg_memo_delete_failed">Die Notiz konnte nicht gelöscht werden. Versuchen Sie es erneut.</string>
     <string name="msg_save_failed">Das Speichern ist fehlgeschlagen. Versuchen Sie es erneut.</string>
-    <string name="msg_delete_day_confirm">Keine Gewohnheiten ausgewählt. Der Tageseintrag wird gelöscht.</string>
-    <string name="msg_delete_day_warning">Sind Sie sicher, dass Sie den Eintrag für diesen Tag löschen möchten? Der Tracking-Beitrag wird dauerhaft aus Ihren Notizen entfernt.</string>
     <string name="msg_fill_all_fields">Bitte füllen Sie alle Felder aus</string>
     <string name="msg_habit_name_required">Gewohnheitsname ist erforderlich</string>
     <string name="msg_habit_setup">Geben Sie Ihrer Gewohnheit einen aussagekräftigen Namen.</string>
@@ -167,7 +156,6 @@
     <string name="msg_reset_choose_option">Zurücksetzungsoption wählen:</string>
     <string name="msg_reset_unsent_changes">Änderungen, die noch nicht an den Server gesendet wurden, gehen verloren.</string>
     <string name="msg_reset_failed">Das Zurücksetzen ist fehlgeschlagen. Versuchen Sie es erneut.</string>
-    <string name="msg_discard_unsent_changes">Einige Änderungen auf diesem Gerät wurden nicht an den vorherigen Account gesendet. Wenn Sie wechseln, gehen sie verloren.</string>
     <string name="msg_select_habit">Wählen Sie mindestens eine Gewohnheit aus.</string>
     <string name="msg_mark_done_confirm">"%1$s" als erledigt für %2$s markieren?</string>
     <string name="msg_mark_not_done_confirm">Erledigung von "%1$s" am %2$s entfernen?</string>
@@ -175,7 +163,6 @@
     <string name="msg_offline_onboarding_welcome">Verfolgen Sie Gewohnheiten lokal auf Ihrem Gerät. Kein Account erforderlich.</string>
     <string name="msg_refreshing">Wird aktualisiert…</string>
     <string name="msg_server_failure">Daten konnten nicht vom Server aktualisiert werden</string>
-    <string name="format_server_failure_http">Daten konnten nicht vom Server aktualisiert werden (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Zuletzt geladene Daten werden angezeigt</string>
     <string name="msg_data_load_failure">Ihre Daten konnten nicht geladen werden</string>
 
@@ -241,9 +228,7 @@
     <string name="title_choose_starter_habit">Wählen Sie eine Startgewohnheit</string>
     <string name="title_create_day">Tag erstellen</string>
     <string name="title_delete_config">Konfiguration löschen?</string>
-    <string name="title_delete_day">Tag löschen?</string>
     <string name="title_delete_memo">Notiz löschen?</string>
-    <string name="title_discard_unsent_changes">Nicht gesendete Änderungen verwerfen?</string>
     <string name="title_edit_config_warning">Bestehende Konfiguration bearbeiten?</string>
     <string name="title_edit_day">Tag bearbeiten</string>
     <string name="title_edit_memo">Notiz bearbeiten</string>
@@ -289,7 +274,6 @@
     <string name="msg_syncing">Synchronisiere...</string>
     <string name="label_sync_failed">Synchronisierung fehlgeschlagen</string>
     <string name="label_synced">Synchronisiert</string>
-    <string name="title_sync_conflict">Synchronisierungskonflikt</string>
     <string name="action_show">Anzeigen</string>
     <string name="action_send_again">Erneut senden</string>
     <string name="action_discard_all">Alle verwerfen</string>
@@ -301,9 +285,6 @@
     <string name="msg_refused_changes_list">Der Server hat diese Änderungen nicht angenommen.</string>
     <string name="hint_refused_text_too_long">Zu lang für den Server. Kürzen Sie den Text, dann wird er erneut gesendet.</string>
     <string name="hint_refused_day_too_long">Dieser Tag ist zu lang für den Server. Kürzen Sie seinen Text im Speicher und senden Sie dann erneut.</string>
-    <string name="hint_refused_leftover_too_long">Zu lang für den Server. Kopieren Sie den Text und speichern Sie ihn gekürzt neu.</string>
-    <string name="hint_refused_leftover_text">Kann nicht erneut gesendet werden. Kopieren Sie den Text, falls Sie ihn noch brauchen.</string>
-    <string name="hint_refused_leftover_delete">Kann nicht erneut gesendet werden.</string>
     <string name="hint_held_clock">Die Uhr dieses Geräts ging vor (auf dem Server: %1$s). Stellen Sie sie richtig, verwerfen Sie dann diese Änderung und nehmen Sie sie erneut vor.</string>
     <string name="hint_held_hidden_content">Dieser Eintrag hat im Speicher Dateien, Kommentare oder Verknüpfungen. Er kann nur dort gelöscht werden.</string>
     <string name="hint_held_reserved_text">Diesen Anfang oder diesen Tag behält der Server seinen eigenen Einträgen vor.</string>

@@ -9,7 +9,7 @@ internal data class LocalUserPreferences(
   val postsTimeRangeTab: String,
   val language: String = DEFAULT_LANGUAGE,
   val theme: String = DEFAULT_THEME,
-  val memosAutoSyncDebounceSeconds: Long = DEFAULT_SYNC_DEBOUNCE_SECONDS.toLong(),
+  val syncDebounceSeconds: Long = DEFAULT_SYNC_DEBOUNCE_SECONDS.toLong(),
 ) {
   companion object {
     val DEFAULT_TIME_RANGE_TAB = TimeRangeTab.WEEKS.name

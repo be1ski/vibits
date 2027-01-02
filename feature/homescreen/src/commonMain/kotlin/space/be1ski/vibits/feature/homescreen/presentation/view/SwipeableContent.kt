@@ -159,7 +159,7 @@ private fun SwipeablePagerContent(
       val delta = page + minDelta
       val pageRange = NavigateActivityRangeUseCase(currentRange, delta)
       Box(Modifier.testTag(AppShellTestTags.periodPageTag(pageRange))) {
-        MemosTabContent(
+        PeriodTabContent(
           feedState = feedState,
           appState = appState,
           activityRange = pageRange,
@@ -177,7 +177,7 @@ private fun SwipeablePagerContent(
 }
 
 @Composable
-private fun MemosTabContent(
+private fun PeriodTabContent(
   feedState: FeedState,
   appState: AppState,
   activityRange: ActivityRange,
@@ -205,7 +205,7 @@ private fun MemosTabContent(
             activityMode = ActivityMode.HABITS,
             demoMode = appState.isDemoMode,
             wideLayout = wideLayout,
-            selectedHabitTag = appState.selectedHabitTag,
+            selectedHabitId = appState.selectedHabitId,
             today = today,
           ),
         appMode = appState.appMode,
@@ -214,7 +214,7 @@ private fun MemosTabContent(
         habitsState = habitsState,
         onHabitsAction = onHabitsAction,
         onTrackToday = onTrackToday,
-        onSelectedHabitTagChange = { onAppAction(AppAction.UI.SetSelectedHabitTag(it)) },
+        onSelectedHabitIdChange = { onAppAction(AppAction.UI.SetSelectedHabitId(it)) },
       )
     Screen.STATS ->
       StatsScreen(

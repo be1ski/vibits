@@ -165,14 +165,14 @@ class CredentialFieldsUiTest {
       typeOneKeyPerFrame(SERVER_KEY, "abc")
       host.reported.clear()
 
-      host.fill(SERVER_ADDRESS, "https://memos.example")
+      host.fill(SERVER_ADDRESS, "https://vibits.example")
       host.fill(SERVER_KEY, "saved")
       finishRoundTrips()
       assertEquals(emptyList(), host.reported)
 
       typeOneKeyPerFrame(SERVER_ADDRESS, "/")
       typeOneKeyPerFrame(SERVER_KEY, "+")
-      assertEquals(listOf("https://memos.example/", "saved+"), host.reported)
+      assertEquals(listOf("https://vibits.example/", "saved+"), host.reported)
     }
 
   @Test

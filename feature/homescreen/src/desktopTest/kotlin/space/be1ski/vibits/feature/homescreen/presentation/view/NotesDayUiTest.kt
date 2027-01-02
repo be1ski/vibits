@@ -48,7 +48,7 @@ class NotesDayUiTest {
     )
 
   @Test
-  fun `when habits are done and no note is written today then no memos today`() =
+  fun `when habits are done and no note is written today then none counts for today`() =
     inBothLayouts { wideLayout ->
       val lunch = thought("Lunch idea", noon("2026-11-25"), id = "p1")
       val feed = loadedFeed(twoHabitsDoneToday.copy(thoughts = listOf(lunch)), AppMode.OFFLINE)

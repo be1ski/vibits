@@ -75,7 +75,7 @@ internal fun configReducer(
 private fun HabitsState.withOpenedConfig(action: HabitsAction.Config.OpenConfigDialog): HabitsState {
   val newest = action.journal.lists.lastOrNull()
   val shown = (action.list ?: newest)?.habits.orEmpty()
-  val rows = shown.toHabitConfigs().mapIndexed { index, habit -> EditableHabit("habit_$index", habit.tag, habit.label, habit.color) }
+  val rows = shown.toHabitConfigs().mapIndexed { index, habit -> EditableHabit("habit_$index", habit.id, habit.label, habit.color) }
   val opened =
     copy(
       dialogOwner = action.owner,

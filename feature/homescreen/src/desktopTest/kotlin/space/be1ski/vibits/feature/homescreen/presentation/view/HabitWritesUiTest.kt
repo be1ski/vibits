@@ -17,7 +17,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZoneContext
+import space.be1ski.vibits.contract.Habit
+import space.be1ski.vibits.contract.HabitList
 import space.be1ski.vibits.core.elm.test.RecordingFeature
 import space.be1ski.vibits.core.platform.mode.AppMode
 import space.be1ski.vibits.core.platform.test.FakeClock
@@ -26,74 +27,64 @@ import space.be1ski.vibits.feature.feed.di.FeedDependencies
 import space.be1ski.vibits.feature.feed.di.createFeedFeature
 import space.be1ski.vibits.feature.feed.presentation.state.FeedState
 import space.be1ski.vibits.feature.habits.di.createHabitsFeature
-import space.be1ski.vibits.feature.habits.domain.extractDoneHabitTags
-import space.be1ski.vibits.feature.habits.domain.model.HabitColor
-import space.be1ski.vibits.feature.habits.domain.model.HabitConfig
-import space.be1ski.vibits.feature.habits.domain.parseConfigFromContent
 import space.be1ski.vibits.feature.habits.presentation.state.HabitsState
 import space.be1ski.vibits.feature.habits.presentation.view.StatsTestTags
-import space.be1ski.vibits.feature.homescreen.di.bridgeTo
+import space.be1ski.vibits.feature.homescreen.di.StoredJournal
 import space.be1ski.vibits.feature.homescreen.di.habitsOver
-import space.be1ski.vibits.feature.homescreen.di.journalsWith
+import space.be1ski.vibits.feature.homescreen.di.storedJournal
 import space.be1ski.vibits.feature.homescreen.domain.model.AppState
 import space.be1ski.vibits.feature.homescreen.domain.model.Screen
 import space.be1ski.vibits.feature.homescreen.presentation.AppFeatures
-import space.be1ski.vibits.feature.homescreen.presentation.noonMemo
 import space.be1ski.vibits.feature.homescreen.presentation.testStoredSettings
-import space.be1ski.vibits.feature.memos.domain.model.Memo
-import space.be1ski.vibits.feature.memos.domain.test.FakeStatefulMemosRepository
+import space.be1ski.vibits.feature.journal.domain.test.FakeJournals
+import space.be1ski.vibits.feature.journal.domain.test.day
+import space.be1ski.vibits.feature.journal.domain.test.journal
+import space.be1ski.vibits.feature.journal.domain.test.moment
 import space.be1ski.vibits.feature.settings.presentation.state.SettingsState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The screens have the ids of the journal, the memos keep their tags: what a screen writes, the old code has to read. */
+/** What a tap on the screens leaves in the journal that the app keeps. */
 @OptIn(ExperimentalTestApi::class)
 class HabitWritesUiTest {
   private val today = LocalDate(2026, 11, 29)
   private val list =
-    noonMemo("memos/list", "#habits/config\n\nGym | #habits/gym | #FF9800\nRead | #habits/read | #2196F3", LocalDate(2026, 11, 2), zone)
-  private val day = noonMemo("memos/day", "#habits/daily 2026-11-29\n\nLegs hurt #habits/gym\n", today, zone)
+    HabitList("list", moment("2026-11-02T12:00:00Z"), listOf(Habit("gym", "Gym", "#FF9800"), Habit("read", "Read", "#2196F3")))
   private val inMatrix = hasAnyAncestor(hasTestTag(StatsTestTags.WEEK_MATRIX))
   private val inEditor = hasAnyAncestor(hasTestTag(AppShellTestTags.HABIT_EDITOR_DIALOG))
 
   @Test
-  fun `when a mark is set and another is taken away in the grid then the memo of the day has them under their tags`() =
-    runApp { repository ->
+  fun `when a mark is set and another is taken away in the grid then the day has them`() =
+    runApp { journal ->
       tapInMatrix("Read, Nov 29")
-      assertEquals(setOf("#habits/gym", "#habits/read"), extractDoneHabitTags(repository.textOf(day)))
+      assertEquals(listOf(day("2026-11-29", "gym", "read")), journal.stored.days)
 
       tapInMatrix("Gym, Nov 29")
-      assertEquals("#habits/daily 2026-11-29\n\nLegs hurt \n#habits/read\n", repository.textOf(day))
+      assertEquals(listOf(day("2026-11-29", "read")), journal.stored.days)
     }
 
   @Test
-  fun `when a mark is set and another is taken away in the editor then the memo of the day has them under their tags`() =
-    runApp { repository ->
+  fun `when a mark is set and another is taken away in the editor then the day has them`() =
+    runApp { journal ->
       saveInEditor("Read")
-      assertEquals(setOf("#habits/gym", "#habits/read"), extractDoneHabitTags(repository.textOf(day)))
+      assertEquals(listOf(day("2026-11-29", "gym", "read")), journal.stored.days)
 
       saveInEditor("Gym")
-      assertEquals("#habits/daily 2026-11-29\n\nLegs hurt \n#habits/read\n", repository.textOf(day))
+      assertEquals(listOf(day("2026-11-29", "read")), journal.stored.days)
     }
 
   @Test
-  fun `when a habit is renamed and saved then the old code reads the list with the same tags`() =
-    runApp { repository ->
+  fun `when a habit is renamed and saved then the new list has its old id`() =
+    runApp { journal ->
       onNodeWithContentDescription("Habits config").performClick()
       waitForIdle()
       onNode(hasText("Read") and hasAnyAncestor(hasTestTag(StatsTestTags.HABITS_CONFIG_DIALOG))).performTextReplacement("Read a book")
       onNodeWithText("Save").performClick()
       waitForIdle()
 
-      val saved = repository.memos.single { it.name != list.name && it.name != day.name }
-      assertEquals("#habits/config\n\nGym | #habits/gym | #FF9800\nRead a book | #habits/read | #2196F3\n", saved.content)
-      assertEquals(
-        listOf(
-          HabitConfig("#habits/gym", "Gym", HabitColor(0xFFFF9800)),
-          HabitConfig("#habits/read", "Read a book", HabitColor(0xFF2196F3)),
-        ),
-        parseConfigFromContent(saved.content),
-      )
+      val (before, saved) = journal.stored.lists
+      assertEquals(list, before)
+      assertEquals(listOf(Habit("gym", "Gym", "#FF9800"), Habit("read", "Read a book", "#2196F3")), saved.habits)
     }
 
   private fun ComposeUiTest.tapInMatrix(cell: String) {
@@ -112,18 +103,15 @@ class HabitWritesUiTest {
     waitForIdle()
   }
 
-  private fun FakeStatefulMemosRepository.textOf(memo: Memo): String = memos.single { it.name == memo.name }.content
-
-  private fun runApp(block: ComposeUiTest.(FakeStatefulMemosRepository) -> Unit) =
+  private fun runApp(block: ComposeUiTest.(StoredJournal) -> Unit) =
     withEnglishLocale {
       runCompactUiTest {
-        val repository = FakeStatefulMemosRepository(list, day)
+        val journal = storedJournal(journal(lists = listOf(list), days = listOf(day("2026-11-29", "gym"))), owner = "offline")
         val recorded = testFeatures(appState, FeedState(), HabitsState())
-        val bridge = bridgeTo(repository)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val journals = journalsWith(bridge, scope)
+        val journals = FakeJournals(of = { journal })
         val feed = createFeedFeature(FeedDependencies(journals, { "id" }, FakeClock()), savedDrafts = null)
-        val habits = createHabitsFeature(habitsOver(bridge))
+        val habits = createHabitsFeature(habitsOver(journal))
         val features =
           AppFeatures(
             app = recorded.app,
@@ -133,7 +121,6 @@ class HabitWritesUiTest {
             storedSettings = testStoredSettings(),
             journals = journals,
           )
-        journals.enter(AppMode.ONLINE)
         feed.launchIn(scope)
         habits.launchIn(scope)
         try {
@@ -143,16 +130,12 @@ class HabitWritesUiTest {
               .isNotEmpty()
           }
           waitForIdle()
-          block(repository)
+          block(journal)
         } finally {
           scope.cancel()
         }
       }
     }
 
-  private val appState = AppState(appMode = AppMode.ONLINE, selectedScreen = Screen.HABITS, periodStartDate = today)
-
-  private companion object {
-    val zone = TimeZoneContext.System.currentTimeZone()
-  }
+  private val appState = AppState(appMode = AppMode.OFFLINE, selectedScreen = Screen.HABITS, periodStartDate = today)
 }

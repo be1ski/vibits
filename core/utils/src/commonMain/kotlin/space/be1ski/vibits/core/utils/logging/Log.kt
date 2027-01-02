@@ -45,13 +45,8 @@ object Log : SynchronizedObject() {
     message: String,
     throwable: Throwable? = null,
   ) {
-    val fullMessage =
-      when (throwable) {
-        null -> message
-        is LogSafeMessage -> "$message: ${throwable.logName()}: ${throwable.message}"
-        else -> "$message: ${throwable.logName()}"
-      }
-    record(LogLevel.ERROR, tag, fullMessage)
+    // Without the message of the exception: it can quote a text of a memo, a token or an address.
+    record(LogLevel.ERROR, tag, if (throwable == null) message else "$message: ${throwable.logName()}")
   }
 
   private fun record(

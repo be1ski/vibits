@@ -53,7 +53,6 @@ class StringFilesTest {
 
   private val counts =
     mapOf(
-      "format_conflicts_detected" to listOf("%1\$d"),
       "format_memos_count" to listOf("%1\$d"),
       "format_memos_today" to listOf("%1\$d"),
       "format_tooltip_memos" to listOf("%1\$s", "%2\$d"),

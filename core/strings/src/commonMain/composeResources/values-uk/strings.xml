@@ -15,7 +15,6 @@
     <string name="action_continue">Продовжити</string>
     <string name="action_delete">Видалити</string>
     <string name="action_details">Деталі</string>
-    <string name="action_discard_and_switch">Видалити й переключитися</string>
     <string name="action_go_to_dashboard">Перейти до панелі</string>
     <string name="action_mark_first_checkin">Відмітити першу запис</string>
     <string name="action_maybe_later">Можливо пізніше</string>
@@ -34,7 +33,6 @@
     <string name="action_view_logs">Логи</string>
     <string name="action_export">Експорт</string>
     <string name="action_export_logs">Експорт логів</string>
-    <string name="action_export_memos">Експорт нотаток</string>
     <string name="action_export_data">Експортувати дані</string>
     <string name="action_save_old_data">Зберегти офлайн-дані старої версії</string>
     <string name="action_drop_copy">Видалити копію й продовжити</string>
@@ -105,7 +103,6 @@
     <string name="hint_write_memo">Напишіть нотатку...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">Токен доступу</string>
     <string name="label_all_habits">Всі</string>
     <string name="label_app_mode">Режим додатку</string>
     <string name="label_base_url">Адреса сервера</string>
@@ -117,7 +114,6 @@
     <string name="label_habit_name">Назва звички</string>
     <string name="label_habit_preset_custom">Створити свою</string>
     <string name="label_language">Мова</string>
-    <string name="label_memos_db">База нотаток</string>
     <string name="label_post_filter">Фільтр</string>
     <string name="label_selected">Обрано</string>
     <string name="label_storage">Сховище</string>
@@ -139,14 +135,7 @@
     <string name="filter_regular">Звичайні</string>
 
     <!-- Messages -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="one">Виявлено конфліктів: %1$d</item>
-        <item quantity="few">Виявлено конфліктів: %1$d</item>
-        <item quantity="many">Виявлено конфліктів: %1$d</item>
-        <item quantity="other">Виявлено конфліктів: %1$d</item>
-    </plurals>
     <string name="format_active_since">Активно з %1$s</string>
-    <string name="msg_connection_failed">Помилка підключення</string>
     <string name="msg_https_required">Адреса починається з http. На цьому пристрої Vibits потрібен https.</string>
     <string name="msg_no_server_here">За цією адресою сервер Vibits не відповідає.</string>
     <string name="msg_key_unknown">Сервер не знає цього ключа.</string>
@@ -162,8 +151,6 @@
     <string name="msg_memo_save_failed">Не вдалося зберегти нотатку. Спробуйте знову.</string>
     <string name="msg_memo_delete_failed">Не вдалося видалити нотатку. Спробуйте знову.</string>
     <string name="msg_save_failed">Не вдалося зберегти. Спробуйте знову.</string>
-    <string name="msg_delete_day_confirm">Звички не обрано. Запис за цей день буде видалено.</string>
-    <string name="msg_delete_day_warning">Ви впевнені, що хочете видалити запис за цей день? Пост з відмітками буде видалено з ваших нотаток назавжди.</string>
     <string name="msg_fill_all_fields">Заповніть усі поля</string>
     <string name="msg_habit_name_required">Назва звички обов'язкова</string>
     <string name="msg_habit_setup">Придумайте значущу назву для вашої звички.</string>
@@ -174,7 +161,6 @@
     <string name="msg_reset_choose_option">Оберіть варіант скидання:</string>
     <string name="msg_reset_unsent_changes">Зміни, які ще не надіслано на сервер, буде втрачено.</string>
     <string name="msg_reset_failed">Не вдалося виконати скидання. Спробуйте знову.</string>
-    <string name="msg_discard_unsent_changes">Деякі зміни на цьому пристрої не надіслано до попереднього облікового запису. Якщо переключитися, їх буде втрачено.</string>
     <string name="msg_select_habit">Оберіть хоча б одну звичку.</string>
     <string name="msg_mark_done_confirm">Позначити «%1$s» як виконану за %2$s?</string>
     <string name="msg_mark_not_done_confirm">Зняти позначку з «%1$s» за %2$s?</string>
@@ -182,7 +168,6 @@
     <string name="msg_offline_onboarding_welcome">Відстежуйте звички локально на вашому пристрої. Обліковий запис не потрібен.</string>
     <string name="msg_refreshing">Оновлюємо…</string>
     <string name="msg_server_failure">Не вдалося оновити дані з сервера</string>
-    <string name="format_server_failure_http">Не вдалося оновити дані з сервера (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Показано останні завантажені дані</string>
     <string name="msg_data_load_failure">Не вдалося завантажити дані</string>
 
@@ -249,9 +234,7 @@
     <string name="title_choose_starter_habit">Оберіть початкову звичку</string>
     <string name="title_create_day">Створити день</string>
     <string name="title_delete_config">Видалити конфіг?</string>
-    <string name="title_delete_day">Видалити день?</string>
     <string name="title_delete_memo">Видалити нотатку?</string>
-    <string name="title_discard_unsent_changes">Видалити ненадіслані зміни?</string>
     <string name="title_edit_config_warning">Редагувати наявну конфігурацію?</string>
     <string name="title_edit_day">Редагувати день</string>
     <string name="title_edit_memo">Редагувати нотатку</string>
@@ -299,7 +282,6 @@
     <string name="msg_syncing">Синхронізація...</string>
     <string name="label_sync_failed">Помилка синхронізації</string>
     <string name="label_synced">Синхронізовано</string>
-    <string name="title_sync_conflict">Конфлікт синхронізації</string>
     <string name="action_show">Показати</string>
     <string name="action_send_again">Надіслати ще раз</string>
     <string name="action_discard_all">Скасувати все</string>
@@ -311,9 +293,6 @@
     <string name="msg_refused_changes_list">Сервер не прийняв ці зміни.</string>
     <string name="hint_refused_text_too_long">Текст задовгий для сервера. Скоротіть його, і він надішлеться знову.</string>
     <string name="hint_refused_day_too_long">Цей день задовгий для сервера. Скоротіть його текст у сховищі й надішліть ще раз.</string>
-    <string name="hint_refused_leftover_too_long">Текст задовгий для сервера. Скопіюйте його та збережіть заново, коротшим.</string>
-    <string name="hint_refused_leftover_text">Надіслати ще раз не можна. Скопіюйте текст, якщо він ще потрібен.</string>
-    <string name="hint_refused_leftover_delete">Надіслати ще раз не можна.</string>
     <string name="hint_held_clock">Годинник пристрою поспішав (на сервері %1$s). Налаштуйте його, скасуйте цю зміну та зробіть її знову.</string>
     <string name="hint_held_hidden_content">Цей запис має у сховищі файли, коментарі або зв'язки. Видалити його можна лише там.</string>
     <string name="hint_held_reserved_text">Такий початок або такий тег сервер залишає для власних записів.</string>

@@ -49,8 +49,8 @@ sealed interface AppAction : Action {
       val expanded: Boolean,
     ) : UI
 
-    data class SetSelectedHabitTag(
-      val tag: String?,
+    data class SetSelectedHabitId(
+      val id: String?,
     ) : UI
   }
 }

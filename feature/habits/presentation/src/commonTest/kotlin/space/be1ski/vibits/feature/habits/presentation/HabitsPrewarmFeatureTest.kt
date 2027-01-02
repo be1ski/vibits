@@ -27,7 +27,7 @@ import kotlin.test.assertFalse
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HabitsPrewarmFeatureTest {
-  private val inputs = PrewarmInputs(memosRevision = 5, appMode = AppMode.ONLINE, today = LocalDate(2026, 11, 30))
+  private val inputs = PrewarmInputs(journalRevision = 5, appMode = AppMode.ONLINE, today = LocalDate(2026, 11, 30))
   private val journal = journal(thoughts = listOf(thought("test", "2026-11-30T08:00:00Z")))
 
   @Test
@@ -49,7 +49,7 @@ class HabitsPrewarmFeatureTest {
       assertEquals(PrewarmOutcome(inputs, failed = true), feature.state.value.lastFinishedPrewarm)
       assertFalse(feature.state.value.isInitialLoading)
 
-      feature.send(HabitsAction.Cache.RequestPrewarmAllRanges(journal, inputs.copy(memosRevision = 6)))
+      feature.send(HabitsAction.Cache.RequestPrewarmAllRanges(journal, inputs.copy(journalRevision = 6)))
       runCurrent()
 
       assertEquals(2, runs)
@@ -71,9 +71,9 @@ class HabitsPrewarmFeatureTest {
       val journalRev4 = journal(thoughts = listOf(thought("revision 4", "2026-11-29T08:00:00Z")))
       val journalRev5 = journal(thoughts = listOf(thought("revision 5", "2026-11-30T08:00:00Z")))
 
-      feature.send(HabitsAction.Cache.RequestPrewarmAllRanges(journalRev4, inputs.copy(memosRevision = 4)))
+      feature.send(HabitsAction.Cache.RequestPrewarmAllRanges(journalRev4, inputs.copy(journalRevision = 4)))
       runCurrent()
-      feature.send(HabitsAction.Cache.RequestPrewarmAllRanges(journalRev5, inputs.copy(memosRevision = 5)))
+      feature.send(HabitsAction.Cache.RequestPrewarmAllRanges(journalRev5, inputs.copy(journalRevision = 5)))
       runCurrent()
 
       assertEquals(listOf(journalRev4), received)
@@ -85,7 +85,7 @@ class HabitsPrewarmFeatureTest {
       assertFalse(feature.state.value.isInitialLoading)
       assertEquals(4, feature.state.value.lastSucceededPrewarmRevision)
 
-      feature.send(HabitsAction.Cache.RequestPrewarmAllRanges(journalRev5, inputs.copy(memosRevision = 5)))
+      feature.send(HabitsAction.Cache.RequestPrewarmAllRanges(journalRev5, inputs.copy(journalRevision = 5)))
       runCurrent()
 
       assertEquals(listOf(journalRev4, journalRev5), received)

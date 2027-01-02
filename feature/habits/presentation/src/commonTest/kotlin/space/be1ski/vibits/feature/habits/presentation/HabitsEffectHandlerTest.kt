@@ -42,7 +42,7 @@ class HabitsEffectHandlerTest {
   fun `when RunPrewarmAllRanges effect then the activity handler answers with PrewarmSucceeded`() =
     runTest {
       val journal = journal(thoughts = listOf(thought("#habits/exercise", "2026-01-20T08:00:00Z")))
-      val inputs = PrewarmInputs(memosRevision = 2, appMode = AppMode.ONLINE, today = LocalDate(2026, 1, 20))
+      val inputs = PrewarmInputs(journalRevision = 2, appMode = AppMode.ONLINE, today = LocalDate(2026, 1, 20))
       val result =
         PrewarmResult(
           range = ActivityRange.Week(LocalDate(2026, 1, 19)),

@@ -5,7 +5,6 @@ import kotlinx.datetime.Month
 import space.be1ski.vibits.contract.Day
 import space.be1ski.vibits.contract.Mark
 import space.be1ski.vibits.contract.Thought
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.ActivityRange
 import space.be1ski.vibits.feature.habits.domain.model.CachedActivity
@@ -14,14 +13,12 @@ import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
 import space.be1ski.vibits.feature.journal.domain.test.thought
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Instant
 
 class CalculateActivityDataUseCaseTest {
   private val buildActivityDataUseCase = BuildActivityDataUseCase(buildDayDataUseCase = BuildDayDataUseCase())
@@ -48,23 +45,15 @@ class CalculateActivityDataUseCaseTest {
   }
 
   @Test
-  fun `when a day has two memos then the statistics count the marks of both`() {
-    val config =
-      Memo(
-        "memos/config",
-        "#habits/config\n\nGym | #habits/gym\nRead | #habits/read\nWater | #habits/water",
-        createTime = Instant.parse("2026-12-28T12:00:00Z"),
-      )
-    val gym = Memo("memos/1", "#habits/daily 2026-12-30\n\n#habits/gym\n", createTime = Instant.parse("2026-12-30T08:00:00Z"))
-    val read = Memo("memos/2", "#habits/daily 2026-12-30\n\n#habits/read\n", createTime = Instant.parse("2026-12-30T09:00:00Z"))
+  fun `when a day has two of three habits then the statistics count both`() {
+    val list = habitList("2026-12-28T12:00:00Z", "gym" to "Gym", "read" to "Read", "water" to "Water")
+    val journal = journal(lists = listOf(list), days = listOf(day("2026-12-30", "gym", "read")))
     val range = ActivityRange.Week(startDate = LocalDate(2026, 12, 28))
 
-    listOf(listOf(config, gym, read), listOf(read, gym, config)).forEach { memos ->
-      val day = useCase(journalOf(memos), LocalDate(2026, 12, 30))(range, ActivityMode.HABITS).day(LocalDate(2026, 12, 30))
+    val day = useCase(journal, LocalDate(2026, 12, 30))(range, ActivityMode.HABITS).day(LocalDate(2026, 12, 30))
 
-      assertEquals(listOf(true, true, false), day.habitStatuses.map { it.done })
-      assertEquals(2, day.count)
-    }
+    assertEquals(listOf(true, true, false), day.habitStatuses.map { it.done })
+    assertEquals(2, day.count)
   }
 
   @Test

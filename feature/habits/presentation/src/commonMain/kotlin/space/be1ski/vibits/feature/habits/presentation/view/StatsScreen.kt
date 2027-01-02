@@ -51,12 +51,12 @@ fun StatsScreen(
   onHabitsAction: (HabitsAction) -> Unit = {},
   onTrackToday: () -> Unit,
   onPostsListExpandedChange: (Boolean) -> Unit = {},
-  onSelectedHabitTagChange: (String?) -> Unit = {},
+  onSelectedHabitIdChange: (String?) -> Unit = {},
 ) {
   val derived = rememberStatsScreenDerived(state, appMode, periodContent, habitsState, dateFormatter)
   when (periodContent) {
     PeriodContent.DATA, PeriodContent.EMPTY ->
-      StatsScreenContent(derived, onHabitsAction, onTrackToday, onPostsListExpandedChange, onSelectedHabitTagChange)
+      StatsScreenContent(derived, onHabitsAction, onTrackToday, onPostsListExpandedChange, onSelectedHabitIdChange)
     PeriodContent.LOADING -> StatsPeriodLoading(state.activityMode)
     PeriodContent.CALC_ERROR -> Unit
   }
@@ -123,15 +123,15 @@ private fun StatsScreenContent(
   dispatch: (HabitsAction) -> Unit,
   onTrackToday: () -> Unit,
   onPostsListExpandedChange: (Boolean) -> Unit,
-  onSelectedHabitTagChange: (String?) -> Unit,
+  onSelectedHabitIdChange: (String?) -> Unit,
 ) {
   val state = derived.state
-  val selectedHabitTag = state.selectedHabitTag
-  LaunchedEffect(derived.currentHabitsConfig, selectedHabitTag) {
-    if (selectedHabitTag != null &&
-      derived.currentHabitsConfig.none { it.tag == selectedHabitTag }
+  val selectedHabitId = state.selectedHabitId
+  LaunchedEffect(derived.currentHabitsConfig, selectedHabitId) {
+    if (selectedHabitId != null &&
+      derived.currentHabitsConfig.none { it.id == selectedHabitId }
     ) {
-      onSelectedHabitTagChange(null)
+      onSelectedHabitIdChange(null)
     }
   }
 
@@ -146,12 +146,12 @@ private fun StatsScreenContent(
     if (derived.useHabitPicker && !derived.showLast7DaysMatrix) {
       HabitPicker(
         habits = derived.currentHabitsConfig,
-        selectedHabitTag = selectedHabitTag,
+        selectedHabitId = selectedHabitId,
         demoMode = state.demoMode,
-        onSelect = onSelectedHabitTagChange,
+        onSelect = onSelectedHabitIdChange,
       )
-      if (selectedHabitTag != null) {
-        StatsSelectedHabitChart(derived, dispatch, selectedHabitTag)
+      if (selectedHabitId != null) {
+        StatsSelectedHabitChart(derived, dispatch, selectedHabitId)
       } else {
         StatsMainChart(derived, dispatch)
       }

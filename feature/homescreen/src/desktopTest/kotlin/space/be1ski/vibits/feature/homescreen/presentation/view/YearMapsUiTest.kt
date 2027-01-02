@@ -121,7 +121,7 @@ class YearMapsUiTest {
         startWideYears(loadedFeed(journal(lists = lists), AppMode.ONLINE))
 
         assertMapsInOrder(kept)
-        onNodeWithTag(StatsTestTags.habitMap(dropped.tag)).assertDoesNotExist()
+        onNodeWithTag(StatsTestTags.habitMap(dropped.id)).assertDoesNotExist()
       }
     }
 
@@ -131,9 +131,9 @@ class YearMapsUiTest {
       runWideUiTest {
         val features = startWideYears(loadedFeed(yearRecords(sixHabits), AppMode.ONLINE))
 
-        onNodeWithTag(StatsTestTags.habitMap(h6.tag)).performScrollTo()
-        clickDay(StatsTestTags.habitMap(h6.tag), "Jun 10, 2026")
-        applySelectDay(features, june10, "habit:${h6.tag}")
+        onNodeWithTag(StatsTestTags.habitMap(h6.id)).performScrollTo()
+        clickDay(StatsTestTags.habitMap(h6.id), "Jun 10, 2026")
+        applySelectDay(features, june10, "habit:${h6.id}")
 
         onNodeWithText("Jun 10, 2026: 1/1 habits").assertExists()
         onNodeWithText("✓ h6").assertExists()
@@ -142,8 +142,8 @@ class YearMapsUiTest {
         onNodeWithText("Edit day").assertDoesNotExist()
         onNodeWithText("Create day").assertDoesNotExist()
 
-        clickCell(StatsTestTags.habitMap(h6.tag), "Jun 11, 2026")
-        applySelectDay(features, june11, "habit:${h6.tag}")
+        clickCell(StatsTestTags.habitMap(h6.id), "Jun 11, 2026")
+        applySelectDay(features, june11, "habit:${h6.id}")
         onNodeWithText("Jun 11, 2026: 0/1 habits").assertExists()
         onNodeWithText("Create day").assertDoesNotExist()
       }
@@ -171,15 +171,15 @@ class YearMapsUiTest {
     withEnglishLocale {
       runWideUiTest {
         val features = startWideYears(loadedFeed(yearRecords(sixHabits), AppMode.ONLINE))
-        onNodeWithTag(StatsTestTags.habitMap(h6.tag)).performScrollTo()
+        onNodeWithTag(StatsTestTags.habitMap(h6.id)).performScrollTo()
 
-        clickDay(StatsTestTags.habitMap(h5.tag), "Jun 10, 2026")
-        applySelectDay(features, june10, "habit:${h5.tag}")
+        clickDay(StatsTestTags.habitMap(h5.id), "Jun 10, 2026")
+        applySelectDay(features, june10, "habit:${h5.id}")
         onNodeWithText("• h5").assertExists()
 
         // A pointer click outside the open Popup would dismiss it on its own; only the selection change may close it.
-        clickCell(StatsTestTags.habitMap(h6.tag), "Jun 10, 2026")
-        applySelectDay(features, june10, "habit:${h6.tag}")
+        clickCell(StatsTestTags.habitMap(h6.id), "Jun 10, 2026")
+        applySelectDay(features, june10, "habit:${h6.id}")
         onNodeWithText("• h5").assertDoesNotExist()
         onNodeWithText("✓ h6").assertExists()
       }
@@ -216,9 +216,9 @@ class YearMapsUiTest {
 
         assertAbove(AppShellTestTags.STATUS_REFRESHING, StatsTestTags.SUMMARY_MAP)
         assertMapsInOrder(sixHabits)
-        onNodeWithTag(StatsTestTags.habitMap(h1.tag)).performScrollTo()
-        clickDay(StatsTestTags.habitMap(h1.tag), "Jun 10, 2026")
-        applySelectDay(features, june10, "habit:${h1.tag}")
+        onNodeWithTag(StatsTestTags.habitMap(h1.id)).performScrollTo()
+        clickDay(StatsTestTags.habitMap(h1.id), "Jun 10, 2026")
+        applySelectDay(features, june10, "habit:${h1.id}")
         onNodeWithText("• h1").assertExists()
       }
     }
@@ -244,7 +244,7 @@ class YearMapsUiTest {
 
         onNodeWithTag(StatsTestTags.HABIT_PICKER).assertExists()
         chip.performClick()
-        applyAppAction(features, AppAction.UI.SetSelectedHabitTag(h2.tag))
+        applyAppAction(features, AppAction.UI.SetSelectedHabitId(h2.id))
         chip.assertIsSelected()
         assertOnlySelectedHabitChart()
 
@@ -252,9 +252,9 @@ class YearMapsUiTest {
         applyAppAction(features, AppAction.TimeRange.ChangeHabitsTab(TimeRangeTab.MONTHS, TimeRangeTab.YEARS))
         onNodeWithTag(StatsTestTags.HABIT_PICKER).assertDoesNotExist()
         onNode(summaryTitle).assertExists()
-        sixHabits.forEach { onNodeWithTag(StatsTestTags.habitMap(it.tag)).assertExists() }
+        sixHabits.forEach { onNodeWithTag(StatsTestTags.habitMap(it.id)).assertExists() }
         onNodeWithTag(StatsTestTags.SELECTED_HABIT_CHART).assertDoesNotExist()
-        assertEquals(h2.tag, features.app.state.value.selectedHabitTag)
+        assertEquals(h2.id, features.app.state.value.selectedHabitId)
 
         onNodeWithText("Months").performClick()
         applyAppAction(features, AppAction.TimeRange.ChangeHabitsTab(TimeRangeTab.YEARS, TimeRangeTab.MONTHS))
@@ -262,7 +262,7 @@ class YearMapsUiTest {
         chip.assertIsSelected()
         assertOnlySelectedHabitChart()
         val appActions = (features.app as RecordingFeature).actions
-        assertTrue(AppAction.UI.SetSelectedHabitTag(null) !in appActions, "recorded: $appActions")
+        assertTrue(AppAction.UI.SetSelectedHabitId(null) !in appActions, "recorded: $appActions")
       }
     }
 
@@ -318,10 +318,10 @@ class YearMapsUiTest {
     onAllNodes(anyHabitMap).assertCountEquals(habits.size)
     val nodes =
       listOf(onNode(summaryTitle), onNodeWithTag(StatsTestTags.SUMMARY_MAP)) +
-        habits.map { onNodeWithTag(StatsTestTags.habitMap(it.tag)) }
+        habits.map { onNodeWithTag(StatsTestTags.habitMap(it.id)) }
     val tops = nodes.map { it.getUnclippedBoundsInRoot().top }
     assertTrue(tops.zipWithNext().all { (above, below) -> above < below }, "Summary, summary map and maps out of order: $tops")
-    habits.forEach { assertHeader(it.tag, it.name) }
+    habits.forEach { assertHeader(it.id, it.name) }
   }
 
   private fun ComposeUiTest.assertOnlySelectedHabitChart() {
@@ -353,17 +353,17 @@ class YearMapsUiTest {
   }
 
   private fun ComposeUiTest.assertHeader(
-    tag: String,
+    id: String,
     name: String,
   ) {
-    val inMap = hasAnyAncestor(hasTestTag(StatsTestTags.habitMap(tag)))
-    val dot = onNode(hasTestTag(StatsTestTags.habitDot(tag)) and inMap).getUnclippedBoundsInRoot()
+    val inMap = hasAnyAncestor(hasTestTag(StatsTestTags.habitMap(id)))
+    val dot = onNode(hasTestTag(StatsTestTags.habitDot(id)) and inMap).getUnclippedBoundsInRoot()
     val label = onNode(hasText(name) and inMap).getUnclippedBoundsInRoot()
-    assertTrue(dot.right <= label.left, "$tag dot ends at ${dot.right}, after its name starts at ${label.left}")
+    assertTrue(dot.right <= label.left, "$id dot ends at ${dot.right}, after its name starts at ${label.left}")
     val onePx = with(density) { 1f.toDp() }
     val dotCenter = (dot.top + dot.bottom) / 2
     val labelCenter = (label.top + label.bottom) / 2
-    assertEquals(labelCenter.value, dotCenter.value, onePx.value, "$tag dot is not centred on its name")
+    assertEquals(labelCenter.value, dotCenter.value, onePx.value, "$id dot is not centred on its name")
   }
 
   private fun ComposeUiTest.day(
@@ -448,14 +448,14 @@ class YearMapsUiTest {
   private fun yearRecords(habits: List<FixtureHabit>) =
     journal(
       lists = listOf(listOfHabits("c1", habits, noon("2025-12-01"))),
-      days = listOf(day("2026-06-10", h6.tag)),
+      days = listOf(day("2026-06-10", h6.id)),
     )
 
   private fun listOfHabits(
     id: String,
     habits: List<FixtureHabit>,
     since: String,
-  ) = habitList(since, *habits.map { it.tag to it.name }.toTypedArray(), id = id)
+  ) = habitList(since, *habits.map { it.id to it.name }.toTypedArray(), id = id)
 
   private fun cacheFor(
     appState: AppState,
@@ -468,7 +468,7 @@ class YearMapsUiTest {
 
   private class FixtureHabit(
     val name: String,
-    val tag: String,
+    val id: String,
   )
 
   private companion object {

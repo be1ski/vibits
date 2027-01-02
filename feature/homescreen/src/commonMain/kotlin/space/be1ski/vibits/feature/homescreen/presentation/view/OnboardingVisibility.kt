@@ -28,7 +28,7 @@ internal class OnboardingVisibility(
     shouldShowOnboarding: suspend () -> Boolean,
   ) {
     // Every entry into Offline asks again, after a reset too. A recreated screen starts in Offline and keeps the end,
-    // also the one by a "no": the check reads all memos, and later the user can delete the habit list
+    // also the one by a "no": the check reads the whole journal, and later the user can delete the habit list
     ended = appMode == AppMode.OFFLINE && (ended || !shouldShowOnboarding())
     isShown = appMode == AppMode.OFFLINE && !ended
   }

@@ -68,15 +68,6 @@ class LogTest {
   }
 
   @Test
-  fun `when e called with a throwable whose message is safe then includes the message and not that of its cause`() {
-    val exception = SafeException("HTTP 409", cause = RuntimeException("Something went wrong"))
-    exception.addSuppressed(RuntimeException("Something else went wrong"))
-    Log.e("TestTag", "Error occurred", exception)
-
-    assertEquals(listOf("Error occurred: SafeException: HTTP 409"), Log.logs.map { it.message })
-  }
-
-  @Test
   fun `when clear called then removes all logs`() {
     Log.d("Tag1", "Message 1")
     Log.i("Tag2", "Message 2")
@@ -278,10 +269,4 @@ class LogTest {
 
     assertEquals(url, masked)
   }
-
-  private class SafeException(
-    message: String,
-    cause: Throwable,
-  ) : Exception(message, cause),
-    LogSafeMessage
 }

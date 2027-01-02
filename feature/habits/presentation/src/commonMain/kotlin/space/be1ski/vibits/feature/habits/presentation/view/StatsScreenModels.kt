@@ -24,7 +24,7 @@ data class StatsScreenState(
   val demoMode: Boolean = false,
   val postsListExpanded: Boolean = false,
   val wideLayout: Boolean = false,
-  val selectedHabitTag: String? = null,
+  val selectedHabitId: String? = null,
 )
 
 internal data class HabitActivitySectionState(

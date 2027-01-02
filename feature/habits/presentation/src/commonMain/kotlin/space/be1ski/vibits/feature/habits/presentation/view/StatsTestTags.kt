@@ -14,9 +14,9 @@ object StatsTestTags {
   const val HABIT_PICKER = "stats_habit_picker"
   const val SELECTED_HABIT_CHART = "stats_selected_habit_chart"
 
-  fun habitMap(tag: String) = "stats_habit_map_$tag"
+  fun habitMap(id: String) = "stats_habit_map_$id"
 
-  fun habitDot(tag: String) = "stats_habit_dot_$tag"
+  fun habitDot(id: String) = "stats_habit_dot_$id"
 
   fun dayHeading(date: LocalDate) = "stats_day_heading_$date"
 }

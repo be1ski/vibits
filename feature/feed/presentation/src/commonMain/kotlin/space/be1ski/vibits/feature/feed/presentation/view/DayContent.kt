@@ -32,7 +32,7 @@ internal fun DayContent(
   dateFormatter: DateFormatter,
   demoMode: Boolean,
 ) {
-  val colors = card.list.toHabitConfigs().associate { it.tag to it.color }
+  val colors = card.list.toHabitConfigs().associate { it.id to it.color }
   val doneHabits = card.shown.habits.filter { it.done }
   Column(verticalArrangement = Arrangement.spacedBy(Indent.xs)) {
     Row(

@@ -79,7 +79,7 @@ class HabitsReducerTest {
       HabitConfig("reading", "Reading"),
     )
 
-  private val inputsA = PrewarmInputs(memosRevision = 5, appMode = AppMode.ONLINE, today = LocalDate(2026, 11, 30))
+  private val inputsA = PrewarmInputs(journalRevision = 5, appMode = AppMode.ONLINE, today = LocalDate(2026, 11, 30))
   private val inputsB = inputsA.copy(today = LocalDate(2026, 12, 1))
   private val prewarmJournal = journal(thoughts = listOf(thought("test", "2026-11-30T08:00:00Z")))
   private val staleActivity = CachedActivity(ActivitySummary(emptyList(), 0, 0), emptyList(), null)
@@ -93,7 +93,7 @@ class HabitsReducerTest {
     HabitsState(
       showConfigDialog = true,
       showEditConfigWarning = true,
-      editingHabits = testConfig.mapIndexed { index, habit -> EditableHabit("habit_$index", habit.tag, habit.label, habit.color) },
+      editingHabits = testConfig.mapIndexed { index, habit -> EditableHabit("habit_$index", habit.id, habit.label, habit.color) },
       openedList = testList,
       newestList = testList,
     )
@@ -426,7 +426,7 @@ class HabitsReducerTest {
   @Test
   fun `when Saved answers the matrix then closes its dialog without a message`() =
     reducer.test(
-      HabitsState(lastSaveId = 1, runningSaveId = 1, singleToggleDay = testDay, singleToggleHabitTag = "exercise"),
+      HabitsState(lastSaveId = 1, runningSaveId = 1, singleToggleDay = testDay, singleToggleHabitId = "exercise"),
     ) {
       send(HabitsAction.Response.Saved(saveId = 1))
 
@@ -446,7 +446,7 @@ class HabitsReducerTest {
         lastStartedPrewarm = inputsA,
         lastFinishedPrewarm = PrewarmOutcome(inputsA, failed = false),
       )
-    val reloaded = inputsA.copy(memosRevision = 6)
+    val reloaded = inputsA.copy(journalRevision = 6)
     reducer.test(saving) {
       send(HabitsAction.Response.Saved(saveId = 1))
 
@@ -683,7 +683,7 @@ class HabitsReducerTest {
 
       assertState {
         singleToggleDay == testDay &&
-          singleToggleHabitTag == "exercise" &&
+          singleToggleHabitId == "exercise" &&
           singleToggleHabitLabel == "Exercise" &&
           singleToggleConfig == testConfig &&
           dialogOwner == "offline"
@@ -718,7 +718,7 @@ class HabitsReducerTest {
     reducer.test(
       HabitsState(
         singleToggleDay = null,
-        singleToggleHabitTag = "ex",
+        singleToggleHabitId = "ex",
         singleToggleConfig = testConfig,
       ),
     ) {
@@ -728,11 +728,11 @@ class HabitsReducerTest {
     }
 
   @Test
-  fun `when ConfirmSingleHabitToggle with null habit tag then does nothing`() =
+  fun `when ConfirmSingleHabitToggle with null habit then does nothing`() =
     reducer.test(
       HabitsState(
         singleToggleDay = testDay,
-        singleToggleHabitTag = null,
+        singleToggleHabitId = null,
         singleToggleConfig = testConfig,
       ),
     ) {
@@ -746,7 +746,7 @@ class HabitsReducerTest {
     reducer.test(
       HabitsState(
         singleToggleDay = testDay,
-        singleToggleHabitTag = "exercise",
+        singleToggleHabitId = "exercise",
         singleToggleHabitLabel = "Exercise",
         singleToggleConfig = testConfig,
       ),
@@ -755,7 +755,7 @@ class HabitsReducerTest {
 
       assertState {
         singleToggleDay == null &&
-          singleToggleHabitTag == null &&
+          singleToggleHabitId == null &&
           singleToggleHabitLabel == null &&
           singleToggleConfig.isEmpty()
       }

@@ -29,8 +29,6 @@ kotlin {
         api(projects.feature.habits.presentation)
         api(projects.feature.journal.data)
         api(projects.feature.journal.domain)
-        api(projects.feature.memos.data)
-        api(projects.feature.memos.domain)
         api(projects.feature.mode.data)
         api(projects.feature.mode.domain)
         api(projects.feature.mode.presentation)
@@ -40,8 +38,6 @@ kotlin {
         api(projects.feature.settings.data)
         api(projects.feature.settings.domain)
         api(projects.feature.settings.presentation)
-        api(projects.feature.sync.data)
-        api(projects.feature.sync.domain)
         implementation(libs.compose.foundation)
         implementation(libs.compose.material3)
         implementation(libs.compose.resources)
@@ -50,9 +46,7 @@ kotlin {
         implementation(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.datetime)
         implementation(libs.kotlinx.serialization.json)
-        implementation(libs.ktor.client.content.negotiation)
         implementation(libs.ktor.client.core)
-        implementation(libs.ktor.serialization.kotlinx.json)
       }
     }
     commonTest {
@@ -62,17 +56,14 @@ kotlin {
         implementation(projects.feature.changelog.domain.testing)
         implementation(projects.feature.journal.domain.testing)
         implementation(projects.feature.settings.domain.testing)
-        implementation(libs.ktor.client.mock)
       }
     }
     desktopTest {
       dependencies {
         implementation(projects.core.platform.testing)
         implementation(projects.core.ui.testing)
-        implementation(projects.feature.memos.domain.testing)
         implementation(projects.feature.mode.domain.testing)
         implementation(projects.feature.onboarding.domain.testing)
-        implementation(projects.feature.sync.domain.testing)
       }
     }
     androidMain {

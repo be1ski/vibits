@@ -4,14 +4,12 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import space.be1ski.vibits.contract.Day
 import space.be1ski.vibits.contract.Mark
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.habits.domain.model.ActivityMode
 import space.be1ski.vibits.feature.habits.domain.model.DayBuildContext
 import space.be1ski.vibits.feature.habits.domain.model.HabitStatus
 import space.be1ski.vibits.feature.habits.domain.model.RangeBounds
 import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.habitList
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -345,10 +343,9 @@ class BuildDayDataUseCaseTest {
   }
 
   @Test
-  fun `when checkbox memo has unchecked habit then count matches habit statuses`() {
+  fun `when a mark of the day is not done then count matches habit statuses`() {
     val checkboxList = habitList("2024-01-10T12:00:00Z", "exercise" to "Exercise", "daily_walk" to "Daily walk")
-    val dailyMemo =
-      Memo(name = "daily", content = "#daily 2024-01-12\n- [x] #habits/exercise\n- [ ] #habits/daily_walk")
+    val day = Day(LocalDate(2024, 1, 12), listOf(Mark("exercise", done = true), Mark("daily_walk", done = false)))
     val context =
       DayBuildContext(
         date = LocalDate(2024, 1, 12),
@@ -356,7 +353,7 @@ class BuildDayDataUseCaseTest {
         mode = ActivityMode.HABITS,
         lists = listOf(checkboxList),
         timeZone = TimeZone.UTC,
-        days = journalOf(listOf(dailyMemo)).days.associateBy { it.date },
+        days = mapOf(day.date to day),
         counts = emptyMap(),
         today = today,
       )

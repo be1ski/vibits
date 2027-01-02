@@ -446,7 +446,7 @@ class AppScreenshotTest {
   }
 
   @Test
-  fun `when posts week view expanded then captures week posts with memos`() {
+  fun `when posts week view expanded then captures week posts with their cards`() {
     val periodStart = LocalDate(2024, 12, 9)
     val range = ActivityRange.Week(periodStart)
     val appState = postsAppState(tab = TimeRangeTab.WEEKS, periodStartDate = periodStart).copy(postsListExpanded = true)
@@ -578,10 +578,15 @@ class AppScreenshotTest {
       testLogs =
         listOf(
           LogEntry(LocalDateTime(2024, 1, 1, 10, 0, 0), LogLevel.INFO, "App", "Application started"),
-          LogEntry(LocalDateTime(2024, 1, 1, 10, 0, 1), LogLevel.INFO, "Sync", "Syncing memos..."),
-          LogEntry(LocalDateTime(2024, 1, 1, 10, 0, 2), LogLevel.DEBUG, "Network", "GET /api/memos 200 OK"),
+          LogEntry(LocalDateTime(2024, 1, 1, 10, 0, 1), LogLevel.INFO, "VibitsApi", "meta: 200, 64 ms"),
+          LogEntry(
+            LocalDateTime(2024, 1, 1, 10, 0, 2),
+            LogLevel.DEBUG,
+            "Preferences",
+            "Loaded: theme=SYSTEM, lang=SYSTEM, syncDebounce=5s",
+          ),
           LogEntry(LocalDateTime(2024, 1, 1, 10, 0, 3), LogLevel.WARN, "Cache", "Cache miss for key: habits"),
-          LogEntry(LocalDateTime(2024, 1, 1, 10, 0, 4), LogLevel.INFO, "Sync", "Sync complete: 42 memos"),
+          LogEntry(LocalDateTime(2024, 1, 1, 10, 0, 4), LogLevel.INFO, "Journal", "A pass ended: Idle"),
         ),
     )
 
@@ -655,10 +660,10 @@ class AppScreenshotTest {
         completionRatio = 0.25f,
         habitStatuses =
           listOf(
-            HabitStatus(tag = "exercise", label = "Exercise", done = true),
-            HabitStatus(tag = "water", label = "Water", done = false),
-            HabitStatus(tag = "reading", label = "Reading", done = false),
-            HabitStatus(tag = "meditation", label = "Meditation", done = false),
+            HabitStatus(id = "exercise", label = "Exercise", done = true),
+            HabitStatus(id = "water", label = "Water", done = false),
+            HabitStatus(id = "reading", label = "Reading", done = false),
+            HabitStatus(id = "meditation", label = "Meditation", done = false),
           ),
         day = null,
         inRange = true,
@@ -695,7 +700,7 @@ class AppScreenshotTest {
           showConfigDialog = true,
           editingHabits =
             allHabits.mapIndexed { i, h ->
-              EditableHabit(rowId = "$i", id = h.tag, label = h.label, color = h.color)
+              EditableHabit(rowId = "$i", id = h.id, label = h.label, color = h.color)
             },
         ),
     )
@@ -711,10 +716,10 @@ class AppScreenshotTest {
         completionRatio = 0.25f,
         habitStatuses =
           listOf(
-            HabitStatus(tag = "exercise", label = "Exercise", done = true),
-            HabitStatus(tag = "water", label = "Water", done = false),
-            HabitStatus(tag = "reading", label = "Reading", done = false),
-            HabitStatus(tag = "meditation", label = "Meditation", done = false),
+            HabitStatus(id = "exercise", label = "Exercise", done = true),
+            HabitStatus(id = "water", label = "Water", done = false),
+            HabitStatus(id = "reading", label = "Reading", done = false),
+            HabitStatus(id = "meditation", label = "Meditation", done = false),
           ),
         day = null,
         inRange = true,
@@ -726,7 +731,7 @@ class AppScreenshotTest {
       habitsState =
         habitsStateWithCache(range).copy(
           singleToggleDay = testDay,
-          singleToggleHabitTag = "water",
+          singleToggleHabitId = "water",
           singleToggleHabitLabel = "Water",
           singleToggleConfig = allHabits,
         ),

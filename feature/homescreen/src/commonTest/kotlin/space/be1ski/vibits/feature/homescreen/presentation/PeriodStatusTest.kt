@@ -61,7 +61,7 @@ class PeriodStatusTest {
   @Test
   fun `when the key is missing and no prewarm with current inputs finished then loading`() {
     assertEquals(PeriodContent.LOADING, content())
-    val other = PrewarmOutcome(inputs.copy(memosRevision = 4), failed = false)
+    val other = PrewarmOutcome(inputs.copy(journalRevision = 4), failed = false)
     assertEquals(PeriodContent.LOADING, content(habits = HabitsState(lastFinishedPrewarm = other)))
     AppMode.entries.filter { it != AppMode.ONLINE }.forEach { mode ->
       val modeInputs = inputs.copy(appMode = mode)
@@ -94,13 +94,13 @@ class PeriodStatusTest {
   }
 
   @Test
-  fun `when memos are empty after loading then empty even with a stale cache`() {
+  fun `when the journal is empty after loading then empty even with a stale cache`() {
     val habits = HabitsState(activityDataCache = mapOf(key to cached))
     assertEquals(PeriodContent.EMPTY, content(feedState = emptyFeed, habits = habits))
   }
 
   @Test
-  fun `when memos are empty before the first load then loading`() {
+  fun `when the journal is empty before the first load then loading`() {
     assertEquals(PeriodContent.LOADING, content(feedState = FeedState()))
   }
 
@@ -120,7 +120,7 @@ class PeriodStatusTest {
   }
 
   @Test
-  fun `when a load brings the shown memos while they are calculated then refreshing ends with the calculation`() {
+  fun `when a load brings the shown journal while it is calculated then refreshing ends with the calculation`() {
     val loading = runningFeed.copy(journalRevision = 5)
     val loaded = loading.copy(view = readView, lastReadRevision = 5)
     val calculating = HabitsState(isInitialLoading = true, lastStartedPrewarm = inputs, lastSucceededPrewarmRevision = 4)
@@ -131,7 +131,7 @@ class PeriodStatusTest {
   }
 
   @Test
-  fun `when the server returned no memos and nothing is in flight then no refreshing`() {
+  fun `when the server returned an empty journal and nothing is in flight then no refreshing`() {
     val state = emptyFeed.copy(lastReadRevision = 3)
     assertEquals(StatusLine(false, false), status(feedState = state, habits = HabitsState(lastSucceededPrewarmRevision = 0)))
   }

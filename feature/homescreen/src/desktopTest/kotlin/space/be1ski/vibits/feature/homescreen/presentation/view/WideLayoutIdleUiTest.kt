@@ -26,7 +26,8 @@ class WideLayoutIdleUiTest {
   fun `when nothing refreshes then the wide layout asks for no frames`() = assertEquals(0, framesAsked(SyncState.Idle))
 
   @Test
-  fun `when memos load then the refresh icon keeps asking for frames`() = assertEquals(OBSERVED_FRAMES, framesAsked(SyncState.Running))
+  fun `when the journal loads then the refresh icon keeps asking for frames`() =
+    assertEquals(OBSERVED_FRAMES, framesAsked(SyncState.Running))
 
   private fun framesAsked(state: SyncState): Int {
     val features =

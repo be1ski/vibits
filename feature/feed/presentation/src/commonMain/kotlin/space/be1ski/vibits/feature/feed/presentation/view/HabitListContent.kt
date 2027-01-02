@@ -69,7 +69,7 @@ internal fun HabitRow(
         style = MaterialTheme.typography.bodyLarge,
       )
       Text(
-        text = habit.tag,
+        text = habit.id,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )

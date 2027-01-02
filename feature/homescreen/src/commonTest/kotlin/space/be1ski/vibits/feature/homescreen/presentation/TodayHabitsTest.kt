@@ -6,12 +6,10 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
-import space.be1ski.vibits.feature.habits.domain.journalOf
 import space.be1ski.vibits.feature.journal.domain.Journal
 import space.be1ski.vibits.feature.journal.domain.test.day
 import space.be1ski.vibits.feature.journal.domain.test.habitList
 import space.be1ski.vibits.feature.journal.domain.test.journal
-import space.be1ski.vibits.feature.memos.domain.model.Memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -20,7 +18,7 @@ class TodayHabitsTest {
   private val clickDateRecords = clickDateRecords(TimeZone.UTC)
 
   @Test
-  fun `when today has a memo but no habit set then its tags do not count as today's habits`() {
+  fun `when today has marks but no habit set then they do not count as today's habits`() {
     val records = clickDateRecords.copy(days = listOf(day("2026-10-01", "exercise")) + clickDateRecords.days)
 
     val today = todayHabits(records, LocalDate(2026, 10, 1))
@@ -30,29 +28,11 @@ class TodayHabitsTest {
   }
 
   @Test
-  fun `when today has two memos then the marks of both are done`() {
-    val memos =
-      listOf(
-        noonUtcMemo(
-          "memos/c30",
-          "#habits/config\n\nExercise | #habits/exercise | #4CAF50\nWater | #habits/water | #2196F3",
-          LocalDate(2026, 11, 30),
-        ),
-        noonUtcMemo("memos/d30", "#habits/daily 2026-11-30\n\n#habits/exercise", LocalDate(2026, 11, 30)),
-        noonUtcMemo("memos/d31", "#habits/daily 2026-11-30\n\n#habits/water", LocalDate(2026, 12, 1)),
-      )
-
-    val today = todayHabits(journalOf(memos), LocalDate(2026, 11, 30))
-
-    assertEquals(listOf("exercise" to true, "water" to true), today.day?.habitStatuses?.map { it.tag to it.done })
-  }
-
-  @Test
   fun `when the habit set is of an earlier day then today has its habits`() {
     val configDay = todayHabits(clickDateRecords, LocalDate(2026, 11, 30))
     val nextDay = todayHabits(clickDateRecords, LocalDate(2026, 12, 1))
 
-    assertEquals(listOf("exercise", "water"), configDay.config.map { it.tag })
+    assertEquals(listOf("exercise", "water"), configDay.config.map { it.id })
     assertEquals(configDay.config, nextDay.config)
   }
 
@@ -77,24 +57,6 @@ internal fun noon(
   date: String,
   timeZone: TimeZone,
 ): String = noonOf(LocalDate.parse(date), timeZone).toString()
-
-internal fun noonUtcMemo(
-  name: String,
-  content: String,
-  created: LocalDate,
-): Memo = noonMemo(name, content, created, TimeZone.UTC)
-
-internal fun noonMemo(
-  name: String,
-  content: String,
-  created: LocalDate,
-  timeZone: TimeZone,
-): Memo =
-  Memo(
-    name = name,
-    content = content,
-    createTime = noonOf(created, timeZone),
-  )
 
 private fun noonOf(
   date: LocalDate,

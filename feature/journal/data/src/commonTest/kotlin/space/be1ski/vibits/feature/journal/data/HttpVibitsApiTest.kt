@@ -196,7 +196,7 @@ class HttpVibitsApiTest {
           500 to "Internal Server Error",
           500 to """{"error":{"code":"unavailable","message":"with another status","reason":"busy"}}""",
           502 to """{"error":{"code":"bad_gateway","message":"of a proxy"}}""",
-          503 to """{"error":{"code":"unavailable","message":"Memos does not answer","reason":"unreachable"}}""",
+          503 to """{"error":{"code":"unavailable","message":"The storage does not answer","reason":"unreachable"}}""",
           503 to """{"error":{"code":"asleep","message":"unknown code"}}""",
           200 to UNAUTHORIZED,
         )

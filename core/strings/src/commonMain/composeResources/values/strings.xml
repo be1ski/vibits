@@ -14,7 +14,6 @@
     <string name="action_continue">Continue</string>
     <string name="action_delete">Delete</string>
     <string name="action_details">Details</string>
-    <string name="action_discard_and_switch">Discard and switch</string>
     <string name="action_edit_anyway">Edit anyway</string>
     <string name="action_go_to_dashboard">Go to dashboard</string>
     <string name="action_mark_first_checkin">Mark first check-in</string>
@@ -34,7 +33,6 @@
     <string name="action_view_logs">View logs</string>
     <string name="action_export">Export</string>
     <string name="action_export_logs">Export logs</string>
-    <string name="action_export_memos">Export memos</string>
     <string name="action_export_data">Export data</string>
     <string name="action_save_old_data">Save the offline data of the old version</string>
     <string name="action_drop_copy">Drop the copy and continue</string>
@@ -73,9 +71,6 @@
     <!-- Format strings -->
     <!-- This file also serves system languages the app does not have. Compose applies the plural rule of that
          language to the English text (Filipino says "one" for 2), so the forms of English live in values-en. -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="other">%1$d conflict(s) detected</item>
-    </plurals>
     <string name="format_active_since">Active since %1$s</string>
     <string name="format_habits_progress">%1$d of %2$d habits done</string>
     <string name="format_month_day">%1$s %2$d</string>
@@ -102,7 +97,6 @@
     <string name="hint_write_memo">Write a memo...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">Access token</string>
     <string name="label_all_habits">All</string>
     <string name="label_app_mode">App mode</string>
     <string name="label_base_url">Server address</string>
@@ -114,7 +108,6 @@
     <string name="label_habit_name">Habit name</string>
     <string name="label_habit_preset_custom">Create your own</string>
     <string name="label_language">Language</string>
-    <string name="label_memos_db">Memos DB</string>
     <string name="label_post_filter">Filter posts</string>
     <string name="label_selected">Selected</string>
     <string name="label_storage">Storage</string>
@@ -136,7 +129,6 @@
     <string name="filter_regular">Regular</string>
 
     <!-- Messages -->
-    <string name="msg_connection_failed">Connection failed</string>
     <string name="msg_https_required">This address uses http. On this device Vibits needs https.</string>
     <string name="msg_no_server_here">No Vibits server answers at this address.</string>
     <string name="msg_key_unknown">The server does not know this key.</string>
@@ -150,8 +142,6 @@
     <string name="msg_memo_save_failed">Couldn't save the memo. Try again.</string>
     <string name="msg_memo_delete_failed">Couldn't delete the memo. Try again.</string>
     <string name="msg_save_failed">Couldn't save. Try again.</string>
-    <string name="msg_delete_day_confirm">No habits selected. The daily entry will be deleted.</string>
-    <string name="msg_delete_day_warning">Are you sure you want to delete this day's entry? This will permanently remove the tracking post from your memos.</string>
     <string name="msg_edit_config_warning">Editing this config will affect all historical data. New habits will appear as "not completed" for past days.</string>
     <string name="msg_edit_config_warning_detail">Best practice: create a new config instead. Historical data keeps the old config, new data uses the new one.</string>
     <string name="msg_fill_all_fields">Please fill in all fields</string>
@@ -165,13 +155,11 @@
     <string name="msg_offline_onboarding_welcome">Track habits locally on your device. No account needed.</string>
     <string name="msg_refreshing">Refreshing…</string>
     <string name="msg_server_failure">Couldn't refresh data from the server</string>
-    <string name="format_server_failure_http">Couldn't refresh data from the server (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Showing the last loaded data</string>
     <string name="msg_data_load_failure">Couldn't load your data</string>
     <string name="msg_reset_choose_option">Choose reset option:</string>
     <string name="msg_reset_unsent_changes">Changes that haven't been sent to the server yet will be lost.</string>
     <string name="msg_reset_failed">Couldn't reset. Try again.</string>
-    <string name="msg_discard_unsent_changes">Some changes on this device weren't sent to the previous account. If you switch, they will be lost.</string>
     <string name="msg_select_habit">Select at least one habit.</string>
     <string name="msg_mark_done_confirm">Mark "%1$s" as completed for %2$s?</string>
     <string name="msg_mark_not_done_confirm">Remove completion for "%1$s" on %2$s?</string>
@@ -239,9 +227,7 @@
     <string name="title_choose_starter_habit">Choose a starter habit</string>
     <string name="title_create_day">Create day</string>
     <string name="title_delete_config">Delete config?</string>
-    <string name="title_delete_day">Delete day?</string>
     <string name="title_delete_memo">Delete memo?</string>
-    <string name="title_discard_unsent_changes">Discard unsent changes?</string>
     <string name="title_edit_config_warning">Edit Existing Config?</string>
     <string name="title_edit_day">Edit day</string>
     <string name="title_edit_memo">Edit memo</string>
@@ -286,7 +272,6 @@
     <string name="msg_syncing">Syncing...</string>
     <string name="label_sync_failed">Sync failed</string>
     <string name="label_synced">Synced</string>
-    <string name="title_sync_conflict">Sync conflict</string>
     <string name="action_show">Show</string>
     <string name="action_send_again">Send again</string>
     <string name="action_discard_all">Discard all</string>
@@ -298,9 +283,6 @@
     <string name="msg_refused_changes_list">The server did not accept these changes.</string>
     <string name="hint_refused_text_too_long">Too long for the server. Shorten it, then it is sent again.</string>
     <string name="hint_refused_day_too_long">This day is too long for the server. Shorten its text in the storage, then send again.</string>
-    <string name="hint_refused_leftover_too_long">Too long for the server. Copy the text and save it anew, shorter.</string>
-    <string name="hint_refused_leftover_text">It cannot be sent again. Copy the text if you still need it.</string>
-    <string name="hint_refused_leftover_delete">It cannot be sent again.</string>
     <string name="hint_held_clock">The clock of this device was ahead of the server (%1$s there). Set it, then discard this change and make it again.</string>
     <string name="hint_held_hidden_content">This record has files, comments or links in the storage. It can only be deleted there.</string>
     <string name="hint_held_reserved_text">The server keeps this beginning or this tag for its own records.</string>

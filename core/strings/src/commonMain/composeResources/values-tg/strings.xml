@@ -15,7 +15,6 @@
     <string name="action_create_memo">Эҷоди ёддошт</string>
     <string name="action_delete">Нест кардан</string>
     <string name="action_details">Тафсилот</string>
-    <string name="action_discard_and_switch">Нест кардан ва иваз кардан</string>
     <string name="action_mark_first_checkin">Аввалин қайдро гузоштан</string>
     <string name="action_maybe_later">Баъдтар</string>
     <string name="action_next">Навбатӣ</string>
@@ -33,7 +32,6 @@
     <string name="action_view_logs">Логҳо</string>
     <string name="action_export">Содирот</string>
     <string name="action_export_logs">Содироти логҳо</string>
-    <string name="action_export_memos">Содироти ёддоштҳо</string>
     <string name="action_export_data">Содироти маълумот</string>
     <string name="action_save_old_data">Захира кардани маълумоти офлайни версияи кӯҳна</string>
     <string name="action_drop_copy">Нусхаро нест карда, идома додан</string>
@@ -99,7 +97,6 @@
     <string name="hint_write_memo">Ёддошт нависед...</string>
 
     <!-- Labels -->
-    <string name="label_access_token">Токени дастрасӣ</string>
     <string name="label_all_habits">Ҳама</string>
     <string name="label_app_mode">Режими барнома</string>
     <string name="label_base_url">Суроғаи сервер</string>
@@ -111,7 +108,6 @@
     <string name="label_habit_name">Номи одат</string>
     <string name="label_habit_preset_custom">Одати худро эҷод кунед</string>
     <string name="label_language">Забон</string>
-    <string name="label_memos_db">Базаи ёддоштҳо</string>
     <string name="label_post_filter">Филтр</string>
     <string name="label_selected">Интихобшуда</string>
     <string name="label_storage">Анбор</string>
@@ -134,12 +130,7 @@
     <string name="filter_regular">Оддӣ</string>
 
     <!-- Messages -->
-    <plurals name="format_conflicts_detected">
-        <item quantity="one">%1$d мухолифат ошкор шуд</item>
-        <item quantity="other">%1$d мухолифат ошкор шуд</item>
-    </plurals>
     <string name="format_active_since">Фаъол аз %1$s</string>
-    <string name="msg_connection_failed">Хатои пайвастшавӣ</string>
     <string name="msg_https_required">Ин суроға http-ро истифода мебарад. Дар ин дастгоҳ ба Vibits https лозим аст.</string>
     <string name="msg_no_server_here">Дар ин суроға ягон сервери Vibits ҷавоб намедиҳад.</string>
     <string name="msg_key_unknown">Сервер ин калидро намешиносад.</string>
@@ -155,8 +146,6 @@
     <string name="msg_memo_save_failed">Ёддоштро захира кардан муяссар нашуд. Дубора кӯшиш кунед.</string>
     <string name="msg_memo_delete_failed">Ёддоштро нест кардан муяссар нашуд. Дубора кӯшиш кунед.</string>
     <string name="msg_save_failed">Захира кардан муяссар нашуд. Дубора кӯшиш кунед.</string>
-    <string name="msg_delete_day_confirm">Одат интихоб нашудааст. Сабти рӯзона нест мешавад.</string>
-    <string name="msg_delete_day_warning">Оё шумо мутмаин ҳастед, ки мехоҳед сабти ин рӯзро нест кунед? Ин постро аз ёддоштҳои шумо ҳамешагӣ нест мекунад.</string>
     <string name="msg_fill_all_fields">Ҳамаи майдонҳоро пур кунед</string>
     <string name="msg_habit_name_required">Номи одат зарур аст</string>
     <string name="msg_habit_setup">Барои одати худ номи маънидор интихоб кунед.</string>
@@ -168,13 +157,11 @@
     <string name="msg_offline_onboarding_welcome">Одатҳоро дар дастгоҳи худ маҳаллӣ назорат кунед. Ҳисоб зарур нест.</string>
     <string name="msg_refreshing">Навсозӣ…</string>
     <string name="msg_server_failure">Маълумотро аз сервер навсозӣ кардан нашуд</string>
-    <string name="format_server_failure_http">Маълумотро аз сервер навсозӣ кардан нашуд (HTTP %1$d)</string>
     <string name="msg_showing_last_loaded_data">Маълумоти охирин боршуда нишон дода шудааст</string>
     <string name="msg_data_load_failure">Маълумотро бор кардан нашуд</string>
     <string name="msg_reset_choose_option">Вариантҳои барқарорсозиро интихоб кунед:</string>
     <string name="msg_reset_unsent_changes">Тағйироте, ки ҳанӯз ба сервер фиристода нашудаанд, гум мешаванд.</string>
     <string name="msg_reset_failed">Барқарор кардан муяссар нашуд. Дубора кӯшиш кунед.</string>
-    <string name="msg_discard_unsent_changes">Баъзе тағйироти ин дастгоҳ ба ҳисоби пешина фиристода нашудаанд. Агар ҳисобро иваз кунед, онҳо гум мешаванд.</string>
     <string name="msg_select_habit">Ҳадди ақал як одатро интихоб кунед.</string>
     <string name="msg_mark_done_confirm">«%1$s»-ро барои %2$s ҳамчун иҷрошуда қайд кунем?</string>
     <string name="msg_mark_not_done_confirm">Қайдро аз «%1$s» барои %2$s бардорем?</string>
@@ -241,9 +228,7 @@
     <string name="title_choose_starter_habit">Одати оғозиниро интихоб кунед</string>
     <string name="title_create_day">Эҷоди рӯз</string>
     <string name="title_delete_config">Конфигро нест кунем?</string>
-    <string name="title_delete_day">Рӯзро нест кунем?</string>
     <string name="title_delete_memo">Ёддоштро нест кунем?</string>
-    <string name="title_discard_unsent_changes">Тағйироти фиристоданашударо нест кунем?</string>
     <string name="title_edit_config_warning">Конфигуратсияи мавҷударо таҳрир мекунед?</string>
     <string name="title_edit_day">Таҳрири рӯз</string>
     <string name="title_edit_memo">Таҳрири ёддошт</string>
@@ -289,7 +274,6 @@
     <string name="msg_syncing">Ҳамоҳангсозӣ...</string>
     <string name="label_sync_failed">Ҳамоҳангсозӣ ноком шуд</string>
     <string name="label_synced">Ҳамоҳанг шуд</string>
-    <string name="title_sync_conflict">Ихтилофи ҳамоҳангсозӣ</string>
     <string name="action_show">Нишон додан</string>
     <string name="action_send_again">Боз фиристодан</string>
     <string name="action_discard_all">Ҳамаро бекор кардан</string>
@@ -301,9 +285,6 @@
     <string name="msg_refused_changes_list">Сервер ин тағйиротро қабул накард.</string>
     <string name="hint_refused_text_too_long">Барои сервер хеле дароз аст. Онро кӯтоҳ кунед, баъд боз фиристода мешавад.</string>
     <string name="hint_refused_day_too_long">Ин рӯз барои сервер хеле дароз аст. Матни онро дар анбор кӯтоҳ кунед ва боз фиристед.</string>
-    <string name="hint_refused_leftover_too_long">Барои сервер хеле дароз аст. Матнро нусхабардорӣ кунед ва кӯтоҳтар карда, аз нав нигоҳ доред.</string>
-    <string name="hint_refused_leftover_text">Боз фиристодан мумкин нест. Агар матн ҳанӯз лозим бошад, онро нусхабардорӣ кунед.</string>
-    <string name="hint_refused_leftover_delete">Боз фиристодан мумкин нест.</string>
     <string name="hint_held_clock">Соати ин дастгоҳ пеш мерафт (вақт дар сервер: %1$s). Соатро дуруст кунед, сипас ин тағйиротро бекор карда, онро аз нав ворид кунед.</string>
     <string name="hint_held_hidden_content">Ин сабт дар анбор файлҳо, шарҳҳо ё робитаҳо дорад. Онро танҳо дар он ҷо нест кардан мумкин аст.</string>
     <string name="hint_held_reserved_text">Сервер чунин оғози матн ё чунин тегро барои сабтҳои худ нигоҳ медорад.</string>

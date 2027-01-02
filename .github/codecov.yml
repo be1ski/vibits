@@ -30,7 +30,6 @@ ignore:
   - "**/generated/**"
   - "**/internal/**"
   - "**/platform/**"
-  - "**/room/**"
   - "**/test/**"
   - "**/testing/**"
   - "**/ui/**"

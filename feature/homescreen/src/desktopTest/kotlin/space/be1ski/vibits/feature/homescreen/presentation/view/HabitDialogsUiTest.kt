@@ -54,7 +54,7 @@ class HabitDialogsUiTest {
       count = 0,
       totalHabits = 2,
       completionRatio = 0f,
-      habitStatuses = habits.map { HabitStatus(it.tag, it.label, done = false) },
+      habitStatuses = habits.map { HabitStatus(it.id, it.label, done = false) },
       day = null,
       inRange = true,
     )

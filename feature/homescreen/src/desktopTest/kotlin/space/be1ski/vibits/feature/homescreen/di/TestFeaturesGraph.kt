@@ -75,7 +75,7 @@ import space.be1ski.vibits.feature.settings.domain.usecase.SaveThemeUseCase
 /** What outlives the process: the stores of the device and the server. */
 internal class AppFakes(
   mode: AppMode,
-  account: Credentials = Credentials(baseUrl = "https://memos.example", token = "token-1"),
+  account: Credentials = Credentials(baseUrl = "https://vibits.example", token = "token-1"),
   onboardingCompleted: Boolean = true,
 ) {
   val onboardingStore = FakeOnboardingStore(onboardingCompleted)

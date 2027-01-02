@@ -28,12 +28,12 @@ internal fun SingleHabitToggleDialog(
 ) {
   val habitsState = derived.habitsState
   val day = habitsState.singleToggleDay
-  val habitTag = habitsState.singleToggleHabitTag
-  if (!habitsState.showSingleToggleConfirm || day == null || habitTag == null) return
+  val habitId = habitsState.singleToggleHabitId
+  if (!habitsState.showSingleToggleConfirm || day == null || habitId == null) return
 
   val demoMode = derived.state.demoMode
   val habitLabel = habitsState.singleToggleHabitLabel.orEmpty()
-  val habitConfig = habitsState.singleToggleConfig.firstOrNull { it.tag == habitTag }
+  val habitConfig = habitsState.singleToggleConfig.firstOrNull { it.id == habitId }
   val displayLabel = habitConfig?.localizedLabel(demoMode) ?: habitLabel
 
   val isDone = habitsState.isSingleToggleDone

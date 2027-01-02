@@ -29,7 +29,7 @@ class StoredSettings(
       appMode = mode,
       language = preferences.language,
       theme = preferences.theme,
-      syncDebounceSeconds = preferences.memosAutoSyncDebounceDuration.inWholeSeconds.toInt(),
+      syncDebounceSeconds = preferences.syncDebounceDuration.inWholeSeconds.toInt(),
       meta = view.meta,
       isOtherData = view.state == SyncState.OtherData,
     )

@@ -19,8 +19,7 @@ run_test() {
   local results="$root${module//://}/build/test-results/${task##*:}/TEST-$class.xml"
   rm -f "$results"
   echo "== $class"
-  # A stored configuration of Gradle can hold the environment of the tests, and here each run has another one.
-  if ! (cd "$root" && ./gradlew "$task" --tests "$class" --rerun --quiet --no-configuration-cache); then
+  if ! (cd "$root" && ./gradlew "$task" --tests "$class" --rerun --quiet); then
     # Gradle says only where its report lies, and that does not stay.
     grep -oE '<failure message="[^"]*"' "$results" | head -n 5 || true
     return 1

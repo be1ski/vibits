@@ -29,14 +29,14 @@ class FeedPullToRefreshUiTest {
   private val notes = journal(thoughts = listOf(thought("note", "2026-12-30T12:00:00Z", id = "1")))
 
   @Test
-  fun `when a feed is pulled down below its only card then the memos are loaded once`() = assertPullLoadsOnce(notes, PostFilter.ALL)
+  fun `when a feed is pulled down below its only card then the journal is loaded once`() = assertPullLoadsOnce(notes, PostFilter.ALL)
 
   @Test
-  fun `when an empty feed is pulled down then the memos are loaded once`() =
+  fun `when an empty feed is pulled down then the journal is loaded once`() =
     assertPullLoadsOnce(journal(), PostFilter.ALL) { onNodeWithTag(FeedTestTags.FEED_EMPTY_STATE).assertIsDisplayed() }
 
   @Test
-  fun `when a filter without memos is pulled down then the memos are loaded once`() =
+  fun `when a filter without cards is pulled down then the journal is loaded once`() =
     assertPullLoadsOnce(notes, PostFilter.CONFIG) { onNodeWithTag(FeedTestTags.FEED_EMPTY_STATE).assertIsDisplayed() }
 
   private fun assertPullLoadsOnce(
