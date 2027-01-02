@@ -177,8 +177,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          token: ${{ secrets.HERO_PAT }}
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -241,8 +239,8 @@ jobs:
           cp build/hero/hero-dark.webp /tmp/hero-dark.webp
           cp build/hero/hero-light.webp /tmp/hero-light.webp
 
-          git config user.name "automatedcolleague"
-          git config user.email "automatedcolleague@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           # Checkout existing hero branch, or create orphan if first time
           if git rev-parse --verify refs/remotes/origin/hero >/dev/null 2>&1; then
